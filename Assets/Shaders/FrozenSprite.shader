@@ -1,18 +1,13 @@
-// 冻结立牌 sprite shader（2026-10-02 拍板「像真的结冰」shader 实现路线，霜化数学=FrozenFrost.cginc）
-// 立牌冻结态专用：UnitView 冻结时把 SpriteRenderer.sharedMaterial 换成本材质（全单位共享单材质，
-// 零实例化），解冻回到原 sprite 默认材质；_FrozenAmount/_FreezeFootY/_FreezeTopY 经
-// MaterialPropertyBlock 逐帧写入（renderer.color 走 mesh 顶点色互不冲突）。
-// 与 Sprites/Default 同构的透明混合/顶点色消费；Cull Off——立牌 SetFacing 负 localScale.x 翻面
-// 绕向翻转会被默认 Cull Back 剔成隐形（ChromaKeyVideo 同理）。
-// 必须登记 GraphicsSettings→Always Included Shaders（运行时 Shader.Find 防构建剥离，docs/14 §63③）。
-// 2026-10-05 选中描边批：sprite 路径选中态（未冻结）也复用本材质——_FrozenAmount=0 时霜化直通
-// （渲染与默认 sprite 材质恒等，§92 已验证），描边块 _OutlineEnabled/_OutlineColor/_OutlineWidth
-// 经同一 MPB 写入（UnitView.ApplyAvatarMaterial 单点选择材质）。
+// 静态立牌共享材质：战斗用带留边的 quad（图集子矩形、色调、霜化、描边由 MPB 指定）。
+// 保留普通 SpriteRenderer 的顶点色/原始 UV 模式供霜化测试材质使用。
+// GraphicsSettings Always Included；Cull Off 保留负 X 朝向镜像。
 Shader "GIC/Battle/FrozenSprite"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+        _Color ("Tint", Color) = (1, 1, 1, 1)
+        _SpriteUvRect ("Sprite UV Rect", Vector) = (0, 0, 1, 1)
         _FrozenAmount ("结冰进度", Range(0, 1)) = 0
         _FreezeFootY ("脚部世界Y", Float) = 0
         _FreezeTopY ("头顶世界Y", Float) = 1
@@ -27,11 +22,10 @@ Shader "GIC/Battle/FrozenSprite"
         _FrostAlpha ("冰体不透明度", Range(0.05, 1)) = 0.78
         _FrostFringeAlpha ("轮廓外冰缘不透明度", Range(0, 1)) = 0.38
 
-        // 选中描边（2026-10-05 拍板「立牌加描边，颜色=所属玩家色」；shader 装饰性 Header 属性
-        // 带连字符会炸 ShaderLab 解析器，故用普通注释分区）
-        _OutlineEnabled ("选中描边", Range(0, 1)) = 0
-        _OutlineColor ("描边色", Color) = (1, 1, 1, 1)
-        _OutlineWidth ("描边宽(texel)", Range(1, 16)) = 9
+        _PaperdollWidths ("立牌边缘宽度", Vector) = (0, 0, 0, 0)
+        _PaperdollUvPerHeight ("轮廓采样比例", Vector) = (0, 0, 0, 0)
+        _InkOutlineColor ("立牌内墨线", Color) = (0.075, 0.071, 0.089, 1)
+        _PaperOutlineColor ("立牌外纸边", Color) = (1, 0.99, 0.966, 1)
     }
 
     SubShader
@@ -50,17 +44,29 @@ Shader "GIC/Battle/FrozenSprite"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "FrozenFrost.cginc"
+            #include "PaperdollOutline.cginc"
 
             sampler2D _MainTex;
-            float4 _MainTex_TexelSize; // 轮廓外延冰缘/选中描边的邻域采样步长
+            float4 _MainTex_TexelSize;
+            float4 _SpriteUvRect;
+            fixed4 _Color;
 
-            float _OutlineEnabled;
-            float4 _OutlineColor;
-            float _OutlineWidth;
+            half4 SampleSprite(float2 uv)
+            {
+                if (_PaperdollUvPerHeight.y <= 0.0) return tex2D(_MainTex, uv);
+                float2 h = 0.5 * abs(_MainTex_TexelSize.xy);
+                float2 atlasUv = _SpriteUvRect.xy + uv * _SpriteUvRect.zw;
+                half4 c = tex2D(_MainTex, clamp(atlasUv, _SpriteUvRect.xy + h, _SpriteUvRect.xy + _SpriteUvRect.zw - h));
+                c.a *= PaperdollInCanvas(uv);
+                return c;
+            }
+
+            half PaperdollShape(float2 uv) { return SampleSprite(uv).a; }
 
             struct appdata
             {
@@ -81,49 +87,27 @@ Shader "GIC/Battle/FrozenSprite"
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = v.uv;
-                o.color = v.color;
+                o.uv = PaperdollCanvasUv(v.uv);
+                o.color = _PaperdollUvPerHeight.y > 0.0 ? _Color : v.color;
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz; // 霜化遮罩=世界系梯度
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                half4 c = tex2D(_MainTex, i.uv);
-                half texAlpha = c.a;           // 形状 alpha（边缘霜光基准，tint 前取值）
-                c *= i.color;                  // tint（尸体灰/受击红/常态白——冻结配色由霜化接管）
+                half4 c = SampleSprite(i.uv);
+                half shapeAlpha = c.a;
+                c.rgb *= i.color.rgb;
 
-                // 轮廓外延冰缘的邻域形状 alpha（±4 texel 十字四采样取 max——sprite 路径形状=tex alpha）
-                float2 o4 = _MainTex_TexelSize.xy * 4.0;
-                half neighborAlpha = max(
-                    max(tex2D(_MainTex, i.uv + float2(o4.x, 0.0)).a, tex2D(_MainTex, i.uv - float2(o4.x, 0.0)).a),
-                    max(tex2D(_MainTex, i.uv + float2(0.0, o4.y)).a, tex2D(_MainTex, i.uv - float2(0.0, o4.y)).a));
-
-                FrostApply(c, i.worldPos.y, i.uv, texAlpha, neighborAlpha);
-
-                // 选中描边（2026-10-05 拍板「立牌加描边，颜色=所属玩家色」）：sprite 路径选中态复用本材质
-                // （_FrozenAmount=0 直通渲染与默认 sprite 材质恒等——§92 已验证），形状=tex alpha；
-                // 8 方向 ±_OutlineWidth texel 环采样；frost 之后应用。_OutlineEnabled 经 MPB 写入
-                // （与霜化参数共用同一 MPB 互不覆盖——GetPropertyBlock 先拷贝既有条目）
-                if (_OutlineEnabled > 0.5 && texAlpha < 0.35)
+                [branch] if (_FrozenAmount > 0.0)
                 {
-                    float2 oo = _MainTex_TexelSize.xy * _OutlineWidth;
-                    half ring = max(
-                        max(tex2D(_MainTex, i.uv + float2(oo.x, 0.0)).a,
-                            tex2D(_MainTex, i.uv - float2(oo.x, 0.0)).a),
-                        max(tex2D(_MainTex, i.uv + float2(0.0, oo.y)).a,
-                            tex2D(_MainTex, i.uv - float2(0.0, oo.y)).a));
-                    float2 odd = oo * 0.7071;
-                    ring = max(ring,
-                        max(
-                            max(tex2D(_MainTex, i.uv + odd).a,
-                                tex2D(_MainTex, i.uv - odd).a),
-                            max(tex2D(_MainTex, i.uv + float2(odd.x, -odd.y)).a,
-                                tex2D(_MainTex, i.uv - float2(odd.x, -odd.y)).a)));
-                    half m = saturate((ring - 0.2) * 1.6);
-                    c.rgb = lerp(c.rgb, _OutlineColor.rgb, m);
-                    c.a = max(c.a, m * _OutlineColor.a);
+                    float2 o = abs(_MainTex_TexelSize.xy) * 4.0 / _SpriteUvRect.zw;
+                    half neighbor = max(PaperdollPair(i.uv, float2(o.x, 0.0)), PaperdollPair(i.uv, float2(0.0, o.y)));
+                    FrostApply(c, i.worldPos.y, i.uv, shapeAlpha, neighbor);
                 }
+
+                PaperdollApplyOutline(c, i.uv, shapeAlpha);
+                c.a *= i.color.a;
                 return c;
             }
             ENDCG

@@ -25,8 +25,9 @@ namespace GIC.Battle
     /// 连击（如 2 秒 25 段）在聚合窗口内并入同一个数字、数值持续上涨并每次并入重播一次小回弹（入场动画），
     /// 不再刷屏；③新数字在屏幕空间避开已有数字的包围盒（垂直优先、其次对角），避免多个数字堆在一起看不清。
     /// 池化复用；本图层不挂 GraphicRaycaster（Overlay 画布无射线器即不吃射线，勿补——会挡 HUD 按钮）。
-    /// Update 驱动（聚合需要延长存活/重播回弹，协程固定时长表达不了——2026-11-10 从协程改为逐帧状态机）。
+    /// LateUpdate 驱动（聚合按逐帧状态机更新，镜头落位后再投影）。
     /// </summary>
+    [DefaultExecutionOrder(BattleCameraController.FollowExecutionOrder + 1)]
     public class BattleDamageNumbers : MonoBehaviour
     {
         [Header("曲线参数（原神式：首帧爆裂→easeOut 收缩→停留→段尾渐隐）")]
@@ -277,7 +278,7 @@ namespace GIC.Battle
         }
 
         /// <summary>逐帧状态机（聚合需要延长存活/重播回弹，协程固定时长表达不了）</summary>
-        private void Update()
+        private void LateUpdate()
         {
             if (_active.Count == 0) return;
 

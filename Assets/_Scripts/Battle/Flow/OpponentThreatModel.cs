@@ -149,7 +149,7 @@ namespace GIC.Battle
             // P5：预测行动的瞄准向量（aimX 直读/方向桥——预测器消费「对手如我」先验产出的
             // 任意角/目标点行动，与三脑上交形态同构）；命中集=PredictAimTargets（存活+雾限内建）
             var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot);
-            var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, identity.Team, enemy, data, aim.x, aim.y);
+            var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, identity.Team, enemy, data, action);
             foreach (var target in targets)
             {
                 map.ExpectedDamageOnAlly.TryGetValue(target.unitId, out var cur);
@@ -165,8 +165,7 @@ namespace GIC.Battle
                 map.ThreatenedCells.Add(cell);
         }
 
-        /// <summary>敌方预测攻击的火线格（P5 连续版：瞄准向量线段沿途格——50cm 步进采样落格去重，
-        /// 虚空截断与 BattleHeuristics.PredictAimTargets 同口径；旧方向逐格步进随十字域退役）</summary>
+        /// <summary>移动评分用的粗略火线覆盖估计，不是攻击命中预览。旧方向逐格步进随十字域退役。</summary>
         private static IEnumerable<BattleCell> ThreatLineCells(BattleSimState sim, Unit enemy,
             SkillConfig.SkillData data, int aimX, int aimZ)
         {

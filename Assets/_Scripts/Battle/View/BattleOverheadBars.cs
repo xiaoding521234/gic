@@ -30,6 +30,7 @@ namespace GIC.Battle
     /// （1:1 会快速占满屏幕）；缩小（距离&gt;初始）不再缩小=下限 1.0。
     /// 无 GraphicRaycaster（勿补——会挡 HUD 点击）。
     /// </summary>
+    [DefaultExecutionOrder(BattleCameraController.FollowExecutionOrder + 1)]
     public class BattleOverheadBars : MonoBehaviour
     {
         [Header("尺寸（参考分辨率 2560×1440 像素，随 CanvasScaler 等比缩放）")]
@@ -157,7 +158,7 @@ namespace GIC.Battle
         private readonly List<Item> _sortBuffer = new List<Item>();   // 深度排序复用（零逐帧分配）
         // 上次排序结果快照（2026-11-07）：旧实现用逐条 Go.transform.GetSiblingIndex() 判断「顺序是否变」，
         // 而 UGUI 的 GetSiblingIndex 是父级子列表**线性查找**——108 条 × 108 ≈ 万次/帧，是
-        // View.OverheadBars.Update 的主要开销。改为与上一轮排序结果逐项引用比较（O(n)），
+        // View.OverheadBars.LateUpdate 的主要开销。改为与上一轮排序结果逐项引用比较（O(n)），
         // SetSiblingIndex 的目标状态完全不变（零行为/观感变化）。
         private readonly List<Item> _lastSortOrder = new List<Item>();
         // #13 审查批静态门控：相机位姿/缩放缓存 + 重排脏标记（相机或单位动才重排/重投影）
@@ -180,12 +181,6 @@ namespace GIC.Battle
                 if (item != null && item.Go != null && item.View != null)
                     item.Go.SetActive(item.View.DimensionView == dimension);
         }
-
-        /// <summary>血条填色解析器（2026-10-15 血条三色批，BattlePlayer 透传注入——HUD Bind 提供：
-        /// 读设置模式〔玩家色/三色〕+本端身份判定；null=未注入回落归属玩家色现行口径）。
-        /// **只消费血条填充色**——本层其余彩色件（命座徽章/Buff 描环/附着图标）与底座圆盘链路不动</summary>
-        private System.Func<UnitView, Color> _hpBarColorOf;
-        public void SetHpBarColorOf(System.Func<UnitView, Color> resolver) => _hpBarColorOf = resolver;
 
         /// <summary>初始化（确保画布+相机；幂等——重复调用不重建）</summary>
         public void Init(Camera cam)
@@ -214,10 +209,10 @@ namespace GIC.Battle
 
         /// <summary>登记一个单位的头顶条（整个战斗期跟随；view 消亡前先 ClearAll——尸体路径立牌
         /// 保留整场；消散路径（决策八十六批B）走 Unregister 单位级注销）</summary>
-        public void Register(UnitView view)
+        public void Register(UnitView view, Color hpBarColor)
         {
             if (_canvas == null || view == null) return;
-            var item = BuildItem(view);
+            var item = BuildItem(view, hpBarColor);
             if (item.Go != null)
                 item.Go.SetActive(view.DimensionView == _activeDimension); // 维度视角初态（2026-10-26 ②a 泛化）
             _items.Add(item);
@@ -291,7 +286,7 @@ namespace GIC.Battle
             if (progress >= 1f) item.HarvestRoot.SetActive(false);
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             var cam = _camera != null ? _camera : CameraContext.Resolve();
             if (cam == null) return;
@@ -731,7 +726,7 @@ namespace GIC.Battle
 
         /// <summary>建单个条目：容器（锚点居中）→ 命座徽章（血条上方贴齐）→ 血条（底+填充+分隔线）
         /// + 元能条 → Buff 图标行容器（能量条下方）→ 附着图标（血条左缘外）</summary>
-        private Item BuildItem(UnitView view)
+        private Item BuildItem(UnitView view, Color hpBarColor)
         {
             var root = new GameObject($"OverheadBars_{view.UnitId}", typeof(RectTransform));
             root.transform.SetParent(_canvas.transform, false);
@@ -739,15 +734,9 @@ namespace GIC.Battle
 
             float totalH = 血条高 + 条间距 + 元能条高;
 
-            // 血条（容器 y=0 中线；填充色=血条色解析器〔2026-10-15 三色批：玩家色模式=归属玩家色
-            // ——2026-10-12 拍板口径；三色模式（默认）=自己绿/队友蓝/敌红，参照王者荣耀〕；
-            /// 未注入（调试直开）回落归属玩家色现行口径——底座圆盘/描边/弧光链路不受本解析器影响。
-            /// **灵魂=灵魂蓝（决策九十一 2026-10-25）**：血条=衰减倒计时读数，蓝色一眼「灵界物」））
+            // 血条填色与立牌外纸边使用 BattlePlayer 建场时解析的同一底色。
             var hpBar = NewBar("HpBar", rootRect, new Vector2(0f, 0f), 血条宽, 血条高,
-                Palette.血条底,
-                view.IsSoulView ? (Palette != null ? Palette.灵魂蓝 : view.OwnerColor)
-                    : (_hpBarColorOf != null ? _hpBarColorOf(view) : view.OwnerColor),
-                out var hpFill);
+                Palette.血条底, hpBarColor, out var hpFill);
 
             // 元能条（血条下方；白色——2026-09-25 目检拍板）
             var enBar = NewBar("EnergyBar", rootRect, new Vector2(0f, -(血条高 * 0.5f + 条间距 + 元能条高 * 0.5f)),

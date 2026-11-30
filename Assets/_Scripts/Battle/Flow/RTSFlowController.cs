@@ -68,6 +68,7 @@ namespace GIC.Battle
         public event Action<BattlePhase, int> OnPhaseChanged;
 
         private BattleSimState _sim;
+        internal BattleSimState Simulation => _sim;
         private IBattleTransport _transport;
         private BattleResolver _resolver;
         private Func<string, int, bool> _ownsPurchaseUnit;
@@ -106,6 +107,9 @@ namespace GIC.Battle
         // ==================== 累加器（确定性护栏一/二，Gaffer 标准模式） ====================
 
         private float _accumulator;
+
+        /// <summary>弹道只在已结算的两拍间插值，不先画出未经判定的那一段。</summary>
+        internal float PresentationTick => CurrentTick - 1 + Mathf.Clamp01(_accumulator / BattleMetrics.TickSeconds);
 
         private void Update()
         {
@@ -166,17 +170,24 @@ namespace GIC.Battle
                 if (IsHost && !IsReplay) BattleRecorder.CaptureInputBatch(batch);
                 if (ApplyInputBatch(batch.inputs)) return;
             }
+            // 同拍换招/撤销先处理；缓冲技能紧接着起手，不多等一拍，也不在两招间偷走一步。
+            if (ResolveBufferedSkills()) return;
 
             // —— tick 移动推进（P2 连续空间，蓝图 §3.3：A* 路径+圆碰撞每 tick 步进；收尾段=采集结算）——
+            var beforeMove = TickSkillResolver.CaptureBeforeMove(_sim);
             var arrivals = RTSMovementSystem.AdvanceTick(_sim);
             if (arrivals != null && arrivals.Count > 0)
             {
                 _resolver.ResolveMoveArrivals(arrivals);
                 if (CheckBattleEnded()) return;
             }
+            if (_sim.DirectControlsEnabled) _sim.DirectMovement.AdvanceTick(_sim);
 
             // 两端都推进分离；各自的模拟为本地表现生成位置校正。
             _resolver.ResolveSeparationTick();
+
+            // 逐拍命中读本拍真实位移；用同一个入口重演单机、联机权威输入和回放。
+            if (_resolver.ResolveTickSkillHits(beforeMove) && CheckBattleEnded()) return;
 
             // —— 普通读条与移动快速采集（主动技能在输入窗取消，硬控/离范围在此逐 tick 复核）——
             _resolver.ResolveHarvestTick();
@@ -370,8 +381,7 @@ namespace GIC.Battle
             if (!CanAdmitPurchase(action)) return false;
             BattleRecorder.CaptureSubmittedAction(action); // 单机是拍末提交窗，不是联机的拍首输入。
             RememberPlayerAction(action);
-            _resolver.ResolveSubmittedAction(action);
-            CheckBattleEnded();
+            ApplySoloInput(action);
             return true;
         }
 
@@ -392,6 +402,7 @@ namespace GIC.Battle
             if (action.actionType == ActionType.DeployUnit || action.actionType == ActionType.UseItem
                 || action.actionType == ActionType.EquipItem || action.actionType == ActionType.BuyCard)
                 return true;
+            if (action.actionType == ActionType.CancelSkillBuffer) return _sim.SkillBufferEnabled;
 
             if (action.actionType != ActionType.Move && action.actionType != ActionType.Skill
                 && action.actionType != ActionType.Pass)
@@ -445,7 +456,10 @@ namespace GIC.Battle
 
         private void RememberPlayerAction(ActionData action)
         {
-            if (action.actionType != ActionType.BuyCard)
+            if (action.actionType != ActionType.BuyCard
+                && action.actionType != ActionType.CancelSkillBuffer
+                && !(_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action))
+                && !(_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous))
                 _recentPlayerActions.Add(action); // 伙伴脑下一节拍的感知窗口。
         }
 
@@ -465,6 +479,7 @@ namespace GIC.Battle
             var overWinner = CheckBattleOver(_sim);
             if (!overWinner.HasValue) return false;
 
+            _sim.SkillInputs.Clear();
             var result = new BattleOverMessage
             {
                 winnerTeam = (int)overWinner.Value,
@@ -554,9 +569,52 @@ namespace GIC.Battle
         {
             if (!IsReplay || IsNetworked || Phase != BattlePhase.Selecting || action?.submitTick != CurrentTick)
                 return false;
-            _resolver.ResolveSubmittedAction(action);
-            CheckBattleEnded();
+            ApplySoloInput(action);
             return true;
+        }
+
+        private void ApplySoloInput(ActionData action)
+        {
+            ApplyPlayerInput(action);
+            // 未在施法时仍按原提交窗即时施放。
+            if (_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action) && ResolveBufferedSkills()) return;
+            CheckBattleEnded();
+        }
+
+        private void ApplyPlayerInput(ActionData action)
+        {
+            if (_sim.SkillBufferEnabled)
+            {
+                if (action.actionType == ActionType.CancelSkillBuffer)
+                {
+                    _sim.SkillInputs.Cancel(action.playerId);
+                    return;
+                }
+                if (SkillInputBuffer.IsConfirmation(action))
+                {
+                    _sim.SkillInputs.Confirm(_sim, action);
+                    return;
+                }
+                // 房主的断线交权命令无单位 ID，整个玩家席位失去输入权。
+                if (action.actionType == ActionType.Move && action.moveContinuous && action.releaseMoveControl
+                    && string.IsNullOrEmpty(action.unitId)) _sim.SkillInputs.Cancel(action.playerId);
+            }
+            _resolver.ResolveSubmittedAction(action);
+        }
+
+        private bool ResolveBufferedSkills()
+        {
+            if (!_sim.SkillBufferEnabled || !_sim.SkillInputs.HasPending) return false;
+            foreach (string playerId in _sim.PlayerIds)
+            {
+                var action = _sim.SkillInputs.TakeReady(_sim, playerId);
+                if (action == null) continue;
+                action.turnNumber = CurrentSecond;
+                if (IsHost && !IsReplay) _recentPlayerActions.Add(action);
+                _resolver.ResolveSubmittedAction(action);
+                if (CheckBattleEnded()) return true;
+            }
+            return false;
         }
 
         // ==================== 帧同步输入管线（F1） ====================
@@ -611,7 +669,7 @@ namespace GIC.Battle
                     _resolver.ResolveAiActions(aiBatch);
                     aiBatch.Clear();
                 }
-                _resolver.ResolveSubmittedAction(input.action);
+                ApplyPlayerInput(input.action);
             }
             if (aiBatch.Count > 0) _resolver.ResolveAiActions(aiBatch);
             return CheckBattleEnded();
@@ -628,6 +686,22 @@ namespace GIC.Battle
             }
             return ValidateSubmittedAction(msg.action) && AdmitPlayerInput(msg.action,
                 (long)msg.submitTick + BattleMetrics.InputDelayTicks, msg.seq);
+        }
+
+        /// <summary>房主收断线：不改已封存的批；在第一个可写入的拍交还手操。</summary>
+        public void ReceivePlayerDisconnect(string playerId)
+        {
+            if (!IsHost || !IsNetworked || IsReplay || Phase != BattlePhase.Selecting
+                || !_sim.DirectControlsEnabled || !_sim.PlayerIds.Contains(playerId)) return;
+            _inputTimeline.DropPendingControlInputs(playerId, _sim.SkillBufferEnabled);
+            EnqueueInput(new ActionData
+            {
+                playerId = playerId,
+                actionType = ActionType.Move,
+                moveContinuous = true,
+                releaseMoveControl = true,
+                submitTick = CurrentTick,
+            }, (long)CurrentTick + 1, isAi: false, seq: NextSeq(playerId));
         }
 
         /// <summary>客户端：缓存 Host 的输入批；缺少下一拍时不推进。</summary>
@@ -690,6 +764,7 @@ namespace GIC.Battle
             _inputTimeline = IsNetworked ? new BattleInputTimeline() : null;
             _inputSeq.Clear();
             _recentPlayerActions.Clear();
+            _sim.SkillInputs.Clear();
             _hostHashByTick.Clear();
             _pendingHashReport = null;
             _localBattleOver = null;
@@ -709,6 +784,7 @@ namespace GIC.Battle
         /// <summary>停止状态机（战斗结束/退出场景）</summary>
         public void Stop()
         {
+            _sim?.SkillInputs.Clear();
             Phase = BattlePhase.Finished;
             OnPhaseChanged?.Invoke(Phase, CurrentSecond);
         }
@@ -771,6 +847,7 @@ namespace GIC.Battle
                 // 冷却（战技/爆发）
                 hash = hash * 31 + sim.SkillCdRemainTicks(unitId, SkillType.Normal);
                 hash = hash * 31 + sim.SkillCdRemainTicks(unitId, SkillType.Burst);
+                if (sim.DirectControlsEnabled) hash = hash * 31 + sim.CastLockRemaining(unitId);
 
                 // 装备（武器+耐久；配件按槽序+各件耐久）
                 var equipment = unit.GetUnitComponent<UnitEquipment>();
@@ -841,7 +918,9 @@ namespace GIC.Battle
 
             // F0-4/F1：RNG 状态纳入 hash——随机序列一旦分叉必须能定位到 tick
             hash = hash * 31 + unchecked((int)sim.RngState);
-            return hash;
+            if (sim.DirectControlsEnabled) hash = sim.DirectMovement.FoldHash(hash);
+            if (sim.SkillBufferEnabled) hash = sim.SkillInputs.FoldHash(hash);
+            return TickSkillResolver.FoldHash(sim, hash);
         }
 
         private void OnDestroy()
@@ -867,6 +946,14 @@ namespace GIC.Battle
                     _scheduled.Add(tick, inputs = new List<OrderedInput>());
                 inputs.Add(input);
                 return true;
+            }
+
+            public void DropPendingControlInputs(string playerId, bool includeSkills)
+            {
+                foreach (var inputs in _scheduled.Values)
+                    inputs.RemoveAll(i => i.playerId == playerId && ((i.action.actionType == ActionType.Move
+                        && i.action.moveContinuous) || (includeSkills && i.isAi == 0
+                        && (SkillInputBuffer.IsConfirmation(i.action) || i.action.actionType == ActionType.CancelSkillBuffer))));
             }
 
             public InputBatchMessage SealNext()

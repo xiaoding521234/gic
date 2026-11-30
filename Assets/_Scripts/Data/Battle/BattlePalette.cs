@@ -6,8 +6,8 @@ namespace GIC.Data
     /// <summary>
     /// 血条颜色模式（2026-10-15 拍板「设置界面新类别战斗：血条颜色双选项」）：
     /// 三色=默认（参照王者荣耀：自己的单位绿/队友全蓝/敌人全红——玩家不用记忆哪些颜色是队友）；
-    /// 玩家色=归属玩家色（2026-10-12 现行口径）。**仅影响血条填充色**（BattleOverheadBars）——
-    /// 底座圆盘/选中描边/弧光等其余单位显示色链路不动。存档存 int（SaveSettings.hpBarColorMode，
+    /// 玩家色=归属玩家色。血条填充、立牌外纸边和选中弧光共用底色，底座不变。
+    /// 存档存 int（SaveSettings.hpBarColorMode，
     /// 缺字段反序列化为 0=老档自动落默认三色档）
     /// </summary>
     public enum HpBarColorMode
@@ -29,11 +29,10 @@ namespace GIC.Data
         public Color 我方主色 = new Color(0.25f, 0.55f, 1f);
         public Color 敌方主色 = new Color(1f, 0.35f, 0.3f);
 
-        [Header("血条三色（2026-10-15 拍板「设置·战斗·血条颜色=三色档（默认）」参照王者荣耀：自己绿/队友蓝/敌红"
-                + "——仅血条填充消费（设置三色模式时），与玩家色/队伍色两套语义勿混用勿互改）")]
-        public Color 血条三色_自己 = new Color(0.32f, 0.82f, 0.30f, 1f);   // 绿
-        public Color 血条三色_队友 = new Color(0.25f, 0.55f, 1f, 1f);      // 蓝
-        public Color 血条三色_敌方 = new Color(1f, 0.30f, 0.28f, 1f);      // 红
+        [Header("血条和立牌外纸边（默认三色：自己薄荷绿 / 队友天青蓝 / 敌方珊瑚红）")]
+        public Color 血条三色_自己 = new Color(0.43f, 0.77f, 0.60f, 1f);
+        public Color 血条三色_队友 = new Color(0.46f, 0.70f, 0.86f, 1f);
+        public Color 血条三色_敌方 = new Color(0.86f, 0.51f, 0.48f, 1f);
 
         [Header("玩家配色（2026-09-29 执行预览拍板：头像描环按「归属玩家」染色——本端视角我=蓝、我队"
                 + "队友=绿、敌队玩家按序=红/紫…；数组式可扩 3v3。只新预览消费，队伍色口径（立牌底座等）不动）")]

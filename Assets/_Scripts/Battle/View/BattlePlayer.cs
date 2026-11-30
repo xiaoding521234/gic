@@ -19,7 +19,7 @@ namespace GIC.Battle
     /// 片开始时刻 =（全场最高攻速 − 本片攻速）÷ 10 秒（docs/22 §1）；
     /// 表现层时序与逻辑层解耦：逻辑即时结算，本类只管"何时播"。
     /// </summary>
-    public class BattlePlayer : MonoBehaviour
+    public partial class BattlePlayer : MonoBehaviour
     {
         [Header("棋盘引用")]
         [SerializeField] private BattleBoard _board;
@@ -114,7 +114,7 @@ namespace GIC.Battle
 
         // 配色统一走 BattlePalette 配置资产（2026-09-18 统一化批次；原 _teamAColor/_teamBColor 场景序列化值
         // 与代码默认一致，迁移零损失——2026-10-12 拍板起单位显示色=归属玩家色〔HUD 注入解析器〕，
-        // Palette 我方/敌方主色仅作 HUD 未绑时的兜底口径）
+        // Palette 我方/敌方主色用于 HUD 未绑时的归属色兜底。）
         private static BattlePalette Palette => BattlePalette.Instance;
 
         /// <summary>最新快照（HUD/血条刷新用；客户端不持逻辑状态）</summary>
@@ -137,7 +137,7 @@ namespace GIC.Battle
         public void ConfigureFog(BattleFogMode mode,
             System.Func<string> localPlayerIdResolver, System.Func<string, TeamType> teamOfResolver)
         {
-            // 身份解析不只迷雾用：战斗语音按「本机/队友/敌方」加权（迷雾关闭时也要保留）
+            // 身份解析也供战斗语音和常驻阵营描边使用（迷雾关闭时也要保留）
             _localPlayerIdResolver = localPlayerIdResolver;
             _teamOfResolver = teamOfResolver;
             if (mode == BattleFogMode.None) { if (_fog != null) { Destroy(_fog); _fog = null; } return; }
@@ -263,9 +263,8 @@ namespace GIC.Battle
                 o.z + (zCm - BattleCell.zero.CenterYCm) * s);
         }
 
-        /// <summary>血条填色解析器（2026-10-15 血条三色批，HUD Bind 注入——先于 BattleStart 建场：
-        /// 玩家色模式=归属玩家色、三色模式=自己绿/队友蓝/敌红；未注入回落 view.OwnerColor 现行口径）。
-        /// 同 SetPlayerColorOf 注入先例：设置只影响血条填充色，底座圆盘/描边/弧光链路不动</summary>
+        /// <summary>HUD 注入血条填色解析器；单位建场时取一次，血条填充和立牌外纸边同源。
+        /// 未注入时回落归属玩家色；底座独立使用归属玩家色。</summary>
         private Func<UnitView, Color> _hpBarColorOf;
         public void SetHpBarColorOf(Func<UnitView, Color> resolver) => _hpBarColorOf = resolver;
 
@@ -289,7 +288,7 @@ namespace GIC.Battle
         /// 队伍色，否则无法区分哪些单位是自己的，哪些是队友的」）：HUD Bind 注入 playerId→Color
         /// （BattlePlayerColors.Resolve=房间玩家色单源，roster 命中=房间选色、无 roster 回落两表口径
         /// ——同队队友与我天然异色〔房间开局门颜色冲突校验保证〕）；null=HUD 未绑兜底（旧队伍主色口径）。
-        /// 消费=CreateView 立牌底座/描边/血条填充全链（底座即判定的视觉语义不变）</summary>
+        /// 消费=CreateView 立牌底座及血条「玩家色」模式（底座即判定的视觉语义不变）</summary>
         private Func<string, Color> _playerColorOf;
 
         /// <summary>注入单位显示色解析器（HUD Bind 调用——先于 BattleStart 建场）</summary>
@@ -328,11 +327,12 @@ namespace GIC.Battle
 
         public void UseBoard(BattleBoard board) => _board = board;
 
-        public void Bind(IBattleTransport transport, BattleMapData map)
+        public void Bind(IBattleTransport transport, BattleMapData map, RTSFlowController flow = null)
         {
             Wargame.Instance?.Context?.Inject(this); // [Autowired] UnitConfig（Y10）
             EnsureVoiceDirector(); // 配置就绪即建语音调度器（首个 Update 早于 Bind 时不建件，见其内注释）
             _transport = transport;
+            _tickSkillFlow = flow;
             if (_viewRoot == null)
             {
                 var rootGo = new GameObject("UnitViews");
@@ -343,6 +343,7 @@ namespace GIC.Battle
 
         private void OnDestroy()
         {
+            ClearTickSkillVisuals();
             // 维度视角清理（2026-10-26 返修）：相机可能跨对局存活（场景复用/沙盒重开等路径）——退出时
             // 把 mask 归位主世界视角（幂等重算同式）+还原底色，防脏值流入下一场（「只剩血条」根因的另一半）
             var cam = _viewCamera != null ? _viewCamera : CameraContext.Resolve();
@@ -404,6 +405,7 @@ namespace GIC.Battle
 
         private void Update()
         {
+            UpdateTickSkillVisuals();
             // 战斗语音调度（表现层，不进命令流）：合并窗口到期后按分数决定播谁的一句
             EnsureVoiceDirector();
             _voiceDirector?.Tick();
@@ -749,7 +751,7 @@ namespace GIC.Battle
                 foreach (var state in message.snapshot.units)
                 {
                     if (!_views.TryGetValue(state.unitId, out var healView) || healView == null) continue;
-                    if (_activeMovePlayback.Contains(state.unitId)) continue;
+                    if (_activeMovePlayback.Contains(state.unitId) || UsesDirectMovement(state.unitId)) continue;
                     var snapWorld = BoardCmToWorld(state.PosXCm(), state.PosZCm());
                     if ((healView.transform.position - snapWorld).sqrMagnitude > 0.15f * 0.15f)
                         healView.ApplyPosition(snapWorld);
@@ -772,6 +774,7 @@ namespace GIC.Battle
         public void OnBattleOver(BattleOverMessage message)
         {
             GICLog.Info($"[BattlePlayer] 战斗结束：胜方队伍 {(TeamType)message.winnerTeam}");
+            ClearTickSkillVisuals();
             DeriveClientPhase(BattlePhase.Finished, _clientSecond); // 终局相位派生（唯一非 Selecting 相位）
             BattleOver?.Invoke(message);
         }
@@ -1077,7 +1080,8 @@ namespace GIC.Battle
         /// Pop 出已销毁引用（场景重载后 Unity fake-null）自动回落新建</summary>
         private readonly Stack<GameObject> _arrowPool = new Stack<GameObject>();
 
-        private GameObject CreateProjectileVisual(Vector3 from, Vector3 to, Color tint, string actorUnitId = null)
+        private GameObject CreateProjectileVisual(Vector3 from, Vector3 to, Color tint, string actorUnitId = null,
+            TeamType? ownerTeam = null, Vector3 fogOffset = default, bool anchorAtTip = false)
         {
             var arrowGo = _arrowPool.Count > 0 ? _arrowPool.Pop() : null;
             if (arrowGo == null) arrowGo = new GameObject("Projectile");
@@ -1137,12 +1141,21 @@ namespace GIC.Battle
                 renderer.sprite = ProjectileSprite;
                 renderer.color = Palette.箭矢占位色;
             }
+            if (anchorAtTip && renderer.sprite != null)
+            {
+                var tip = arrowGo.transform.TransformVector(Vector3.right * renderer.sprite.bounds.max.x);
+                arrowGo.transform.position -= tip;
+                fogOffset -= tip; // 迷雾仍按箭尖的地面投影判定。
+            }
             // 迷雾批追拍二（2026-10-17 用户报「敌方安柏射出的箭矢我能直接看到」）：全箭矢工厂单点注册
             // 迷雾门控——敌方施放的箭矢（飞行/消散/天降/落地滞留）逐帧按当前位置所在格探索态显隐，
             // 飞到已探索格才显示；我方特效不注册恒显（施法者视图查无=按我方处理防误吞）
-            if (_fog != null && _fog.Active && actorUnitId != null
-                && _views.TryGetValue(actorUnitId, out var actorView) && actorView != null)
-                _fog.RegisterProjectileVisual(arrowGo, actorView.OwnerTeam);
+            if (_fog != null && _fog.Active)
+            {
+                if (ownerTeam.HasValue) _fog.RegisterProjectileVisual(arrowGo, ownerTeam.Value, fogOffset);
+                else if (actorUnitId != null && _views.TryGetValue(actorUnitId, out var actorView) && actorView != null)
+                    _fog.RegisterProjectileVisual(arrowGo, actorView.OwnerTeam);
+            }
 
             // 面内自转（2026-11-09 芭芭拉水弹批）：池件复用——本次单位配了自转则启用组件并按本次速度重配，
             // 否则禁用（回落到按飞行方向对齐的静态姿态；组件常驻不销毁=池件零反复增删）
@@ -1165,6 +1178,7 @@ namespace GIC.Battle
         private void ReleaseProjectileVisual(GameObject arrowGo)
         {
             if (arrowGo == null) return;
+            _tickRainArrows.Remove(arrowGo);
             _fog?.UnregisterProjectileVisual(arrowGo);
             arrowGo.SetActive(false);
             _arrowPool.Push(arrowGo);
@@ -1199,7 +1213,7 @@ namespace GIC.Battle
                 switch (clip.cueName)
                 {
                     case "arrow_rain":
-                        yield return PlayArrowRainCoroutine(timeline, command);
+                        if (command.tickJudgment == 0) yield return PlayArrowRainCoroutine(timeline, command);
                         break;
                     // 后续特效 cue 随 B-S3 素材落地扩（音效轨 cueName=arrow_rain_release 同期接播放）
                 }
@@ -1261,6 +1275,25 @@ namespace GIC.Battle
             }
         }
 
+        private void PlayTickRainImpact(BattleCommand command, List<TickSkillGeometry.CellSpan> spans, bool allied)
+        {
+            if (command.value != 0 && allied) _fog?.RevealCells(command.path);
+
+            var dir = new Vector3(command.hitX - command.originX * 10, 0f, command.hitY - command.originZ * 10).normalized;
+            var tint = ResolveArrowTint(command.reactionKind);
+            var team = (TeamType)command.visibilityScope;
+            foreach (var span in spans)
+            {
+                if (!ShowTickEffectInCell(span.Cell, allied)) continue;
+                for (int i = 0; i < 箭雨每格每段箭数; i++)
+                {
+                    var mm = TickSkillGeometry.At(span.Start, span.End, 2 * i + 1, 2 * 箭雨每格每段箭数);
+                    StartCoroutine(PlayRainArrowCoroutine(span.Cell, dir, tint, command.actorUnitId, 0f,
+                        TickPointToWorld(mm), team));
+                }
+            }
+        }
+
         /// <summary>延迟揭雾（安柏 2命破雾表现）：等首段命中时刻到点揭——「箭矢还未飞到薄冰就融」
         /// 同款 WYSIWYG 纪律（雾随箭落地揭开，非施放即揭）</summary>
         private IEnumerator RevealFogDelayedCoroutine(List<BattleCell> cells, float delaySeconds)
@@ -1272,12 +1305,13 @@ namespace GIC.Battle
         /// <summary>单支落箭：延迟起飞→斜落（落向沿安柏射向「箭雨落下倾斜角」）→落地沿箭轴压入插土
         ///（入土段被地形深度裁掉=尖插表面、尾翘起；水面格落点=波浪表面之上）→原地滞留（2026-09-28
         /// 拍板「插在表面 3 秒」）→淡出销毁</summary>
-        private IEnumerator PlayRainArrowCoroutine(BattleCell cell, Vector3 shotDir, Color tint, string actorUnitId, float delaySeconds)
+        private IEnumerator PlayRainArrowCoroutine(BattleCell cell, Vector3 shotDir, Color tint, string actorUnitId,
+            float delaySeconds, Vector3? impactPoint = null, TeamType? ownerTeam = null)
         {
             // 在途有意义行动计数（fire-and-forget 单箭=唯一跨片在途源——片 ack 不等它，下一片片头
             // 空等跳过据此探测，2026-09-30 拍板）：散布延迟+斜落段=箭矢飞行；落地即结算，
             // 插土/滞留/淡出=已结算装饰尾巴不计数
-            _meaningfulActionInFlight++;
+            if (!impactPoint.HasValue) _meaningfulActionInFlight++;
             GameObject arrowGo = null;
             Vector3 to = Vector3.zero;
             try
@@ -1285,9 +1319,9 @@ namespace GIC.Battle
                 if (delaySeconds > 0f)
                     yield return new WaitForSeconds(delaySeconds / _playbackSpeed);
 
-                var jitter = new Vector3(UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布), 0f,
-                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布));
-                var basePos = _board.CellToWorld(cell) + jitter;
+                var basePos = impactPoint ?? (_board.CellToWorld(cell) + new Vector3(
+                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布), 0f,
+                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布)));
                 var from = basePos + new Vector3(0f, 箭雨起始高度, 0f);
                 to = new Vector3(basePos.x, _board.GetVisualSurfaceHeight(cell) + 0.02f, basePos.z);
                 // 斜落方向=沿安柏射向（2026-09-28 追拍板「斜落的方向应当根据安柏的位置来」）：起点沿射向
@@ -1298,17 +1332,26 @@ namespace GIC.Battle
                 {
                     from -= shotDir * (Mathf.Tan(箭雨落下倾斜角 * Mathf.Deg2Rad) * 箭雨起始高度);
                 }
-                arrowGo = CreateProjectileVisual(from, to, tint, actorUnitId);
+                // 逐拍落点命令到达时已命中：直接从触地姿态开始，不在掉血以后再补一段下坠。
+                arrowGo = impactPoint.HasValue ? CreateProjectileVisual(to, to + (to - from), tint, actorUnitId, ownerTeam)
+                    : CreateProjectileVisual(from, to, tint, actorUnitId);
                 arrowGo.transform.localScale *= 箭雨箭矢缩放;
 
-                yield return BattleViewTween.Over(箭雨坠落时长 / _playbackSpeed,
-                    t => { if (arrowGo != null) arrowGo.transform.position = Vector3.Lerp(from, to, t); });
+                if (impactPoint.HasValue)
+                {
+                    _tickRainArrows.Add(arrowGo);
+                    yield return null; // 让同拍 TerrainChange 先落地，再选沉水或插地。
+                }
+                else
+                    yield return BattleViewTween.Over(箭雨坠落时长 / _playbackSpeed,
+                        t => { if (arrowGo != null) arrowGo.transform.position = Vector3.Lerp(from, to, t); });
             }
             finally
             {
-                _meaningfulActionInFlight--; // 落地/中断都结算——插土滞留淡出段不阻下一片空等跳过
+                if (!impactPoint.HasValue) _meaningfulActionInFlight--;
             }
 
+            if (arrowGo == null || _board == null) yield break;
             // 落地分支（决策七十六「箭矢落在水面上应当表现为沉入水下」）：水面/沼泽=沉入水下
             //（下潜+淡出，无插土无滞留）；实面（地面/薄冰）=现行插土+新增尾部弹性摇晃
             var landTile = _board.Map != null && _board.Map.HasTile(cell.x, cell.y)
@@ -1371,7 +1414,7 @@ namespace GIC.Battle
             // 片开始时刻 =（全场最高攻速 − 自身攻速）÷ 10 秒（连续换算）；
             // 购买段必须在后续快照之前写入镜像，否则快照已含购买结果，延播会重复应用增量。
             float delay;
-            if (segment.insertedInstantAction != 0)
+            if (segment.insertedInstantAction != 0 || segment.tickImpact)
                 delay = 0f;
             else if (segment.turnEnd != 0)
                 delay = SecondBeatDelaySeconds;
@@ -1407,6 +1450,7 @@ namespace GIC.Battle
                             {
                                 if (command.metadata == BattleCommand.MovePushed)
                                 {
+                                    if (UsesDirectMovement(command.actorUnitId)) break; // 手操视图已读本端分离后的确认位置。
                                     // 弹性推挤：空 path+MovePushed+hitX/hitY=本地模拟计算的**新绝对位**。
                                     // 该单位正在走=**续跑原目标**（世代替换旧补间后从权威位接着走，
                                     // 「两个都在走也不许互相穿过」）；静止=短补间滑过去即可。
@@ -1564,6 +1608,7 @@ namespace GIC.Battle
                     case BattleCommandType.Death:
                         if (_views.TryGetValue(command.actorUnitId, out var dying))
                         {
+                            dying.SetMoveAnimation(false);
                             _voiceDirector?.Request(command.actorUnitId, BattleVoiceKind.Death);
                             // 消散（决策八十六批B，docs/45 §4 拍板 #5）：建筑+眷属死亡不留尸体
                             // ——立牌淡出+视图清理；伙伴/魔神尸体路径维持既有 SetCorpseVisual
@@ -1827,6 +1872,9 @@ namespace GIC.Battle
                             // 时长≈时轮 totalTime）、播完自动回待机循环（UnitView.PlayActionVideo 双 RT+缩放补偿
                             // ——宽幅 16:9 动作片原生尺寸独立 RT 渲染+主体视觉大小恒等补偿）；null=待机照播
                             var skillData = LoadSkillData(command.value);
+                            if (_tickSkillFlow?.Simulation?.IsCastLocked(command.actorUnitId) == true
+                                && skillData?.skillType != SkillType.Move)
+                                caster.SetMoveAnimation(false); // 先停止循环，再播前摇，避免 LateUpdate 切回待机。
                             // 战斗语音：走战技还是爆发通道一律以技能资产 skillType 为准
                             //（项目技能与原神编号并不一一对应——例如诺艾尔「大扫除」在本项目是战技，
                             //  而它的语音取自原神爆发台词；语音资产已按技能语义人工配对，这里不做编号映射）
@@ -1860,9 +1908,7 @@ namespace GIC.Battle
                                     // SkillCast 片头登记（每段移动行动同产 SkillCast——AddMoveCast，登记恒新鲜）、
                                     // Move 命令片起止 SetMoveAnimation 消费；速度同一次性动作片口径乘回放速度
                                     //（行走 tween 同按回放速度缩放，快进不脚滑）
-                                    caster.SetMoveVideo(actionClip, _playbackSpeed * 校准速度 * releaseRate,
-                                        skillData.动作片缩放补偿, skillData.动作片位置偏移,
-                                        skillData.当前动作片Alpha打包); // 打包标志随片（2026-10-16 离线抠绿批）
+                                    RegisterMoveVideo(caster, skillData, releaseRate);
                                 }
                                 else
                                 {
@@ -1880,7 +1926,8 @@ namespace GIC.Battle
                                 float castSeconds = skillData.timeline != null && skillData.timeline.totalTime > 0.05f
                                     ? skillData.timeline.totalTime
                                     : 0.42f;
-                                caster.PlayPaperdollAttack(castSeconds);
+                                float releaseRate = command.castRate > 0 ? command.castRate / 1000f : 1f;
+                                caster.PlayPaperdollAttack(castSeconds / releaseRate);
                             }
                         }
                         StartCoroutine(PlaySkillCastVfxCoroutine(command));
@@ -1890,6 +1937,8 @@ namespace GIC.Battle
                         // 特效命令（B5 首个接线=投射物消散，与投射物/移动同 t=0 起跑）
                         if (command.metadata == BattleCommand.EffectKindProjectileVanish)
                             playbacks.Add(StartCoroutine(PlayProjectileVanishCoroutine(command, 0f)));
+                        else
+                            PlayTickSkillEffect(command, segment.startTick);
                         break;
 
                     default:
@@ -1900,7 +1949,7 @@ namespace GIC.Battle
                 // 附着/RemoveBuff/发放等即时应用类命令不推进 stagger——此前 121 条命令的回合末段里
                 // 大量隐形命令把末段治疗/伤害弹字的起跳槽位推到 ~10 秒深处；只有真正产生演出
                 // playback 的命令才占槽，弹字间 0.12s 节奏与逐层各弹语义均不变
-                if (playbacks.Count > playbacksBefore)
+                if (!segment.tickImpact && playbacks.Count > playbacksBefore)
                     stagger += CommandStaggerSeconds / _playbackSpeed;
             }
 
@@ -2396,8 +2445,6 @@ namespace GIC.Battle
                 go.transform.SetParent(transform, false);
                 _overheadBars = go.AddComponent<BattleOverheadBars>();
                 _overheadBars.Init(_viewCamera != null ? _viewCamera : CameraContext.Resolve());
-                if (_hpBarColorOf != null)
-                    _overheadBars.SetHpBarColorOf(_hpBarColorOf); // 血条色解析器透传（2026-10-15 三色批；Bind 先于此注入）
             }
             return _overheadBars;
         }
@@ -2443,6 +2490,7 @@ namespace GIC.Battle
 
         private void ClearViews()
         {
+            ClearTickSkillVisuals();
             foreach (var kv in _views)
                 if (kv.Value != null)
                     Destroy(kv.Value.gameObject);
@@ -2487,6 +2535,7 @@ namespace GIC.Battle
             Sprite avatar = null;
             bool useFullBody = false;
             VideoClip idleVideo = null;
+            SkillConfig.SkillData moveVideo = null;
             var prewarmClips = new List<VideoClip>(); // 动作片预热线（决策四十五）：本单位全部技能动作视频（含 Move）
             float unitScale = 1f;   // UnitData.额外缩放（2026-09-27 拍板：乘在全身立牌放大倍数之上，1=不缩放；2026-11-09 起=设定身高比例）
             float idleContentRatio = 1f; // UnitData.立牌主体占比（待机片人物主体占片高；1=不折算画布留白）
@@ -2514,12 +2563,13 @@ namespace GIC.Battle
                 // 动作片预热线（决策四十五：首次施放/移动零黑屏）——仅视频路径单位有意义
                 // （动作片走主视频机，PlayActionVideo 无播放器早退；灵魂无行动=跳过预热省常驻解码器，
                 // 待机视频照常）
-                if (idleVideo != null && !isSoul && unitData.skills != null)
+                if (!isSoul && idleVideo != null && unitData.skills != null)
                     foreach (var s in unitData.skills)
                     {
                         var d = s != null ? s.data : null;
-                        if (d != null && d.当前动作片 != null && !prewarmClips.Contains(d.当前动作片))
-                            prewarmClips.Add(d.当前动作片);
+                        if (d?.当前动作片 == null) continue;
+                        if (!prewarmClips.Contains(d.当前动作片)) prewarmClips.Add(d.当前动作片);
+                        if (moveVideo == null && d.skillType == SkillType.Move) moveVideo = d;
                     }
                 unitScale = unitData.额外缩放;
                 idleContentRatio = unitData.立牌主体占比;
@@ -2540,11 +2590,11 @@ namespace GIC.Battle
             // 一次解析两处复用（建场缩放 / 命座徽章显隐同源），避免重复查配置
             bool familiarTier = ResolveIsFamiliar(state);
             float tierVisualScale = familiarTier ? BattleMetrics.FamiliarVisualScale : 1f;
-            // 单位显示色=归属玩家色（2026-10-12 拍板取代旧「队伍主色」口径——2v2 同队无法区分彼此单位；
-            // 底座圆盘/选中描边/血条填充全链同源；HUD 未绑解析器时回落旧队伍主色兜底）
-            var unitColor = _playerColorOf != null
-                ? _playerColorOf(state.playerId)
-                : (team == TeamType.B ? Palette.敌方主色 : Palette.我方主色);
+            // 有房间玩家色时底座用房间色；调试直开时按本端队伍兜底。
+            string localPlayerId = _localPlayerIdResolver?.Invoke();
+            var localTeam = string.IsNullOrEmpty(localPlayerId) ? TeamType.A : _teamOfResolver?.Invoke(localPlayerId) ?? TeamType.A;
+            var unitColor = _playerColorOf?.Invoke(state.playerId)
+                ?? (team == localTeam ? Palette.我方主色 : Palette.敌方主色);
             var view = UnitView.Create(_viewRoot, state.unitId, avatar, unitColor,
                 _billboardRotation, 立牌后倾角, state.hp, state.maxHp,
                 // 眷属立牌整体缩到 70%（2026-11-09 用户拍板「眷属单位要缩小为 70%」）——判定圆柱另有
@@ -2553,7 +2603,7 @@ namespace GIC.Battle
                 state.cylinderDiameter, standForward, buildingModel, buildingModelWidth,
                 idleContentRatio, attackStand, paperdollAction); // per-unit 受击圆柱直径（协议核心批：快照真源与 Host 判定同源——眷属快照已解析为 0.35）；立牌前移（俯视立牌格心视觉补偿）；主体占比（2026-11-09 尺寸归一化）；攻击立牌图+程序化动作（2026-11-09 低成本眷属表现）
             view.OwnerPlayerId = state.playerId; // 归属身份（2026-10-15 血条三色批：三色模式按自己/队友/敌分档判定）
-            view.OwnerTeam = (TeamType)state.team;
+            view.OwnerTeam = team;
             // 维度渲染层（2026-10-25 泄漏修复拍板 A）：单位渲染件整树挂维度层——相机 cullingMask
             // 单开关管全部单位 3D；按 state.dimension 落层（灵魂=LeyLine、主世界=Main；霜月=新枚举自动纳入）
             SetViewDimensionLayer(view.transform, (BattleDimension)state.dimension);
@@ -2574,6 +2624,10 @@ namespace GIC.Battle
                 // 灵魂形态落地（决策九十一）：冰蓝半透明+幽浮+柔光晕（参数=Inspector「地脉灵魂表现」段）
                 view.SetSoulVisual(灵魂漂浮幅度, 灵魂漂浮速度, 灵魂立牌不透明度, 灵魂光晕不透明度);
             }
+            var hpBarColor = view.IsSoulView
+                ? (Palette?.灵魂蓝 ?? view.OwnerColor) // 灵魂的血条是蓝色倒计时，不参与敌我配色。
+                : (_hpBarColorOf?.Invoke(view) ?? view.OwnerColor);
+            view.SetOutlineBaseColor(hpBarColor);
             // 维度视角门建场初始化（2026-10-26 返修二）：地脉视角期间入场的主世界单位（部署/召唤）
             // 3D 被 cullingMask 隐藏，但 Overlay 头顶条/伤害数字不经相机——漏设 IsDimensionHidden=
             // 消费方逐帧重估恒显=「凭空出现血条」根因（此前仅灵魂分支设，主世界分支漏）。
@@ -2581,7 +2635,8 @@ namespace GIC.Battle
             view.SetDimensionVisible(view.DimensionView == _currentDimension);
             if (prewarmClips.Count > 0)
                 view.PrewarmActionClips(prewarmClips); // 动作片建场预热（决策四十五）：首次施放/移动零黑屏
-            EnsureOverheadBars().Register(view); // 原神式头顶条（血条+元能条+附着图标，2026-09-24；灵魂=蓝色血条计时器，2026-10-25）
+            RegisterMoveVideo(view, moveVideo, releaseRate: 1f);
+            EnsureOverheadBars().Register(view, hpBarColor);
         }
 
         /// <summary>单位渲染树挂维度层（2026-10-25 泄漏修复拍板 A；②b 泛化 dimension 落层）——与
@@ -2612,11 +2667,11 @@ namespace GIC.Battle
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
-                if (view == null) yield break;
+                if (view == null || UsesDirectMovement(view.UnitId)) yield break;
                 view.ApplyPosition(Vector3.Lerp(from, target, Mathf.Clamp01(elapsed / duration)));
                 yield return null;
             }
-            if (view != null) view.ApplyPosition(target);
+            if (view != null && !UsesDirectMovement(view.UnitId)) view.ApplyPosition(target);
         }
 
         /// <summary>推挤打断移动补间后的**续跑**（2026-11-08「两个都在走也不许互相穿过」）：

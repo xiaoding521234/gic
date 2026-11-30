@@ -193,6 +193,12 @@ namespace GIC.Battle
             int fromXCm = casterState.posX;
             int fromZCm = casterState.posZ;
 
+            if (TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, skillData))
+            {
+                effects.Add(new TickSkillResolver.Request(action, skillData, fromXCm, fromZCm, aim, rate));
+                return;
+            }
+
             // 整线迸发段编译：Burst 型；或**配了 LineBurst clip 的技能**（Normal 型同消费——2026-09-25
             // 修法 A：修复前 Normal+LineBurst clip 读不到投射物 clip 走"无时轮兜底"=24 格首停投射物，
             // 与预判工厂/HUD 瞄准推荐/文档「前方 2 格」三处漂移；凯亚霜袭=首个消费方，多目标整线全中）
@@ -280,21 +286,8 @@ namespace GIC.Battle
 
             // 元素×地形：沿线采样格突变（冰冻/火融；物理及其它元素不触发）；HitSeconds=波次段时刻
             // （箭雨多段融冰按波到点融化——WYSIWYG）
-            var cells = BurstLineCells(sim.Map, fromXCm, fromZCm, aim, maxRangeCm);
-            foreach (var cell in cells)
-            {
-                if (skillElement == ElementType.Cryo)
-                {
-                    var tile = sim.Map.GetTile(cell.x, cell.y);
-                    if (tile == TileType.Water || tile == TileType.Swamp)
-                        effects.Add(new TerrainChangeEffect(cell, (int)TileType.ThinIce) { HitSeconds = launchSeconds });
-                }
-                else if (skillElement == ElementType.Pyro)
-                {
-                    if (sim.Map.GetTile(cell.x, cell.y) == TileType.ThinIce)
-                        effects.Add(new TerrainChangeEffect(cell, (int)TileType.Water) { HitSeconds = launchSeconds });
-                }
-            }
+            AppendLineTerrain(sim, skillElement, BurstLineCells(sim.Map, fromXCm, fromZCm, aim, maxRangeCm),
+                launchSeconds, effects);
 
             // 线段×受击圆求交（整平方整数域；含尸体——鞭尸同旧逐格口径）：线段端点=发射点→发射点
             // 沿瞄准向量 maxRangeCm；命中=敌方受击圆与线段相交（「线全长达人」）
@@ -307,6 +300,20 @@ namespace GIC.Battle
                     continue;
                 effects.AddRange(CompileOnHit(sim, action, snapshot, skillData, enemy.unitId,
                     attackPercent, 0, fromCell, 0f, 0f, launchSeconds, launchSeconds)); // 整线迸发：段时刻即命中时刻（瞬发无飞行段）
+            }
+        }
+
+        internal static void AppendLineTerrain(BattleSimState sim, ElementType element, IEnumerable<BattleCell> cells,
+            float hitSeconds, List<BattleEffect> effects)
+        {
+            if (element != ElementType.Cryo && element != ElementType.Pyro) return;
+            foreach (var cell in cells)
+            {
+                var tile = sim.Map.GetTile(cell.x, cell.y);
+                if (element == ElementType.Cryo && (tile == TileType.Water || tile == TileType.Swamp))
+                    effects.Add(new TerrainChangeEffect(cell, (int)TileType.ThinIce) { HitSeconds = hitSeconds });
+                else if (element == ElementType.Pyro && tile == TileType.ThinIce)
+                    effects.Add(new TerrainChangeEffect(cell, (int)TileType.Water) { HitSeconds = hitSeconds });
             }
         }
 
@@ -432,7 +439,7 @@ namespace GIC.Battle
         /// hitSeconds=命中时刻（2026-09-25 拍板「命中时才给」：获能/治疗效应携带，客户端到点应用；0=立即）</summary>
         public static List<BattleEffect> CompileOnHit(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             SkillConfig.SkillData skillData, string targetUnitId, int attackPercent, int delivery, BattleCell fromCell,
-            float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f)
+            float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f, BattleCell? targetCellAtHit = null)
         {
             var effects = new List<BattleEffect>();
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
@@ -445,9 +452,9 @@ namespace GIC.Battle
             if (SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData) == ElementType.Pyro)
             {
                 var targetState = SkillHitResolver.FindUnitState(sliceSnapshot, targetUnitId);
-                if (targetState != null
-                    && sim.Map.GetTile(targetState.position.x, targetState.position.y) == TileType.ThinIce)
-                    effects.Add(new TerrainChangeEffect(targetState.position, (int)TileType.Water)
+                var hitCell = targetCellAtHit ?? targetState?.position;
+                if (hitCell.HasValue && sim.Map.GetTile(hitCell.Value.x, hitCell.Value.y) == TileType.ThinIce)
+                    effects.Add(new TerrainChangeEffect(hitCell.Value, (int)TileType.Water)
                     {
                         HitSeconds = hitSeconds,
                     });

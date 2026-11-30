@@ -20,13 +20,13 @@ namespace GIC.Battle
     /// 行随本批退役），本组件只持数据（Hp/MaxHp/Energy/命座/眷属/Buffs/AttachedElement/
     /// OverheadBarAnchor）；Buff 变更经 BuffRevision 版本号驱动层侧重建。
     /// </summary>
-    public class UnitView : MonoBehaviour
+    public partial class UnitView : MonoBehaviour
     {
         public string UnitId { get; private set; }
         public BattleCell Cell { get; set; }
         public bool IsCorpse { get; private set; }
 
-        private SpriteRenderer _avatarRenderer;
+        private Renderer _avatarRenderer;
         private BuildingModelView _buildingModel;
         private Transform _baseDisc;
         private Transform _baseDiscOutline; // 底座盘不透明黑描边环（2026-10-06 拍板；尸体压扁随盘同步）
@@ -151,9 +151,7 @@ namespace GIC.Battle
         /// <summary>眷属（UnitTier.Familiar——命座徽章不显示的层级门控；快照 tier 0=未填回落星级换算）</summary>
         public bool IsFamiliar { get; private set; }
 
-        /// <summary>归属玩家色（底座圆盘/选中描边/血条填充三链同源；2026-10-12 用户拍板「单位显示的
-        /// 颜色应当是玩家色，本游戏没有队伍色」——取代旧 TeamColor 队伍色口径：2v2 同队队友单位与
-        /// 自己异色=可辨识归属；色源=BattlePlayerColors.Resolve〔房间玩家色单源〕）</summary>
+        /// <summary>底座和血条「玩家色」模式使用的归属玩家色。</summary>
         public Color OwnerColor => _baseColor;
 
         /// <summary>归属玩家 Id / 队伍（2026-10-15 血条三色批：血条颜色「三色模式」需按
@@ -546,7 +544,7 @@ namespace GIC.Battle
             if (_paperdollAction) { _paperdollAttackSprite = attackSprite; return; }
             _paperdollAction = true;
             _paperdollAttackSprite = attackSprite;
-            _paperdollIdleSprite = _avatarRenderer != null ? _avatarRenderer.sprite : null;
+            _paperdollIdleSprite = _avatarSprite;
             _paperdollBaseLocalPos = _avatarSpriteFlip.localPosition;
         }
 
@@ -570,7 +568,7 @@ namespace GIC.Battle
             float sign = _faceLeft ? -1f : 1f;
             float lean = -攻击倾斜角度 * sign; // 朝右=顺时针（负 z）、朝左=逆时针（正 z）
             if (_paperdollAttackSprite != null && _avatarRenderer != null)
-                _avatarRenderer.sprite = _paperdollAttackSprite;
+                SetAvatarSprite(_paperdollAttackSprite);
 
             float t = 0f;
             while (t < 1f && _avatarSpriteFlip != null)
@@ -603,7 +601,7 @@ namespace GIC.Battle
             _paperdollLungeX = 0f;
             _paperdollLungeTilt = 0f;
             if (_paperdollAttackSprite != null && _avatarRenderer != null && _paperdollIdleSprite != null)
-                _avatarRenderer.sprite = _paperdollIdleSprite;
+                SetAvatarSprite(_paperdollIdleSprite);
             ApplyPaperdollPose();
             _paperdollAttackCo = null;
         }
@@ -792,6 +790,7 @@ namespace GIC.Battle
                     _avatarVideoFlipBaseScale.z);
                 _avatarVideoFlip.localPosition = _avatarVideoFlipBasePosition;
             }
+            ApplyVideoOutlineCanvas();
         }
 
         /// <summary>一次性动作片播完回待机（loopPointReached 仅 isLooping=false 的动作片走到这里——
@@ -916,7 +915,7 @@ namespace GIC.Battle
         public event Action<UnitView> Destroyed;
 
         /// <summary>
-        /// 创建立牌（头像 SpriteRenderer + 阵营色底座；头顶条/命座徽章/Buff 图标归屏幕空间层 BattleOverheadBars）
+        /// 创建立牌（纸片面和玩家色底座；头顶条/命座徽章/Buff 图标归屏幕空间层 BattleOverheadBars）
         /// </summary>
         /// <param name="tiltDegrees">立牌后仰角（饥荒式"斜插卡片"：相机固定俯角 55°，立牌向后仰倾角=俯角时
         /// 立牌面恰好正对视线（完全消俯视压扁），与地面夹角=90°−倾角；2026-09-18 两轮目检修正：方向=顶部
@@ -956,8 +955,9 @@ namespace GIC.Battle
             var view = root.AddComponent<UnitView>();
             view.UnitId = unitId;
             view._tiltDegrees = tiltDegrees;
+            view._baseColor = ownerColor;
 
-            // 头像立牌（SpriteRenderer 自动处理图集 UV）：
+            // 头像立牌：
             // 外层 AvatarTilt 原点=格面底边（旋转轴=底边），内层挂 sprite 居于半高处——
             // 后仰时立牌绕底边倒（底边保持贴地），非绕中心转（那会让底边翘起/插地）。
             // 血条/名字/Buff 行同挂此倾斜组（用户拍板：头顶信息随立牌同平面后仰）。
@@ -983,13 +983,10 @@ namespace GIC.Battle
 
             var spriteGo = new GameObject("Avatar");
             spriteGo.transform.SetParent(avatarGo.transform, false);
-            view._avatarRenderer = spriteGo.AddComponent<SpriteRenderer>();
             // 基准 sprite=立牌图/头像（缩放/贴地/头顶行都按它算；格底贴地 → 飞行单位悬停属正确语义）；
             // 缺图兜底（2026-10-06 拍板全位点接入）：立牌图/头像都缺失时=missing_image 占位
             // （bounds 换算按占位图实际尺寸拉伸到标准立牌显示高——强制拉伸语义）
             var baseSprite = MissingImageGuard.Ensure(avatar);
-            view._avatarRenderer.sprite = baseSprite;
-            view._avatarRenderer.sortingOrder = BattleMetrics.AvatarSortingOrder;
 
             if (baseSprite != null)
             {
@@ -1010,6 +1007,7 @@ namespace GIC.Battle
                 view._avatarSpriteFlip = spriteGo.transform;
                 view._avatarSpriteFlipBaseScale = spriteGo.transform.localScale;
             }
+            view.BuildAvatarRenderer(spriteGo.transform, baseSprite, attackSprite);
 
             // 立牌循环动画视频（B-S3 视频路线）：绿幕 mp4 → VideoPlayer→RT → ChromaKey quad 运行时抠色。
             // 静态 sprite（上方已按同尺寸建好）保留作兜底但禁用——解码失败时 OnVideoError 恢复；
@@ -1033,17 +1031,16 @@ namespace GIC.Battle
                 bool prewarmed = IdleClipPrewarmPool.TryCopyFirstFrame(idleVideo, view._videoRt);
                 view._videoMaterial = BattleViewFactory.CreateChromaKeyMaterial();
                 view._videoMaterial.mainTexture = view._videoRt;
+                view._videoMaterial.SetVector(PaperdollWidthsId, PaperdollWidths);
 
-                var videoGo = BattleViewFactory.CreateQuad(view._tiltGroup, "AvatarVideo", view._videoMaterial);
-                // 与 sprite 路径同基准：全画布高=displayHeight、中心悬于半高处（底边贴地）
-                videoGo.transform.localPosition = new Vector3(0f, videoDisplayHeight * 0.5f, 0f);
-                videoGo.transform.localScale = new Vector3(videoDisplayHeight * videoAspect, videoDisplayHeight, 1f);
-                view._videoRenderer = videoGo.GetComponent<MeshRenderer>();
-                view._videoRenderer.sortingOrder = BattleMetrics.AvatarSortingOrder; // 与立牌 sprite 同序（跨单位立牌遮挡排序语义一致）
-                // 朝向镜像锚点（拍板③）：记 base scale 供 SetFacing 翻 x（视频 shader Cull Off）
-                view._avatarVideoFlip = videoGo.transform;
-                view._avatarVideoFlipBaseScale = videoGo.transform.localScale;
-                view._avatarVideoFlipBasePosition = videoGo.transform.localPosition; // 基准位（动作片位置偏移回退锚点）
+                // 锚点保留未扩边的画布尺寸供朝向、脚底和拾取使用；子 quad 单独预留描边空间。
+                view._avatarVideoFlip = new GameObject("AvatarVideoAnchor").transform;
+                view._avatarVideoFlip.SetParent(view._tiltGroup, false);
+                view._avatarVideoFlipBasePosition = new Vector3(0f, videoDisplayHeight * 0.5f, 0f);
+                view._avatarVideoFlipBaseScale = new Vector3(videoDisplayHeight * videoAspect, videoDisplayHeight, 1f);
+                view._videoRenderer = CreateStandeeQuad(view._avatarVideoFlip, "AvatarVideo", view._videoMaterial);
+                var videoGo = view._videoRenderer.gameObject;
+                view.ApplyVideoQuadSurface();
                 // 池外/预热未完：视频 quad 意图关（勿 SetActive(false)——VideoPlayer 挂同物体，
                 // 对象失活=播放器停摆 frame 永不推进，兜底协程必超时）；首帧落地协程再开
                 view._videoVisible = prewarmed;
@@ -1073,7 +1070,7 @@ namespace GIC.Battle
                 view.EnablePaperdollAction(attackSprite);
             }
 
-            // 阵营色底座圆盘（B5 连续判定：受击圆柱的可视化——直径=该单位受击圆柱直径
+            // 玩家色底座圆盘（B5 连续判定：受击圆柱的可视化——直径=该单位受击圆柱直径
             // （协议核心批 per-unit：默认 0.42/协议核心 0.8），视觉即判定，docs/18 决策二）。
             // 半透明投影感（2026-09-27 拍板：实体色板读作「坑/板」，
             // 脚站盘心显陷地——主因归圆盘，用户目检归因）；sortingOrder=-1 恒先画于一切 ≥0 透明件
@@ -1090,7 +1087,6 @@ namespace GIC.Battle
             baseGo.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.BaseDiscSortingOrder;
             view._baseDisc = baseGo.transform;
             view._baseDiscRenderer = baseGo.GetComponent<MeshRenderer>(); // 迷雾批：渲染器缓存（SetFogHidden）
-            view._baseColor = ownerColor;
 
             // 不透明黑描边环（2026-10-06 拍板「底部圆盘加不透明黑色描边」；同日追拍「太粗了，砍一半」
             // =外露 7%→3.5%）：垫在盘缘正下方 0.001——环内半（46.5%~50%）被半透明盘压暗成自然过渡、
@@ -1159,7 +1155,7 @@ namespace GIC.Battle
         // 三层视觉（数学单源=FrozenFrost.cginc，网检一手信源拆解）：霜色重映射（保明度结构：暗部→深冰蓝、
         // 亮部→霜白）+边缘霜光（2D 菲涅尔，边缘实中间透）+晶体闪烁；冻结遮罩从脚往头噪声扰动蔓延、缓慢流动。
         // 首版「AI 冰壳贴图罩立牌」被否决已拆勿回退。双渲染路径同源：sprite 路径=冻结换装共享 FrozenSprite
-        // 材质（tint=mesh 顶点色、进度/锚点=MPB）；视频路径=ChromaKeyVideo shader 内建霜化（材质实例直写）。
+        // 材质（色调/进度/锚点=MPB）；视频路径=ChromaKeyVideo shader 内建霜化（材质实例直写）。
 
         [Header("冻结霜化（2026-10-02 拍板「像真的结冰」）")]
         [Tooltip("上冻结冰蔓延时长（秒，从脚往头）")]
@@ -1171,13 +1167,9 @@ namespace GIC.Battle
         private static readonly int FrostAmountId = Shader.PropertyToID("_FrozenAmount");
         private static readonly int FrostFootYId = Shader.PropertyToID("_FreezeFootY");
         private static readonly int FrostTopYId = Shader.PropertyToID("_FreezeTopY");
-        private static readonly int OutlineEnabledId = Shader.PropertyToID("_OutlineEnabled");
-        private static readonly int OutlineColorId = Shader.PropertyToID("_OutlineColor");
-        private static readonly int OutlineWidthId = Shader.PropertyToID("_OutlineWidth");
         private static Shader _frostSpriteShader;       // GIC/Battle/FrozenSprite（GraphicsSettings Always Included）
-        private static Material _frostSpriteMaterial;  // 全单位共享单材质（tint 走顶点色、进度走 MPB——零实例化）
+        private static Material _frostSpriteMaterial;  // 全单位共享单材质（色调/进度/描边写 MPB）
 
-        private MaterialPropertyBlock _frostMpb;      // sprite 路径逐帧写进度/锚点（+描边参数共用）
         private Coroutine _frostCo;
         private float _frostAmount;                     // 当前进度（快照同步重入时从中断处续播）
 
@@ -1208,11 +1200,7 @@ namespace GIC.Battle
             ApplyFrost(target);
         }
 
-        /// <summary>霜化落地单点：写双路径进度与脚/头顶世界锚点。sprite 路径——进度&gt;0 换装共享霜化材质、
-        /// 回 0 还原默认材质（视频解码失败回退 sprite 路径也覆盖）；shader 缺失（构建剥离）时 null 守卫跳过
-        /// =tint 兜底。锚点随每次写入刷新（冻结中被击退/牵引的罕见位移也贴住）。
-        /// 2026-10-05 描边批重构：sprite 材质换装收口到 ApplyAvatarMaterial 单点（霜化/描边任一激活
-        /// →共享 FrozenSprite 材质；双双关闭→回默认），霜化只负责写 MPB 进度/锚点</summary>
+        /// <summary>双路径共用霜化进度和世界锚点；静态立牌在同一 MPB 中保留贴图、描边及色调。</summary>
         private void ApplyFrost(float amount)
         {
             float footY = _tiltGroup != null ? _tiltGroup.position.y : transform.position.y;
@@ -1227,101 +1215,19 @@ namespace GIC.Battle
                 _videoMaterial.SetFloat(FrostTopYId, topY);
             }
 
-            if (_avatarRenderer == null) return;
-            ApplyAvatarMaterial(); // 材质选择单点（frost>outline>默认）
-            if (amount > 0f)
-            {
-                if (FrostSpriteMaterial != null)
-                {
-                    if (_frostMpb == null) _frostMpb = new MaterialPropertyBlock();
-                    _avatarRenderer.GetPropertyBlock(_frostMpb);
-                    _frostMpb.SetFloat(FrostAmountId, amount);
-                    _frostMpb.SetFloat(FrostFootYId, footY);
-                    _frostMpb.SetFloat(FrostTopYId, topY);
-                    _avatarRenderer.SetPropertyBlock(_frostMpb);
-                }
-            }
-            else
-            {
-                if (_frostMpb != null)
-                {
-                    _avatarRenderer.GetPropertyBlock(_frostMpb);
-                    _frostMpb.SetFloat(FrostAmountId, 0f); // 勿 Clear——保留块内 Unity 侧条目与描边条目
-                    _avatarRenderer.SetPropertyBlock(_frostMpb);
-                }
-            }
-        }
-
-        // ==================== 选中描边（2026-10-05 拍板「选中时立牌加描边，颜色=所属玩家色」） ====================
-        // 双路径同源：视频路径=per-unit ChromaKey 材质直写；sprite 路径=换装共享 FrozenSprite 材质
-        // （_FrozenAmount=0 直通渲染与默认 sprite 材质恒等——§92 已验证，描边复用免新 shader）+
-        // MPB 写描边参数（全单位共享单材质零实例化，同霜化模式）。描边色=底座圆盘同源玩家色；
-        // 调用方=BattleHud.RefreshOutlines 统一收口（选中单位+指定单位型瞄准的待定目标两槽）。
-        // 幂等守卫：状态不变直通（全量遍历刷新的重复调用零开销）
-
-        private bool _outlineOn;
-        private Material _defaultAvatarMaterial; // 常态 sprite 材质（懒捕获：首个非 FrozenSprite 材质）
-
-        public void SetSelectedOutline(bool on)
-        {
-            if (_outlineOn == on) return;
-            _outlineOn = on;
-            ApplyOutlineParams();
+            if (_avatarRenderer == null || FrostSpriteMaterial == null) return;
+            if (amount <= 0f && _avatarMpb == null) return;
+            if (_avatarMpb == null) _avatarMpb = new MaterialPropertyBlock();
+            _avatarMpb.SetFloat(FrostAmountId, amount);
+            _avatarMpb.SetFloat(FrostFootYId, footY);
+            _avatarMpb.SetFloat(FrostTopYId, topY);
+            _avatarRenderer.SetPropertyBlock(_avatarMpb);
         }
 
         /// <summary>立牌倾斜组（AvatarTilt）——立牌面平面真源（billboard yaw+后倾+悬浮+立牌前移全在此层）。
         /// 消费方=预计命中竖线（2026-10-15 三轮拍板「光柱应当和立牌面平行，而不是垂直地面」）：
         /// 竖线姿态/底边锚点/面内向上都取本组（rotation/up/position），勿自行算倾斜</summary>
         public Transform TiltGroup => _tiltGroup;
-
-        /// <summary>描边参数落地（视频材质直写 / sprite MPB 写入）。描边宽=图元像素高的 1.2%
-        /// （图集 sprite 用 textureRect 高——atlas 空间一致），钳 3~12 texel</summary>
-        private void ApplyOutlineParams()
-        {
-            var color = _baseColor; // 归属玩家色（与底座圆盘同源）
-            if (_videoMaterial != null)
-            {
-                _videoMaterial.SetFloat(OutlineEnabledId, _outlineOn ? 1f : 0f);
-                if (_outlineOn)
-                {
-                    _videoMaterial.SetColor(OutlineColorId, color);
-                    float videoH = _videoRt != null ? _videoRt.height : 768f;
-                    _videoMaterial.SetFloat(OutlineWidthId, Mathf.Clamp(Mathf.Round(videoH * 0.012f), 3f, 12f));
-                }
-            }
-            if (_avatarRenderer == null) return;
-            ApplyAvatarMaterial();
-            if (_frostMpb == null) _frostMpb = new MaterialPropertyBlock();
-            _avatarRenderer.GetPropertyBlock(_frostMpb);
-            _frostMpb.SetFloat(OutlineEnabledId, _outlineOn ? 1f : 0f);
-            if (_outlineOn)
-            {
-                _frostMpb.SetColor(OutlineColorId, color);
-                var sprite = _avatarRenderer.sprite;
-                float spriteH = sprite != null ? sprite.textureRect.height : 256f;
-                _frostMpb.SetFloat(OutlineWidthId, Mathf.Clamp(Mathf.Round(spriteH * 0.012f), 3f, 12f));
-            }
-            _avatarRenderer.SetPropertyBlock(_frostMpb);
-        }
-
-        /// <summary>sprite 路径材质选择单点（2026-10-05 描边批）：霜化/描边任一激活 → 共享 FrozenSprite
-        /// 材质（描边态 _FrozenAmount=0 时霜化直通、渲染与默认 sprite 材质恒等）；双双关闭 → 回默认材质
-        /// （懒捕获首个非霜化 shader 材质——测试场景预挂的 FrozenSpriteTest 等霜化系材质不当默认）。
-        /// shader 缺失（构建剥离）frostMat=null=霜化/描边 sprite 路径降级不可用（视频路径不受影响）</summary>
-        private void ApplyAvatarMaterial()
-        {
-            if (_avatarRenderer == null) return;
-            var frostMat = FrostSpriteMaterial;
-            var cur = _avatarRenderer.sharedMaterial;
-            if (_defaultAvatarMaterial == null && cur != null
-                && (frostMat == null || cur.shader != frostMat.shader))
-                _defaultAvatarMaterial = cur;
-            Material target;
-            if ((_frostAmount > 0f || _outlineOn) && frostMat != null) target = frostMat;
-            else target = _defaultAvatarMaterial;
-            if (target != null && cur != target)
-                _avatarRenderer.sharedMaterial = target;
-        }
 
         // ==================== 立牌面片世界拾取（2026-10-05 拍板「点击立牌也能选中」） ====================
         // BattleHud 点击拾取消费：立牌是 55° 后仰的悬空面片，平面取格会把立牌上的点击解析到
@@ -1336,7 +1242,7 @@ namespace GIC.Battle
 
         /// <summary>当前激活立牌面片的世界四角（顺时针矩形序 [0]=左下 [1]=右下 [2]=右上 [3]=左上）。
         /// false=无可用面片（无渲染器）。视频路径取 quad transform（含宽幅动作片实时缩放/位置偏移）；
-        /// 静态路径取 SpriteRenderer.localBounds（图集 UV 无关的 local 矩形）</summary>
+        /// 静态路径取原 sprite.bounds，不计描边留边</summary>
         public bool TryGetPaperdollWorldCorners(Vector3[] corners)
         {
             if (corners == null || corners.Length < 4) return false;
@@ -1348,15 +1254,15 @@ namespace GIC.Battle
                     corners[i] = _avatarVideoFlip.TransformPoint(QuadCornerOffsets[i]);
                 return true;
             }
-            if (_avatarRenderer != null && _avatarRenderer.enabled)
+            if (_avatarSprite != null && _avatarRenderer != null && _avatarRenderer.enabled)
             {
-                var bounds = _avatarRenderer.localBounds;
+                var bounds = _avatarSprite.bounds;
                 var c = bounds.center;
                 var e = bounds.extents;
-                corners[0] = _avatarRenderer.transform.TransformPoint(new Vector3(c.x - e.x, c.y - e.y, 0f));
-                corners[1] = _avatarRenderer.transform.TransformPoint(new Vector3(c.x + e.x, c.y - e.y, 0f));
-                corners[2] = _avatarRenderer.transform.TransformPoint(new Vector3(c.x + e.x, c.y + e.y, 0f));
-                corners[3] = _avatarRenderer.transform.TransformPoint(new Vector3(c.x - e.x, c.y + e.y, 0f));
+                corners[0] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x - e.x, c.y - e.y, 0f));
+                corners[1] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x + e.x, c.y - e.y, 0f));
+                corners[2] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x + e.x, c.y + e.y, 0f));
+                corners[3] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x - e.x, c.y + e.y, 0f));
                 return true;
             }
             return false;
@@ -1395,9 +1301,7 @@ namespace GIC.Battle
                     : Color.white;
                 _buildingModel.SetTint(modelTint);
             }
-            _avatarRenderer.color = tint;
-            if (_videoMaterial != null)
-                _videoMaterial.color = tint; // 视频路径同 tint（ChromaKey _Color，同 SpriteRenderer.color 语义）
+            ApplyAvatarTint(tint);
             // 底座盘同步淡出（运行时克隆材质本组件持有，直写安全；描边环随 Destroy 消失）
             if (_dissolveAlpha > 0f && _baseDiscMaterial != null)
             {
@@ -1435,10 +1339,12 @@ namespace GIC.Battle
         {
             if (_buildingModel != null && !IsCorpse)
                 _buildingModel.SetTint(Palette.受击闪红);
-            if (_avatarRenderer != null && !IsCorpse)
-                _avatarRenderer.color = Palette.受击闪红;
-            if (_videoMaterial != null && !IsCorpse)
-                _videoMaterial.color = Palette.受击闪红; // 视频路径同步闪红
+            if (!IsCorpse)
+            {
+                var tint = Palette.受击闪红;
+                tint.a *= 1f - _dissolveAlpha;
+                ApplyAvatarTint(tint);
+            }
         }
 
         public void RestoreColor()

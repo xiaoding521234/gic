@@ -155,7 +155,8 @@ namespace GIC.Battle
         public static BattleSession CreateHosted(BattleMapData map, BattlePlayer player, RTSFlowController flow,
             Transform logicRoot, BattleLaunchConfig launch)
         {
-            return CreateHostCore(new MirrorBattleTransport(true, launch.MatchId, launch.RemotePlayers()),
+            return CreateHostCore(new MirrorBattleTransport(true, launch.MatchId, launch.RemotePlayers(),
+                    flow.ReceivePlayerDisconnect),
                 map, player, flow, logicRoot, launch.Seed, launch.Players, isNetworked: true);
         }
 
@@ -175,7 +176,7 @@ namespace GIC.Battle
                 LocalPlayerId = launch.LocalPlayerId,
             };
 
-            player.Bind(network, null);
+            player.Bind(network, null, flow);
             flow.OnPhaseChanged += session.ForwardPhaseChanged;
             session._clientRouter.Register<BattleStartMessage>(BattleMessageType.BattleStart,
                 msg => session.OnClientBattleStart(msg));
@@ -304,7 +305,7 @@ namespace GIC.Battle
             // Client 侧路由（Host 下行：开局 / 快照 / 片命令块 / 秒拍结束段）——注册单源化（T6）
             RegisterClientRoutes(session, transport, player);
 
-            player.Bind(transport, sim.Map);
+            player.Bind(transport, sim.Map, flow);
             // （BindFlow 两态立牌布局〔散开/收拢〕已随回合机退役——即时制立牌恒散开态自由站位，
             // docs/active/48 §2.4；BattlePlayer.BindFlow 方法保留待 P4 清理，未绑定=_flow 恒 null 守卫全生效）
 

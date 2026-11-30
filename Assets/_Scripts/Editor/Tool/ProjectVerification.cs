@@ -37,6 +37,12 @@ namespace GIC.Editor
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);
                 Require(!frameSync.Contains("FAIL") && frameSync.Contains("PASS"), "Frame sync regression failed");
+                var amber = ReplayRunner.AmberTickSelfTest();
+                Debug.Log(amber);
+                Require(!amber.Contains("FAIL") && amber.Contains("PASS"), "Amber tick skill regression failed");
+                var controls = ReplayRunner.DirectControlsSelfTest();
+                Debug.Log(controls);
+                Require(!controls.Contains("FAIL") && controls.Contains("PASS"), "Direct controls regression failed");
                 var replay = ReplayRunner.SelfTest();
                 Debug.Log(replay);
                 Require(!replay.Contains("FAIL") && replay.Contains("PASS"), "Replay regression failed");

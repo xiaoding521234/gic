@@ -34,6 +34,9 @@ namespace GIC.Data
         /// <summary>是否为秒拍结束效果块（0/1；B2：Buff 计时与效果拍效果——播放侧短节拍、不驱动攻速排程/执行高亮）</summary>
         public int turnEnd;
 
+        /// <summary>本拍实际命中，伤害、治疗和暴露反馈不使用旧错峰节拍。</summary>
+        public bool tickImpact;
+
         [Header("命令流")]
         public List<BattleCommand> commands = new List<BattleCommand>();
 

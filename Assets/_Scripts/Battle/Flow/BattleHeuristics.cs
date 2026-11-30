@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using GIC.Data;
+using UnityEngine;
 namespace GIC.Battle
 {
 
@@ -252,19 +253,62 @@ namespace GIC.Battle
                 (int)((enemy.position.y + 0.5f) * CellMetrics.CellSizeCm));
         }
 
-        /// <summary>技能对某瞄准向量将实际命中的存活敌（AI 评分/预判目标清单——P5 取代格步进
-        /// PreviewLineTargets，蓝图 §4.1 线段×圆）：镜像 Host 结算形态——LineProjectile=射线×受击圆
-        /// **cm 精确版**（敌圆心=快照 posX/posZ 而非格心——P4-C HUD 预判族是格域近似版，两族配对勿混），
-        /// **首接触单位截停（含尸体——Host 同语义：纯尸体线=空表浪费行动不选）**，命中=接触点
-        /// AoE 半径内（AoERadius 资产 cm；0=单体回落受击圆半径 25cm——P4-C 口径）存活+雾限敌；
-        /// LineBurst=整线线段×受击圆（EffectCompiler.SegmentTouchesUnitCircle——Host 单源）。
-        /// 虚空截断=沿向半格采样首 void 格近缘。存活+雾限过滤=AI 雾限口径（追拍三：雾限决策不限结算；
-        /// **结算域 EffectCompiler 勿走此口**）</summary>
+        /// <summary>按待提交的 aimX/Z 预估可见存活敌。逐拍技能假定目标不动，旧技能/旧回放维持原启发式。</summary>
         public static List<UnitState> PredictAimTargets(BattleSimState sim, BattleSnapshot snapshot,
             TeamType casterTeam, Unit caster, SkillConfig.SkillData data, int aimX, int aimZ)
         {
+            if (sim == null || snapshot == null || caster == null || data == null) return new List<UnitState>();
+            return TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)
+                ? PredictTickAimTargets(sim, snapshot, casterTeam, caster, data, SkillHitResolver.NormalizePerMille(aimX, aimZ))
+                : PredictLegacyAimTargets(sim, snapshot, casterTeam, caster, data, aimX, aimZ);
+        }
+
+        // 声明/威胁评估拿到的是已组装行动；AimVectorOf 已量化，不当作原始输入再次归一。
+        internal static List<UnitState> PredictAimTargets(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType casterTeam, Unit caster, SkillConfig.SkillData data, ActionData action)
+        {
+            if (sim == null || snapshot == null || caster == null || data == null) return new List<UnitState>();
+            var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot);
+            return TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)
+                ? PredictTickAimTargets(sim, snapshot, casterTeam, caster, data, aim)
+                : PredictLegacyAimTargets(sim, snapshot, casterTeam, caster, data, aim.x, aim.y);
+        }
+
+        internal static TickSkillPreview<UnitState> PrepareTickAim(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType team, SkillConfig.SkillData data)
+        {
+            if (!TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)) return null;
+            var preview = new TickSkillPreview<UnitState>(data);
+            if (preview.RangeCm <= 0 || snapshot == null) return preview;
+            foreach (var enemy in snapshot.MainWorldUnits())
+            {
+                // 先滤迷雾，再查首碰；看得见的尸体仍挡箭，但不产生击杀收益。
+                if ((TeamType)enemy.team == team || !sim.IsEnemyStateVisibleTo(team, enemy)) continue;
+                var pos = EnemyPosCm(enemy);
+                preview.AddObservedBody(enemy.unitId, new Vector2Int(pos.x, pos.z), BattleMetrics.CylinderDiameterOf(enemy), enemy);
+            }
+            return preview;
+        }
+
+        internal static void QueryTickAim(TickSkillPreview<UnitState> preview, BattleMapData map, Vector2Int originCm,
+            Vector2Int resolvedAim, List<UnitState> targets)
+        {
+            preview.Query(map, originCm, resolvedAim, targets);
+            targets.RemoveAll(target => target.isCorpse != 0);
+        }
+
+        private static List<UnitState> PredictTickAimTargets(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType team, Unit caster, SkillConfig.SkillData data, Vector2Int resolvedAim)
+        {
+            var targets = new List<UnitState>();
+            QueryTickAim(PrepareTickAim(sim, snapshot, team, data), sim.Map, sim.GetPosCm(caster), resolvedAim, targets);
+            return targets;
+        }
+
+        private static List<UnitState> PredictLegacyAimTargets(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType casterTeam, Unit caster, SkillConfig.SkillData data, int aimX, int aimZ)
+        {
             var result = new List<UnitState>();
-            if (sim == null || snapshot == null || caster == null || data == null) return result;
             var v = SkillHitResolver.NormalizePerMille(aimX, aimZ);
             if (v.x == 0 && v.y == 0) v = new UnityEngine.Vector2Int(1000, 0); // 零向量兜底=东（与 AimVectorOf 同向）
             var from = sim.GetPosCm(caster);
@@ -364,13 +408,15 @@ namespace GIC.Battle
             if (targetsInto != null) targetsInto.Clear();
             var identity = self.GetUnitComponent<UnitIdentity>();
             var data = skill?.RawData;
-            if (identity == null || data == null) return false;
+            if (identity == null || data == null || snapshot == null) return false;
             var from = sim.GetPosCm(self);
             // 射程剪枝（2026-11-06 后期卡顿修复）：本技能最大命中距离（cm，单源）——圆心距已超出
             // 「射程 + 目标受击半径」的敌，首接触判定恒不成立（命中点必在圆心内侧 radius 且沿向
             // ≤ maxRange+50），继续跑 PredictAimTargets 纯浪费：后期百单位 × 双技能 × 可见敌数 =
             // 单拍 0.7s 的主项。判据保守留 50cm 裕量，行为与命中几何同口径
-            int reachCm = EffectCompiler.DirectionRangeCmOf(data.timeline) + 50;
+            var tickPreview = PrepareTickAim(sim, snapshot, identity.Team, data);
+            var tickTargets = tickPreview != null ? new List<UnitState>() : null;
+            int reachCm = (tickPreview?.RangeCm ?? EffectCompiler.DirectionRangeCmOf(data.timeline)) + 50;
             // 可见敌集可由调用方传入复用（2026-11-06 后期卡顿修复）：眷属脑单次决策内爆发/战技/移动
             // 三处需要同一份「距离序可见敌」，旧实现各算一遍（每次新建 SortedUnits+全量距离+排序）
             foreach (var enemy in enemiesIn ?? FindEnemiesByDistance(sim, self))
@@ -383,7 +429,13 @@ namespace GIC.Battle
                 int vx, vz;
                 if (dist <= 0) { vx = 1000; vz = 0; } // 同点堆叠：东兜底（与 AimVectorOf 同向）
                 else { vx = dx * 1000 / dist; vz = dz * 1000 / dist; }
-                var targets = PredictAimTargets(sim, snapshot, identity.Team, self, data, vx, vz);
+                List<UnitState> targets;
+                if (tickPreview != null)
+                {
+                    QueryTickAim(tickPreview, sim.Map, from, SkillHitResolver.NormalizePerMille(vx, vz), tickTargets);
+                    targets = tickTargets;
+                }
+                else targets = PredictLegacyAimTargets(sim, snapshot, identity.Team, self, data, vx, vz);
                 if (targets.Count == 0) continue;
                 aimX = vx; aimZ = vz;
                 if (targetsInto != null) { targetsInto.Clear(); targetsInto.AddRange(targets); }

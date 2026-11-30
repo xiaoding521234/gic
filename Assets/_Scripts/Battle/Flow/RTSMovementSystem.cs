@@ -82,6 +82,19 @@ namespace GIC.Battle
             return mover;
         }
 
+        internal static BattleCommand StopPath(BattleSimState sim, Unit unit, string unitId)
+            => sim.ActiveMoversInternal.RemoveAll(m => m.UnitId == unitId) > 0 ? StopAt(sim, unit, unitId) : null;
+
+        internal static BattleCommand StopAt(BattleSimState sim, Unit unit, string unitId)
+        {
+            var pos = sim.GetPosCm(unit);
+            if (sim.DirectControlsEnabled) sim.PushPending.Remove(unitId);
+            var stop = BattleCommand.Move(unitId, 0, 0, new List<BattleCell>(), 0, (int)Direction2D.Right);
+            stop.hitX = pos.x;
+            stop.hitY = pos.y;
+            return stop;
+        }
+
         /// <summary>客户端 Move 命令的格序列（起点格+逐 waypoint 所在格去重）；
         /// 快速采集估值改读连续 waypoint 与 CollectRadius，不再消费本格序列。</summary>
         public static List<BattleCell> BuildPathCells(BattleSimState sim, Vector2Int fromCm, List<Vector2IntCm> waypoints)
@@ -301,7 +314,7 @@ namespace GIC.Battle
         /// <summary>单位碰撞圆半径（厘米）=受击圆柱直径 × 格宽 ÷ 2（直径 0.5 格 → 半径 25cm，
         /// 两圆接触=50cm）。2026-11-08 修正：原漏 ÷2 把直径当半径用，接触距离曾达 100cm=1 格
         /// （与 docs/05 §5.3、部署校验、投射物判定三处口径不符）。</summary>
-        private static int RadiusCmOf(Unit unit)
+        internal static int RadiusCmOf(Unit unit)
             => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(unit) * CellMetrics.CellSizeCm * 0.5f);
 
         /// <summary>整数平方根（牛顿迭代全整数——确定性纪律零浮点；弹性分离共用）</summary>

@@ -52,6 +52,11 @@ namespace GIC.Battle
         public void ResolveSubmittedAction(ActionData action)
         {
             if (action == null) return;
+            if (_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous)
+            {
+                ResolveDirectMovement(action);
+                return;
+            }
             if (action.actionType == ActionType.BuyCard)
             {
                 if (BuyCardExecutor.TryResolve(_sim, action, out var purchase)) PushSegment(purchase);
@@ -83,6 +88,23 @@ namespace GIC.Battle
                 PushSegment(segment);
         }
 
+        private void ResolveDirectMovement(ActionData action)
+        {
+            // 方向变化不建快照、不跑寻路。只有位置所有权交接才需要发旧视图的停点命令。
+            var commands = new List<BattleCommand>();
+            _sim.DirectMovement.ApplyInput(_sim, action, commands);
+            if (commands.Count == 0) return;
+            int slice = _sliceCounter++;
+            for (int i = 0; i < commands.Count; i++)
+            {
+                commands[i].tick = _sim.CurrentTick;
+                commands[i].sliceIndex = slice;
+                commands[i].indexInSlice = i;
+            }
+            PushSegment(new Segment { startTick = _sim.CurrentTick, turnNumber = action.turnNumber,
+                sliceIndex = slice, commands = commands });
+        }
+
         /// <summary>
         /// 眷属+伙伴脑批演算（RTSFlow 每 0.5 秒 AI 节拍调）：整批同段结算（同拍=同片=同片前快照，
         /// 沿用旧同片语义）——即时制无攻速排序，行动受攻击 CD/元能/体力自然节流（蓝图 §6）。
@@ -99,6 +121,7 @@ namespace GIC.Battle
                 var unit = _sim.GetUnit(action.unitId);
                 if (unit == null) continue;
                 if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue; // 跨拍击杀落空
+                if (_sim.IsCastLocked(action.unitId) || _sim.DirectMovement.For(unit) != null) continue;
                 valid.Add(action);
             }
             if (valid.Count == 0) return;
@@ -164,6 +187,34 @@ namespace GIC.Battle
             if (segment.commands.Count > 0) PushSegment(segment);
         }
 
+        /// <summary>移动和分离完成后，按本拍实际位置结算到达的箭矢和落箭波次。</summary>
+        internal bool ResolveTickSkillHits(Dictionary<string, Vector2Int> beforeMove)
+        {
+            if (!TickSkillResolver.HasDuePulse(_sim)) return false;
+
+            var effects = new List<BattleEffect>();
+            var visuals = new List<BattleCommand>();
+            _sim.BeginCompileDyeView();
+            try { TickSkillResolver.Advance(_sim, beforeMove, effects, visuals); }
+            finally { _sim.EndCompileDyeView(); }
+            if (effects.Count == 0 && visuals.Count == 0) return false;
+
+            var segment = new Segment
+            {
+                turnNumber = _sim.CurrentSecond,
+                sliceIndex = _sliceCounter++,
+                startTick = _sim.CurrentTick,
+                tickImpact = true,
+            };
+            var shatters = new List<(string holderId, string sourceId, BaseBuff buff)>();
+            var appliedBuffs = ApplyEffects(effects, shatters);
+            var newlyDead = _sim.ResolveDeaths(CollectDamagedTargets(effects));
+            EmitSliceCommands($"tick{_sim.CurrentTick}逐拍技能", segment, segment.sliceIndex,
+                effects, appliedBuffs, null, newlyDead, skillCasts: visuals, shattered: shatters);
+            if (segment.commands.Count > 0) PushSegment(segment);
+            return effects.Count > 0;
+        }
+
         /// <summary>逐 tick 推进普通读条与移动快速采集。普通受击不进入此中断链；主动行动由执行器显式取消。</summary>
         public void ResolveHarvestTick()
         {
@@ -181,6 +232,7 @@ namespace GIC.Battle
                 if (unit == null) continue;
                 var status = unit.GetUnitComponent<UnitStatus>();
                 bool incapacitated = BattleSimState.IsDead(unit)
+                                     || _sim.IsCastLocked(unitId)
                                      || (status != null && (status.IsHardControlled || status.IsSilenced));
                 if (incapacitated)
                 {
@@ -514,22 +566,15 @@ namespace GIC.Battle
                 switch (action.actionType)
                 {
                     case ActionType.Move:
+                        if (_sim.IsCastLocked(action.unitId) || _sim.DirectMovement.For(unit) != null) break;
                         // P6 真摇杆持续态（蓝图 §3.3「方向持续：松手停」）：aim 双零=停止信号——移除
                         // 该单位在途 mover+发位置校正命令（空 path+cm 停点，P4-E 被挡校正同协议形态、
                         // blocked=0 客户端净停不弹回）；无在途 mover=幂等零命令纯静默（重复停/摇杆回中抖动）
                         if (action.moveContinuous && action.aimX == 0 && action.aimZ == 0)
                         {
                             _sim.CancelHarvestChannel(action.unitId); // 主动停止也属于主动操作
-                            int removed = _sim.ActiveMoversInternal.RemoveAll(m => m.UnitId == action.unitId);
-                            if (removed > 0)
-                            {
-                                var stopCm = _sim.GetPosCm(unit);
-                                var stop = BattleCommand.Move(action.unitId, 0, 0, new List<BattleCell>(), 0,
-                                    (int)Direction2D.Right);
-                                stop.hitX = stopCm.x;
-                                stop.hitY = stopCm.y;
-                                casts.Add(stop);
-                            }
+                            var stop = RTSMovementSystem.StopPath(_sim, unit, action.unitId);
+                            if (stop != null) casts.Add(stop);
                             break;
                         }
                         // **2026-11-04 拍板「100 移速=走完一米要 1 秒」**：移动统一新轨——旧格式上交
@@ -583,6 +628,7 @@ namespace GIC.Battle
 
             // 投射物连续命中判定（B5）：移动展开后按执行阶段时间轴模拟接触（读移动者完整轨迹
             //——即时制新轨 mover/静止快照，docs/22 §11；命中点/消散点随命令毫米定点下发）
+            TickSkillResolver.Schedule(_sim, effects, casts);
             var vanishes = new List<BattleCommand>();
             ProjectileResolver.Resolve(_sim, snapshot, effects, vanishes);
             _sim.EndCompileDyeView(); // 命中编译全部完成（此后效应应用/命令发射不再读附着）
@@ -937,7 +983,10 @@ namespace GIC.Battle
             // （旧格轨 Move 命令发射块已删除——2026-11-09 残留清理批：movers 恒空集死代码；
             //  移动命令改由 RTSMovementSystem 收尾事件驱动，BattleCommand.Move 保留供回放旧谱）
 
-            foreach (var effect in MergeDamageEffects(effects))
+            // 同一拍也可能撞上多支箭；不能把一次格挡与一次实扣血并成同一命令。
+            IEnumerable<DamageEffect> damages = segment.tickImpact
+                ? EnumerateEffects<DamageEffect>(effects) : MergeDamageEffects(effects);
+            foreach (var effect in damages)
             {
                 // 命中点 mm 定点（P3 cm 化：HitPointX/Y 自 ProjectileResolver 起即厘米域 float——
                 // ×10=毫米；旧 ×1000 是千分格系数，cm 迁移后若沿用=放大 100 倍〔P3 观察局抓出〕。

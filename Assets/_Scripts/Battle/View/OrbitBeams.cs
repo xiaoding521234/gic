@@ -145,7 +145,7 @@ namespace GIC.Battle
             Place();
         }
 
-        /// <summary>落位+光色（center=底座圆盘中心世界坐标；色=玩家队伍主色）。
+        /// <summary>落位+光色（center=底座圆盘中心世界坐标；色=选中描边色）。
         /// discDiameter=该单位受击圆柱直径（协议核心批 2026-09-29）：环绕半径按 直径/0.42 等比折算
         /// ——盘径随单位变大（协议核心 0.8）时弧光贴紧值同步放大，0/省略=基准盘不缩放</summary>
         public void Setup(Vector3 center, Color color, float discDiameter = 0f)

@@ -77,6 +77,7 @@ namespace GIC.Battle
                 // 旧 SkillClickForwarder（Toggle 无 onClick、IPointerClickHandler 绕行件）退役删除
                 var captured = buttonDef; // 闭包捕获（点击+拖拽共用）
                 var selectButton = view.selectButton != null ? view.selectButton : def.content.GetComponent<SelectButton>();
+                buttonDef.button = selectButton;
                 if (selectButton != null)
                 {
                     selectButton.onClick.AddListener(() => OnSkillButtonClicked(captured));

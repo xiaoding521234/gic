@@ -6,6 +6,7 @@ using GIC.Framework;
 using GIC.Data;
 using GIC.Tool;
 using GIC.UI;
+using TMPro;
 
 namespace GIC.Battle
 {
@@ -18,8 +19,7 @@ namespace GIC.Battle
     /// +Skill.prefab 图标实例×2——复用 SkillIconView 全链：InitWithData 元素色底/SetConditionDimmed
     /// 资源不足置暗/SetResourceProgress 底面水位〔决策四十八在面板行内同样生效〕）。
     /// 数据=RefreshFromSnapshot 驱动：成员/次序签名比对（含存亡）变化才重建行、其余就地刷新；
-    /// 行点击走 SelectUnit 既有选中链 + BattleCameraController.FocusWorldPoint（0.5s 快进慢出
-    /// 丝滑居中——决策四十七拖动跟随补间同款机件）。
+    /// 行点击与 PC 数字键共用此行列表及 SelectUnit 选中链；镜头持续跟随所选立牌。
     /// </summary>
     public partial class BattleHud
     {
@@ -35,6 +35,9 @@ namespace GIC.Battle
         private const float 快捷爆发横向偏移 = 0f;
         private const float 快捷势力横向偏移 = 100f;
         private const float 快捷头像原生尺寸 = 64f; // QueueSlot 原生 64×64——缩放走 localScale（描环同比）
+        private const int QuickShortcutCount = 10;
+
+        private static int QuickShortcutDigit(int rowIndex) => (rowIndex + 1) % QuickShortcutCount;
 
         /// <summary>快捷面板行（重建时整行销毁重铺；就地刷新只改内容不换件）</summary>
         private class QuickRow
@@ -167,6 +170,8 @@ namespace GIC.Battle
 
                 var burstView = AttachQuickSkillIcon(rt, "Burst", 快捷爆发横向偏移);
                 var factionView = AttachQuickSkillIcon(rt, "Faction", 快捷势力横向偏移);
+                if (!Application.isMobilePlatform && _quickRows.Count < QuickShortcutCount)
+                    AddQuickShortcutLabel(rt, QuickShortcutDigit(_quickRows.Count));
 
                 _quickRows.Add(new QuickRow
                 {
@@ -181,6 +186,48 @@ namespace GIC.Battle
                     burstView = burstView,
                     factionView = factionView,
                 });
+            }
+        }
+
+        private void AddQuickShortcutLabel(RectTransform row, int digit)
+        {
+            var badge = new GameObject("SelectKey", typeof(Image));
+            var rect = (RectTransform)badge.transform;
+            rect.SetParent(row, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(快捷头像横向偏移 - 34f, 40f);
+            rect.sizeDelta = new Vector2(28f, 28f);
+            var background = badge.GetComponent<Image>();
+            background.color = Palette.按钮底盘;
+            background.raycastTarget = false;
+
+            var label = new GameObject("Digit", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            var labelRect = label.rectTransform;
+            labelRect.SetParent(rect, false);
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
+            label.font = BattleViewFactory.WorldTextFont;
+            label.fontSize = 22f;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = Palette.高亮金;
+            label.raycastTarget = false;
+            label.text = digit.ToString();
+        }
+
+        private void UpdateQuickSelectionInput()
+        {
+            if (Application.isMobilePlatform || !Input.anyKeyDown
+                || _quickContent == null || !_quickContent.gameObject.activeInHierarchy) return;
+
+            int count = Mathf.Min(_quickRows.Count, QuickShortcutCount);
+            for (int i = 0; i < count; i++)
+            {
+                int digit = QuickShortcutDigit(i);
+                if (!Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha0 + digit))
+                    && !Input.GetKeyDown((KeyCode)((int)KeyCode.Keypad0 + digit))) continue;
+                OnQuickRowClicked(_quickRows[i].unitId);
+                break;
             }
         }
 
@@ -260,17 +307,15 @@ namespace GIC.Battle
             return FindQuickSkill(unitData, SkillType.Enso) ?? FindQuickSkill(unitData, SkillType.Contract);
         }
 
-        /// <summary>行点击（拍板语义）：选中该角色（走 SelectUnit 既有链——退出瞄准/状态机/
-        /// 技能盘/描边/弧光全原路）+ 相机丝滑居中其所在格（位置读现快照防陈旧——就地刷新不换行件）</summary>
+        /// <summary>从速览选中角色，视角切回角色所在的主世界。</summary>
         private void OnQuickRowClicked(string unitId)
         {
-            if (_layoutEditing) return; // 编辑模式点击=槽选中等布局编辑语义（拖拽板在顶承射线，此处双保险）
-            var snapshot = _session?.Player?.LatestSnapshot;
-            var u = snapshot?.units.FirstOrDefault(x => x.unitId == unitId);
-            if (u == null) return; // 单位已消失（收口竞态）——行随下次签名重建
-            SelectUnit(unitId);
-            if (_camera != null && _board != null)
-                _camera.FocusWorldPoint(_board.CellToWorld(u.position));
+            if (CombatInputBlocked || BattleBrowseOverlayOpen || _handDrag != null || _shopDragGhost != null) return;
+            var player = _session.Player;
+            var unit = player?.LatestSnapshot?.units?.FirstOrDefault(x => x?.unitId == unitId);
+            if (unit == null || unit.playerId != _myPlayerId || unit.dimension != (int)BattleDimension.MainWorld) return;
+            player.SetDimensionView(BattleDimension.MainWorld);
+            if (_selectedUnitId != unitId) SelectUnit(unitId);
         }
 
         /// <summary>选中行高亮（SelectUnit/DeselectUnit/快照刷新三处驱动；选中=高亮金低透明底）</summary>

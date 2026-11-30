@@ -27,6 +27,7 @@ namespace GIC.Framework
         // 自定义事件
         public event System.Action OnClientConnectedEvent;
         public event System.Action OnClientDisconnectedEvent;
+        internal event System.Action<string> OnServerPlayerDisconnected;
 
         public bool IsHost => _hostStarted && NetworkServer.active;
         public int CurrentPort { get; private set; }
@@ -267,6 +268,7 @@ namespace GIC.Framework
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
             GICLog.Info($"[MyNetworkManager] 玩家断开 connectionId={conn.connectionId}");
+            OnServerPlayerDisconnected?.Invoke(conn.connectionId.ToString());
             _roomManager?.HandleServerDisconnect(conn);
             base.OnServerDisconnect(conn);
         }

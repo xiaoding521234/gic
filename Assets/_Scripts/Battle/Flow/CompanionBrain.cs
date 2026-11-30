@@ -389,6 +389,7 @@ namespace GIC.Battle
                         if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（协议核心批单一判据）
                         if (!BattleHeuristics.IsCompanion(unit)) continue;
                         if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
+                        if (sim.IsCastLocked(kv.Key) || sim.DirectMovement.For(unit) != null) continue;
                         var identity = unit.GetUnitComponent<UnitIdentity>();
                         if (identity == null) continue;
                         if (commanded.Contains(kv.Key)) continue; // 已被号令：行动=号令技能，不占自主名额
@@ -552,8 +553,7 @@ namespace GIC.Battle
                 int perTarget = BattleHeuristics.EstimatePerTargetDamage(unit, data);
                 if (perTarget > 0)
                 {
-                    var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot); // P5：行动瞄准向量（aimX 直读/方向桥）
-                    var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, aim.x, aim.y);
+                    var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, action);
                     foreach (var target in targets)
                         board.DeclareDamage(target.unitId,
                             EstimateMitigatedDamage(sim, action.unitId, perTarget, target)); // 与评分同源
@@ -589,8 +589,7 @@ namespace GIC.Battle
             if (!anyAttach) return;
             var identity = unit.GetUnitComponent<UnitIdentity>();
             if (identity == null) return;
-            var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot); // P5：行动瞄准向量（aimX 直读/方向桥）
-            var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, identity.Team, unit, data, aim.x, aim.y);
+            var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, identity.Team, unit, data, action);
             if (targets.Count == 0) return;
             foreach (var atom in data.effects)
             {
@@ -751,6 +750,8 @@ namespace GIC.Battle
                 // P5 任意角瞄准：可见敌距离序逐敌试瞄（aim=自身→敌向量千分；镜像旧十字向枚举的
                 // 「首个可命中向」语义，角度域连续）——每锚敌一候选；命中集=PredictAimTargets
                 //（存活+雾限内建）。确定性=距离序（FindEnemiesByDistance），同分先到先得
+                var tickPreview = BattleHeuristics.PrepareTickAim(sim, snapshot, team, data);
+                var tickTargets = tickPreview != null ? new List<UnitState>() : null;
                 foreach (var anchorEnemy in BattleHeuristics.FindEnemiesByDistance(sim, unit))
                 {
                     int aimDist = BattleHeuristics.DistanceCm(sim, unit, anchorEnemy);
@@ -762,7 +763,14 @@ namespace GIC.Battle
                         avx = (anchorPos.x - fromCm.x) * 1000 / aimDist;
                         avz = (anchorPos.y - fromCm.y) * 1000 / aimDist;
                     }
-                    var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, avx, avz);
+                    List<UnitState> targets;
+                    if (tickPreview != null)
+                    {
+                        BattleHeuristics.QueryTickAim(tickPreview, sim.Map, fromCm,
+                            SkillHitResolver.NormalizePerMille(avx, avz), tickTargets);
+                        targets = tickTargets;
+                    }
+                    else targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, avx, avz);
                     if (targets.Count == 0 && healValue <= 0) continue; // 纯尸体线：不浪费行动
 
                     int score = 0;

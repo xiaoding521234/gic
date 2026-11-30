@@ -17,6 +17,21 @@ namespace GIC.Battle
     /// </summary>
     public static class SkillExecutor
     {
+        internal enum Readiness { Ready, Unavailable, Cooldown, MissingResources }
+
+        /// <summary>只检查门槛，不扣费。僵直独立于就绪条件：可以确认意图，但不能实际施放。</summary>
+        internal static Readiness CheckReadiness(BattleSimState sim, ActionData action, Unit caster,
+            out BaseSkill skill, out SkillCostEntry missing)
+        {
+            missing = null;
+            skill = GetSkill(caster, action.skillIndex);
+            if (!BattleSimState.CanAct(caster) || skill?.RawData == null || !skill.CanCast(caster))
+                return Readiness.Unavailable;
+            if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
+            return ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing,
+                isPlayerDirectControl: action.isPlayerDirectControl) ? Readiness.Ready : Readiness.MissingResources;
+        }
+
         public static List<BattleEffect> Resolve(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             List<BattleCommand> castsOut = null)
         {
@@ -25,26 +40,22 @@ namespace GIC.Battle
             var attacker = sim.GetUnit(action.unitId);
             if (attacker == null) return effects;
             if (BattleSimState.IsDead(attacker) || !BattleSimState.CanAct(attacker)) return effects;
+            if (sim.IsCastLocked(action.unitId)) return effects;
 
-            var skill = GetSkill(attacker, action.skillIndex);
-            if (skill == null)
+            var readiness = CheckReadiness(sim, action, attacker, out var skill, out var missing);
+            if (readiness == Readiness.Unavailable)
             {
-                GICLog.Warn($"[SkillExecutor] 单位 {action.unitId} 无技能索引 {action.skillIndex}，行动落空");
-                return effects;
-            }
-
-            // 可施放检查前置（2026-09-25 三轮审查 S6 正序）：占位/不可施放技能先拦，再查消耗
-            // ——原顺序会让不可施放的占位技能白扣 10 体力后才落空（UI 置灰防了常规路径，异常上交仍会撞）
-            if (!skill.CanCast(attacker))
-            {
-                GICLog.Info($"[SkillExecutor] 单位 {action.unitId} 技能 {skill.RawData?.skillID} 不可施放，行动落空");
+                if (skill == null)
+                    GICLog.Warn($"[SkillExecutor] 单位 {action.unitId} 无技能索引 {action.skillIndex}，行动落空");
+                else
+                    GICLog.Info($"[SkillExecutor] 单位 {action.unitId} 技能 {skill.RawData?.skillID} 不可施放，行动落空");
                 return effects;
             }
 
             // 攻击冷却 gate（决策九十五 P3，蓝图 §4.3：战技〔Normal 型〕3 秒/爆发〔Burst 型〕6 秒——
             // 即时制攻击节流主闸；延奏/契约/势力/移动/命座无 CD。CD 未就绪=行动落空不扣资源不播施放
             //（与「消耗不足=落空不扣」同口径——CD 属门槛维度；目标失效口径拍板不受影响）
-            if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType))
+            if (readiness == Readiness.Cooldown)
             {
                 GICLog.Info($"[SkillExecutor] 单位 {action.unitId} 技能 {skill.RawData?.skillID} 冷却中，行动落空");
                 return effects;
@@ -53,8 +64,7 @@ namespace GIC.Battle
             // ==================== 消耗段（统一消耗模型 C-2：全量迁移完成，双轨回落退役）====================
             // 消耗单源=SkillData.costs（docs/30）：先全查后全扣（多 cost 防「扣了体力才发现苹果不够」
             // ——任一不足=行动落空且不登记任何消耗）；**costs 空=免费技能**（无消耗语义，数据即事实）
-            if (!ResourceGate.HasAll(sim, attacker, action.playerId, skill.RawData?.costs, out var missing,
-                    isPlayerDirectControl: action.isPlayerDirectControl))
+            if (readiness == Readiness.MissingResources)
             {
                 string missingDesc = missing.kind == CostKind.Item
                     ? missing.item.ToString()
@@ -68,6 +78,16 @@ namespace GIC.Battle
             ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData?.costs, effects,
                 isPlayerDirectControl: action.isPlayerDirectControl);
             sim.CancelHarvestChannel(action.unitId); // 全部门槛通过的真实主动施放才中断读条
+            var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
+            int castRate = BattleMetrics.ReleaseSpeedPerMille(casterState?.attackSpeed ?? 0);
+            float castSeconds = skill.RawData.timeline?.totalTime ?? 0f;
+            if (sim.DirectControlsEnabled && skill.RawData.skillType != SkillType.Move && castSeconds > 0f)
+            {
+                // 前摇到后摇是同一个结算锁；飞行中的弹道不延长它，方向输入保留到恢复。
+                sim.BeginCastLock(attacker, action.unitId, BattleMetrics.ReleaseTimelineTicks(castSeconds, castRate));
+                var stop = RTSMovementSystem.StopPath(sim, attacker, action.unitId);
+                if (stop != null) castsOut?.Add(stop);
+            }
             // CD 消耗（门槛全过后与资源扣减同拍——纪元制写就绪 tick）
             sim.ConsumeSkillCooldown(action.unitId, skill.RawData.skillType);
             // AI 施放节流记账（P5-D）：全 gate 通过=实际出招——三脑候选域按「单位×技能槽」判节流
@@ -92,17 +112,16 @@ namespace GIC.Battle
             // P3（蓝图 §4.1/§4.3）：瞄准千分向量+CD 剩余+释放速度千分随命令下发（P4 HUD 消费）
             if (castsOut != null)
             {
-                var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
                 var aim = SkillHitResolver.AimVectorOf(sim, action, sliceSnapshot);
                 int cdTicks = sim.SkillCdRemainTicks(action.unitId, skill.RawData.skillType);
-                int castRate = BattleMetrics.ReleaseSpeedPerMille(
-                    casterState != null ? casterState.attackSpeed : 0);
-                castsOut.Add(BattleCommand.SkillCast(action.unitId, 0, 0,
+                var cast = BattleCommand.SkillCast(action.unitId, 0, 0,
                     (int)skill.RawData.skillID, (int)action.direction,
                     casterState != null ? casterState.position : BattleCell.zero,
                     (int)SkillHitResolver.ResolveProjectileElement(sim, action),
                     aim.x, aim.y, cdTicks, castRate,
-                    casterState?.posX ?? 0, casterState?.posZ ?? 0));
+                    casterState?.posX ?? 0, casterState?.posZ ?? 0);
+                cast.tickJudgment = effects.Exists(effect => effect is TickSkillResolver.Request) ? 1 : 0;
+                castsOut.Add(cast);
             }
 
             return effects;

@@ -16,7 +16,7 @@ namespace GIC.Editor
 
 
     /// <summary>用正式逐拍逻辑重演录制，并比对命令、状态及终局；旧版联机 v2 仅供诊断。</summary>
-    public static class ReplayRunner
+    public static partial class ReplayRunner
     {
         private static string ReplayDir => Path.Combine(Application.persistentDataPath, "Replays");
 
@@ -258,12 +258,14 @@ namespace GIC.Editor
                     summaries.Add(SelfTest(isNetworked, false, directory));
                     summaries.Add(SelfTest(isNetworked, true, directory));
                 }
+                summaries.Add(SelfTest(false, true, directory, ReplayHeaderLine.ExactEndTickFormat));
                 return string.Join("\n", summaries);
             }
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
         }
 
-        private static string SelfTest(bool isNetworked, bool finishBattle, string directory)
+        private static string SelfTest(bool isNetworked, bool finishBattle, string directory,
+            int format = ReplayHeaderLine.CurrentFormat)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || BattleRecorder.CurrentPath != null)
                 return "FAIL：只能在非播放、非录制状态运行自测";
@@ -299,6 +301,7 @@ namespace GIC.Editor
             foreach (var setup in setups) setup.ResolveRules();
             var header = new ReplayHeaderLine
             {
+                formatVersion = format,
                 seed = seed,
                 mapName = BattleLaunchConfig.DefaultMapName,
                 fogMode = (int)BattleFogMode.None,
@@ -354,9 +357,24 @@ namespace GIC.Editor
                 BattleRecorder.Enabled = previouslyEnabled;
             }
 
+            var lines = File.ReadAllLines(path);
+            if (format == ReplayHeaderLine.ExactEndTickFormat)
+            {
+                // Run legacy rules while recording too: a v6 recording cannot be converted by renaming the header.
+                var oldHeader = JsonUtility.FromJson<ReplayHeaderLine>(lines[0]);
+                oldHeader.formatVersion = format;
+                lines[0] = JsonUtility.ToJson(oldHeader);
+                var oldOver = JsonUtility.FromJson<ReplayOverLine>(lines[lines.Length - 2]);
+                oldOver.finalStateHash = null;
+                lines[lines.Length - 2] = JsonUtility.ToJson(oldOver);
+                File.WriteAllLines(path, lines);
+                string legacy = Run(path);
+                return !legacy.Contains("FAIL") && legacy.Contains("旧格式未记录终局状态 hash")
+                    ? $"v{format} 终局回放自测 → {legacy}" : $"FAIL：旧版 v{format} 终局回放不兼容\n{legacy}";
+            }
+
             string summary = Run(path);
             if (summary.Contains("FAIL")) return summary;
-            var lines = File.ReadAllLines(path);
             string variant = Path.Combine(directory, "verification-variant.jsonl");
             File.WriteAllLines(variant, lines.Take(lines.Length - 1));
             if (!Run(variant).StartsWith($"FAIL：v{ReplayHeaderLine.CurrentFormat} 缺少结束拍", StringComparison.Ordinal))
@@ -436,13 +454,7 @@ namespace GIC.Editor
             if (!Run(variant).StartsWith("FAIL：缺少或无法读取终局状态 hash", StringComparison.Ordinal))
                 return "FAIL：新版录制缺少终局状态 hash 仍被接受";
 
-            var oldHeader = JsonUtility.FromJson<ReplayHeaderLine>(lines[0]);
-            oldHeader.formatVersion = ReplayHeaderLine.ExactEndTickFormat;
-            lines[0] = JsonUtility.ToJson(oldHeader);
-            File.WriteAllLines(variant, lines);
-            string legacy = Run(variant);
-            return !legacy.Contains("FAIL") && legacy.Contains("旧格式未记录终局状态 hash")
-                ? null : "FAIL：旧版 v3 终局回放不兼容";
+            return null;
         }
 
         // ==================== sim 重建（Run 与 SelfTest 共用） ====================
@@ -456,10 +468,17 @@ namespace GIC.Editor
             if (mapConfig == null) throw new InvalidOperationException($"地图配置不存在 {header.mapName}");
             var map = mapConfig.BuildData();
             if (map == null) throw new InvalidOperationException("地图数据非法");
+            return BuildSimFromHeader(header, logicRoot, map);
+        }
 
+        private static BattleSimState BuildSimFromHeader(ReplayHeaderLine header, GameObject logicRoot, BattleMapData map)
+        {
             var sim = new BattleSimState(map, header.seed);
             sim.LogicRoot = logicRoot.transform;
             sim.FogMode = (BattleFogMode)header.fogMode;
+            sim.TickSkillHitsEnabled = header.formatVersion >= ReplayHeaderLine.TickSkillHitsFormat;
+            sim.DirectControlsEnabled = header.formatVersion >= ReplayHeaderLine.DirectControlsFormat;
+            sim.SkillBufferEnabled = header.formatVersion >= ReplayHeaderLine.SkillBufferFormat;
 
             var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
             foreach (var pl in header.players)

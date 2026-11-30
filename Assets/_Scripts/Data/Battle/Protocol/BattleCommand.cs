@@ -204,6 +204,19 @@ namespace GIC.Data
 
         [Header("特效子类型（Effect 命令 metadata；随用随加）")]
         public const int EffectKindProjectileVanish = 1;
+        public const int EffectKindTickProjectileLaunch = 2;
+        public const int EffectKindTickProjectileEnd = 3;
+        public const int EffectKindTickLineWarning = 4;
+        public const int EffectKindTickLineImpact = 5;
+
+        /// <summary>逐拍特效关联号：发射↔结束 / 预警↔各波落地。0=旧命令。</summary>
+        public int tickEffectId;
+
+        /// <summary>预警的最后落点拍；逐拍特效的 originX/Z 是厘米，hitX/Y 是终点毫米。</summary>
+        public int lastImpactTick;
+
+        /// <summary>施放命令的逐拍判定标记；非零时不再播放旧的预计算落箭轨。</summary>
+        public int tickJudgment;
 
         [Header("装备槽位种类（EquipItem/UnequipItem 命令 metadata；装备批 2026-10-18）")]
         public const int EquipKindWeapon = 0;     // 武器槽（恒 1，docs/05 §5.2）

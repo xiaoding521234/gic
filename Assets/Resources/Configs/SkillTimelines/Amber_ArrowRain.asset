@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   totalTime: 2.04
   aimMode: 0
+  resolveJudgmentOnTick: 1
   clips:
   - trackType: 1
     startTime: 0

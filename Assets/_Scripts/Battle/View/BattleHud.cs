@@ -25,20 +25,18 @@ namespace GIC.Battle
     /// 单位选择交互（2026-09-18 拍板）：点立牌选中 → 技能盘现+手牌藏（选中态/手牌态互斥），
     /// 点空白取消选中；技能瞄准 = 可选格推荐分色高亮（推荐/不推荐=BattlePalette 瞄准推荐色/瞄准
     /// 不推荐色，色相勿写死在此处——2026-09-23 拍板分色、09-24 白改金；推荐=该方向能命中敌人/
-    /// 该格实际能走到；不可选=无提示）+ 右上取消按钮 + 选中单位脚下金色标记与两束归属玩家色环绕光束。
+    /// 该格实际能走到；不可选=无提示）+ 右上取消按钮 + 选中单位脚下与描边同色的环绕光束。
     /// 选中/瞄准提示特效（2026-09-27 拍板）：技能按钮瞄准态=两束元素色光环绕飞行（旧打钩图
-    /// skillSelect 退役不再点亮）；立牌选中=底座圆盘两束队伍主色光环绕（OrbitBeams.cs 两驱动）。
-    /// 瞄准提交制（2026-09-26 拍板）：点可选格=金色待定（BattlePalette.瞄准已选色，可点其它格变更、
-    /// 点空白取消技能回选中态），确认=顶部「完成选择」按钮——待定格提交行动/无待定空过完成选择
-    /// （多人提前开演=各真人交齐一份，AI 由脑自动上交）；倒计时归零=自动按下该按钮（统一复用链路）。
+    /// skillSelect 退役不再点亮）；立牌选中=底座圆盘两束同色光环绕（OrbitBeams.cs 两驱动）。
+    /// 技能点选目标或松手时确认。前后摇不拦瞄准；已确认的下一招在恢复首拍施放，不取消当前招式。
     /// 技能键点击循环（2026-09-27 拍板）：首点=瞄准、同键再点=详情模式（面板自适应摆在键旁）、
     /// 再点=切回瞄准（循环切换）；选中技能后再点其它键=切换到新技能重新瞄准。
     /// 交互状态机：Idle（手牌态）→ UnitSelected（行动态）→ Aiming（瞄准态）+ LayoutEditing（编辑态门控）。
     /// 输入 = BattleCameraController.OnBoardTap（Drag 短点击复合发射，docs/24 §7.10 tap+pan 同体）。
     /// 文案 = TextCombiner 本地化（docs/20 §2；UIText 12000 战斗段）；素材全部复用项目内资产。
-    /// 拖动式瞄准已落地（B4 2026-09-26：王者荣耀式手势+待定制——技能键按下拖出→**拖向=瞄准方向**
-    /// （轮心→小圆盘位移定方向与距离，与指针落点无关）→金色待定**单格**实时跟随→松手=留待定
-    /// （不提交，确认=完成选择按钮），拖回技能盘/取消钮松手=取消；拖动时键上现**圆角矩形大盘**
+    /// 拖动式瞄准（B4）：技能键按下拖出→**拖向=瞄准方向**
+    /// （轮心→小圆盘位移定方向与距离，与指针落点无关）→实时预览→松手确认。
+    /// 拖回盘心或取消钮松手=取消当前瞄准；拖动时键上现**圆角矩形大盘**
     /// （距离转盘——盘缘=最远格；2026-09-28 拍板「大圆盘改圆角矩形，贴合格子战场」）、手指处
     /// **小圆盘**（不超大盘、不出屏幕）+金格出屏时相机丝滑移过去
     /// ——见 OnSkillButtonDragBegin/ShowDragWheel）；拖动时被拖技能键**临时挪到盘心**作摇杆底座、
@@ -121,21 +119,8 @@ namespace GIC.Battle
         private const float 大盘填充内缩比例 = 11f / 340f;
 
         // 瞄准常量（运行时计算用）
-        // 移动步数上限不再用常量——数据驱动=移动技能 MoveDistance 参数（B-S1b），缺参数回落 3
         // 直线技能瞄准臂长不再用常量——数据驱动=EffectCompiler.DirectionRangeOf 单源
         // （2026-10-15 拍板「瞄准显示的距离应当和射出飞行物距离一致」，旧常量 8 对全员失真）
-
-        /// <summary>移动瞄准步数上限=移动技能 MoveDistance 按基准换算（「拼接后为10%移速」2026-09-23
-        /// 用户拍板：BasedOnMoveSpeed=10%×移速——安柏 60→6 格、其余 50→5 格；读快照 moveSpeed 与 Host 同源）；
-        /// 无数据回落按 10% 移速</summary>
-        private int 移动技能步数上限()
-        {
-            var moveData = GetSelectedSkillData(_aimDef); // IsMove 键 def.type=Move → 按 skillType 分拣命中
-            var snapshot = _session?.Player?.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            int moveSpeed = sel != null ? sel.moveSpeed : BattleMetrics.DefaultMoveSpeedCm;
-            return moveData != null ? moveData.ResolveMoveDistance(moveSpeed) : moveSpeed * 10 / 100;
-        }
 
         // ==================== 运行引用 ====================
 
@@ -190,6 +175,8 @@ namespace GIC.Battle
             public SkillType type;
             public RectTransform rect;
             public SkillIconView view;
+            public SelectButton button;
+            public Image bufferedMark;
             public TextCombiner nameText;
             public OrbitBeamsUi orbitFx; // 瞄准态环绕光束（2026-09-27 选中提示特效，懒建随键存留）
             public CanvasGroup tierGateGroup; // 层级门控置灰组（D-5：眷属/伙伴 AI 域键半透明——懒建）
@@ -289,9 +276,13 @@ namespace GIC.Battle
         private Material _aimLandingMaterial;   // 落点金圈（瞄准已选色半透）
         private float _aimBandScrollPhase;
         private bool _aimBandScroll;
+        private Vector3? _aimBandEndWorld; // 屏幕让位看实际绘制的线段终点，不看未裁剪的技能射程。
 
         /// <summary>当前瞄准会话射程（cm；0=移动不限距/无射程）——射程环半径/点击钳边共用</summary>
         private int _aimRangeCm;
+        private TickSkillPreview<string> _tickAimPreview;
+        private (Vector2Int Start, Vector2Int End, Vector2Int Impact, bool HasContact) _tickAimTrace;
+        private int _lastTickAimRefresh = -1;
 
         /// <summary>落点金圈半径（世界单位）——AoE 技能=AoERadius 真圆半径、单体=受击圆柱半径 0.25</summary>
         private float _aimLandingRadiusWorld = 0.25f;
@@ -303,7 +294,7 @@ namespace GIC.Battle
         private const float 瞄准指示环带宽 = 0.08f;
 
         /// <summary>P4-C 待定落点连续位置（cm）——拖拽=盘解析落点、点击=射程钳边落点；
-        /// FillAimVector/指示器/相机跟随优先消费（格=其含格近似）</summary>
+        /// FillAimVector/指示器优先消费（格=其含格近似）</summary>
         private Vector2Int? _pendingAimCm;
 
         /// <summary>P4-C 点击式方向型悬停落点（cm）——方向线/落点圈跟随鼠标（钳边后）</summary>
@@ -322,6 +313,7 @@ namespace GIC.Battle
         /// <summary>预计命中单位集（直线技能活动方向预判——描边刷新数据源；空集=无预览）</summary>
         private readonly HashSet<string> _aimHitUnitIds = new HashSet<string>();
         private readonly List<UnitState> _aimHitScratch = new List<UnitState>(); // 预判复用缓冲（免逐帧分配）
+        private readonly List<string> _aimHitIdsScratch = new List<string>();
 
         /// <summary>瞄准范围提示整块（2026-10-15 拍板「额外加上范围提示……完整的一块，可以参考
         /// 滚动带」）：自施放光环技能瞄准时以自身为中心铺 (2R+1)² 格单 quad（纹理=BattleViewFactory
@@ -347,12 +339,6 @@ namespace GIC.Battle
         /// FindUnitAt 旧行为）。非指定单位型恒 null（方向语义）</summary>
         private string _pendingTargetUnitId;
 
-        /// <summary>拖动式瞄准会话中（B4，2026-09-26 落地）：技能键 OnBeginDrag 起手置位，
-        /// OnDrag 逐帧刷金色待定单格、OnEndDrag 松手=**松手即放**（决策九十五 P4，蓝图 §4.1「拖拽=
-        /// 王者荣耀一致」——推翻 2026-09-26「留待定」拍板）；任何瞄准退出
-        /// （取消/阶段切换）经 ExitAiming 统一收口清零</summary>
-        private bool _dragAiming;
-
         // ==================== 格线可读性（2026-11-10 画面增强批 A 组） ====================
 
         /// <summary>格线强调过渡时长（秒）：瞄准/拖动/悬停/出牌进入与退出操作态时的平滑时间。
@@ -372,32 +358,6 @@ namespace GIC.Battle
 
         /// <summary>拖拽自由角瞄准向量 Z（千分定点，同上）</summary>
         private int _dragAimVecZ;
-
-        /// <summary>拖动瞄准松手帧号（松手尾巴点击防线，2026-09-30 报障「很近的地方松手→落格
-        /// 变打开详情面板」）：UGUI 抬起时「按压/抬起命中同一 IPointerClickHandler」即补发一次点击
-        /// ——被拖键已挪到盘心，近距松手指针常仍压在键矩形内（键半宽 110>盘心死区 56），该尾巴点击
-        /// 被 OnSkillButtonClicked 当「同键再点」误开详情面板；与 _dragAiming 双保险覆盖
-        /// click/endDrag 执行顺序差异（§103）</summary>
-        private int _dragAimEndFrame = -1;
-
-        // ==================== P6 真摇杆持续态（蓝图 §3.3 移动命令两形态之二「方向持续」） ====================
-
-        /// <summary>摇杆行进中（已提交远距目标、mover 在途）：盘心死区/松手=停止信号判据；
-        /// 回中→再推出=重新行进（王者荣耀摇杆语义：按住期间朝向移动，松手停）</summary>
-        private bool _joyMoveSubmitted;
-
-        /// <summary>上次提交的摇杆向量（千分）——持稳不刷命令（变向超阈值才重提交，与 AI 0.5s
-        /// 重决策替换同路；在途 mover 由替换链自然接管新方向）</summary>
-        private int _joyLastVecX;
-        private int _joyLastVecZ;
-
-        /// <summary>摇杆行进目标距离（cm）：快照位+方向×该距离=远距目标点（RTSPathfinder
-        /// ClampToNearestPassable 钳最近可走点兜底——按住期间行进只受阻挡/边界约束）</summary>
-        private const int 摇杆行进距离Cm = 2000;
-
-        /// <summary>摇杆变向重提阈值（千分点积：两向量各≈1000 千分长，dot&gt;该值=变向小于 ~15°
-        /// 不重提交——在途 mover 沿旧方向继续，待下次显著变向/回中纠正）</summary>
-        private const long 摇杆变向阈值Dot = 966_000;
 
         // 拖动瞄准圆盘（2026-09-26 拍板「和王者一样，技能上显示一个大圆盘，并且手指拖拽位置还有小圆盘；
         // 圆盘不可超出屏幕边缘」+同日三拍「大圆盘太小/小圆盘不超大圆盘/选中格精确性全在大圆盘内」；
@@ -465,11 +425,11 @@ namespace GIC.Battle
         /// 战斗内设置钮批——UIManager 池化面板开态）/手牌卡详情（含全部
         /// 数据面板）/技能详情弹窗——Update 每帧重估写入 session.SelectTimerPaused，打开期间持续保持
         /// （跨阶段边界自洽：设置开着进选择阶段=倒计时冻结不偷跑）；单人局门控在 BattleSession 侧</summary>
-        private bool BrowseUiOpen => _layoutEditing
-            || HandCardDetailOpen
+        private bool BrowseUiOpen => _layoutEditing || PopupOpen || BuildingShopOpen || BattleBrowseOverlayOpen;
+
+        // 技能详情、建筑商店随换人关闭；其余浏览层不应被速览切人打断。
+        private bool BattleBrowseOverlayOpen => HandCardDetailOpen
             || (_handStatsPanel != null && _handStatsPanel.gameObject.activeInHierarchy)
-            || PopupOpen
-            || BuildingShopOpen
             || (UIManager.Instance != null && UIManager.Instance.IsOpen(Screens.Settings))
             || (_externalBrowseOpen != null && _externalBrowseOpen());
 
@@ -501,12 +461,9 @@ namespace GIC.Battle
             _session.Player.OnUnitCardGained += OnUnitCardGainedHandler;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
             _session.Player.SkillCasted += OnSkillCastedHandler;        // P4-D：新施放=CD 转圈即时起点
-            // 单位显示色解析器注入（2026-10-12 拍板「单位显示的颜色应当是玩家色」）：立牌底座/选中描边/
-            // 血条填充全链改走房间玩家色单源（roster 命中=房间选色——同队队友异色可辨识归属；
-            // 无 roster 调试直开回落 BattlePalette 两表口径）——先于 BattleStart 建场注入
+            // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
             _session.Player.SetPlayerColorOf(pid => BattlePlayerColors.Resolve(_session, _myPlayerId, pid));
-            // 血条填色解析器注入（2026-10-15 拍板「设置·战斗·血条颜色」玩家色/三色双模式——**只影响血条
-            // 填充色**，底座/描边/弧光链路不动）：先于建场注入（OverheadBars 懒建时透传）
+            // 建场前注入：血条、立牌外纸边和脚下选中弧光共用底色；底座本身不变。
             _session.Player.SetHpBarColorOf(HpBarColorOf);
             // 相位/计时经 BattleSession 门面（2026-10-11 联机批）：host/本地=RTSFlowController、
             // LAN client=消息派生——HUD 不再直接触 Flow（客户端 Flow=null）。
@@ -536,8 +493,7 @@ namespace GIC.Battle
         /// <summary>输入系统快捷键派发（[Autowired] 注入；Bind 注入后订阅，docs/14 §78 寻址/注入分离）</summary>
         [Autowired] private InputManager _inputManager;
 
-        /// <summary>血条填色解析（2026-10-15 拍板「设置·战斗·血条颜色」双模式——**只影响血条填充色**，
-        /// 底座圆盘/选中描边/弧光等其余玩家色链路不动）：玩家色=归属玩家色（2026-10-12 现行口径）；
+        /// <summary>血条与立牌外纸边的底色：玩家色=归属玩家色；
         /// 三色（默认，参照王者荣耀）=自己的单位绿/队友全蓝/敌人全红——玩家不用记忆哪些颜色是队友。
         /// 模式真源=SaveSettings.hpBarColorMode（设置界面战斗栏）；设置界面不可在战斗中打开
         /// （战斗内设置入口=退出确认弹窗），改动下一场生效；存档缺读=回落默认三色档</summary>
@@ -717,7 +673,6 @@ namespace GIC.Battle
                 CloseBuildingShop(); // 购买面板随阶段收口（选择阶段专属交互，docs/45 §7.4）
                 CancelHandCardDrag(); // 手牌拖拽中断收口（决策五十四：卡瞬回原槽防悬空在拖拽层）
                 CloseHandCardDetail(); // 手牌卡详情随阶段收口（原执行阶段棋盘视线让位给预览；统计面板随卡详情联动收）
-                if (_camera != null) _camera.EndDragFollowSession(); // 阶段流转=会话正常终结（相机留位、清快照防误重置）
                 if (!_layoutEditing) SetTip("Battle_Finished"); // 原 Battle_TipResolving 随执行相位退役改指终局（2026-11-09 残留清理批）；编辑期提示条保持编辑提示不抢写
                 // 2026-09-29 执行预览拍板「隐藏掉玩家之前打开的技能或手牌」：技能盘已随 DeselectUnit
                 // 收起，手牌随相位隐藏让位中下方预览（CanvasGroup 渐隐勿 SetActive——滚动壳/热区
@@ -760,9 +715,11 @@ namespace GIC.Battle
         {
             // 防快捷键双触发：UGUI 选中件把 Space/Enter 当 Submit 重发 onClick（KeyBindingSettingItem 同款坑）——
             // 战斗 HUD 无键盘导航、选中态无用途，每帧清空（2026-09-26 空格快捷键接线）
-            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
+            if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null && !TextEntryFocused())
                 EventSystem.current.SetSelectedGameObject(null);
 
+            UpdateQuickSelectionInput();
+            UpdateCombatInput();
             // N0 单人局浏览 UI 自动暂停（决策六十七）：每帧重估写入（浏览源开着即保持；单人局门控在
             // BattleSession.SelectTimerPaused——host 权威计时仅单人局真停，多人局打开不冻全场；
             // 客户端本地显示冻结语义不变）
@@ -771,46 +728,13 @@ namespace GIC.Battle
 
             UpdateHandHover(); // 手牌下沉/接近上移（独立于阶段轮询，自带空守卫）
             UpdateAimHover(); // 点击式瞄准悬停格提亮（2026-10-06 拍板；Aiming+非拖动才有悬停）
+            if (!_dragAiming && _tickAimPreview != null && _session?.Flow != null
+                && _lastTickAimRefresh != _session.Flow.CurrentTick)
+                UpdateAimPreviewFx();
             UpdateGridEmphasis(); // 2026-11-10 画面增强批：格线常态极弱、操作期提亮
             UpdateAimFxAnimation(); // 瞄准增强动画推进（2026-10-15：箭头 chevron 滚动+光柱呼吸）
             UpdateHandCardDrag(); // 手牌拖拽手感主循环（决策五十四：跟随/抖动/让位/出牌区蒙层）
             UpdateSelectMarkerFog(); // 迷雾批 2026-10-17：选中的敌方单位走进迷雾——选中弧光随隐
-
-            // P6 真摇杆持续态（蓝图 §3.3「方向持续：按住期间朝向移动，松手停」）：移动瞄准拖拽会话=
-            // 摇杆——方向首提/显著变向→提交远距目标点维持行进（mover 替换链）；盘心死区=回中停止
-            if (_dragAiming && _aimDef != null && _aimDef.IsMove)
-                DriveMoveJoystick();
-
-            // 拖动瞄准屏幕跟随喂点（2026-09-26 拍板「当拖拽的金格在屏幕外时，屏幕会丝滑的移动过去」
-            // +2026-10-06 三段改造）：仅拖动会话中且有金色待定格才喂；单位指向型喂 centerMode=true
-            // （选中单位恒居中、出屏瞬移——MOBA 式）；方向型 centerMode=false（出屏+1 格余量才补间居中）
-            if (_camera != null)
-            {
-                Vector3? followWorld = null;
-                bool followCenter = false;
-                if (_dragAiming && _pendingAimCell.HasValue && _board != null && _board.Map != null)
-                {
-                    // P6 摇杆行进中改跟**单位**（拖点恒在盘内、行进目标在远方——跟拖点=单位走出屏；
-                    // 跟视图实时位=跟人）；未行进/技能瞄准=旧口径
-                    var player = _session != null ? _session.Player : null;
-                    if (_aimDef != null && _aimDef.IsMove && _joyMoveSubmitted
-                        && player != null
-                        && player.Views.TryGetValue(_selectedUnitId, out var joyView)
-                        && joyView != null)
-                    {
-                        followWorld = joyView.transform.position;
-                    }
-                    if (!followWorld.HasValue)
-                    {
-                        // P4-C：方向型拖拽跟随连续落点（cm 任意角精确）；其余（指向型）=待定格
-                        followWorld = _pendingAimCm.HasValue
-                            ? CmToWorld(_pendingAimCm.Value.x, _pendingAimCm.Value.y)
-                            : _board.CellToWorld(_pendingAimCell.Value);
-                        followCenter = IsCurrentAimUnitTargeted();
-                    }
-                }
-                _camera.SetDragFollowTarget(followWorld, followCenter);
-            }
 
             // P4 即时制（决策九十五蓝图 §2.4）：会话级收尾驱动——完成选择按钮显隐收窄=升命待确认态
             //（EnterUpgradePending 专用确认载体——选择阶段常显/瞄准待定确认语义已随即放退役）；
@@ -822,6 +746,33 @@ namespace GIC.Battle
                 _confirmButton.interactable = !_actionConfirmed
                     && (!_upgradeHasBranch || _constellationChoice != 0); // 分支命座未选卡不可确认
             UpdateSkillCooldowns(); // P4-D：技能键 CD 转圈+秒数（转圈数据源=SkillCasted 事件+快照校准）
+        }
+
+        private void LateUpdate()
+        {
+            RefreshBufferedSkillFeedback();
+            if (_camera == null) return;
+
+            var player = _session?.Player;
+            var unit = FindVisibleCameraUnit(player, _selectedUnitId);
+            Vector3? previewEnd = null;
+            // 只跟轮盘的世界预览。鼠标点板瞄准使用相机反投影，不把它反过来用作相机输入。
+            if (unit != null && _dragAiming && _pendingAimCell.HasValue && _aimDef?.IsMove == false)
+            {
+                if (_pendingTargetUnitId != null)
+                    previewEnd = FindVisibleCameraUnit(player, _pendingTargetUnitId)?.transform.position;
+                else if (IsFreeAngleAim())
+                    previewEnd = _aimBandEndWorld;
+                else if (_board?.Map != null)
+                    previewEnd = _board.CellToWorld(_pendingAimCell.Value);
+            }
+            _camera.SetFramingTarget(unit, previewEnd);
+        }
+
+        private static UnitView FindVisibleCameraUnit(BattlePlayer player, string unitId)
+        {
+            return unitId != null && player != null && player.Views.TryGetValue(unitId, out var view)
+                && view != null && view.isActiveAndEnabled && !view.IsFogHidden && !view.IsDimensionHidden ? view : null;
         }
 
         // ==================== P4-D 技能 CD 转圈（决策九十五蓝图 §7「CD 转圈+剩余秒数」） ====================
@@ -857,15 +808,6 @@ namespace GIC.Battle
                 slots[0] = now + u.attackCdRemainTicks / (float)BattleMetrics.TicksPerSecond;
                 slots[1] = now + u.burstCdRemainTicks / (float)BattleMetrics.TicksPerSecond;
             }
-        }
-
-        /// <summary>选中单位该技能槽 CD 是否未就绪（P4-D 拦截判据——与转圈数据同源；50ms 容差防
-        /// 「显示 0 秒仍拦」秒末抖动；无记录=就绪）</summary>
-        private bool SelectedUnitSkillOnCooldown(SkillType type)
-        {
-            if (_selectedUnitId == null) return false;
-            if (!_cdReadyAtByUnit.TryGetValue(_selectedUnitId, out var slots)) return false;
-            return slots[type == SkillType.Burst ? 1 : 0] > Time.realtimeSinceStartup + 0.05f;
         }
 
         /// <summary>技能键 CD 转圈驱动（Update 每帧）：选中单位战技/爆发键=径向遮罩+剩余秒数；
@@ -1468,8 +1410,7 @@ namespace GIC.Battle
 
         private void OnBoardTap(Vector2 screenPos)
         {
-            if (_layoutEditing) return; // 布局编辑期棋盘交互全静默
-            if (_session == null || _session.Phase != BattlePhase.Selecting) return;
+            if (CombatInputBlocked || _dragAiming) return;
             if (_camera == null || _board == null || _board.Map == null) return;
             if (HandCardDetailOpen)
             {
@@ -1517,7 +1458,19 @@ namespace GIC.Battle
                     {
                         // P4-C 自由角：方向型/移动的点击落点=板面精确 cm（射程钳边；移动不限距）——
                         // 立牌命中（precise）保持格语义（点敌立牌=朝该向）；钳边落点含格无 tile=回落原格
-                        if (freeDomain && precise == null
+                        if (_tickAimPreview != null)
+                        {
+                            // 方向技能点板与悬停使用同一连续点，不被立牌或上一段摇杆输入改向。
+                            _dragAimVecX = _dragAimVecZ = 0;
+                            _hoverAimCm = null;
+                            _pendingAimCm = new Vector2Int(targetCell.CenterXCm, targetCell.CenterYCm);
+                            if (TryPickBoardCm(screenPos, out var tickCm, out bool tickOk) && tickOk)
+                            {
+                                targetCell = BattleCell.FromCm(tickCm.x, tickCm.y);
+                                _pendingAimCm = tickCm;
+                            }
+                        }
+                        else if (freeDomain && precise == null
                             && TryPickBoardCm(screenPos, out var tapCm, out bool cmOk) && cmOk)
                         {
                             var landing = ClampAimLanding(tapCm);
@@ -1535,10 +1488,8 @@ namespace GIC.Battle
                         NotifySelectionBlockedOrConfirmed();
                         return;
                     }
-                    // 瞄准态点非可选格 = 退回选中态（不算"点空白取消选中"）——取消语义：拖动跟随过的
-                    // 相机重置回瞄准开始位（2026-10-06 拍板，覆盖松手留待定后再点空白取消的路径）
+                    // 瞄准态点非可选格 = 退回选中态，镜头回到角色当前位置。
                     ExitAiming();
-                    if (_camera != null) _camera.CancelDragFollow();
                     return;
 
                 case HudState.UnitSelected:
@@ -1845,7 +1796,7 @@ namespace GIC.Battle
         /// ① 选中单位（瞄准态选中仍在=描边保持）；② 指定单位型瞄准的待定目标（点击轮换/头像盘悬停
         /// 的目标反馈）；③ 直线技能活动方向的预计命中单位（2026-10-15 拍板「对预计有效单位高亮
         /// 描边，复用现有描边」——数据源=_aimHitUnitIds，UpdateAimHitPreview 单点维护）。
-        /// 色=归属玩家色（与底座圆盘/弧光同源 BattlePlayer 建盘口径）</summary>
+        /// 只提亮现有外纸边；不换色相、不改线宽。</summary>
         private void RefreshOutlines()
         {
             var views = _session?.Player?.Views;
@@ -1916,13 +1867,20 @@ namespace GIC.Battle
 
         private void SelectUnit(string unitId)
         {
+            if (_selectedUnitId != unitId)
+            {
+                CancelBufferedSkill();
+                SuspendMovement(releaseControl: true);
+                if (_state != HudState.Aiming && PopupOpen) ClosePopup();
+                CloseBuildingShop();
+            }
             ExitAiming();
             _selectedUnitId = unitId;
             _state = HudState.UnitSelected;
             ApplyStateVisibility(); // 先态显隐、后数据刷新——无数据技能键的隐藏由 RefreshSkillButtons 终态定
             RefreshSkillButtons();
             ShowSelectMarker(unitId);
-            RefreshOutlines(); // 选中描边（2026-10-05 拍板：立牌描边=归属玩家色；ExitAiming 已随收口刷过一次）
+            RefreshOutlines(); // 提亮选中描边（ExitAiming 已随收口刷过一次）
             UpdateQuickSelectionHighlight(); // 快捷面板行高亮随选中即时刷新（2026-10-06）
             SetTip("Battle_TipUnitSelected");
             TryOpenBuildingShop(unitId); // 购买面板（决策八十六批E：我方存活建筑选中态专属面板；敌方=纯查看不弹）
@@ -1930,6 +1888,9 @@ namespace GIC.Battle
 
         private void DeselectUnit()
         {
+            CancelBufferedSkill();
+            SuspendMovement(releaseControl: true);
+            ExitAiming();
             _selectedUnitId = null;
             _state = HudState.Idle;
             ClosePopup();
@@ -1947,7 +1908,6 @@ namespace GIC.Battle
             ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：起瞄准自动切回主世界（主世界单位在地脉视角隐藏——不切回=瞄准空板）
             _aimDef = def;
             _state = HudState.Aiming;
-            _joyMoveSubmitted = false; // P6 摇杆态随会话清（新会话未行进）
             _pendingAimCell = null; // 新瞄准会话待定清零
             _pendingTargetUnitId = null; // 待定目标随会话清零（2026-10-05 指定单位型轮换）
             _pendingAimCm = null; // P4-C 连续落点随会话清（新会话无落点）
@@ -1994,6 +1954,8 @@ namespace GIC.Battle
         private void OnDimensionButtonClicked()
         {
             if (_layoutEditing) return;
+            CancelBufferedSkill();
+            SuspendMovement(releaseControl: true);
             if (_state == HudState.Aiming) ExitAiming(); // 地脉纯观察：先收瞄准会话（拖拽打出/部署/物品/装备同收）
             _session?.Player?.ToggleDimensionView();
             UiSfx.Play(UiSfxKind.Toggle);
@@ -2003,11 +1965,7 @@ namespace GIC.Battle
         {
             if (_state != HudState.Aiming) return;
             HideConstellationOptions();
-            // P6 真摇杆持续态：拖拽仍按住时会话被外部收口（单位死亡/阶段切换/换技能重瞄/切维度）→
-            // 停止信号（远距目标在途不收=单位走穿棋盘）。已松手的常规退出（提交成功/点击路径）此处
-            // _dragAiming=false 不触发——移动提交本身即新 mover。已停/终局态被 Host 拒绝均幂等无害
-            if (_dragAiming && _joyMoveSubmitted) SubmitJoystickMove(0, 0, 0, 0);
-            _dragAiming = false; // 拖动会话统一收口（松手取消/确认提交/超时/阶段切换同一处清零）
+            _aimPointer.Clear(); // 仅结束右手瞄准；移动意图不经这里收口。
             _dragAimVecX = 0; // P4 自由角向量随会话清（防陈旧向量污染下一次上交）
             _dragAimVecZ = 0;
             _pendingAimCm = null; // P4-C 连续落点随会话清（防陈旧落点污染下一次上交/指示器）
@@ -2474,7 +2432,7 @@ namespace GIC.Battle
 
             var snapshot = _session.Player.LatestSnapshot;
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            if (sel == null) return false;
+            if (sel == null || _aimDef == null) return false;
             bool isMove = _aimDef.IsMove;
 
             // 提交时行动防线（2026-09-26 拍板改版：选中/瞄准开放任意单位供查看技能盘与攻击范围，
@@ -2490,30 +2448,11 @@ namespace GIC.Battle
                 ShowBattleToast(blockKey);
                 return false;
             }
+            var sim = _session.Sim;
+            if (isMove && sim != null && (sim.IsCastLocked(sel.unitId) || !BattleSimState.CanAct(sim.GetUnit(sel.unitId))))
+                return false;
 
-            // 资源不足拦截（2026-10-12 拍板：技能键始终可点击进瞄准，资源不足在落地时拦截）——
-            // 玩家域键（魔神/伙伴）资源不足时弹 toast 并阻止提交；AI 域键（眷属）已被上行防线拦截
-            if (!isMove && _aimDef != null)
-            {
-                var skillData = GetSelectedSkillData(_aimDef);
-                if (skillData != null && !HasSkillResources(skillData))
-                {
-                    GICLog.Info($"[BattleHud] 提交拦截：{sel.unitName} 技能资源不足");
-                    ShowBattleToast("Battle_NotEnoughResources");
-                    return false;
-                }
-                // P4-D CD 拦截（决策九十五蓝图 §4.3）：战技/爆发 CD 未就绪=轻 toast 保持瞄准态
-                //（与转圈数据同源 _cdReadyAtByUnit；Host SkillExecutor gate「未就绪=落空不扣不播」权威兜底）
-                if (skillData != null
-                    && (skillData.skillType == SkillType.Normal || skillData.skillType == SkillType.Burst)
-                    && SelectedUnitSkillOnCooldown(skillData.skillType))
-                {
-                    GICLog.Info($"[BattleHud] 提交拦截：{sel.unitName} 技能冷却中");
-                    ShowBattleToast("Battle_SkillOnCooldown");
-                    return false;
-                }
-            }
-            else if (isMove)
+            if (isMove)
             {
                 // 移动消耗=移动技能 costs 或常量兜底（与 ApplyMoveButton 同口径）
                 var moveSkill = GetSelectedSkillData(SkillType.Move);
@@ -2537,6 +2476,7 @@ namespace GIC.Battle
                 actionType = isMove ? ActionType.Move : ActionType.Skill,
                 skillIndex = isMove ? 0 : GetSelectedSkillIndex(_aimDef.type),
                 targetUnitId = "",
+                targetCell = cell,
                 moveMagnitude = 1,
                 direction = Direction2D.Up,
             };
@@ -2578,7 +2518,12 @@ namespace GIC.Battle
             // P4 自由角瞄准向量（决策九十五，蓝图 §4.1）：拖拽会话=盘方向真值（任意角）；
             // 点击式=施法者→落点格心。全型统一填装（单位指向型/自施放=朝向参考，判定主载 targetUnitId/自身格）
             FillAimVector(action, sel, cell);
-            _session.SubmitAction(action);
+            if (isMove)
+            {
+                SuspendMovement(releaseControl: true);
+                if (!_session.SubmitAction(action)) return false;
+            }
+            else if (!SubmitSkillConfirmation(action)) return false;
             GICLog.Info($"[BattleHud] {_myPlayerId} 上交：{action.actionType} by {sel.unitName}" +
                         (isMove
                             ? $" {action.direction} ×{action.moveMagnitude}"
@@ -2587,14 +2532,13 @@ namespace GIC.Battle
                                 : $" → {action.targetUnitId}")));
 
             ExitAiming();
-            DeselectUnit();
+            if (isMove) DeselectUnit(); // 施法后保留角色焦点，以便继续走位或接下一招。
             SetTip("Battle_TipSubmitted");
             return true;
         }
 
         /// <summary>待定瞄准统一提交出口（P4 即放，决策九十五蓝图 §4.1）：拖拽松手/点击可选格两路共用——
-        /// 提交成功=SubmitAim 内 ExitAiming+DeselectUnit 收口；此处补相机拖动会话终结（原完成选择
-        /// 确认链承载的职责随即放迁移至此）。防线/资源拦截=false 保持瞄准态可再拖/再点
+        /// 提交成功由 SubmitAim 内 ExitAiming 收口。防线/资源拦截=false 保持瞄准态可再拖/再点
         ///（轻提示已由 NotifySelectionBlockedOrConfirmed 先行）。无待定=无操作</summary>
         private bool TrySubmitPendingAim()
         {
@@ -2603,12 +2547,7 @@ namespace GIC.Battle
             if (snapshot == null) return false;
             var cell = _pendingAimCell.Value;
             var enemyAtCell = FindUnitAt(snapshot, cell, UnitSide.Enemy);
-            if (SubmitAim(cell, enemyAtCell))
-            {
-                if (_camera != null) _camera.EndDragFollowSession(); // 提交=会话正常终结（相机留位、清快照防误重置）
-                return true;
-            }
-            return false;
+            return SubmitAim(cell, enemyAtCell);
         }
 
         /// <summary>P4 自由角瞄准向量填装（决策九十五，蓝图 §4.1「任意角度」）：拖拽会话向量优先
@@ -2617,33 +2556,16 @@ namespace GIC.Battle
         ///（与 Host AimVectorOf 同向，防御口径）</summary>
         private void FillAimVector(ActionData action, UnitState sel, BattleCell targetCell)
         {
-            if (_dragAimVecX != 0 || _dragAimVecZ != 0)
-            {
-                action.aimX = _dragAimVecX;
-                action.aimZ = _dragAimVecZ;
-                return;
-            }
-            // P4-C 点击式自由角：钳边连续落点优先（方向精度=实际点击向）；无落点缓存=落点格心
-            int dx, dz;
-            if (_pendingAimCm.HasValue)
-            {
-                dx = _pendingAimCm.Value.x - sel.PosXCm();
-                dz = _pendingAimCm.Value.y - sel.PosZCm();
-            }
-            else
-            {
-                dx = targetCell.CenterXCm - sel.PosXCm();
-                dz = targetCell.CenterYCm - sel.PosZCm();
-            }
-            if (dx == 0 && dz == 0)
-            {
-                action.aimX = 1000; // 原地兜底=东（与 Host 同向）
-                return;
-            }
-            var v = SkillHitResolver.NormalizePerMille(dx, dz);
+            var landing = _pendingAimCm ?? new Vector2Int(targetCell.CenterXCm, targetCell.CenterYCm);
+            var v = AimInputVector(AimOriginCm(sel), landing, useDrag: true);
             action.aimX = v.x;
             action.aimZ = v.y;
         }
+
+        private Vector2Int AimInputVector(Vector2Int origin, Vector2Int landing, bool useDrag)
+            => useDrag && (_dragAimVecX != 0 || _dragAimVecZ != 0)
+                ? new Vector2Int(_dragAimVecX, _dragAimVecZ)
+                : SkillHitResolver.NormalizePerMille(landing.x - origin.x, landing.y - origin.y);
 
         /// <summary>操控防线判定单出口（2026-09-29 追拍：点格/拖拽落格/提交三触点同判定同文案；
         /// 2026-10-12 拍板伙伴技能解锁——伙伴不再拦截）：
@@ -2660,12 +2582,7 @@ namespace GIC.Battle
             return null;
         }
 
-        /// <summary>待定格产生时刻轻提示（2026-09-29 追拍：玩家不可操作的技能（敌方/眷属）与已确认
-        /// 定死时，点可选格/拖拽松手落格即提示——不再等到按「完成选择」才弹，防玩家不知道自己选了
-        /// 但为何后面没执行；2026-10-12 追拍「点格时就提醒，而不是行动提交了才提醒」：**资源不足**
-        /// （元能/体力/摩拉/物品——技能键始终可点击进瞄准的代价）同判定同文案提前提示。提示序=
-        /// 防线（不可操作最根本）>定死>资源不足；金格照常显示（视觉选择反馈保留）；提交侧防线
-        /// 不变=双保险。部署瞄准=玩家级行动无防线、仅定死提示</summary>
+        /// <summary>点格时提示行动归属、确认状态及移动体力。技能就绪条件由正式提交出口检查。</summary>
         private void NotifySelectionBlockedOrConfirmed()
         {
             if (_deployAimUnit != 0)
@@ -2691,17 +2608,7 @@ namespace GIC.Battle
                         : UnitTierHelper.StaminaCostOf(SelectedUnitTier()));
                 if (!moveResourcesOk) ShowBattleToast("Battle_NotEnoughResources");
             }
-            else
-            {
-                var skillData = GetSelectedSkillData(_aimDef);
-                if (skillData != null && !HasSkillResources(skillData))
-                    ShowBattleToast("Battle_NotEnoughResources");
-                // P4-D CD 未就绪提前提示（点格/拖拽落点即报——与提交拦截同源同文案；资源足才轮到 CD 判定）
-                else if (skillData != null
-                    && (skillData.skillType == SkillType.Normal || skillData.skillType == SkillType.Burst)
-                    && SelectedUnitSkillOnCooldown(skillData.skillType))
-                    ShowBattleToast("Battle_SkillOnCooldown");
-            }
+            // 技能的资源与冷却提示由 SubmitSkillConfirmation 直接读取逻辑状态。
         }
 
         /// <summary>格差归一到十字方向（|dx|≥|dy| 取横轴，否则取纵轴；0,0 防御回 Right）</summary>
@@ -2735,13 +2642,7 @@ namespace GIC.Battle
         /// 天然生效，docs/14 §63）；移动与其余三键唯一差异=瞄准语义（def.IsMove）。</summary>
         private void OnSkillButtonClicked(SkillButtonDef def)
         {
-            if (def == null || _layoutEditing) return; // 编辑期点击让位给拖拽/选框（拖拽板在控件之上）
-
-            // 拖动瞄准松手尾巴（§103）：UGUI 抬起判定=按压/抬起命中同一 IPointerClickHandler 即补发
-            // 点击（StandaloneInputModule，且点击先于 endDrag 执行）——被拖键挪到盘心后近距松手指针
-            // 仍在键矩形内，尾巴会被本方法当「同键再点」误开详情面板。拖动会话中不可能有真按压
-            // （指针全程被按住）——吞掉，落格/取消交 OnSkillButtonDragEnd 松手链处理
-            if (_dragAiming || Time.frameCount == _dragAimEndFrame) return;
+            if (def == null || CombatInputBlocked || _dragAiming || (def.IsMove && _movePointer.PointerId.HasValue)) return;
 
             // 层级门控键（D-5 置灰+「AI 自主」角标=视觉提示）：**点击/拖拽照常进瞄准**——显示瞄准格
             // =直观看到技能范围、可留待定金格（2026-09-29 用户拍板）；操控权拦截在提交时轻弹窗
@@ -2785,80 +2686,61 @@ namespace GIC.Battle
 
         // ==================== 拖动式瞄准（B4，2026-09-26 落地；王者荣耀式手势+待定制：docs/18 决策六两方式之拖动） ====================
 
-        /// <summary>拖动式起手（SkillDragForwarder 转发，UGUI 拖拽阈值即起）：按住技能键拖出 → 进瞄准态
-        /// 高亮可选格（与点击式共用 EnterAiming/高亮/待定/取消全链）→ 拖动全程金色待定**单格**实时跟随 →
-        /// 松手=留待定（**不立即提交**——2026-09-26 拍板「一次选择 1 个格子、松手后不应立即完成选择」，
-        /// 与点击式同款，确认唯一入口=「完成选择」按钮）。瞄准=拖向（王者荣耀手势，判定基准=大盘中心
-        /// ——盘=标尺，与指针落在棋盘哪里无关、手指不必离开按键区）。其余口径：①详情模式（面板开着）
-        /// 直接拖=收面板无缝切换拖动式（2026-09-27 点击循环后 EnterAiming/ExitAiming 统一收口）
-        /// ②瞄准中拖另一键=换技能重瞄准（ExitAiming 收口旧选中环/待定后重进）③置灰键（无数据/元能/
-        /// 体力门槛）同点击式不可起手 ④部署瞄准（点手牌卡）无选中单位不接管 ⑤相机平移不串扰——
-        /// 拖拽起手在 UI 上，GestureHub 门2 拦下，BattleCameraController 的 Drag 识别器全程不见此指针序列。</summary>
+        /// <summary>各自捕获一根手指：移动不占用技能会话，其他触点不能改向或放招。</summary>
         private void OnSkillButtonDragBegin(SkillButtonDef def, PointerEventData eventData)
         {
-            if (def == null || _layoutEditing) return;
-            if (_session == null) return;
-            if (_session.Phase != BattlePhase.Selecting) return;
-            if (_deployAimUnit != 0) return;
-            // 置灰防线收口在处理端（拖拽转发件不受 interactable 拦截——Button.interactable 只拦
-            // Selectable 自身处理器，转发件须手动检查，docs/14 §63）
-            var selectButton = def.view != null ? def.view.GetComponent<SelectButton>() : null;
-            if (selectButton != null && !selectButton.interactable) return;
-            // 层级门控键（眷属/伙伴 AI 域）可起手拖动瞄准——显示范围+留待定，拦截在提交时轻弹窗
-            // （2026-09-29 用户拍板，同点击式口径）
+            if (def == null || eventData.button != PointerEventData.InputButton.Left) return;
+            // 禁止 UGUI 在同一事件尾部补发 click，即使这根手指没有获得拖拽控制权。
+            eventData.eligibleForClick = false;
+            if (CombatInputBlocked || (BrowseUiOpen && !PopupOpen) || _deployAimUnit != 0) return;
+            if (def.IsMove)
+            {
+                if (def.button != null && !def.button.IsInteractable()) return;
+                BeginMoveDrag(eventData);
+                return;
+            }
+            if (_dragAiming || _movePointer.Owns(eventData.pointerId) || CanvasRect == null) return;
+            if (_state == HudState.Aiming) ExitAiming();
+            if (_state != HudState.UnitSelected || !_aimPointer.TryCapture(eventData.pointerId, _movePointer)) return;
 
-            if (_state == HudState.Aiming) ExitAiming(); // 换技能重瞄准（_dragAiming 随收口清零）
-            if (_state != HudState.UnitSelected) return;  // Idle（无选中单位）不响应
-            _dragAiming = true;
             EnterAiming(def);
-            ShowDragWheel(def, eventData.position);   // 王者荣耀式圆盘（大=键心自适应锚位、小=指针贴身不出盘）
-            UpdateDragAimPreview(eventData); // 起手即按盘上位置刷待定（键位≠盘心时起手即有初始待定——判定相对盘心的直接后果）
+            ShowDragWheel(def, eventData.pressPosition);
+            UpdateDragAimPreview(eventData.position);
         }
 
-        /// <summary>拖动中：金色待定单格实时跟随瞄准结果（方向型=拖向臂上第 k 格；指向型=指针附近
-        /// 锁定的目标格）；无有效瞄准=清待定（松手取消）</summary>
         private void OnSkillButtonDrag(SkillButtonDef def, PointerEventData eventData)
         {
-            if (!_dragAiming) return;
-            UpdateDragAimPreview(eventData);
+            if (def.IsMove)
+            {
+                if (!_movePointer.Owns(eventData.pointerId)) return;
+                UpdateMoveDrag(eventData.position);
+                UpdateDirectMovement();
+            }
+            else if (_aimPointer.Owns(eventData.pointerId) && def == _aimDef)
+            {
+                UpdateDragAimPreview(eventData.position);
+            }
         }
 
-        /// <summary>松手收束（与点击式同款待定制，2026-09-26 拍板「松手后不应该立即完成选择」）：
-        /// 有效瞄准=保持金色待定单格与瞄准态，确认走「完成选择」按钮；**拖回键心死区（小圆盘半径内
-        /// ——盘拖回键心金色即隐）/取消钮上松手=取消回选中态**（2026-09-26 报障返修：原「技能盘任一
-        /// 键矩形」取消区几何上盖住「第 1 格」整条盘距带，短拖松手必判空放——取消区收窄，键矩形不再
-        /// 作松手取消判定）；无有效瞄准（键心死区/方向臂空/指向无锁定）松手=取消。终帧以松手位校准
-        /// （快甩时松手位与末帧 drag 位差一拍）。
-        /// 会话中途被外部收口（超时自动确认/阶段切换经 ExitAiming）时 _dragAiming 已清，此处无为。</summary>
+        /// <summary>左手松开只停移动；右手松开只确认当前技能。系统取消触摸不能施放。</summary>
         private void OnSkillButtonDragEnd(SkillButtonDef def, PointerEventData eventData)
         {
-            if (!_dragAiming) return;
-            _dragAiming = false;
-            _dragAimEndFrame = Time.frameCount; // 松手尾巴点击防线同帧戳（_dragAiming 已清，此戳兜底 click/endDrag 异序）
-            if (_state != HudState.Aiming) { HideDragWheel(); return; }
-            UpdateDragAimPreview(eventData); // 圆盘未收——终帧校准与拖动中同用夹取指针（屏缘一致）
-            HideDragWheel(); // 手指已离键——圆盘随会话收（留待定路径也隐藏）
-            // P6 真摇杆持续态（蓝图 §3.3「方向持续：松手停」）：移动瞄准拖拽=摇杆语义——松手=停止信号
-            //（行进中才发，幂等）+收会话。旧「移动松手即放落点跳跃」随 P6 退役（技能瞄准保持松手即放）；
-            // 拖回死区/取消区松手同语义（摇杆回中=停，已在 Update 停过的此处零命令静默）
-            if (_aimDef != null && _aimDef.IsMove)
+            if (def.IsMove)
             {
-                if (_joyMoveSubmitted) SubmitJoystickMove(0, 0, 0, 0);
-                ExitAiming();
-                if (_camera != null) _camera.CancelDragFollow(); // 2026-10-06 拍板「取消时重置摄像机位置为瞄准开始时」
+                if (!_movePointer.Owns(eventData.pointerId)) return;
+                EndMoveDrag();
+                UpdateDirectMovement();
                 return;
             }
-            if (ReleaseOverCancelButton(eventData.position) || !_pendingAimCell.HasValue)
+            if (!_aimPointer.Owns(eventData.pointerId) || def != _aimDef) return;
+            if (CombatInputBlocked || BrowseUiOpen || PointerLost(eventData.pointerId)
+                || ReleaseOverCancelButton(eventData.position))
             {
                 ExitAiming();
-                if (_camera != null) _camera.CancelDragFollow(); // 2026-10-06 拍板「取消时重置摄像机位置为瞄准开始时」——瞬移回拖动起始位
                 return;
             }
-            // **松手即放**（决策九十五 P4，蓝图 §4.1「拖拽=王者荣耀一致」——推翻 2026-09-26「松手留
-            // 待定+完成选择确认」拍板）：有效待定=落格轻提示（防线/资源不足——Notify 内含三段判定）
-            // 后立即提交；拦截=轻 toast 保持瞄准态可再拖
-            NotifySelectionBlockedOrConfirmed();
-            TrySubmitPendingAim();
+            UpdateDragAimPreview(eventData.position);
+            if (!TrySubmitPendingAim()) ExitAiming();
         }
 
         /// <summary>拖动瞄准实时解析（单格）：判定基准=**大盘中心**——方向型（移动/直线）=盘心→小盘
@@ -2869,17 +2751,19 @@ namespace GIC.Battle
         /// 锥角锁定回落已按拍板移除，头像盘=精确选择器非模糊吸附）。自施放爆发（aimMode=None
         /// 单格）与方向型维持原解析（无头像盘）。输入=_dragDiscLocal（小盘位=盘上位置）。
         /// 无有效瞄准=清待定</summary>
-        private void UpdateDragAimPreview(PointerEventData eventData)
+        private void UpdateDragAimPreview(Vector2 screen)
         {
-            UpdateDragWheel(eventData.position); // 小盘跟手+轮盘/屏幕双夹取（_dragDiscLocal=瞄准唯一输入）
-            bool directionSkill = _aimDef != null && (_aimDef.IsMove || IsLineSkill(_aimDef));
+            _aimPointerScreen = screen;
+            _dragPreviewTick = _session.Flow?.CurrentTick ?? -1;
+            UpdateDragWheel(screen);
+            bool directionSkill = IsLineSkill(_aimDef);
             BattleCell? cell;
             UnitState targetUnit = null;
             if (!directionSkill && IsCurrentAimUnitTargeted())
             {
                 // 指定单位型：头像阵列命中=唯一选择途径（2026-10-06 追拍「松手没在头像上=视为取消」
                 // ——锥角锁定回落已按拍板移除，头像盘=精确选择器非模糊吸附；盘外拖动金格即隐、松手取消）
-                int hit = AvatarIndexAtScreenPos(eventData.position);
+                int hit = AvatarIndexAtScreenPos(screen);
                 SetDragAvatarHover(hit);
                 if (hit >= 0)
                 {
@@ -2928,7 +2812,8 @@ namespace GIC.Battle
         /// 键心死区带拍板=2026-09-26 报障返修「只拖最近的1格松开判定我空放」（docs/14 §87）。</summary>
         private BattleCell? ComputeDragAimCellFromWheel(Vector2 discLocal)
         {
-            _pendingAimCm = null; // P4-C：会话重置（死区/无效路径=无落点）
+            _pendingAimCm = null;
+            _dragAimVecX = _dragAimVecZ = 0;
             // P4 自由角（决策九十五，蓝图 §4.1「拖拽=王者荣耀：方向+距离→松手即放、超圆钳边、拖回取消」
             // ——取代旧十字轴量化）：盘心→小盘位移=瞄准真值——方向=位移归一（任意角）、
             // 距离=盘距比例×臂长（死区缘=最近、盘缘=臂满；比例钳 0..1=超圆钳边）
@@ -2943,12 +2828,7 @@ namespace GIC.Battle
             _dragAimVecX = Mathf.RoundToInt(dir.x * 1000f);
             _dragAimVecZ = Mathf.RoundToInt(dir.y * 1000f);
 
-            // 距离上限（cm，P4-C）：移动=移动技能数据驱动上限（ResolveMoveDistance=10% 移速——拖拽=
-            // 快速短距档，「不限距走点」放开的是点击式；蓝图 §4.1 拖拽=王者荣耀方向+距离）；技能=时轮
-            // 射程 cm 单源（DirectionRangeCmOf——DirectionRangeOf 格桥会把 150cm 整除抹成 100）
-            int rangeCm = _aimDef.IsMove
-                ? 移动技能步数上限() * CellMetrics.CellSizeCm
-                : EffectCompiler.DirectionRangeCmOf(GetSelectedSkillData(_aimDef)?.timeline);
+            int rangeCm = _tickAimPreview?.RangeCm ?? EffectCompiler.DirectionRangeCmOf(GetSelectedSkillData(_aimDef)?.timeline);
             if (rangeCm <= 0) return null;
 
             // 距离=盘距比例×臂长；死区外即拖=最小距离兜底（防零距=原地无效）
@@ -2957,71 +2837,15 @@ namespace GIC.Battle
             float t = Mathf.Clamp01((d.magnitude - dead) / span);
             if (t <= 0f) t = Mathf.Min(0.08f, 1f);
 
-            // 落点=施法者连续位置+方向×距离（cm 域）→格；出棋盘=无效（落点可走性 Host 权威兜底）
-            int xCm = Mathf.RoundToInt(sel.PosXCm() + dir.x * (t * rangeCm));
-            int zCm = Mathf.RoundToInt(sel.PosZCm() + dir.y * (t * rangeCm));
+            // 落点以当前确认拍的施法者位置为原点，静止的右手也能边走边瞄。
+            var origin = AimOriginCm(sel);
+            int xCm = Mathf.RoundToInt(origin.x + dir.x * (t * rangeCm));
+            int zCm = Mathf.RoundToInt(origin.y + dir.y * (t * rangeCm));
             var cell = BattleCell.FromCm(xCm, zCm);
-            if (!_board.Map.HasTile(cell.x, cell.y)) return null;
-            _pendingAimCm = new Vector2Int(xCm, zCm); // P4-C 连续落点缓存（指示器/FillAimVector/相机跟随消费）
-            return cell;
-        }
-
-        // ==================== P6 真摇杆持续态驱动（蓝图 §3.3 移动命令两形态之二「方向持续」） ====================
-
-        /// <summary>摇杆驱动（Update 每帧；移动瞄准拖拽会话=王者荣耀摇杆语义——按住期间朝向移动，
-        /// 松手停）：盘心死区（摇杆回中）→ 停止信号（行进中才发；Host 移除在途 mover+位置校正落位，
-        /// 重复停幂等零命令）；方向有效 → 首提/变向超阈值才提交远距目标点（快照位+方向×2000cm，
-        /// RTSPathfinder 钳最近可走点兜底；mover 替换链维持行进）。持稳不刷命令——与 AI 0.5s
-        /// 重决策替换同路。速度恒全速（盘距比例不映射步长——MOBA 精确速度档后续调参批再评）</summary>
-        private void DriveMoveJoystick()
-        {
-            if (_state != HudState.Aiming || _selectedUnitId == null || _session == null) return;
-            bool hasDir = _pendingAimCm.HasValue && (_dragAimVecX != 0 || _dragAimVecZ != 0);
-            if (!hasDir)
-            {
-                if (_joyMoveSubmitted) SubmitJoystickMove(0, 0, 0, 0); // 摇杆回中=停
-                return;
-            }
-            if (_joyMoveSubmitted)
-            {
-                long dot = (long)_dragAimVecX * _joyLastVecX + (long)_dragAimVecZ * _joyLastVecZ;
-                if (dot > 摇杆变向阈值Dot) return; // 变向 <~15°：在途 mover 沿旧向继续，待显著变向再纠正
-            }
-            var sel = _session?.Player?.LatestSnapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            if (sel == null) return;
-            float len = Mathf.Sqrt(_dragAimVecX * (float)_dragAimVecX + _dragAimVecZ * (float)_dragAimVecZ);
-            if (len < 1f) return;
-            int targetX = Mathf.RoundToInt(sel.PosXCm() + _dragAimVecX / len * 摇杆行进距离Cm);
-            int targetZ = Mathf.RoundToInt(sel.PosZCm() + _dragAimVecZ / len * 摇杆行进距离Cm);
-            SubmitJoystickMove(targetX, targetZ, _dragAimVecX, _dragAimVecZ);
-        }
-
-        /// <summary>摇杆行动裸上交：**不走 SubmitAim 出口**（保持瞄准会话——选中/轮盘/相机拖拽会话
-        /// 不被提交终结；松手 OnSkillButtonDragEnd 才收会话）。targetX/Z 双零+aim 双零=停止信号
-        /// （Host 移除在途 mover+位置校正命令落位——moveContinuous 标记承载语义，P4-E 校正同协议形态）。
-        /// turnNumber/submitTick 由 BattleSession.SubmitAction 盖章；归属/眷属/建筑防线 Host 权威校验
-        ///（单机回放 v2：随 Flow 上交写入 submit 行）</summary>
-        private void SubmitJoystickMove(int targetX, int targetZ, int aimX, int aimZ)
-        {
-            if (_session == null || string.IsNullOrEmpty(_selectedUnitId)) return;
-            var action = new ActionData
-            {
-                playerId = _myPlayerId,
-                unitId = _selectedUnitId,
-                actionType = ActionType.Move,
-                moveContinuous = true,
-                targetX = targetX,
-                targetZ = targetZ,
-                aimX = aimX,
-                aimZ = aimZ,
-            };
-            _session.SubmitAction(action);
-            _joyMoveSubmitted = targetX != 0 || targetZ != 0;
-            if (_joyMoveSubmitted)
-            {
-                _joyLastVecX = aimX;
-                _joyLastVecZ = aimZ;
-            }
+            _pendingAimCm = new Vector2Int(xCm, zCm);
+            // 直线技能朝边界也能出手；判定轨道自己裁切，不因走到边缘吞掉合法方向输入。
+            return xCm >= 0 && zCm >= 0 && _board.Map.HasTile(cell.x, cell.y)
+                ? cell : BattleCell.FromCm(origin.x, origin.y);
         }
 
         /// <summary>指向锥角锁定（兜底保留）：候选目标格的屏幕方向（相对**盘心**——与拖向同基准）与
@@ -3104,7 +2928,7 @@ namespace GIC.Battle
             }
             else _dragWheelCenterLocal = Vector2.zero;
             BuildDragAvatarGrid(def); // 指定单位型：盘内候选头像阵列（2026-10-05；其它技能类型直通不建）
-            UpdateDragWheel(pointerScreen);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, pointerScreen, null, out _dragPressLocal);
         }
 
         /// <summary>被拖技能键临时挪到大盘中心（2026-09-27 拍板「临时把技能按钮移动到新出现的大圆盘
@@ -3148,7 +2972,7 @@ namespace GIC.Battle
 
             // 轮盘界：小盘不超大盘（拍板「小圆盘不可超出大圆盘」——大盘=圆角矩形，按两轴半边夹取，
             // 圆形径向夹取随 2026-09-28 矩形化退役）：小盘中心贴到矩形边界=该轴向拖满
-            Vector2 d = local - _dragWheelCenterLocal;
+            Vector2 d = local - (IsCurrentAimUnitTargeted() ? _dragWheelCenterLocal : _dragPressLocal);
             d.x = Mathf.Clamp(d.x, -拖动瞄准大盘半边, 拖动瞄准大盘半边);
             d.y = Mathf.Clamp(d.y, -拖动瞄准大盘半边, 拖动瞄准大盘半边);
             local = _dragWheelCenterLocal + d;
@@ -3525,12 +3349,8 @@ namespace GIC.Battle
         private void OnCancelButtonClicked()
         {
             if (_layoutEditing) return;
-            if (_state == HudState.Aiming)
-            {
-                ExitAiming();
-                if (_camera != null)
-                    _camera.CancelDragFollow(); // 取消重置（2026-10-06 拍板）——含松手留待定后按取消钮；点击式瞄准相机未动过=幂等
-            }
+            CancelBufferedSkill();
+            ExitAiming();
         }
 
         /// <summary>顶部「完成选择」按钮（2026-09-26 拍板；同日追加拍板「确认行动后就应当定死了」；
@@ -3730,13 +3550,13 @@ namespace GIC.Battle
             var snapshot = _session?.Player?.LatestSnapshot;
             var sel = snapshot != null ? snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId) : null;
             if (sel == null) return cm;
-            int dx = cm.x - sel.PosXCm(), dz = cm.y - sel.PosZCm();
+            var origin = AimOriginCm(sel);
+            int dx = cm.x - origin.x, dz = cm.y - origin.y;
             float distSq = (float)dx * dx + (float)dz * dz;
             float rangeSq = (float)_aimRangeCm * _aimRangeCm;
             if (distSq <= rangeSq) return cm;
             float t = _aimRangeCm / Mathf.Sqrt(distSq);
-            return new Vector2Int(Mathf.RoundToInt(sel.PosXCm() + dx * t),
-                Mathf.RoundToInt(sel.PosZCm() + dz * t));
+            return new Vector2Int(Mathf.RoundToInt(origin.x + dx * t), Mathf.RoundToInt(origin.y + dz * t));
         }
 
         /// <summary>建指示器三件（会话级——ShowAimHighlights 调）：射程环（技能=DirectionRangeCmOf
@@ -3754,17 +3574,30 @@ namespace GIC.Battle
             // 射程与落点半径：移动=不限距（无环；落点圈=受击圆柱半径）；技能=时轮射程 cm+AoE 真圆；
             // LineBurst（整线迸发）=伤害域为线段，无落点金圈
             _aimRangeCm = 0;
+            _tickAimPreview = null;
             _aimLandingRadiusWorld = 0.25f; // 单体档=受击圆柱半径（直径 0.5 格）
             _aimIsLineBurst = false;
             if (!_aimDef.IsMove && data != null)
             {
-                _aimRangeCm = EffectCompiler.DirectionRangeCmOf(data.timeline);
-                _aimIsLineBurst = SkillTimelineQuery.JudgmentClips(data.timeline, SkillJudgmentKind.LineBurst).Count > 0;
-                int aoeCm = GetSkillAoERadiusCm(data);
-                if (aoeCm > 0) _aimLandingRadiusWorld = aoeCm / (float)CellMetrics.CellSizeCm;
+                if (TickSkillGeometry.IsEnabled(_session.Sim?.TickSkillHitsEnabled ?? true, data))
+                {
+                    _tickAimPreview = new TickSkillPreview<string>(data);
+                    _aimRangeCm = _tickAimPreview.RangeCm;
+                    _aimIsLineBurst = _tickAimPreview.IsLineBurst;
+                    if (_tickAimPreview.SplashMm > 0)
+                        _aimLandingRadiusWorld = _tickAimPreview.SplashMm / (float)TickSkillGeometry.CellMm;
+                }
+                else
+                {
+                    _aimRangeCm = EffectCompiler.DirectionRangeCmOf(data.timeline);
+                    _aimIsLineBurst = SkillTimelineQuery.JudgmentClips(data.timeline, SkillJudgmentKind.LineBurst).Count > 0;
+                    int aoeCm = GetSkillAoERadiusCm(data);
+                    if (aoeCm > 0) _aimLandingRadiusWorld = aoeCm / (float)CellMetrics.CellSizeCm;
+                }
             }
 
-            var origin = _board.CellToWorld(sel.position);
+            var originCm = AimOriginCm(sel);
+            var origin = _tickAimPreview != null ? CmToWorld(originCm.x, originCm.y) : _board.CellToWorld(sel.position);
             if (_aimRangeCm > 0)
             {
                 if (_aimRingMaterial == null)
@@ -3808,29 +3641,51 @@ namespace GIC.Battle
             return _hoverAimCm ?? _pendingAimCm;
         }
 
+        private Vector2Int AimOriginCm(UnitState caster)
+        {
+            // 本人瞄准用本端已结算位置，不用可能落后一秒的快照；查看他人仍走快照/迷雾口径。
+            var sim = _session?.Sim;
+            if (caster.playerId == _myPlayerId && sim != null)
+            {
+                var live = sim.GetUnit(caster.unitId);
+                if (live != null) return sim.GetPosCm(live);
+            }
+            return new Vector2Int(caster.PosXCm(), caster.PosZCm());
+        }
+
+        private Vector3 AimMmToWorld(Vector2Int point)
+            => _board.ContinuousCellToWorld(point.x / (float)TickSkillGeometry.CellMm, point.y / (float)TickSkillGeometry.CellMm);
+
         /// <summary>指示器逐帧驱动（UpdateAimPreviewFx 单点调）：方向线姿态=施法者→落点自由角
-        ///（chevron tiling=带长）；落点金圈=AoE 真圆半径（LineProjectile=骑首个预计接触点、无接触=
-        /// 射程端〔本类投射物距离不受盘距影响——盘只定向〕；LineBurst=无落点圈〔伤害域=整线〕；
-        /// 移动=盘距落点）；无落点=两件隐藏。着色：拖拽=待定金、点击悬停=白、静止=推荐/不推荐</summary>
+        ///（chevron tiling=带长）；落点金圈=AoE 真圆半径。逐拍投射物只在预计接触处画圈，空飞不画溅射圈；
+        /// 旧投射物无接触仍回落射程端；LineBurst 无落点圈，移动圈随盘距。无落点=两件隐藏。</summary>
         private void RefreshAimIndicators()
         {
+            _aimBandEndWorld = null;
             if (_aimBandLine == null) return; // 非自由角会话（未建指示器）
             var snapshot = _session?.Player?.LatestSnapshot;
             var sel = snapshot != null ? snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId) : null;
             var landing = ActiveLandingCm();
             bool show = sel != null && landing.HasValue;
+            bool tickAim = _tickAimPreview != null;
             _aimBandScroll = show;
             _aimBandLine.SetActive(show);
-            bool showDisc = show && !_aimIsLineBurst;
+            bool showDisc = show && !_aimIsLineBurst && (!tickAim || _tickAimTrace.HasContact);
             if (_aimLandingDisc != null) _aimLandingDisc.SetActive(showDisc);
             if (_aimLandingOutline != null) _aimLandingOutline.SetActive(showDisc);
+            var originCm = sel != null ? AimOriginCm(sel) : default;
+            if (tickAim && sel != null && _aimRangeRing != null)
+            {
+                var center = CmToWorld(originCm.x, originCm.y);
+                _aimRangeRing.transform.position = new Vector3(center.x, _aimRangeRing.transform.position.y, center.z);
+            }
             if (!show) return;
 
-            var from = _board.CellToWorld(sel.position);
-            var toWorld = CmToWorld(landing.Value.x, landing.Value.y);
+            var from = tickAim ? AimMmToWorld(_tickAimTrace.Start) : _board.CellToWorld(sel.position);
+            var toWorld = tickAim ? AimMmToWorld(_tickAimTrace.End) : CmToWorld(landing.Value.x, landing.Value.y);
             Vector2 delta = new Vector2(toWorld.x - from.x, toWorld.z - from.z);
             float dist = delta.magnitude;
-            if (dist < 0.05f)
+            if (dist < (tickAim ? 0.001f : 0.05f))
             {
                 _aimBandLine.SetActive(false);
                 _aimBandScroll = false;
@@ -3842,7 +3697,8 @@ namespace GIC.Battle
 
             // 带终点：LineBurst/投射物=铺到射程端（虚空截断——方向线即实际弹道，盘距不缩带）；移动=到落点
             float bandEnd;
-            if (_aimDef.IsMove) bandEnd = Mathf.Max(0.8f, dist);
+            if (tickAim) bandEnd = dist;
+            else if (_aimDef.IsMove) bandEnd = Mathf.Max(0.8f, dist);
             else if (_aimRangeCm > 0)
             {
                 float range = _aimRangeCm / (float)CellMetrics.CellSizeCm;
@@ -3856,29 +3712,37 @@ namespace GIC.Battle
             }
             else bandEnd = dist;
 
-            const float bandStart = 0.5f; // 施法者格缘起（与旧箭头带同锚）
-            if (bandEnd <= bandStart + 0.3f) bandEnd = bandStart + 0.3f;
+            float bandStart = tickAim ? 0f : 0.5f;
+            if (!tickAim && bandEnd <= bandStart + 0.3f) bandEnd = bandStart + 0.3f;
             float bandLen = bandEnd - bandStart;
             float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
             var rot = Quaternion.Euler(90f, 0f, 0f) * Quaternion.Euler(0f, 0f, -yaw); // 平铺后绕法线旋（同旧带）
             float mid = (bandStart + bandEnd) * 0.5f;
+            float bandY = _board.TileTopHeight + 0.03f;
+            _aimBandEndWorld = new Vector3(from.x + dir.x * bandEnd, bandY, from.z + dir.y * bandEnd);
             _aimBandMaterial.mainTextureScale = new Vector2(bandLen, 1f); // 1 节 chevron/格
-            _aimBandLine.transform.position = new Vector3(from.x + dir.x * mid,
-                _board.TileTopHeight + 0.03f, from.z + dir.y * mid);
+            _aimBandLine.transform.position = new Vector3(from.x + dir.x * mid, bandY, from.z + dir.y * mid);
             _aimBandLine.transform.rotation = rot;
             _aimBandLine.transform.localScale = new Vector3(bandLen, 瞄准箭头带宽, 1f);
 
-            // 落点金圈：LineProjectile=骑首个预计接触点（无接触=射程端）；移动=盘距落点
-            Vector2 discPoint;
-            if (!_aimDef.IsMove && !_aimIsLineBurst && _aimFirstEntryCells >= 0f)
-                discPoint = new Vector2(from.x, from.z) + dir * _aimFirstEntryCells;
-            else discPoint = new Vector2(toWorld.x, toWorld.z);
-            var discCell = _board.WorldToCell(new Vector3(discPoint.x, 0f, discPoint.y));
-            var discPos = new Vector3(discPoint.x, _board.GetDecalHeight(discCell, 0.03f), discPoint.y);
-            _aimLandingDisc.transform.position = discPos;
-            _aimLandingOutline.transform.position = discPos;
-            _aimLandingDisc.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
-            _aimLandingOutline.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
+            if (showDisc)
+            {
+                Vector2 discPoint;
+                if (tickAim)
+                {
+                    var impact = AimMmToWorld(_tickAimTrace.Impact);
+                    discPoint = new Vector2(impact.x, impact.z);
+                }
+                else if (!_aimDef.IsMove && _aimFirstEntryCells >= 0f)
+                    discPoint = new Vector2(from.x, from.z) + dir * _aimFirstEntryCells;
+                else discPoint = new Vector2(toWorld.x, toWorld.z);
+                var discCell = _board.WorldToCell(new Vector3(discPoint.x, 0f, discPoint.y));
+                var discPos = new Vector3(discPoint.x, _board.GetDecalHeight(discCell, 0.03f), discPoint.y);
+                _aimLandingDisc.transform.position = discPos;
+                _aimLandingOutline.transform.position = discPos;
+                _aimLandingDisc.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
+                _aimLandingOutline.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
+            }
 
             // 着色（拖拽=待定金 > 点击悬停白 > 静止推荐/不推荐——推荐=该角度预计命中非空）
             Color c = _dragAimVecX != 0 || _dragAimVecZ != 0 ? Palette.瞄准已选色
@@ -3894,6 +3758,7 @@ namespace GIC.Battle
         private void UpdateAimPreviewFx()
         {
             if (_session == null) return;
+            if (_tickAimPreview != null) _lastTickAimRefresh = _session.Flow?.CurrentTick ?? -1;
             UpdateAimHitPreview();
             RefreshAimIndicators(); // P4-C 自由角指示器（方向型/移动；其余型内部自守卫）
         }
@@ -3974,7 +3839,9 @@ namespace GIC.Battle
         private void UpdateAimHitPreview()
         {
             _aimHitScratch.Clear();
+            _aimHitIdsScratch.Clear();
             _aimFirstEntryCells = -1f;
+            _tickAimTrace = default;
             if (IsFreeAngleAim())
             {
                 var snapshot = _session?.Player?.LatestSnapshot;
@@ -3983,8 +3850,11 @@ namespace GIC.Battle
                 var landing = ActiveLandingCm();
                 if (sel != null && landing.HasValue && _board != null && _board.Map != null)
                 {
-                    var skill = AimPreviewSkill();
-                    if (skill != null)
+                    if (_tickAimPreview != null)
+                    {
+                        PreviewTickAim(sel, landing.Value);
+                    }
+                    else if (AimPreviewSkill() is BaseSkill skill)
                     {
                         var v = SkillHitResolver.NormalizePerMille(
                             landing.Value.x - sel.PosXCm(), landing.Value.y - sel.PosZCm());
@@ -4002,17 +3872,41 @@ namespace GIC.Battle
                     }
                 }
             }
-            bool changed = _aimHitScratch.Count != _aimHitUnitIds.Count;
+            foreach (var unit in _aimHitScratch) _aimHitIdsScratch.Add(unit.unitId);
+            bool changed = _aimHitIdsScratch.Count != _aimHitUnitIds.Count;
             if (!changed)
-                for (int i = 0; i < _aimHitScratch.Count; i++)
-                    if (!_aimHitUnitIds.Contains(_aimHitScratch[i].unitId)) { changed = true; break; }
+                foreach (var id in _aimHitIdsScratch)
+                    if (!_aimHitUnitIds.Contains(id)) { changed = true; break; }
             if (changed)
             {
                 _aimHitUnitIds.Clear();
-                for (int i = 0; i < _aimHitScratch.Count; i++) _aimHitUnitIds.Add(_aimHitScratch[i].unitId);
+                foreach (var id in _aimHitIdsScratch) _aimHitUnitIds.Add(id);
                 RebuildAimHitLines(); // 每命中单位一条竖线随集合重建（2026-10-15 二轮拍板）
                 RefreshOutlines();
             }
+        }
+
+        // 命中描边仅是静态提示；出手后的真实判定重新采样。
+        private void PreviewTickAim(UnitState caster, Vector2Int landing)
+        {
+            var origin = AimOriginCm(caster);
+            var submitted = AimInputVector(origin, landing, useDrag: _dragAiming || !_hoverAimCm.HasValue);
+            var aim = SkillHitResolver.NormalizePerMille(submitted.x, submitted.y); // 与执行侧 AimVectorOf 同量化次数。
+            var sim = _session.Sim;
+            var player = _session.Player;
+            _tickAimPreview.ClearBodies();
+            // 用确认拍坐标，避免目标移动后描边仍滞留在秒拍快照的位置；新位置也必须通过本端雾限。
+            if (sim != null && player != null && _tickAimPreview.RangeCm > 0)
+                foreach (var pair in sim.SortedUnits())
+                {
+                    if (!player.Views.TryGetValue(pair.Key, out var view) || view == null || view.IsFogHidden
+                        || view.IsDimensionHidden || (int)view.OwnerTeam == caster.team) continue;
+                    var pos = sim.GetPosCm(pair.Value);
+                    if (player.Fog?.IsUnitVisibleAt(view.OwnerTeam, pair.Key, BattleCell.FromCm(pos.x, pos.y)) == false)
+                        continue;
+                    _tickAimPreview.AddObservedBody(pair.Key, pos, BattleMetrics.CylinderDiameterOf(pair.Value), pair.Key);
+                }
+            _tickAimTrace = _tickAimPreview.Query(sim?.Map ?? _board.Map, origin, aim, _aimHitIdsScratch);
         }
 
         /// <summary>方向预判技能实例缓存（按 SkillData 引用失效重建——拖动逐帧调用免分配）</summary>
@@ -4128,7 +4022,7 @@ namespace GIC.Battle
                 {
                     // P4-C 自由角点击式悬停：cm 落点跟随鼠标（钳边）——方向线/落点金圈/预计命中随动
                     if (TryPickBoardCm(Input.mousePosition, out var freeCm, out bool cmInBounds) && cmInBounds)
-                        hoverCm = ClampAimLanding(freeCm);
+                        hoverCm = _tickAimPreview != null ? freeCm : ClampAimLanding(freeCm);
                 }
                 else if (TryPickBoardCell(Input.mousePosition, out var cell, out bool inBounds)
                     && inBounds && _aimCells.Contains(cell))
@@ -4215,6 +4109,10 @@ namespace GIC.Battle
             if (_aimLandingDisc != null) { Destroy(_aimLandingDisc); _aimLandingDisc = null; }
             if (_aimLandingOutline != null) { Destroy(_aimLandingOutline); _aimLandingOutline = null; }
             _aimBandScroll = false;
+            _aimBandEndWorld = null;
+            _tickAimPreview = null;
+            _tickAimTrace = default;
+            _lastTickAimRefresh = -1;
             _hoverAimCm = null;
             foreach (var line in _aimHitLines)
                 if (line != null) Destroy(line);
@@ -4226,25 +4124,26 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>选中单位脚下两束归属玩家色环绕彗尾弧光（2026-09-27 拍板「底座圆盘也要」；
-        /// 同日验证后追加拍板：金盘退役——底座圆盘本体不替换，选中仅额外加弧光。
-        /// 选中态/瞄准态常显，色=该单位归属玩家色（2026-10-12 拍板取代旧队伍主色口径——与底座圆盘
-        /// 同源 BattlePlayerColors 单源，同队队友异色）</summary>
+        /// <summary>选中、瞄准时保留原环绕弧光，但颜色跟随提亮后的描边，不另用玩家色。</summary>
         private void ShowSelectMarker(string unitId)
         {
             var snapshot = _session.Player.LatestSnapshot;
             var unit = snapshot?.units.FirstOrDefault(u => u.unitId == unitId);
-            if (unit == null) { HideSelectMarker(); return; }
+            if (unit == null || !_session.Player.Views.TryGetValue(unitId, out var view) || view == null)
+            {
+                HideSelectMarker();
+                return;
+            }
 
             var cellWorld = _board.CellToWorld(unit.position);
-            // 环绕光束：贴片高度略高于瞄准格（波峰带之上同链），色=归属玩家色（与底座圆盘同源）
+            // 环绕光束贴片略高于瞄准格（波峰带之上同链）。
             if (_discOrbit == null && _highlightRoot != null)
                 _discOrbit = OrbitBeamsWorld.Create(_highlightRoot);
             if (_discOrbit != null)
             {
                 _discOrbit.Setup(
                     new Vector3(cellWorld.x, _board.GetDecalHeight(unit.position, 0.045f), cellWorld.z),
-                    BattlePlayerColors.Resolve(_session, _myPlayerId, unit.playerId),
+                    view.HighlightedOutlineColor,
                     unit.cylinderDiameter); // per-unit 盘径贴紧（协议核心批：0.8 大盘弧光同步外扩）
                 _discOrbit.gameObject.SetActive(true); // 复用件重显（2026-09-27 报障返修：件缓存战斗期复用，
                                                        // HideSelectMarker 收起后再次选中须重激活——原版漏此行，
@@ -4394,7 +4293,7 @@ namespace GIC.Battle
         ///   （AI 当前也用不了=信息层，不拦 interactable 保持可查看）——与 45% 半透明同键叠加；
         ///   查看态（敌方单位）无消耗语义不灰（拍板不变）；
         /// ③「资源进度」底面填充（2026-10-06 拍板）——元能/摩拉/物品消耗键底面按 min(持有/需求)
-        ///   自下而上填色、体力不参与（SkillResourceProgress），敌方查看态恒满填（同②口径）</summary>
+        ///   自下而上填色、体力不参与（SkillResourceProgress），敌方查看态恒满填（同②口径）。</summary>
         private void ApplySkillButton(SkillButtonDef def, UnitConfig.UnitData unitData)
         {
             if (def?.view == null) return;
@@ -4402,27 +4301,10 @@ namespace GIC.Battle
             def.view.gameObject.SetActive(data != null);
             bool tierGated = data != null && IsTierGatedButton(def);
             ApplyTierGateVisual(def, tierGated);
-            bool conditionDimmed = false;
-            var selectButton = def.view.GetComponent<SelectButton>();
-            if (selectButton != null)
-            {
-                if (tierGated)
-                {
-                    selectButton.interactable = true; // 门控置灰=纯视觉提示——点击/拖拽照常进瞄准查看（拦截在提交时）
-                    conditionDimmed = IsSelectedOwnUnit() && !HasSkillResources(data); // 己方 AI 域键资源不足=同置暗（信息层，可叠加）
-                }
-                else
-                {
-                    bool playerDomain = IsSelectedPlayerDomain(def.type);
-                    bool resourcesOk = !playerDomain || HasSkillResources(data);
-                    // 2026-10-12 拍板：即便技能未满足释放条件也允许点击（进瞄准查看范围），
-                    // 只在落地时拦截——与 AI 域键交互模式统一
-                    selectButton.interactable = data != null;
-                    conditionDimmed = data != null && !resourcesOk;
-                }
-            }
             if (data == null) return;
 
+            bool conditionDimmed = (tierGated ? IsSelectedOwnUnit() : IsSelectedPlayerDomain(def.type))
+                && !HasSkillResources(data);
             def.view.InitWithData(data, unitData, ViewType.OnlyDisplay, _skillDetailView);
             def.view.SetConditionDimmed(conditionDimmed, 资源不足变暗系数); // 须在 InitWithData 后（基准色随刷新重写入）
             // 底面进度填充（2026-10-06 拍板「从下至上按百分比填色」）：元能/摩拉/物品消耗按

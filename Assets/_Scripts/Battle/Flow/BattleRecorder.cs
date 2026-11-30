@@ -11,7 +11,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战斗回放 JSONL v4：记录开局规则、演算输入、表现命令、秒拍和终局 hash、结束拍号。
+    /// 战斗回放 JSONL v7：记录开局规则、演算输入、表现命令、秒拍和终局 hash、结束拍号。
     /// 单机记录本地决策/上交窗口；联机只记录房主已消费的非空输入批，空拍由结束拍号补齐。
     /// </summary>
     public static class BattleRecorder
@@ -189,7 +189,10 @@ namespace GIC.Battle
         public string kind = "header";
         public const int ExactEndTickFormat = 3;
         public const int FinalStateHashFormat = 4;
-        public const int CurrentFormat = FinalStateHashFormat;
+        public const int TickSkillHitsFormat = 5;
+        public const int DirectControlsFormat = 6;
+        public const int SkillBufferFormat = 7;
+        public const int CurrentFormat = SkillBufferFormat;
         public int formatVersion = CurrentFormat;
         public int seed;
         public string mapName;

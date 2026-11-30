@@ -39,6 +39,55 @@ namespace GIC.Battle
         private readonly Dictionary<string, Unit> _units = new Dictionary<string, Unit>();
         private int _nextUnitId = 1;
 
+        /// <summary>旧录制继续使用施放时判定，其余对局由时轮选择判定方式。</summary>
+        public bool TickSkillHitsEnabled { get; set; } = true;
+        internal readonly List<TickSkillResolver.Cast> TickSkillCasts = new List<TickSkillResolver.Cast>();
+        internal int NextTickSkillId;
+
+        /// <summary>v6 开始使用直接移动与施法承诺；旧回放不改变移动、锁定和 hash 口径。</summary>
+        public bool DirectControlsEnabled { get; set; } = true;
+        internal readonly DirectMovementSystem DirectMovement = new DirectMovementSystem();
+        private readonly Dictionary<string, int> _castReadyTicks = new Dictionary<string, int>();
+
+        /// <summary>v7 起接受技能预输入。旧回放仍依据原来的输入和时序结算。</summary>
+        public bool SkillBufferEnabled { get; set; } = true;
+        internal readonly SkillInputBuffer SkillInputs = new SkillInputBuffer();
+
+        /// <summary>是否还有已确认但未消费的技能。</summary>
+        public bool HasBufferedSkills => SkillInputs.HasPending;
+
+        internal int CastLockRemaining(string unitId)
+            => unitId != null && _castReadyTicks.TryGetValue(unitId, out int readyTick)
+                ? Math.Max(0, readyTick - CurrentTick) : 0;
+
+        internal bool IsCastLocked(string unitId) => CastLockRemaining(unitId) > 0;
+
+        internal void BeginCastLock(Unit unit, string unitId, int durationTicks)
+        {
+            if (!DirectControlsEnabled || durationTicks <= 0) return;
+            _castReadyTicks[unitId] = CurrentTick + durationTicks;
+            var driver = DirectMovement.For(unit);
+            if (driver != null)
+            {
+                driver.PreviousCm = GetPosCm(unit);
+                driver.Moved = false;
+            }
+        }
+
+        private void ClearUnitControl(Unit unit, string unitId)
+        {
+            DirectMovement.Release(unit);
+            CancelUnitSkillInput(unit);
+            if (unitId != null) _castReadyTicks.Remove(unitId);
+        }
+
+        private void CancelUnitSkillInput(Unit unit)
+        {
+            if (!SkillInputs.HasPending) return;
+            var identity = unit.GetUnitComponent<UnitIdentity>();
+            if (identity != null) SkillInputs.Cancel(identity.OwnerPlayerID, identity.UnitID);
+        }
+
         // ==================== 地脉维度（决策九十一，2026-10-25） ====================
         // 非主世界维度单位（当前=地脉灵魂；未来霜月等新维度单位同库，Unit.Dimension 区分归属维度）。
         // **独立注册表=维度隔离的结构实现**：主世界一切枚举域（AI 三脑/阻挡碰撞/威胁图/光环 tick/
@@ -160,6 +209,7 @@ namespace GIC.Battle
 
         public bool IsUnitMoving(string unitId)
         {
+            if (DirectControlsEnabled && DirectMovement.For(GetUnit(unitId))?.Moved == true) return true;
             for (int i = 0; i < _activeMovers.Count; i++)
                 if (_activeMovers[i].UnitId == unitId) return true;
             return false;
@@ -882,6 +932,7 @@ namespace GIC.Battle
             var unitId = unit.GetUnitComponent<UnitIdentity>()?.UnitID;
             if (unitId != null && _units.TryGetValue(unitId, out var registered) && registered == unit)
             {
+                ClearUnitControl(unit, unitId);
                 _units.Remove(unitId);
                 _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
             }
@@ -1411,6 +1462,7 @@ namespace GIC.Battle
                 if (stats != null && stats.HP <= 0)
                 {
                     unit.GetUnitComponent<UnitStatus>()?.SetStatus(StatusType.Dead, true);
+                    ClearUnitControl(unit, unit.GetUnitComponent<UnitIdentity>()?.UnitID);
                     dead.Add(unit);
                 }
             }
@@ -1445,6 +1497,7 @@ namespace GIC.Battle
             target.AddBuff(buff); // Unit.AddBuff 置 owner
             _activeBuffs.Add(buff);
             buff.OnApplied(); // 如冻结写入 UnitStatus（B4）
+            if (SkillInputs.HasPending && !CanAct(target)) CancelUnitSkillInput(target);
         }
 
         /// <summary>移除 Buff（到期/驱散）：OnRemoved 生命周期回调 + 同步清注册表</summary>

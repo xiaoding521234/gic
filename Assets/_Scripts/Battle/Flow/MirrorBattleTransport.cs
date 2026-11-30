@@ -22,6 +22,8 @@ namespace GIC.Battle
         private readonly string _matchId;
         private readonly bool _isHost;
         private readonly HashSet<string> _remotePlayers;
+        private readonly MyNetworkManager _networkManager;
+        private readonly Action<string> _onRemotePlayerDisconnected;
         private Action<BattleMessageType, string, string> _hostHandler;
         private Action<BattleMessageType, string> _clientHandler;
 
@@ -30,18 +32,29 @@ namespace GIC.Battle
         private long _sentPayloadBytes;
 #endif
 
-        public MirrorBattleTransport(bool isHost, string matchId, IEnumerable<string> remotePlayers = null)
+        public MirrorBattleTransport(bool isHost, string matchId, IEnumerable<string> remotePlayers = null,
+            Action<string> onRemotePlayerDisconnected = null)
         {
             if (string.IsNullOrEmpty(matchId)) throw new ArgumentException("联机对局缺少 MatchId", nameof(matchId));
             _current?.Dispose();
             _isHost = isHost;
             _matchId = matchId;
             _remotePlayers = remotePlayers != null ? new HashSet<string>(remotePlayers, StringComparer.Ordinal) : null;
+            _onRemotePlayerDisconnected = onRemotePlayerDisconnected;
             _current = this;
             if (isHost)
+            {
                 NetworkServer.ReplaceHandler<BattleNetMessage>(OnServerMessage);
+                _networkManager = NetworkManager.singleton as MyNetworkManager;
+                if (_networkManager != null) _networkManager.OnServerPlayerDisconnected += HandleRemoteDisconnect;
+            }
             else
                 NetworkClient.ReplaceHandler<BattleNetMessage>(OnClientMessage);
+        }
+
+        private void HandleRemoteDisconnect(string playerId)
+        {
+            if (_remotePlayers?.Remove(playerId) == true) _onRemotePlayerDisconnected?.Invoke(playerId);
         }
 
         private void OnServerMessage(NetworkConnectionToClient conn, BattleNetMessage msg)
@@ -115,7 +128,11 @@ namespace GIC.Battle
         {
             if (_current != this) return;
             _current = null;
-            if (_isHost) NetworkServer.UnregisterHandler<BattleNetMessage>();
+            if (_isHost)
+            {
+                if (_networkManager != null) _networkManager.OnServerPlayerDisconnected -= HandleRemoteDisconnect;
+                NetworkServer.UnregisterHandler<BattleNetMessage>();
+            }
             else NetworkClient.UnregisterHandler<BattleNetMessage>();
             _hostHandler = null;
             _clientHandler = null;

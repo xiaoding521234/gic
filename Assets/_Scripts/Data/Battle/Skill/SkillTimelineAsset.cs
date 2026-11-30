@@ -109,6 +109,9 @@ namespace GIC.Data
         [Header("目标声明（瞄准模式；HUD 瞄准数据驱动化 B-S2+ 消费，当前只存不接线）")]
         public SkillAimMode aimMode = SkillAimMode.CrossDirection;
 
+        [InspectorName("判定随战斗逻辑帧推进")]
+        public bool resolveJudgmentOnTick;
+
         [Header("时间轴 clip 列表（平铺；编辑器按轨道分组可视化）")]
         public List<SkillTimelineClip> clips = new List<SkillTimelineClip>();
     }

@@ -70,7 +70,8 @@ namespace GIC.Battle
         {
             public GameObject Go;
             public Renderer[] Renderers;   // 注册时缓存（箭矢=单 MeshRenderer；缓存防逐帧 GetComponents）
-            public bool EnemyOwned;
+            public TeamType OwnerTeam;
+            public Vector3 FogOffset;
             public bool Hidden;
         }
 
@@ -149,7 +150,11 @@ namespace GIC.Battle
             else _dirtyAge = 0f;
             EvaluateUnitHiding();
             EvaluateResourceNodeVisibility();
-            EvaluateProjectileFog();
+        }
+
+        private void LateUpdate()
+        {
+            if (Active && _board != null && _board.Map != null) EvaluateProjectileFog();
         }
 
         // ==================== 消费方 API ====================
@@ -164,16 +169,24 @@ namespace GIC.Battle
 
         public bool IsExplored(BattleCell cell) => IsExplored(cell.x, cell.y);
 
+        internal bool IsAlliedTeam(TeamType team)
+        {
+            ResolveIdentity();
+            return _identityResolved && team == _myTeam;
+        }
+
         /// <summary>该单位对本端是否可见（迷雾过滤单出口）：我方/队友恒可见；敌方=所在格已探索；
         /// 视野暴露的敌方恒可见（追拍七「无法隐身」+追拍八「所有人可见」——瞄准/预判等规划期消费方
         /// 同享现身）。未激活=true 全可见。消费方=瞄准候选/预判描边/执行预览行（规划期单位类零泄露口径）</summary>
         public bool IsUnitVisible(UnitState unit)
+            => unit == null || IsUnitVisibleAt((TeamType)unit.team, unit.unitId, unit.position);
+
+        internal bool IsUnitVisibleAt(TeamType team, string unitId, BattleCell cell)
         {
-            if (unit == null || !Active) return true;
-            if ((GIC.Data.TeamType)unit.team == _myTeam) return true;
-            if (_player != null && _player.Views.TryGetValue(unit.unitId, out var view)
+            if (!Active || team == _myTeam) return true;
+            if (_player != null && _player.Views.TryGetValue(unitId, out var view)
                 && IsExposed(view)) return true;
-            return IsExplored(unit.position.x, unit.position.y);
+            return IsExplored(cell);
         }
 
         /// <summary>该 unitId 是否敌方（本端视角；视图查无=按非敌方处理=不隐藏——防误吞我方反馈）。
@@ -190,17 +203,19 @@ namespace GIC.Battle
         /// <summary>敌方特效门控注册（CreateProjectileVisual 全箭矢工厂单点调用）：ownerTeam=施法者
         /// 阵营——我方/队友=恒显零门控；敌方=逐帧按当前位置所在格探索态显隐（飞到已探索格才显示，
         /// 追拍二）。对象销毁由 EvaluateProjectileFog 的 null 探测自动剪除</summary>
-        public void RegisterProjectileVisual(GameObject go, GIC.Data.TeamType ownerTeam)
+        public void RegisterProjectileVisual(GameObject go, TeamType ownerTeam, Vector3 fogOffset = default)
         {
-            if (!Active || go == null) return;
-            if (ownerTeam == _myTeam) return; // 我方特效恒显（拍板「我方安柏的箭矢不用隐藏」）
-            _projectiles.Add(new ProjectileFogGate
+            if (!Active || _board == null || _board.Map == null || go == null) return;
+            if (IsAlliedTeam(ownerTeam)) return;
+            var gate = new ProjectileFogGate
             {
                 Go = go,
                 Renderers = go.GetComponentsInChildren<Renderer>(),
-                EnemyOwned = true,
-                Hidden = false,
-            });
+                OwnerTeam = ownerTeam,
+                FogOffset = fogOffset,
+            };
+            _projectiles.Add(gate);
+            RefreshProjectileFog(gate); // 首帧也遮住未探索格，不等 Update。
         }
 
         /// <summary>移除箭矢的迷雾门控（2026-10-20 审查批#15 箭矢池化）：回池箭复用时会重新注册，
@@ -461,13 +476,19 @@ namespace GIC.Battle
             {
                 var p = _projectiles[i];
                 if (p.Go == null) { _projectiles.RemoveAt(i); continue; } // 已销毁（Destroy 后 Unity null）
-                if (p.Renderers == null) continue;
-                bool hidden = !IsExplored(_board.WorldToCell(p.Go.transform.position));
-                if (hidden == p.Hidden) continue; // 幂等（状态未变零开销）
-                p.Hidden = hidden;
-                foreach (var r in p.Renderers)
-                    if (r != null) r.enabled = !hidden;
+                RefreshProjectileFog(p);
             }
+        }
+
+        private void RefreshProjectileFog(ProjectileFogGate p)
+        {
+            var cell = _board.WorldToCell(p.Go.transform.position - p.FogOffset);
+            bool hidden = !_identityResolved || (p.OwnerTeam != _myTeam
+                && (!_board.Map.HasTile(cell.x, cell.y) || !IsExplored(cell)));
+            if (hidden == p.Hidden) return;
+            p.Hidden = hidden;
+            foreach (var r in p.Renderers)
+                if (r != null) r.enabled = !hidden;
         }
     }
 }

@@ -317,6 +317,13 @@ namespace GIC.Battle
             int perMille = ReleaseSpeedPerMilleBase + attackSpeed * 10;
             return perMille >= 500 ? perMille : 500;
         }
+
+        // Share the timeline's millisecond quantization, then round up to a simulation tick.
+        internal static int ReleaseTimelineTicks(float seconds, int rate)
+        {
+            long ms = UnityEngine.Mathf.RoundToInt(seconds * 1000000f / System.Math.Max(500, rate));
+            return (int)System.Math.Max(1, (ms * TicksPerSecond + 999) / 1000);
+        }
     }
 
     /// <summary>

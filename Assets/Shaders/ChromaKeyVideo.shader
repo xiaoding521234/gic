@@ -28,11 +28,10 @@ Shader "GIC/Battle/ChromaKeyVideo"
         _FrostAlpha ("冰体不透明度", Range(0.05, 1)) = 0.78
         _FrostFringeAlpha ("轮廓外冰缘不透明度", Range(0, 1)) = 0.38
 
-        // 选中描边（2026-10-05 拍板「立牌加描边，颜色=所属玩家色」；shader 装饰性 Header 属性
-        // 带连字符会炸 ShaderLab 解析器，故用普通注释分区）
-        _OutlineEnabled ("选中描边", Range(0, 1)) = 0
-        _OutlineColor ("描边色", Color) = (1, 1, 1, 1)
-        _OutlineWidth ("描边宽(texel)", Range(1, 16)) = 9
+        _PaperdollWidths ("立牌边缘宽度", Vector) = (0, 0, 0, 0)
+        _PaperdollUvPerHeight ("轮廓采样比例", Vector) = (0, 0, 0, 0)
+        _InkOutlineColor ("立牌内墨线", Color) = (0.075, 0.071, 0.089, 1)
+        _PaperOutlineColor ("立牌外纸边", Color) = (1, 0.99, 0.966, 1)
 
         // Alpha 打包模式（2026-10-16 离线抠绿批，只对非待机动作片）：1=离线抠好的打包片——
         // 色彩区上半（打包高 2/3，v∈[0,2/3)）、alpha 区下半（v∈[2/3,1]，垂直 ½ 分辨率灰度）——
@@ -61,17 +60,17 @@ Shader "GIC/Battle/ChromaKeyVideo"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "FrozenFrost.cginc"
+            #include "PaperdollOutline.cginc"
 
             sampler2D _MainTex;
-            float4 _MainTex_TexelSize; // 轮廓外延冰缘/选中描边的邻域采样步长
+            float4 _MainTex_TexelSize;
             fixed4 _Color;
-            float _OutlineEnabled;
-            float4 _OutlineColor;
-            float _OutlineWidth;
+            float _PackedAlpha;
 
             // 抠色形状 alpha（=1-键值）：抽帧管线同参 excess 平滑带+暗部亮度门；霜化边缘/冰缘共用
             half ChromaShape(half3 c)
@@ -92,15 +91,28 @@ Shader "GIC/Battle/ChromaKeyVideo"
             // （首版误按同向写 v×2/3 与 2/3+v/3 = 两区对调：灰度当色 × 色彩 g 当 alpha = 稀碎噪点）
             half4 SamplePacked(float2 quadUv)
             {
-                return tex2D(_MainTex, float2(quadUv.x, (1.0 / 3.0) + quadUv.y * (2.0 / 3.0)));
+                float2 h = 0.5 * abs(_MainTex_TexelSize.xy);
+                float2 uv = float2(quadUv.x, (1.0 / 3.0) + quadUv.y * (2.0 / 3.0));
+                return tex2D(_MainTex, clamp(uv, float2(0.0, 1.0 / 3.0) + h, 1.0 - h));
             }
 
             half SamplePackedAlpha(float2 quadUv)
             {
-                return tex2D(_MainTex, float2(quadUv.x, quadUv.y / 3.0)).g;
+                float2 h = 0.5 * abs(_MainTex_TexelSize.xy);
+                return tex2D(_MainTex, clamp(float2(quadUv.x, quadUv.y / 3.0), h, float2(1.0, 1.0 / 3.0) - h)).g;
             }
 
-            float _PackedAlpha;
+            half4 SampleChroma(float2 uv)
+            {
+                float2 h = 0.5 * abs(_MainTex_TexelSize.xy);
+                return tex2D(_MainTex, clamp(uv, h, 1.0 - h));
+            }
+
+            half PaperdollShape(float2 uv)
+            {
+                half a = _PackedAlpha > 0.5 ? SamplePackedAlpha(uv) : ChromaShape(SampleChroma(uv).rgb);
+                return a * PaperdollInCanvas(uv);
+            }
 
             struct appdata
             {
@@ -119,98 +131,38 @@ Shader "GIC/Battle/ChromaKeyVideo"
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
-                o.uv = v.uv;
+                o.uv = PaperdollCanvasUv(v.uv);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz; // 霜化遮罩=世界系梯度
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                // 双模式（2026-10-16 离线抠绿批）：_PackedAlpha=1 走离线抠好的打包片（色彩区+alpha 区），
-                // =0 走原绿幕运行时抠色（待机片/未迁移动作片）。色彩/形状 alpha/邻域采样双路径同构，
-                // despill/霜化/描边对两模式无感（打包片色彩区离线已 despill，再 min 一次恒等无害）
                 half4 c;
                 half shapeAlpha;
                 if (_PackedAlpha > 0.5)
                 {
                     c = SamplePacked(i.uv);
-                    shapeAlpha = SamplePackedAlpha(i.uv); // 形状=显式 alpha 通道（无阈值逻辑可漂移）
+                    shapeAlpha = SamplePackedAlpha(i.uv);
                 }
                 else
                 {
-                    c = tex2D(_MainTex, i.uv);
+                    c = SampleChroma(i.uv);
                     shapeAlpha = ChromaShape(c.rgb);
                 }
-                c.g = min(c.g, max(c.r, c.b)); // despill（打包片色彩区离线已 despill——恒等无害；绿幕路径承载原职责）
-                half alpha = shapeAlpha * _Color.a;
-                half4 col = half4(c.rgb * _Color.rgb, alpha);
+                shapeAlpha *= PaperdollInCanvas(i.uv);
+                c.g = min(c.g, max(c.r, c.b));
+                half4 col = half4(c.rgb * _Color.rgb, shapeAlpha);
 
-                // 轮廓外延冰缘的邻域形状 alpha（±4 texel 十字四采样取 max）——
-                // 绿幕路径=四邻域各自抠色（视频帧整幅不透明，形状≠tex alpha）；
-                // 打包路径=alpha 区四邻域直采（邻域步长按 alpha 区分辨率=打包 texel ×(3/2,3)）
-                half neighborAlpha;
-                if (_PackedAlpha > 0.5)
+                [branch] if (_FrozenAmount > 0.0)
                 {
-                    float2 o4a = _MainTex_TexelSize.xy * float2(4.0, 8.0); // x=色彩区同密度；y=alpha 区 ½ 分辨率×区高 ⅓=3 倍 texel 步
-                    neighborAlpha = max(
-                        max(SamplePackedAlpha(i.uv + float2(o4a.x, 0.0)),
-                            SamplePackedAlpha(i.uv - float2(o4a.x, 0.0))),
-                        max(SamplePackedAlpha(i.uv + float2(0.0, o4a.y)),
-                            SamplePackedAlpha(i.uv - float2(0.0, o4a.y))));
-                }
-                else
-                {
-                    float2 o4 = _MainTex_TexelSize.xy * 4.0;
-                    neighborAlpha = max(
-                        max(ChromaShape(tex2D(_MainTex, i.uv + float2(o4.x, 0.0)).rgb),
-                            ChromaShape(tex2D(_MainTex, i.uv - float2(o4.x, 0.0)).rgb)),
-                        max(ChromaShape(tex2D(_MainTex, i.uv + float2(0.0, o4.y)).rgb),
-                            ChromaShape(tex2D(_MainTex, i.uv - float2(0.0, o4.y)).rgb)));
+                    float2 o = abs(_MainTex_TexelSize.xy) * float2(4.0, _PackedAlpha > 0.5 ? 8.0 : 4.0);
+                    half neighbor = max(PaperdollPair(i.uv, float2(o.x, 0.0)), PaperdollPair(i.uv, float2(0.0, o.y)));
+                    FrostApply(col, i.worldPos.y, i.uv, shapeAlpha, neighbor);
                 }
 
-                FrostApply(col, i.worldPos.y, i.uv, shapeAlpha, neighborAlpha); // _FrozenAmount=0 时零成本直通
-
-                // 选中描边（2026-10-05 拍板「立牌加描边，颜色=所属玩家色」）：形状外邻域环采样
-                // → 队伍色描边；frost 之后应用（选中态描边盖过轮廓外冰缘保可读）。_OutlineEnabled=0 时不执行
-                if (_OutlineEnabled > 0.5 && shapeAlpha < 0.35)
-                {
-                    half ring;
-                    if (_PackedAlpha > 0.5)
-                    {
-                        float2 ooa = _MainTex_TexelSize.xy * float2(_OutlineWidth, _OutlineWidth * 2.0);
-                        ring = max(
-                            max(SamplePackedAlpha(i.uv + float2(ooa.x, 0.0)),
-                                SamplePackedAlpha(i.uv - float2(ooa.x, 0.0))),
-                            max(SamplePackedAlpha(i.uv + float2(0.0, ooa.y)),
-                                SamplePackedAlpha(i.uv - float2(0.0, ooa.y))));
-                        float2 odda = ooa * 0.7071;
-                        ring = max(ring,
-                            max(
-                                max(SamplePackedAlpha(i.uv + odda),
-                                    SamplePackedAlpha(i.uv - odda)),
-                                max(SamplePackedAlpha(i.uv + float2(odda.x, -odda.y)),
-                                    SamplePackedAlpha(i.uv - float2(odda.x, -odda.y)))));
-                    }
-                    else
-                    {
-                        float2 oo = _MainTex_TexelSize.xy * _OutlineWidth;
-                        ring = max(
-                            max(ChromaShape(tex2D(_MainTex, i.uv + float2(oo.x, 0.0)).rgb),
-                                ChromaShape(tex2D(_MainTex, i.uv - float2(oo.x, 0.0)).rgb)),
-                            max(ChromaShape(tex2D(_MainTex, i.uv + float2(0.0, oo.y)).rgb),
-                                ChromaShape(tex2D(_MainTex, i.uv - float2(0.0, oo.y)).rgb)));
-                        float2 odd = oo * 0.7071;
-                        ring = max(ring,
-                            max(
-                                max(ChromaShape(tex2D(_MainTex, i.uv + odd).rgb),
-                                    ChromaShape(tex2D(_MainTex, i.uv - odd).rgb)),
-                                max(ChromaShape(tex2D(_MainTex, i.uv + float2(odd.x, -odd.y)).rgb),
-                                    ChromaShape(tex2D(_MainTex, i.uv - float2(odd.x, -odd.y)).rgb))));
-                    }
-                    half m = saturate((ring - 0.2) * 1.6); // 环命中强度（贴边采样 alpha 低处平滑收尾）
-                    col.rgb = lerp(col.rgb, _OutlineColor.rgb, m);
-                    col.a = max(col.a, m * _OutlineColor.a);
-                }
+                PaperdollApplyOutline(col, i.uv, shapeAlpha);
+                col.a *= _Color.a;
                 return col;
             }
             ENDCG

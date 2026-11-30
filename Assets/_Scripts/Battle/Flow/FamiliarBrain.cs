@@ -83,6 +83,7 @@ namespace GIC.Battle
                 if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（含未来低星建筑）
                 if (!BattleHeuristics.IsFamiliar(unit)) continue;
                 if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
+                if (sim.IsCastLocked(kv.Key)) continue;
 
                 int slot = eligible++;
                 if (span > 1 && slot % span != ((phase % span + span) % span)) continue; // 本 tick 相位不归本片
