@@ -1,0 +1,19 @@
+docs/design-docs/active/2026-12-01-skill-cooldown-data-driven.md
+  s_a8f7e7435cbc6e::t_9d3ff02156a82b 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "5e6edae7cabd8343ef1b77700f9243f966d831fd",
+  "prompts": {},
+  "sessions": {
+    "s_a8f7e7435cbc6e": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "3439b91c-17c0-417f-9649-f50dcce9c600",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
