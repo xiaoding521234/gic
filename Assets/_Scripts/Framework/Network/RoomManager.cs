@@ -265,6 +265,9 @@ namespace GIC.Framework
         public bool CanContinueBattleExchange(string matchId)
             => NetworkServer.active && _battleExchange?.CanContinue(matchId, IsRemoteHuman) == true;
 
+        public bool HasBattleRulesMismatch(string matchId)
+            => _battleExchange?.MatchId == matchId && _battleExchange?.RulesMismatch == true;
+
         /// <summary>仅在本局所有远端依然在线，且卡组和战斗就绪均已收到时放行。</summary>
         public bool IsBattleExchangeReady(string matchId, out bool failed)
         {

@@ -6,7 +6,7 @@ using Vector2Int = UnityEngine.Vector2Int;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 移动行动执行器：移动距离上限/消耗声明/途经采集参数的数据驱动单源。
+    /// 移动数据：AI 站位搜索范围与途经采集参数。即时制移动不消耗资源。
     /// 移动是特殊的技能（2026-09-23 B-S1b 拍板）：步数上限=移动技能条目 MoveDistance 参数
     /// （skills[0]·Move 型，数据驱动与 HUD 瞄准同源）；无移动技能/无参数回落 3（旧默认）。
     /// （旧格轨 BuildMover→MovementResolver 同片展开链已随回合制移动执行退役删除——2026-11-09
@@ -34,29 +34,6 @@ namespace GIC.Battle
             return 3; // 无移动技能条目=旧默认回落
         }
 
-        /// <summary>移动消耗声明（统一消耗模型 C-2，docs/30）：移动技能条目的 costs（C-2 起全移动
-        /// 技能资产已配 Stamina 条目）——**无移动技能条目单位走常量兜底**（配额行动 10 体力，规则真源
-        /// =BattleMetrics.StaminaCostPerAction；2026-09-28 盘点 21/34 单位无 Move 条目=兜底是主路径非边角）。
-        /// 返回共享只读实例（HasAll/ChargeAll 只读消费，调用方勿改）。
-        /// 有 Move 条目但未声明消耗=免费移动（costs 空=无消耗语义，数据即事实）</summary>
-        public static List<SkillCostEntry> GetMoveCosts(Unit unit)
-        {
-            if (unit?.Skills != null)
-            {
-                foreach (var skill in unit.Skills)
-                {
-                    if (skill?.RawData?.skillType != SkillType.Move) continue;
-                    return skill.RawData.HasCosts ? skill.RawData.costs : null;
-                }
-            }
-            return FallbackMoveCosts;
-        }
-
-        private static readonly List<SkillCostEntry> FallbackMoveCosts = new()
-        {
-            new SkillCostEntry { kind = CostKind.Stamina, amount = BattleMetrics.StaminaCostPerAction }
-        };
-
         // ==================== 移动快速采集（即时制逐 tick 真圆判定） ====================
 
         /// <summary>移动快速采集参数单源：次数/半径/冷却/体力/元能均读移动技能资产；
@@ -79,7 +56,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>读移动者移动技能条目的采集参数（与 MaxMoveDistance/GetMoveCosts 同源条目遍历；
+        /// <summary>读移动者移动技能条目的采集参数（与 MaxMoveDistance 同源条目遍历；
         /// 无 Move 条目/无 CollectCount 参数=零采集）</summary>
         public static CollectParams CollectParamsOf(Unit unit)
         {

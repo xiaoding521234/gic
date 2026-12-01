@@ -7,20 +7,8 @@ using Unity.Profiling;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 单位弹性分离（2026-11-08 拍板「碰撞箱像我的世界/皇室战争那样有弹性，建筑很硬」+「真·皇室战争」）：
-    /// **皇室战争式质量加权、敌我通用**——单位有重量（UnitData.重量），重叠时按**反质量**分摊位移：
-    /// 巨人（重 8）让小骷髅（重 1）几乎全额让位，自己只挪 1/9。
-    ///
-    /// - 每 tick 在移动推进 + 移动收尾之后跑：穿透 &gt; ContactToleranceCm 的两圆沿圆心连线各退；
-    /// - **动静一律参与**（2026-11-08 追拍「两个都在走也不许互相穿过」）：移动中的单位同样按质量被推开，
-    ///   位移经 MovePushed 送表现，移动中的单位**续跑原目标**（PlayMoveResumeCoroutine）；
-    /// - 推进层配合规则=「推不动的敌人才当墙」（RTSMovementSystem.IsHardBlockerForMover：
-    ///   敌方重量 ≥ 自身才挡）——重者走过来把轻者挤开，轻者撞重者停于接触前；
-    /// - 建筑/核心=硬墙（推进层已挡）、尸体=静态硬挡圆、灵魂=独立注册表——三者都不进分离域；
-    /// - 挤开不许把单位挤进尸体/建筑或不可走地形（落点守卫）；
-    /// - 分离步进用整数 + SortedUnits 稳定序 + 固定迭代次数（确定性纪律：同 seed 同输入=同结果）。
-    ///
-    /// 各端模拟按 5Hz 批量生成绝对位校正（BattleCommand.MovePushed），表现层短补间滑过去。
+    /// 沿圆心连线收敛既有重叠：同层存活单位按反重量让位，建筑和尸体不可推移。
+    /// v8 让位的每一段都要通过碰撞扫掠，避让和分离共用单拍位移上限。
     /// </summary>
     public static class UnitSeparationSystem
     {
@@ -41,7 +29,7 @@ namespace GIC.Battle
         /// 20Hz 逐 tick 收敛即可（每 tick 6cm/对 → 满穿透约 0.4 秒分开）。</summary>
         public const int Iterations = 1;
 
-        /// <summary>推挤校正下发间隔（tick；4=5Hz）——客户端用短补间吃掉，不逐 tick 发命令</summary>
+        /// <summary>本地推挤校正命令间隔（tick；4=5Hz）；v8 画面直接读逐拍确认轨迹。</summary>
         public const int PushEmitIntervalTicks = 4;
 
         /// <summary>推进一 tick 的分离（BattleResolver 在两端及回放共用）。</summary>
@@ -53,7 +41,7 @@ namespace GIC.Battle
             using var sample = ResolveMarker.Auto();
 
             var displaced = sim.SeparationDisplacedCm;
-            displaced.Clear();
+            if (!sim.SweptMovementEnabled) displaced.Clear();
 
             // 空/地分层（2026-11-08）：飞行×地面=不参与分离（飞过头顶）；飞行×飞行照常。
             // 按 SortedUnits 下标预取，避免每对调组件查询。
@@ -102,8 +90,18 @@ namespace GIC.Battle
                         int ux, uz; // 千分单位向量（A→B）
                         if (dist > 0)
                         {
-                            ux = (int)(dx * 1000 / dist);
-                            uz = (int)(dz * 1000 / dist);
+                            // The floor of a near-zero diagonal length can overshoot the separation budget.
+                            if (sim.SweptMovementEnabled)
+                            {
+                                int lengthMilliCm = RTSMovementSystem.SqrtI(d2 * 1_000_000);
+                                ux = (int)(dx * 1_000_000 / lengthMilliCm);
+                                uz = (int)(dz * 1_000_000 / lengthMilliCm);
+                            }
+                            else
+                            {
+                                ux = (int)(dx * 1000 / dist);
+                                uz = (int)(dz * 1000 / dist);
+                            }
                         }
                         else
                         {
@@ -117,8 +115,26 @@ namespace GIC.Battle
                         // 本 tick 总分离量按重量反比切，A 让位 = 总分离 × wB/(wA+wB)
                         int wB = WeightOf(b);
                         int total = pen < MaxSeparatePerTickCm ? pen : MaxSeparatePerTickCm;
-                        int shareA = total * wB / (wA + wB);
+                        int shareA = sim.SweptMovementEnabled
+                            ? (int)((long)total * wB / (wA + (long)wB))
+                            : total * wB / (wA + wB);
                         int shareB = total - shareA;
+
+                        if (sim.SweptMovementEnabled)
+                        {
+                            int paidA = DisplaceSwept(sim, a, idA, -ux, -uz, shareA);
+                            int paidB = DisplaceSwept(sim, b, idB, ux, uz, shareB + shareA - paidA);
+                            paidA += DisplaceSwept(sim, a, idA, -ux, -uz, total - paidA - paidB);
+                            if (dist == 0 && paidA + paidB == 0)
+                            {
+                                // A coincident spawn at a wall may have no room along its preferred axis.
+                                paidA = DisplaceSwept(sim, a, idA, uz, -ux, shareA);
+                                paidB = DisplaceSwept(sim, b, idB, -uz, ux, total - paidA);
+                            }
+                            if (paidA > 0) pa = sim.GetPosCm(a);
+                            any |= paidA + paidB > 0;
+                            continue;
+                        }
 
                         if (shareA > 0 && TryDisplace(sim, a, idA, pa, -1, ux, uz, shareA, displaced))
                         {
@@ -132,6 +148,7 @@ namespace GIC.Battle
                 if (!any) break; // 全分离=本 tick 收敛
             }
 
+            if (sim.SweptMovementEnabled) return; // CommitDisplacement already recorded each approved push.
             // 待发绝对位，含移动中单位；表现层收到后接续原目标。
             foreach (var kv in displaced)
             {
@@ -151,6 +168,26 @@ namespace GIC.Battle
             var raw = unit.RawData;
             if (raw == null || raw.unitType == UnitType.Building) return false;
             return true;
+        }
+
+        private static int DisplaceSwept(BattleSimState sim, Unit unit, string id, int ux, int uz, int share)
+        {
+            var pos = sim.GetPosCm(unit);
+            int budget = Math.Min(share, MaxDisplacePerTickCm - sim.DisplacementUsed(id));
+            for (int step = budget; step > 0; step--)
+            {
+                int dx = ux * step / 1000, dz = uz * step / 1000;
+                if (dx == 0 && dz == 0)
+                {
+                    if (Math.Abs(ux) >= Math.Abs(uz)) dx = Math.Sign(ux);
+                    else dz = Math.Sign(uz);
+                }
+                var to = new Vector2Int(pos.x + dx, pos.y + dz);
+                if (!MovementCollision.CanDisplace(sim, unit, pos, to)) continue;
+                sim.CommitDisplacement(unit, id, pos, to, step);
+                return step;
+            }
+            return 0;
         }
 
         /// <summary>尝试把单位沿 ±单位向量退 step cm：单 tick 位移上限 + 落点守卫（地形/硬挡圆）。
@@ -193,8 +230,7 @@ namespace GIC.Battle
         /// <summary>碰撞圆半径（cm）=受击圆柱直径 × 格宽 ÷ 2（直径 0.5 格 → 半径 25cm，两圆接触=50cm）。
         /// 与 RTSMovementSystem.RadiusCmOf / 部署校验 / 投射物判定同一口径（2026-11-08 修正推进层的
         /// 漏 ÷2 偏差，此前接触距离曾为 100cm=1 格）。</summary>
-        private static int RadiusCmOf(Unit unit)
-            => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(unit) * CellMetrics.CellSizeCm * 0.5f);
+        private static int RadiusCmOf(Unit unit) => RTSMovementSystem.RadiusCmOf(unit);
 
         /// <summary>有效重量（0/缺失回落 1——分离按反质量分摊，分母不可为零；真源=RTSMovementSystem.WeightOf）</summary>
         private static int WeightOf(Unit unit) => RTSMovementSystem.WeightOf(unit);

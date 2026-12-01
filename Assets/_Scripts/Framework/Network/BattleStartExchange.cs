@@ -18,6 +18,7 @@ namespace GIC.Framework
         private readonly Dictionary<string, RemoteSeat> _seats = new(StringComparer.Ordinal);
         private State _state;
         public string MatchId { get; }
+        public bool RulesMismatch { get; private set; }
 
         public BattleStartExchange(string matchId, IEnumerable<string> remotePlayerIds)
         {
@@ -31,7 +32,8 @@ namespace GIC.Framework
 
         public bool TryAcceptDeck(ClientDeckEvent upload)
         {
-            if (upload == null || !TryGetPendingSeat(upload.MatchId, upload.SourcePlayerID, out var seat) || seat.Deck != null
+            if (upload == null || !TryGetPendingSeat(upload.MatchId, upload.SourcePlayerID, out var seat)
+                || !CheckRules(upload.RulesVersion) || seat.Deck != null
                 || upload.Entries == null || upload.Entries.Exists(card => card == null || card.count < 0)) return false;
             seat.Deck = upload;
             return true;
@@ -39,7 +41,8 @@ namespace GIC.Framework
 
         public bool TryMarkReady(ClientBattleReadyEvent ready)
         {
-            if (ready == null || !TryGetPendingSeat(ready.MatchId, ready.SourcePlayerID, out var seat) || seat.Ready) return false;
+            if (ready == null || !TryGetPendingSeat(ready.MatchId, ready.SourcePlayerID, out var seat)
+                || !CheckRules(ready.RulesVersion) || seat.Ready) return false;
             seat.Ready = true;
             return true;
         }
@@ -77,6 +80,14 @@ namespace GIC.Framework
             if (!IsReady(matchId, isConnected, out _)) return false;
             _state = State.Started;
             return true;
+        }
+
+        private bool CheckRules(int version)
+        {
+            if (version == BattleStartMessage.CurrentRulesVersion) return true;
+            RulesMismatch = true;
+            _state = State.Aborted;
+            return false;
         }
 
         private bool TryGetPendingSeat(string matchId, string playerId, out RemoteSeat seat)

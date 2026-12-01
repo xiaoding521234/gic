@@ -273,7 +273,7 @@ namespace GIC.Battle
                     if (actor == null) continue;
                     var identity = actor.GetUnitComponent<UnitIdentity>();
                     if (identity == null) continue;
-                    int cost = ActionStaminaCost(sim, action, actor);
+                    int cost = ActionStaminaCost(action, actor);
                     if (cost > 0)
                         staminaReserve[identity.OwnerPlayerID] =
                             (staminaReserve.TryGetValue(identity.OwnerPlayerID, out var r) ? r : 0) + cost;
@@ -422,7 +422,7 @@ namespace GIC.Battle
                             team = identity.Team,
                             score = tracker.BestScore,
                             bid = tracker.Best,
-                            cost = ActionStaminaCost(sim, tracker.Best, unit),
+                            cost = ActionStaminaCost(tracker.Best, unit),
                             isSupport = isSupport,
                         });
                     }
@@ -499,7 +499,7 @@ namespace GIC.Battle
                 // I-D 移动意图占位：移动定稿落点入板（乐观口径——执行层停格偏差保守向，下一拍吸收）
                 if (tracker.Best.actionType == ActionType.Move)
                     board.DeclareMovement(g.unitId, DeclaredLandingCell(sim, tracker.Best, g.unit)); // P5：targetX 直读
-                int cost = ActionStaminaCost(sim, tracker.Best, g.unit);
+                int cost = ActionStaminaCost(tracker.Best, g.unit);
                 if (cost > 0)
                     committed[g.owner] = (committed.TryGetValue(g.owner, out var c3) ? c3 : 0) + cost;
             }
@@ -646,8 +646,8 @@ namespace GIC.Battle
                 legionAggression);
             bool standingOnLiveNode = ScoreCollectCandidate(sim, unit, playerId, team, turn, tracker);
             if (!standingOnLiveNode)
-                ScoreMoveCandidate(sim, snapshot, unit, playerId, team, turn, tracker, staminaPoolOverride,
-                    profile, hasActionCandidate, threat, board, isPlayerDirectControl);
+                ScoreMoveCandidate(sim, snapshot, unit, playerId, team, turn, tracker,
+                    profile, hasActionCandidate, threat, board);
         }
 
         /// <summary>该格存活资源点的单步可采次数=min(移动配额, 堆余量)（无堆=0）——收获档路径
@@ -1036,15 +1036,15 @@ namespace GIC.Battle
             // 收获档（途经采集型）：真 A* 路径堆值——脑层估值与执行层途经判定共用格序单源
             if (passCollector)
             {
-                var moveable = unit.GetUnitComponent<UnitMoveable>();
-                var forceType = moveable != null ? moveable.NormalMoveType : ForceType.Walk;
+                var forceType = MovementCollision.MoveTypeOf(unit);
+                int radius = RTSMovementSystem.RadiusCmOf(unit);
                 int bestValue = 0;
                 ResourceNodeState bestPile = null;
                 foreach (var node in sim.SortedResourceNodes())
                 {
                     if (node == null || node.remainingCharges <= 0) continue;
                     var path = RTSPathfinder.FindPath(sim, from.x, from.y,
-                        node.cell.CenterXCm, node.cell.CenterYCm, forceType);
+                        node.cell.CenterXCm, node.cell.CenterYCm, forceType, radius);
                     if (path == null || path.Count == 0) continue;
                     int value = 0;
                     var seenPiles = new HashSet<string>();
@@ -1091,18 +1091,9 @@ namespace GIC.Battle
         /// tracker 跨单位取全场最优，Best 非空≠本单位有行动）</summary>
         private static void ScoreMoveCandidate(BattleSimState sim, BattleSnapshot snapshot, Unit unit,
             string playerId, TeamType team, int turn, CandidateTracker tracker,
-            int? staminaPoolOverride, UnitConfig.CompanionProfile profile, bool hasActionCandidate,
-            OpponentThreatModel.ThreatMap threat, TeamIntentBoard board = null,
-            bool isPlayerDirectControl = false)
+            UnitConfig.CompanionProfile profile, bool hasActionCandidate,
+            OpponentThreatModel.ThreatMap threat, TeamIntentBoard board = null)
         {
-            // 移动免费（蓝图 §3.3「0 体力 0 元能」+P5 资产 Move costs 清空）：HasAll 恒过——
-            // 保留调用（未来移动收费再接资源链）
-            if (!ResourceGate.HasAll(sim, unit, playerId, MoveExecutor.GetMoveCosts(unit), out _, staminaPoolOverride,
-                    isPlayerDirectControl))
-            {
-                return;
-            }
-
             var fromCmRaw = sim.GetPosCm(unit);
             var from = new Vector2IntCm(fromCmRaw.x, fromCmRaw.y); // P5：GetPosCm=Vector2Int(x,y=z)→点位域载体包一层
             var forceType = unit.GetUnitComponent<UnitMoveable>()?.NormalMoveType ?? ForceType.Walk;
@@ -1947,37 +1938,24 @@ namespace GIC.Battle
 
         // ==================== 足迹与工具 ====================
 
-        /// <summary>单位级行动的体力层级消耗（伙伴体力预留口径）：Move=移动技能 costs；
-        /// Skill=技能 costs；Stamina 条目按施法者层级换算（眷属 0/伙伴 5/魔神 10）；
-        /// 2026-10-12 拍板伙伴技能解锁：玩家直接操控伙伴=体力减免 5（可减免为负数=获得体力）</summary>
-        private static int ActionStaminaCost(BattleSimState sim, ActionData action, Unit actor)
+        /// <summary>伙伴竞标只预留技能体力。即时制走位不消耗资源，不与技能竞争。</summary>
+        private static int ActionStaminaCost(ActionData action, Unit actor)
         {
-            List<SkillCostEntry> costs = null;
-            if (action.actionType == ActionType.Move)
-            {
-                costs = MoveExecutor.GetMoveCosts(actor);
-            }
-            else if (action.actionType == ActionType.Skill)
-            {
-                var skill = action.skillIndex >= 0 && action.skillIndex < actor.Skills.Count
-                    ? actor.Skills[action.skillIndex]
-                    : null;
-                costs = skill?.RawData?.costs;
-            }
+            if (action.actionType != ActionType.Skill || action.skillIndex < 0 || action.skillIndex >= actor.Skills.Count)
+                return 0;
+            var costs = actor.Skills[action.skillIndex]?.RawData?.costs;
             if (costs == null) return 0;
+            var tier = BattleHeuristics.TierOf(actor);
+            long total = 0;
             foreach (var cost in costs)
             {
-                if (cost != null && cost.kind == CostKind.Stamina && cost.amount > 0)
-                {
-                    var tier = BattleHeuristics.TierOf(actor);
-                    int tierCost = UnitTierHelper.StaminaCostOf(tier);
-                    // 玩家直接操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
-                    if (action.isPlayerDirectControl && tier == UnitTier.Companion)
-                        return tierCost - 5;
-                    return tierCost;
-                }
+                if (cost == null || cost.amount <= 0) continue;
+                if (cost.kind == CostKind.Stamina)
+                    total += Math.Max(0, ResourceGate.StaminaAmountOf(tier, cost.amount, action.isPlayerDirectControl));
+                else if (cost.kind == CostKind.Item && cost.item == ItemName.Stamina && tier != UnitTier.Familiar)
+                    total += cost.amount;
             }
-            return 0;
+            return (int)Math.Min(int.MaxValue, total);
         }
 
         private static ActionData Skill(string playerId, Unit unit, int skillIndex, Direction2D direction,

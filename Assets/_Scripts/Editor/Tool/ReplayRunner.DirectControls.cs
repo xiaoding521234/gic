@@ -346,11 +346,12 @@ namespace GIC.Editor
 
         private static void VerifyBufferedSkillSync()
         {
+            const int v7 = ReplayHeaderLine.SkillBufferFormat;
             foreach (bool cancel in new[] { false, true })
             {
-                using var host = new AmberTickFixture(networked: true);
-                using var client = new AmberTickFixture(networked: true, host: false);
-                using var replay = new AmberTickFixture(networked: true, replay: true);
+                using var host = new AmberTickFixture(networked: true, format: v7);
+                using var client = new AmberTickFixture(networked: true, host: false, format: v7);
+                using var replay = new AmberTickFixture(networked: true, replay: true, format: v7);
                 Unit guest = null;
                 foreach (var f in new[] { host, client, replay })
                 {

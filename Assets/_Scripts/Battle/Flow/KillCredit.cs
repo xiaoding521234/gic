@@ -4,10 +4,7 @@ using GIC.Data;
 
 namespace GIC.Battle
 {
-    /// <summary>死亡归因单源（2026-10-20 审查批#7 下沉）：「命令流内该受击者最近一次 Damage 的攻击者」
-    /// ——决策八十一装备掠夺（BattleResolver.KillerPlayerOf）与 OpponentProfiler 核心摧毁记账原为两份
-    /// 实现，仅靠注释宣称同源且语义有暗差（Profiler 跳过无主伤害不记、掠夺按最近 Damage 直取）。
-    /// 统一为决策八十一口径：最近 Damage 直取；归属（OwnerPlayerID）由调用方自行解析。</summary>
+    /// <summary>旧回放的死亡归因：按命令顺序取最后一次受击，不用于 v9 实际致死一击归因。</summary>
     public static class KillCredit
     {
         /// <summary>命令流 [0, uptoExclusive) 内 victimId 最近一次 Damage 的攻击者 unitId（无=返回 null）。

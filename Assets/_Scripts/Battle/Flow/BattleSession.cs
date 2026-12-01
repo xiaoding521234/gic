@@ -192,6 +192,11 @@ namespace GIC.Battle
         private void OnClientBattleStart(BattleStartMessage msg)
         {
             if (Sim != null || StartupError != null || _disposed) return;
+            if (msg != null && msg.rulesVersion != BattleStartMessage.CurrentRulesVersion)
+            {
+                StartupError = BattleStartMessage.RulesMismatchMessage;
+                return;
+            }
             if (msg?.map == null || msg.initialSnapshot?.units == null || msg.initialSnapshot.resources == null
                 || msg.roster == null || msg.roster.Count < 2
                 || !msg.roster.Any(p => p != null && !p.IsAI && p.PlayerId == LocalPlayerId))
@@ -200,17 +205,13 @@ namespace GIC.Battle
                 return;
             }
 
-            var sim = new BattleSimState(msg.map, msg.seed);
-            sim.LogicRoot = _logicRoot;
-            sim.FogMode = (BattleFogMode)msg.fogMode;
-            if (!TryBuildClientSimUnits(sim, msg))
+            if (!TryBuildClientSim(msg, _logicRoot, out var sim))
             {
                 StartupError = "无法按房主开局快照重建模拟";
                 return;
             }
             Roster = msg.roster;
             Sim = sim;
-            Player.OnBattleStart(msg); // 先提供名册和模拟，HUD/迷雾在首次建盘时就能正确解析归属。
 
             // 本地 Sim 回环：BattleResolver 产出的 Segment/Snapshot/BattleOver 直接喂 View（F2）
             var loop = new ClientLoopbackTransport(Transport);
@@ -220,11 +221,23 @@ namespace GIC.Battle
             _localRouter.Register<BattleOverMessage>(BattleMessageType.BattleOver, m => Player.OnBattleOver(m));
 
             Flow.Bind(sim, loop, isHost: false, isNetworked: true);
+            Player.OnBattleStart(msg); // 先绑定模拟，首次建盘就能读取连续位置。
             Flow.StartBattle();
         }
 
+        internal static bool TryBuildClientSim(BattleStartMessage msg, Transform root, out BattleSimState sim)
+        {
+            sim = null;
+            var map = msg.map;
+            if (map.width <= 0 || map.height <= 0 || map.tiles == null || map.tiles.Count != (long)map.width * map.height)
+                return false;
+            // Playback may apply an older terrain command after the simulation advances.
+            sim = new BattleSimState(map.Clone(), msg.seed) { LogicRoot = root, FogMode = (BattleFogMode)msg.fogMode };
+            return TryBuildClientSimUnits(sim, msg);
+        }
+
         /// <summary>客户端按 Host 同序建 Sim 单位（名册序=unitId 分配序；核心落点取快照权威位）。</summary>
-        public static bool TryBuildClientSimUnits(BattleSimState sim, BattleStartMessage msg)
+        private static bool TryBuildClientSimUnits(BattleSimState sim, BattleStartMessage msg)
         {
             var unitConfig = Wargame.Instance?.Context?.Get<UnitConfig>();
             var roster = msg.roster;
@@ -250,6 +263,7 @@ namespace GIC.Battle
                 core.transform.SetParent(sim.LogicRoot, false);
                 if (sim.RegisterUnit(core, pl.PlayerId, pl.Team, coreState.position) != coreState.unitId)
                     return false;
+                if (coreState.hasPositionCm) sim.SetPosCm(core, coreState.posX, coreState.posZ);
                 sim.RegisterHand(pl.PlayerId, new List<HandCard>());
                 foreach (var h in res.handCards)
                     sim.GainCard(pl.PlayerId, h.AsCardId(), h.count, h.durability);
@@ -345,6 +359,7 @@ namespace GIC.Battle
             if (_disposed || !IsHostSide || Flow.Phase != BattlePhase.Idle) return;
             Transport.HostSend(BattleMessageType.BattleStart, new BattleStartMessage
             {
+                rulesVersion = BattleStartMessage.CurrentRulesVersion,
                 map = Sim.Map,
                 initialSnapshot = Sim.TakeSnapshot(0),
                 seed = Sim.Seed,

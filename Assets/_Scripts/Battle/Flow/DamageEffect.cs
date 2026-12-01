@@ -43,6 +43,9 @@ namespace GIC.Battle
         /// 同 (来源,目标,时刻) 合并时取「任一段暴击即暴」（MergeDamageEffects）</summary>
         public bool IsCrit;
 
+        /// <summary>应用后回填：这一击把活体 HP 从正数扣到零。后续鞭尸不带此标记。</summary>
+        internal bool KillingBlow;
+
         /// <summary>箭矢视觉飞行高度（格=世界单位；0=BattleMetrics.ArrowFlightHeight 默认——纯视觉；
         /// 投射物路径=ProjectileResolver 从发射声明 ProjectileEffect.Height 透传，随 Damage 命令
         /// 千分下发 arrowHeightY，客户端箭矢起飞/落点同高；2026-10-05 对齐动画松弦位）</summary>

@@ -751,6 +751,7 @@ namespace GIC.Battle
                 foreach (var state in message.snapshot.units)
                 {
                     if (!_views.TryGetValue(state.unitId, out var healView) || healView == null) continue;
+                    if (UsesSweptMotion && _tickSkillFlow.Simulation.Units.ContainsKey(state.unitId)) continue;
                     if (_activeMovePlayback.Contains(state.unitId) || UsesDirectMovement(state.unitId)) continue;
                     var snapWorld = BoardCmToWorld(state.PosXCm(), state.PosZCm());
                     if ((healView.transform.position - snapWorld).sqrMagnitude > 0.15f * 0.15f)
@@ -770,10 +771,11 @@ namespace GIC.Battle
             StartCoroutine(PlaySegmentCoroutine(message.segment));
         }
 
-        /// <summary>战斗结束（S10 轻量全灭软停）：一方全灭——HUD 胜负提示消费；结算画面=B8</summary>
+        /// <summary>战斗结束：发布胜负或平局，清理仍在途的技能表现。</summary>
         public void OnBattleOver(BattleOverMessage message)
         {
-            GICLog.Info($"[BattlePlayer] 战斗结束：胜方队伍 {(TeamType)message.winnerTeam}");
+            GICLog.Info(message.IsDraw ? "[BattlePlayer] 战斗结束：平局"
+                : $"[BattlePlayer] 战斗结束：胜方队伍 {(TeamType)message.winnerTeam}");
             ClearTickSkillVisuals();
             DeriveClientPhase(BattlePhase.Finished, _clientSecond); // 终局相位派生（唯一非 Selecting 相位）
             BattleOver?.Invoke(message);
@@ -1444,6 +1446,7 @@ namespace GIC.Battle
                 switch (command.type)
                 {
                     case BattleCommandType.Move:
+                        if (UsesSweptMotion) break; // Local tick traces own both walking and pushed positions.
                         if (_views.TryGetValue(command.actorUnitId, out var mover))
                         {
                             if (command.path.Count == 0)
@@ -1848,9 +1851,6 @@ namespace GIC.Battle
                         {
                             CreateView(command.summonUnit);
                             _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
-                            // 新登场立即按当前布局态入位（两态模型：执行阶段=收拢重叠格心）
-                            if (_views.TryGetValue(command.summonUnit.unitId, out var summoned))
-                                summoned.ApplyPosition(_board.CellToWorld(command.summonUnit.position));
                             RefreshAllFormations();
                             // 迷雾追拍七：视野缓存预热（召唤单位不在当前快照——防部署先揭回落半径）
                             // +敌方立即隐藏（不等下一帧评估——「闪一下才隐藏」报障根因）
@@ -2617,7 +2617,14 @@ namespace GIC.Battle
             view.SetBuffs(state.buffs);
             view.SetEquipment(state.weaponItem, state.weaponDurability, state.accessoryItems,
                 state.accessoryDurability); // 装备态（建场权威态；装备批 2026-10-18）
-            view.ApplyPosition(_board.CellToWorld(state.position));
+            if (UsesSweptMotion && _tickSkillFlow.Simulation.Units.TryGetValue(state.unitId, out var logicUnit))
+            {
+                var pos = _tickSkillFlow.Simulation.GetPosCm(logicUnit);
+                view.Cell = BattleCell.FromCm(pos.x, pos.y);
+                view.ApplyPosition(BoardCmToWorld(pos.x, pos.y));
+            }
+            else if (state.hasPositionCm) view.ApplyPosition(BoardCmToWorld(state.PosXCm(), state.PosZCm()));
+            else view.ApplyPosition(_board.CellToWorld(state.position));
             _views[state.unitId] = view;
             if (isSoul)
             {

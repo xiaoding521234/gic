@@ -175,6 +175,7 @@ namespace GIC.Battle
             public SkillType type;
             public RectTransform rect;
             public SkillIconView view;
+            public SkillConfig.SkillData displayedSkill;
             public SelectButton button;
             public Image bufferedMark;
             public TextCombiner nameText;
@@ -455,6 +456,7 @@ namespace GIC.Battle
             ApplySavedLayoutOnStart();
 
             _session.Player.SnapshotUpdated += OnSnapshotUpdated;
+            _session.Player.SegmentReceived += OnSkillResourceSegment;
             _session.Player.OnResourceDelta += OnResourceDeltaHandler; // B6d：摩拉/体力命令增量（快照权威外的即时刷新）
             _session.Player.OnItemConsumed += OnItemConsumedHandler;  // C-1：技能吃物品（酒/苹果）手牌角标即时刷新
             _session.Player.OnItemGained += OnItemGainedHandler;      // 装备批：命座授予物品（兔兔伯爵）手牌即时并入
@@ -539,6 +541,7 @@ namespace GIC.Battle
                 if (_session.Player != null)
                 {
                     _session.Player.SnapshotUpdated -= OnSnapshotUpdated;
+                    _session.Player.SegmentReceived -= OnSkillResourceSegment;
                     _session.Player.OnResourceDelta -= OnResourceDeltaHandler;
                     _session.Player.OnItemConsumed -= OnItemConsumedHandler;
                     _session.Player.OnItemGained -= OnItemGainedHandler;
@@ -571,6 +574,32 @@ namespace GIC.Battle
         // ==================== 数据回调 ====================
 
         private void OnSnapshotUpdated(BattleSnapshot snapshot) => RefreshFromSnapshot(snapshot);
+
+        private bool _skillPaymentDirty;
+
+        private void OnSkillResourceSegment(Segment segment)
+        {
+            var sim = _session.Sim;
+            if (_skillPaymentDirty || sim == null) return;
+            foreach (var command in segment.commands)
+            {
+                switch (command.type)
+                {
+                    case BattleCommandType.ItemGain:
+                    case BattleCommandType.ItemConsume:
+                    case BattleCommandType.StatChange when command.metadata == BattleCommand.StatKindMora
+                        || command.metadata == BattleCommand.StatKindStamina:
+                        _skillPaymentDirty = command.targetUnitId == _myPlayerId;
+                        break;
+                    case BattleCommandType.UpgradeConstellation:
+                    case BattleCommandType.StatChange when command.metadata == BattleCommand.StatKindEnergy:
+                        _skillPaymentDirty = sim.GetUnit(command.targetUnitId)?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID
+                            == _myPlayerId;
+                        break;
+                }
+                if (_skillPaymentDirty) break;
+            }
+        }
 
         /// <summary>摩拉/体力命令增量（B6d）：仅我方驱动左上角 chip 即时刷新（敌方资源无即时表现需求，
         /// 快照权威兜底）；实现落 TopBar 分件 ApplyMyResourceDelta</summary>
@@ -654,7 +683,7 @@ namespace GIC.Battle
         {
             if (_layoutEditing) return; // 编辑期提示条保持编辑提示不抢写
             bool victory = (TeamType)message.winnerTeam == MyTeam;
-            SetTip(victory ? "Battle_Victory" : "Battle_Defeat");
+            SetTip(message.IsDraw ? "Battle_Draw" : victory ? "Battle_Victory" : "Battle_Defeat");
         }
 
         private void OnPhaseChanged(BattlePhase phase, int turn)
@@ -750,6 +779,7 @@ namespace GIC.Battle
 
         private void LateUpdate()
         {
+            if (_skillPaymentDirty) RefreshSkillPayments();
             RefreshBufferedSkillFeedback();
             if (_camera == null) return;
 
@@ -873,8 +903,9 @@ namespace GIC.Battle
             RebuildHandCards(myRes);
 
             // 快捷面板（2026-10-06 拍板：左侧竖条，每行=头像+爆发+势力技能，点击=选中+相机居中）：
-            // 成员/存亡变化重建行、元能水位/置暗/选中高亮就地刷新
+            // 成员/存亡变化重建行。支付状态从本端已结算的模拟读取，不等下一秒快照。
             RefreshQuickPanel(snapshot);
+            _skillPaymentDirty = true;
 
             // 选中单位若已从快照消失（被移除/对局结束清场）清选中；尸体不清——2026-10-06 追拍
             // 「尸体也能点选查看」（旧防线会把刚选中的尸体在下次快照刷新时清掉）；尸体选中态
@@ -2452,23 +2483,6 @@ namespace GIC.Battle
             if (isMove && sim != null && (sim.IsCastLocked(sel.unitId) || !BattleSimState.CanAct(sim.GetUnit(sel.unitId))))
                 return false;
 
-            if (isMove)
-            {
-                // 移动消耗=移动技能 costs 或常量兜底（与 ApplyMoveButton 同口径）
-                var moveSkill = GetSelectedSkillData(SkillType.Move);
-                bool moveResourcesOk = moveSkill != null
-                    ? HasSkillResources(moveSkill)
-                    : _myStamina >= (SelectedUnitTier() == UnitTier.Companion
-                        ? UnitTierHelper.StaminaCostOf(UnitTier.Companion) - 5
-                        : UnitTierHelper.StaminaCostOf(SelectedUnitTier()));
-                if (!moveResourcesOk)
-                {
-                    GICLog.Info($"[BattleHud] 提交拦截：{sel.unitName} 移动体力不足");
-                    ShowBattleToast("Battle_NotEnoughResources");
-                    return false;
-                }
-            }
-
             var action = new ActionData
             {
                 playerId = _myPlayerId,
@@ -2582,7 +2596,7 @@ namespace GIC.Battle
             return null;
         }
 
-        /// <summary>点格时提示行动归属、确认状态及移动体力。技能就绪条件由正式提交出口检查。</summary>
+        /// <summary>点格时提示行动归属和确认状态。技能就绪条件由正式提交出口检查。</summary>
         private void NotifySelectionBlockedOrConfirmed()
         {
             if (_deployAimUnit != 0)
@@ -2595,20 +2609,7 @@ namespace GIC.Battle
             if (sel == null) return;
             var blockKey = GetSelectionBlockToastKey(sel);
             if (blockKey != null) { ShowBattleToast(blockKey); return; }
-            if (_actionConfirmed) { ShowBattleToast("Battle_ActionConfirmed"); return; }
-            // 资源不足提前提示：与 SubmitAim 提交侧拦截同判定同文案（镜像移动 costs/常量兜底两分支）
-            if (_aimDef == null) return;
-            if (_aimDef.IsMove)
-            {
-                var moveSkill = GetSelectedSkillData(SkillType.Move);
-                bool moveResourcesOk = moveSkill != null
-                    ? HasSkillResources(moveSkill)
-                    : _myStamina >= (SelectedUnitTier() == UnitTier.Companion
-                        ? UnitTierHelper.StaminaCostOf(UnitTier.Companion) - 5
-                        : UnitTierHelper.StaminaCostOf(SelectedUnitTier()));
-                if (!moveResourcesOk) ShowBattleToast("Battle_NotEnoughResources");
-            }
-            // 技能的资源与冷却提示由 SubmitSkillConfirmation 直接读取逻辑状态。
+            if (_actionConfirmed) ShowBattleToast("Battle_ActionConfirmed");
         }
 
         /// <summary>格差归一到十字方向（|dx|≥|dy| 取横轴，否则取纵轴；0,0 防御回 Right）</summary>
@@ -4228,10 +4229,10 @@ namespace GIC.Battle
         private int GetSelectedSkillIndex(SkillType want)
         {
             var unitData = GetSelectedUnitData();
-            if (unitData?.skills == null) return 0;
+            if (unitData?.skills == null) return -1;
             for (int i = 0; i < unitData.skills.Count; i++)
-                if (unitData.skills[i]?.data.skillType == want) return i;
-            return 0;
+                if (unitData.skills[i]?.data?.skillType == want) return i;
+            return -1; // 展示位可回退首图标，不代表可以把另一招当成本招提交。
         }
 
         /// <summary>按钮 def → 该角色的 SkillData（UnitData.skills 按 def.type 分拣）；
@@ -4241,17 +4242,7 @@ namespace GIC.Battle
             if (def == null) return null;
             var unitData = GetSelectedUnitData();
             if (unitData?.skills == null) return null;
-            return unitData.skills.FirstOrDefault(s => s != null && s.data.skillType == def.type)?.data
-                ?? unitData.skills.FirstOrDefault(s => s != null)?.data;
-        }
-
-        /// <summary>SkillType 直取版：按类型精确分拣、不做首技能 fallback——
-        /// 无该类型条目返回 null 让调用方走常量兜底（与 ApplyMoveButton 的 move 解析同口径；
-        /// def 版的首技能 fallback 语义不适用于按类型直取）</summary>
-        private SkillConfig.SkillData GetSelectedSkillData(SkillType type)
-        {
-            var unitData = GetSelectedUnitData();
-            return unitData?.skills?.FirstOrDefault(s => s != null && s.data.skillType == type)?.data;
+            return FindSkillByType(unitData, def.type) ?? unitData.skills.FirstOrDefault(s => s?.data != null)?.data;
         }
 
         /// <summary>选中单位时刷新技能盘：表驱动全键统一（移动走 ApplyMoveButton，其余走 ApplySkillButton）；
@@ -4266,7 +4257,10 @@ namespace GIC.Battle
             if (unitData.unitType == UnitType.Building)
             {
                 foreach (var def in _skillButtons)
+                {
+                    def.displayedSkill = null;
                     if (def.view != null) def.view.gameObject.SetActive(false);
+                }
                 RefreshPassivePanel(unitData); // 建筑=纯查看拍板：被动图标同样清空（空盘不可见）
                 return;
             }
@@ -4277,39 +4271,20 @@ namespace GIC.Battle
                 else ApplySkillButton(def, unitData);
             }
             RefreshPassivePanel(unitData); // 被动技能盘（2026-10-07）：签名比对防抖，选中单位变化才重建
+            _skillPaymentDirty = true;
         }
 
-        /// <summary>技能按钮刷新（非移动键）：数据分拣→InitWithData 现有链（图标白底不染+底图染亮元素色+
-        /// 主动/被动色环，2026-09-10 拍板规则全在 SkillIconView 内）；无数据=隐藏+置灰（原延奏特例泛化全键）。
-        /// 置灰两源（D-5 置灰单源 docs/32 §8；2026-10-04 拍板两源视觉独立可叠加）：
-        /// ①「AI 自主」层级门控——眷属/伙伴（任意归属，含敌方——其行动域同属 AI）的移动/战技/爆发键=
-        ///   AI 域：45% 半透明（CanvasGroup）；**interactable 保持 true**（点击/拖拽照常进瞄准——显示
-        ///   瞄准格直观看到技能范围、可留待定金格；操控权拦截在提交时轻弹窗=SubmitAim 防线，
-        ///   2026-09-29 拍板）；
-        /// ②「资源不足」（HasSkillResources 门槛，元能/体力=消耗值随快照刷新，体力按层级换算镜像）——
-        ///   玩家域键（己方魔神全键/己方伙伴全键）=**interactable 保持 true**（2026-10-12 拍板：即便技能
-        ///   未满足释放条件也允许点击，只在落地时拦截——与 AI 域键交互模式统一）+**整键变暗**（图标/底板/圆环
-        ///   统一乘暗系数——2026-10-04 拍板「不止图标」）；**己方眷属的 AI 域键同样整键置暗**
-        ///   （AI 当前也用不了=信息层，不拦 interactable 保持可查看）——与 45% 半透明同键叠加；
-        ///   查看态（敌方单位）无消耗语义不灰（拍板不变）；
-        /// ③「资源进度」底面填充（2026-10-06 拍板）——元能/摩拉/物品消耗键底面按 min(持有/需求)
-        ///   自下而上填色、体力不参与（SkillResourceProgress），敌方查看态恒满填（同②口径）。</summary>
+        /// <summary>绑定图标与层级门控；支付变暗和填色可独立刷新，不影响查看与瞄准。</summary>
         private void ApplySkillButton(SkillButtonDef def, UnitConfig.UnitData unitData)
         {
             if (def?.view == null) return;
-            var data = GetSelectedSkillData(def);
+            var data = def.displayedSkill = GetSelectedSkillData(def);
             def.view.gameObject.SetActive(data != null);
             bool tierGated = data != null && IsTierGatedButton(def);
             ApplyTierGateVisual(def, tierGated);
             if (data == null) return;
 
-            bool conditionDimmed = (tierGated ? IsSelectedOwnUnit() : IsSelectedPlayerDomain(def.type))
-                && !HasSkillResources(data);
             def.view.InitWithData(data, unitData, ViewType.OnlyDisplay, _skillDetailView);
-            def.view.SetConditionDimmed(conditionDimmed, 资源不足变暗系数); // 须在 InitWithData 后（基准色随刷新重写入）
-            // 底面进度填充（2026-10-06 拍板「从下至上按百分比填色」）：元能/摩拉/物品消耗按
-            // min(持有/需求) 填色（体力不参与）；敌方查看态恒满填（查看态无消耗语义，同置灰拍板口径）
-            def.view.SetResourceProgress(IsSelectedOwnUnit() ? SkillResourceProgress(data) : 1f);
 
             if (def.nameText != null)
             {
@@ -4360,169 +4335,32 @@ namespace GIC.Battle
             return data != null ? UnitTierHelper.FromStars(data.starLevel) : UnitTier.Familiar;
         }
 
-        /// <summary>玩家域判定（D-5 资源门槛的前提，取代旧 IsSelectedControllable=己方≥3星口径）：
-        /// 己方魔神=全键玩家域（全手操）；己方伙伴=仅势力技能键（号令入口）；眷属/敌方单位=
-        /// 无操控权（查看态恒可点，提交被防线轻提示拦截）。层级读快照 tier（TierOverrideStars
-        /// 覆盖经快照同源——沙盒层级覆盖在客户端生效，2026-10-05）；0=未填回落原星级换算</summary>
-        private bool IsSelectedPlayerDomain(SkillType buttonType)
+        private void RefreshSkillPayments()
         {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            if (sel == null || sel.playerId != _myPlayerId) return false;
-            UnitTier tier;
-            if (sel.tier != 0) tier = (UnitTier)sel.tier;
-            else
+            _skillPaymentDirty = false;
+            var sim = _session.Sim;
+            if (sim == null) return;
+            var selected = sim.GetUnit(_selectedUnitId);
+            if (selected != null)
+                foreach (var def in _skillButtons)
+                    ApplySkillPayment(sim, selected, def.displayedSkill, def.view);
+            foreach (var row in _quickRows)
             {
-                var data = TryGetUnitData(sel.unitName);
-                if (data == null) return false;
-                tier = UnitTierHelper.FromStars(data.starLevel);
-            }
-            if (tier == UnitTier.Archon) return true;
-            return tier == UnitTier.Companion
-                && (buttonType == SkillType.Enso || buttonType == SkillType.Contract);
-        }
-
-        /// <summary>选中单位是否己方（AI 域键资源置暗的前提——2026-10-04 拍板「资源不足整键变暗」扩展到
-        /// 己方眷属/伙伴的 AI 域键：玩家不可提交但 AI 同样用不了=信息层；敌方=查看态无消耗语义不灰）</summary>
-        private bool IsSelectedOwnUnit()
-        {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            return sel != null && sel.playerId == _myPlayerId;
-        }
-
-        /// <summary>技能资源门槛单源（统一消耗模型，docs/30 §2.3——预判/结算同形纪律）：
-        /// 逐条镜像 ResourceGate.Has（元能=选中单位快照 energy / 体力·摩拉=本端缓存 /
-        /// 物品=本地手牌镜像条目 count——Host 侧 HasAll 同口径）。
-        /// **C-2 起消耗全量迁移完成：costs 空=免费技能**（无消耗语义，数据即事实）；
-        /// 体力条目按**选中单位层级换算**镜像（D 批次操控分层 docs/32 §5.2——实际扣值=施法者
-        /// 层级表 眷属0/伙伴5/魔神10，声明值=基准/校验值；与 ResourceGate.StaminaAmountOf 同口径）；
-        /// **2026-10-12 拍板伙伴技能解锁：玩家操控伙伴=体力减免 5（可减免为负数=获得体力），
-        /// 减免后 ≤0=门槛恒过**；
-        /// 非体力条目持有量走 HeldResourceAmount 单源（与底面进度填充 SkillResourceProgress 共用）；
-        /// 旧 EnergyCost 参数/体力类型分档双查已退役</summary>
-        private bool HasSkillResources(SkillConfig.SkillData skillData)
-        {
-            if (skillData == null || !skillData.HasCosts) return true; // 免费技能/空数据
-            var selUnitData = GetSelectedUnitData();
-            var selTier = SelectedUnitTier();
-            foreach (var cost in skillData.costs)
-            {
-                if (cost == null || cost.amount <= 0) continue;
-                if (cost.kind == CostKind.Stamina)
-                {
-                    int amount = selUnitData != null
-                        ? UnitTierHelper.StaminaCostOf(selTier)
-                        : cost.amount; // 无配置兜底按声明值（理论不可达）
-                    // 玩家操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
-                    if (selTier == UnitTier.Companion) amount -= 5;
-                    if (amount > 0 && _myStamina < amount) return false;
-                    continue;
-                }
-                if (HeldResourceAmount(cost) < cost.amount) return false;
-            }
-            return true;
-        }
-
-        /// <summary>非体力消耗条目的持有量读取单源（门槛 HasSkillResources 与底面进度填充
-        /// SkillResourceProgress 共用——两消费方同源勿散抄）：元能=选中单位快照 energy /
-        /// 摩拉=本端缓存 / 物品=手牌镜像条目计数（同 Host ResourceGate 口径）</summary>
-        private int HeldResourceAmount(SkillCostEntry cost)
-        {
-            if (cost.kind == CostKind.Energy)
-            {
-                var snapshot = _session?.Player?.LatestSnapshot;
-                var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-                return sel?.energy ?? 0;
-            }
-            return HeldPoolAmount(cost);
-        }
-
-        /// <summary>玩家池资源持有量（摩拉/物品/同类任意——元能与体力除外）：选中键与快捷面板行
-        /// （UnitHeldAmount）两路径共用单源；含未接路由消耗种类的镜像安全网 Warn（批7②——
-        /// Host ResourceGate 为权威，漏接路由按可支付乐观口径并提示补镜像）</summary>
-        private int HeldPoolAmount(SkillCostEntry cost)
-        {
-            switch (cost.kind)
-            {
-                case CostKind.Mora:
-                    return _myMora;
-                case CostKind.Item:
-                    return CountHandItem(cost.item);
-                case CostKind.AnyItem:
-                    return CountHandAnyItem(cost.subType);
-                default:
-                    GICLog.Warn($"[BattleHud] HeldPoolAmount 未接路由的消耗种类 {cost.kind}——按可支付处理（请补镜像路由）");
-                    return int.MaxValue;
+                var actor = sim.GetUnit(row.unitId);
+                ApplySkillPayment(sim, actor, row.burstSkill, row.burstView);
+                ApplySkillPayment(sim, actor, row.factionSkill, row.factionView);
             }
         }
 
-        /// <summary>技能资源进度（2026-10-06 拍板「消耗键底面按百分比自下而上填色——爆发/延奏/契约等
-        /// 让玩家一眼看出进度」）：非体力消耗逐条取 min(持有/需求)、钳 0~1——多条目取最紧一环
-        /// （如 元能50+摩拉200 双耗时水位=两者较小者）；**体力不参与**（拍板排除——按层级换算
-        /// 的玩家资源无「攒进度」观感语义，移动/战技键恒满填）；无非体力消耗=1（满填视觉恒等旧版）</summary>
-        private float SkillResourceProgress(SkillConfig.SkillData skillData)
+        /// <summary>两套按钮读同一份本端已结算余额；不重建图标，不把资源门槛变成查看门槛。</summary>
+        private void ApplySkillPayment(BattleSimState sim, Unit actor, SkillConfig.SkillData skill, SkillIconView view)
         {
-            if (skillData == null || !skillData.HasCosts) return 1f;
-            float progress = 1f;
-            bool any = false;
-            foreach (var cost in skillData.costs)
-            {
-                if (cost == null || cost.amount <= 0 || cost.kind == CostKind.Stamina) continue;
-                any = true;
-                progress = Mathf.Min(progress, HeldResourceAmount(cost) / (float)cost.amount);
-            }
-            return any ? Mathf.Clamp01(progress) : 1f;
-        }
-
-        /// <summary>本地手牌镜像指定物品持有数（C-1 客户端镜像=LatestSnapshot.resources.handCards 条目；
-        /// 物品牌条目 count=局内真源，与 Host LoseCard 判定同源——快照权威；资源门槛与底面进度两消费方共用）</summary>
-        private int CountHandItem(ItemName item)
-        {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot == null) return 0;
-            PlayerResourceState myRes = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == _myPlayerId) { myRes = r; break; }
-            }
-            if (myRes == null) return 0;
-            int total = 0;
-            foreach (var entry in myRes.handCards)
-            {
-                if ((CardType)entry.cardType == CardType.Item && entry.value == (int)item)
-                    total += entry.count;
-            }
-            return total;
-        }
-
-        /// <summary>本地手牌镜像**任意同类**物品合计持有数（C-1 AnyItem 客户端镜像——镜像
-        /// ResourceGate.CountAnyItems 同口径：跨同类条目聚合、货币卡不可匹配；ItemConfig 走
-        /// CardConfigResolver 与 RebuildHandCards 同链；资源门槛与底面进度两消费方共用）</summary>
-        private int CountHandAnyItem(ItemSubType subType)
-        {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot == null) return 0;
-            PlayerResourceState myRes = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == _myPlayerId) { myRes = r; break; }
-            }
-            if (myRes == null) return 0;
-            var itemConfig = CardConfigResolver.Instance?.ItemConfig;
-            if (itemConfig == null) return 0;
-            if (subType == ItemSubType.Currency) return 0; // 货币=账户资源不经物品消耗链（Host 同口径）
-            int total = 0;
-            foreach (var entry in myRes.handCards)
-            {
-                if ((CardType)entry.cardType != CardType.Item) continue;
-                var name = (ItemName)entry.value;
-                if (name == ItemName.Mora || name == ItemName.Stamina) continue;
-                var data = itemConfig.GetItemData(name);
-                if (data != null && data.subType == subType)
-                    total += entry.count;
-            }
-            return total;
+            if (skill == null || view == null) return;
+            var (canPay, fill) = actor != null && actor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == _myPlayerId
+                ? ResourceGate.PreviewSkillPayment(sim, actor, _myPlayerId, skill.costs, BattleHeuristics.IsCompanion(actor))
+                : (true, 1f);
+            view.SetConditionDimmed(!canPay, 资源不足变暗系数);
+            view.SetResourceProgress(fill);
         }
 
         /// <summary>移动按钮刷新（特殊技能）：数据链走 skills[Move]（InitWithData 染角色元素色底+主动环；
@@ -4533,7 +4371,7 @@ namespace GIC.Battle
         {
             if (def?.view == null || unitData == null) return;
 
-            var move = unitData.skills?.FirstOrDefault(s => s != null && s.data.skillType == SkillType.Move)?.data;
+            var move = FindSkillByType(unitData, SkillType.Move);
             if (move != null)
                 def.view.InitWithData(move, unitData, ViewType.OnlyDisplay, null);
 
@@ -4565,46 +4403,11 @@ namespace GIC.Battle
                 def.nameText.AddEntry(moveTag.GetEntry());
             }
 
-            // 置灰两源（同 ApplySkillButton D-5 单源口径+2026-10-04 整键变暗扩展）：层级门控（眷属的
-            // 移动=AI 域——45% 半透明、interactable 保持 true，点击/拖拽照常进瞄准查看——拦截在提交时轻弹窗；
-            // 2026-10-12 拍板伙伴技能解锁——伙伴不再置灰）；
-            // 资源门槛（移动消耗走移动技能 costs 镜像 HasSkillResources，无 Move 条目单位=常量兜底
-            // Host MoveExecutor.GetMoveCosts 同口径，体力按选中单位层级换算镜像 眷属0/伙伴5/魔神10；
-            // 伙伴玩家操控减免 5）——
-            // 玩家域（己方魔神+己方伙伴）拦截+整键变暗；己方眷属的 AI 域键资源不足同置暗（可叠加）
-            bool tierGated = IsTierGatedButton(def);
-            ApplyTierGateVisual(def, tierGated);
-            bool conditionDimmed = false;
-            if (def.view.selectButton != null)
-            {
-                var selUnitDataFallback = GetSelectedUnitData();
-                var selTierFallback = SelectedUnitTier();
-                int fallbackStamina = selUnitDataFallback != null
-                    ? UnitTierHelper.StaminaCostOf(selTierFallback)
-                    : BattleMetrics.StaminaCostPerAction;
-                // 玩家操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
-                if (selTierFallback == UnitTier.Companion) fallbackStamina -= 5;
-                bool resourcesOk = move != null ? HasSkillResources(move)
-                    : _myStamina >= fallbackStamina;
-                if (tierGated)
-                {
-                    def.view.selectButton.interactable = true; // 门控置灰=纯视觉提示——照常进瞄准查看（拦截在提交时）
-                    conditionDimmed = IsSelectedOwnUnit() && !resourcesOk;
-                }
-                else
-                {
-                    bool playerDomain = IsSelectedPlayerDomain(SkillType.Move);
-                    // 2026-10-12 拍板：即便技能未满足释放条件也允许点击（进瞄准查看范围），
-                    // 只在落地时拦截——与 AI 域键交互模式统一
-                    def.view.selectButton.interactable = true;
-                    conditionDimmed = playerDomain && !resourcesOk;
-                }
-            }
-            // 移动键染色在方法头部已刷新（InitWithData 在 gating 前）——置暗/恢复在此收口
-            def.view.SetConditionDimmed(conditionDimmed, 资源不足变暗系数);
-            // 底面进度填充（2026-10-06 拍板）：移动消耗=体力（拍板排除）常态恒满填；
-            // 无 Move 条目单位同样满填（本帧未走 InitWithData，防残留上一单位的进度）
-            def.view.SetResourceProgress(IsSelectedOwnUnit() && move != null ? SkillResourceProgress(move) : 1f);
+            // 和摇杆及结算层一致：移动免费；层级仍决定操控权。
+            ApplyTierGateVisual(def, IsTierGatedButton(def));
+            if (def.view.selectButton != null) def.view.selectButton.interactable = true;
+            def.view.SetConditionDimmed(false, 资源不足变暗系数);
+            def.view.SetResourceProgress(1f);
         }
 
         /// <summary>提示条文案切换（UIText 战斗段键；null/空 = 清空）</summary>

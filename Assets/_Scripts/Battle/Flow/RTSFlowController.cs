@@ -358,6 +358,7 @@ namespace GIC.Battle
         /// <summary>单机同步结算，房主入队，客户端只发请求。客户端返回 true 不代表房主已接纳。</summary>
         public bool OnSubmitAction(ActionData action)
         {
+            if (_sim?.CombatRevisionEnabled == true) action = action?.Copy();
             if (!ValidateSubmittedAction(action)) return false;
             action.turnNumber = CurrentSecond;
             action.submitTick = CurrentTick;
@@ -447,6 +448,8 @@ namespace GIC.Battle
                 GICLog.Warn($"[RTSFlow] 眷属 {action.unitId} 不接受玩家上交行动（启发式脑自主决策），忽略");
                 return false;
             }
+            if (_sim.CombatRevisionEnabled && action.actionType == ActionType.Skill && !SkillExecutor.IsActiveSlot(unit, action.skillIndex))
+                return false;
             action.isPlayerDirectControl = tier == UnitTier.Companion;
             return true;
         }
@@ -460,7 +463,7 @@ namespace GIC.Battle
                 && action.actionType != ActionType.CancelSkillBuffer
                 && !(_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action))
                 && !(_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous))
-                _recentPlayerActions.Add(action); // 伙伴脑下一节拍的感知窗口。
+                _recentPlayerActions.Add(_sim.CombatRevisionEnabled ? action.Copy() : action);
         }
 
         private bool AdmitPlayerInput(ActionData action, long targetTick, int seq)
@@ -476,13 +479,13 @@ namespace GIC.Battle
         private bool CheckBattleEnded()
         {
             if (Phase != BattlePhase.Selecting || _localBattleOver != null) return true;
-            var overWinner = CheckBattleOver(_sim);
-            if (!overWinner.HasValue) return false;
+            var overWinner = CheckBattleOver(_sim, out bool allCoresLost);
+            if (!overWinner.HasValue && !(_sim.CombatRevisionEnabled && allCoresLost)) return false;
 
             _sim.SkillInputs.Clear();
             var result = new BattleOverMessage
             {
-                winnerTeam = (int)overWinner.Value,
+                winnerTeam = overWinner.HasValue ? (int)overWinner.Value : BattleOverMessage.Draw,
                 finalTick = CurrentTick,
             };
             if (IsNetworked && !IsHost)
@@ -500,36 +503,27 @@ namespace GIC.Battle
             _transport.HostSend(BattleMessageType.BattleOver, result);
         }
 
-        /// <summary>胜负判定（协议核心批拍板，docs/02 §2——与旧 TurnFlowController 逐条同构；回放器
-        /// v2 同源消费，public static 单源勿复制分叉）：核心摧毁=唯一败北判据（队败=该队全部玩家核心
-        /// 被摧毁）；恰好一队核心存活=胜方；双方核心同拍互灭=null（平局语义 B8 定义保留）。
-        /// 无已登记核心（装配异常）回落旧全灭口径</summary>
+        /// <summary>查询唯一存活队伍；进行中与平局均无胜方。无已登记核心时回落旧全灭口径。</summary>
         public static TeamType? CheckBattleOver(BattleSimState sim)
-        {
-            if (!sim.HasAnyRegisteredCore())
-            {
-                TeamType? aliveTeam = null;
-                foreach (var pid in sim.PlayerIds)
-                {
-                    var team = sim.GetTeamOf(pid);
-                    if (aliveTeam == team) continue;
-                    if (!sim.HasLivingUnits(team)) continue;
-                    if (aliveTeam.HasValue) return null;
-                    aliveTeam = team;
-                }
-                return aliveTeam;
-            }
+            => CheckBattleOver(sim, out _);
 
-            TeamType? coreAliveTeam = null;
+        private static TeamType? CheckBattleOver(BattleSimState sim, out bool allCoresLost)
+        {
+            allCoresLost = false;
+            bool byCore = sim.HasAnyRegisteredCore();
+            TeamType? firstTeam = null, aliveTeam = null;
+            bool opposingTeams = false;
             foreach (var pid in sim.PlayerIds)
             {
                 var team = sim.GetTeamOf(pid);
-                if (coreAliveTeam == team) continue;
-                if (!sim.TeamHasLivingCore(team)) continue;
-                if (coreAliveTeam.HasValue) return null;
-                coreAliveTeam = team;
+                firstTeam ??= team;
+                opposingTeams |= firstTeam != team;
+                if (aliveTeam == team || !(byCore ? sim.TeamHasLivingCore(team) : sim.HasLivingUnits(team))) continue;
+                if (aliveTeam.HasValue) return null;
+                aliveTeam = team;
             }
-            return coreAliveTeam;
+            allCoresLost = byCore && opposingTeams && !aliveTeam.HasValue;
+            return aliveTeam;
         }
 
         // ==================== 战斗启停 ====================
@@ -635,7 +629,7 @@ namespace GIC.Battle
                 playerId = action.playerId,
                 seq = seq,
                 isAi = isAi ? 1 : 0,
-                action = action,
+                action = _sim.CombatRevisionEnabled ? action.Copy() : action,
             };
             if (_inputTimeline.TrySchedule(input, targetTick, BattleMetrics.MaxInputLeadTicks)) return true;
             GICLog.Warn($"[RTSFlow] 输入超出未来窗口，忽略 player={action.playerId} target={targetTick} now={CurrentTick}");
@@ -658,10 +652,12 @@ namespace GIC.Battle
             foreach (var input in inputs)
             {
                 if (input?.action == null) continue;
-                input.action.turnNumber = CurrentSecond;
+                // 权威批也是录制证据；结算中填写逻辑秒或兼容旧格式不得反写该批。
+                var action = _sim.CombatRevisionEnabled ? input.action.Copy() : input.action;
+                action.turnNumber = CurrentSecond;
                 if (input.isAi == 1)
                 {
-                    aiBatch.Add(input.action);
+                    aiBatch.Add(action);
                     continue;
                 }
                 if (aiBatch.Count > 0)
@@ -669,7 +665,7 @@ namespace GIC.Battle
                     _resolver.ResolveAiActions(aiBatch);
                     aiBatch.Clear();
                 }
-                ApplyPlayerInput(input.action);
+                ApplyPlayerInput(action);
             }
             if (aiBatch.Count > 0) _resolver.ResolveAiActions(aiBatch);
             return CheckBattleEnded();
@@ -684,7 +680,8 @@ namespace GIC.Battle
                 GICLog.Warn($"[RTSFlow] 输入玩家与发送连接不一致，忽略 sender={senderId}");
                 return false;
             }
-            return ValidateSubmittedAction(msg.action) && AdmitPlayerInput(msg.action,
+            var action = _sim.CombatRevisionEnabled ? msg.action.Copy() : msg.action;
+            return ValidateSubmittedAction(action) && AdmitPlayerInput(action,
                 (long)msg.submitTick + BattleMetrics.InputDelayTicks, msg.seq);
         }
 
@@ -708,7 +705,7 @@ namespace GIC.Battle
         public void ReceiveInputBatch(InputBatchMessage msg)
         {
             if (IsHost || !IsNetworked || Phase != BattlePhase.Selecting || msg?.inputs == null) return;
-            if (!_inputTimeline.TryReceive(msg))
+            if (!_inputTimeline.TryReceive(msg, takeCopy: _sim.CombatRevisionEnabled))
                 GICLog.Warn($"[RTSFlow] 忽略已消费或重复的输入批 tick={msg.tick} now={CurrentTick}");
         }
 
@@ -916,10 +913,19 @@ namespace GIC.Battle
                 hash = hash * 31 + cooldown.readyTick;
             }
 
+            // 比较当前地形内容，不能用变更次数代替；冰/水不同会改变寻路和后续附着。
+            if (sim.CombatRevisionEnabled)
+            {
+                hash = hash * 31 + sim.Map.width;
+                hash = hash * 31 + sim.Map.height;
+                foreach (int tile in sim.Map.tiles) hash = hash * 31 + tile;
+            }
+
             // F0-4/F1：RNG 状态纳入 hash——随机序列一旦分叉必须能定位到 tick
             hash = hash * 31 + unchecked((int)sim.RngState);
             if (sim.DirectControlsEnabled) hash = sim.DirectMovement.FoldHash(hash);
             if (sim.SkillBufferEnabled) hash = sim.SkillInputs.FoldHash(hash);
+            if (sim.SweptMovementEnabled) hash = RTSMovementSystem.FoldHash(sim, hash);
             return TickSkillResolver.FoldHash(sim, hash);
         }
 
@@ -972,9 +978,19 @@ namespace GIC.Battle
                 return batch;
             }
 
-            public bool TryReceive(InputBatchMessage batch)
+            public bool TryReceive(InputBatchMessage batch, bool takeCopy = false)
             {
                 if (batch.tick < _nextTick || _confirmed.ContainsKey(batch.tick)) return false;
+                if (takeCopy)
+                {
+                    var frozen = new InputBatchMessage { tick = batch.tick };
+                    foreach (var input in batch.inputs)
+                        if (input != null) frozen.inputs.Add(new OrderedInput
+                        {
+                            playerId = input.playerId, seq = input.seq, isAi = input.isAi, action = input.action?.Copy(),
+                        });
+                    batch = frozen;
+                }
                 _confirmed.Add(batch.tick, batch);
                 return true;
             }

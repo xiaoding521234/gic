@@ -52,15 +52,21 @@ namespace GIC.Battle
             internal readonly TeamType Team;
             internal readonly Vector2Int Before, After;
             internal readonly int RadiusMm;
+            internal readonly BattleSimState.MovementTrace Trace;
 
-            internal Target(string id, TeamType team, Vector2Int before, Vector2Int after, int radiusMm)
+            internal Target(string id, TeamType team, Vector2Int before, Vector2Int after, int radiusMm,
+                BattleSimState.MovementTrace trace)
             {
                 Id = id;
                 Team = team;
                 Before = before;
                 After = after;
                 RadiusMm = radiusMm;
+                Trace = trace;
             }
+
+            internal Vector2Int At(int fraction) => Trace != null && Trace.Points.Count > 2
+                ? Trace.PositionMmAt(fraction) : TickSkillGeometry.At(Before, After, fraction);
         }
 
         internal static void Schedule(BattleSimState sim, List<BattleEffect> effects, List<BattleCommand> commands)
@@ -120,6 +126,7 @@ namespace GIC.Battle
 
         internal static Dictionary<string, Vector2Int> CaptureBeforeMove(BattleSimState sim)
         {
+            if (sim.CombatRevisionEnabled && sim.SweptMovementEnabled) return null;
             foreach (var cast in sim.TickSkillCasts)
                 foreach (var pulse in cast.Pulses)
                     if (pulse.IsProjectile && !pulse.Done && pulse.DueTick < sim.CurrentTick)
@@ -142,9 +149,12 @@ namespace GIC.Battle
                 var identity = unit?.GetUnitComponent<UnitIdentity>();
                 if (identity == null) continue;
                 var after = sim.GetPosCm(unit) * 10;
-                var before = beforeMove != null && beforeMove.TryGetValue(pair.Key, out var p) ? p : after;
+                var trace = sim.CombatRevisionEnabled && sim.SweptMovementEnabled ? sim.MovementTraceOf(pair.Key) : null;
+                if (trace != null && trace.Points[trace.Points.Count - 1] * 10 != after) trace = null;
+                var before = trace != null ? trace.Points[0] * 10
+                    : beforeMove != null && beforeMove.TryGetValue(pair.Key, out var p) ? p : after;
                 targets.Add(new Target(pair.Key, identity.Team, before, after,
-                    TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(unit))));
+                    TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(unit)), trace));
             }
 
             var contacts = new List<(int Fraction, Cast Cast, Pulse Pulse, Vector2Int Point, List<Target> Hits)>();
@@ -197,7 +207,7 @@ namespace GIC.Battle
                 var fromCell = BattleCell.FromCm(request.OriginCm.x, request.OriginCm.y);
                 foreach (var unit in contact.Hits)
                 {
-                    var unitAtHit = TickSkillGeometry.At(unit.Before, unit.After, contact.Fraction);
+                    var unitAtHit = unit.At(contact.Fraction);
                     foreach (var effect in EffectCompiler.CompileOnHit(sim, request.Action, snapshot, request.Skill,
                         unit.Id, cast.AttackPercent, 0, fromCell, contact.Point.x / 10f, contact.Point.y / 10f, 0f,
                         targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit)))
@@ -229,8 +239,11 @@ namespace GIC.Battle
                 {
                     if (unit.Team == cast.Team) continue;
                     var before = age == 0 ? unit.After : unit.Before; // 发射在移动后，不扫过起飞前的位置。
-                    if (step.TouchesCircle(before, unit.After, pulse.Line.Spec.HitRadiusMm(unit.RadiusMm), out int f)
-                        && TickSkillGeometry.ContactPrecedes(f, unit.Id, firstFraction, first.Id))
+                    int radius = pulse.Line.Spec.HitRadiusMm(unit.RadiusMm);
+                    bool touches = age != 0 && step.ActiveFraction > 0 && unit.Trace != null && unit.Trace.Points.Count > 2
+                        ? step.TouchesTrace(unit.Trace, radius, out int f)
+                        : step.TouchesCircle(before, unit.After, radius, out f);
+                    if (touches && TickSkillGeometry.ContactPrecedes(f, unit.Id, firstFraction, first.Id))
                     {
                         first = unit;
                         firstFraction = f;
@@ -252,8 +265,7 @@ namespace GIC.Battle
                 foreach (var unit in targets)
                 {
                     if (unit.Team == cast.Team || unit.Id == first.Id) continue;
-                    if (TickSkillGeometry.InSplash(point, TickSkillGeometry.At(unit.Before, unit.After, hitFraction),
-                        cast.AoeMm)) hits.Add(unit);
+                    if (TickSkillGeometry.InSplash(point, unit.At(hitFraction), cast.AoeMm)) hits.Add(unit);
                 }
             return hits;
         }

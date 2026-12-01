@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GIC.Data;
 using GIC.Framework;
+using Vector2Int = UnityEngine.Vector2Int;
 namespace GIC.Battle
 {
 
@@ -53,6 +54,13 @@ namespace GIC.Battle
         public bool SkillBufferEnabled { get; set; } = true;
         internal readonly SkillInputBuffer SkillInputs = new SkillInputBuffer();
 
+        /// <summary>v8 uses swept contacts; v2-v7 recordings retain their original movement rules.</summary>
+        public bool SweptMovementEnabled { get; set; } = true;
+        internal readonly BattleNavigation Navigation = new BattleNavigation();
+
+        /// <summary>v9 起启用分段命中、事务扣费和明确的平局终局；旧回放沿用原规则。</summary>
+        public bool CombatRevisionEnabled { get; set; } = true;
+
         /// <summary>是否还有已确认但未消费的技能。</summary>
         public bool HasBufferedSkills => SkillInputs.HasPending;
 
@@ -78,7 +86,9 @@ namespace GIC.Battle
         {
             DirectMovement.Release(unit);
             CancelUnitSkillInput(unit);
-            if (unitId != null) _castReadyTicks.Remove(unitId);
+            if (unitId == null) return;
+            _castReadyTicks.Remove(unitId);
+            if (SweptMovementEnabled) _activeMovers.RemoveAll(m => m.UnitId == unitId);
         }
 
         private void CancelUnitSkillInput(Unit unit)
@@ -549,7 +559,7 @@ namespace GIC.Battle
             return true;
         }
 
-        /// <summary>体力是否够一次配额行动（B6d；消耗量收口 BattleMetrics.StaminaCostPerAction）</summary>
+        /// <summary>玩家池是否可支付指定体力。</summary>
         public bool HasEnoughStamina(string playerId, int cost)
         {
             return cost <= 0 || GetStamina(playerId) >= cost;
@@ -903,6 +913,7 @@ namespace GIC.Battle
             unit.GetUnitComponent<UnitIdentity>()?.SetIdentity(unitId, playerId, team);
             unit.GetUnitComponent<UnitGridPosition>()?.SetPosition(BoardType.MainWorld, position.ToVector2Int());
             _units[unitId] = unit;
+            if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
             _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
             // 核心身份已 tag 化（2026-10-13 拍板「所有持 核心 标签的单位全部被击倒才判战败」）——
             // 胜负族改动态查询 Core tag，无注册表：未来世界树等新核心单位=UnitConfig 配 [核心] tag
@@ -934,6 +945,9 @@ namespace GIC.Battle
             {
                 ClearUnitControl(unit, unitId);
                 _units.Remove(unitId);
+                _movementTraces.Remove(unitId);
+                if (SweptMovementEnabled) PushPending.Remove(unitId);
+                if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
                 _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
             }
             DestroyUnitObject(unit);
@@ -1203,6 +1217,7 @@ namespace GIC.Battle
         public void SetPosition(Unit unit, BattleCell cell)
         {
             unit.GetUnitComponent<UnitGridPosition>()?.SetPosition(BoardType.MainWorld, cell.ToVector2Int());
+            if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
         }
 
         // ==================== 连续坐标（决策九十五 P2，蓝图 §3.1：格→连续双轨） ====================
@@ -1213,7 +1228,91 @@ namespace GIC.Battle
 
         /// <summary>连续位置写入（tick 移动推进每步调用——格缓存自动派生，全链 GetPosition 零改动兼容）</summary>
         public void SetPosCm(Unit unit, int xCm, int zCm)
-            => unit?.GetUnitComponent<UnitGridPosition>()?.SetPositionCm(xCm, zCm);
+        {
+            unit?.GetUnitComponent<UnitGridPosition>()?.SetPositionCm(xCm, zCm);
+            if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
+        }
+
+        // Presentation reads the actual accepted segments, not the issued path or the chord between its endpoints.
+        internal sealed class MovementTrace
+        {
+            internal int Tick = -1;
+            internal readonly List<Vector2Int> Points = new(8);
+            internal int WalkX;
+            internal bool Walked;
+            private readonly List<long> _distances = new(8);
+
+            internal void Restart(int tick, Vector2Int from)
+            {
+                Tick = tick;
+                Points.Clear();
+                Points.Add(from);
+                _distances.Clear();
+                WalkX = 0;
+                Walked = false;
+            }
+
+            // 多段按实际长度分配拍内时间；整数取整与表现层共用边界。
+            internal int FractionAt(int pointIndex)
+            {
+                if (pointIndex == 0) return 0;
+                if (pointIndex == Points.Count - 1) return TickSkillGeometry.Fraction;
+                if (_distances.Count == 0) _distances.Add(0);
+                for (int i = _distances.Count; i < Points.Count; i++)
+                    _distances.Add(_distances[i - 1] + RTSMovementSystem.SqrtI(
+                        TickSkillGeometry.Squared(Points[i] - Points[i - 1]) * 65536));
+                return (int)(_distances[pointIndex] * TickSkillGeometry.Fraction / _distances[Points.Count - 1]);
+            }
+
+            internal Vector2Int PositionMmAt(int fraction)
+            {
+                if (fraction <= 0) return Points[0] * 10;
+                int start = 0;
+                for (int i = 1; i < Points.Count; i++)
+                {
+                    int end = FractionAt(i);
+                    if (fraction <= end && end > start)
+                        return TickSkillGeometry.At(Points[i - 1] * 10, Points[i] * 10, fraction - start, end - start);
+                    start = end;
+                }
+                return Points[Points.Count - 1] * 10;
+            }
+        }
+
+        private readonly Dictionary<string, MovementTrace> _movementTraces = new(StringComparer.Ordinal);
+        internal MovementTrace MovementTraceOf(string id)
+            => _movementTraces.TryGetValue(id, out var trace) && trace.Tick == CurrentTick ? trace : null;
+
+        internal void CommitMovement(Unit unit, Vector2Int from, Vector2Int to, bool walking)
+        {
+            if (from == to) return;
+            string id = unit.GetUnitComponent<UnitIdentity>().UnitID;
+            if (!_movementTraces.TryGetValue(id, out var trace)) _movementTraces[id] = trace = new MovementTrace();
+            if (trace.Tick != CurrentTick || trace.Points[trace.Points.Count - 1] != from)
+                trace.Restart(CurrentTick, from);
+            trace.Points.Add(to);
+            trace.Walked |= walking;
+            if (walking) trace.WalkX += to.x - from.x;
+            SetPosCm(unit, to.x, to.y);
+        }
+
+        private int _displacementTick = -1;
+        internal int DisplacementUsed(string id)
+        {
+            if (_displacementTick != CurrentTick)
+            {
+                SeparationDisplacedCm.Clear();
+                _displacementTick = CurrentTick;
+            }
+            return SeparationDisplacedCm.TryGetValue(id, out int cm) ? cm : 0;
+        }
+
+        internal void CommitDisplacement(Unit unit, string id, Vector2Int from, Vector2Int to, int cost)
+        {
+            CommitMovement(unit, from, to, walking: false);
+            SeparationDisplacedCm[id] = DisplacementUsed(id) + cost;
+            PushPending[id] = to;
+        }
 
         /// <summary>即时制 tick 移动注册表（RTSMovementSystem 推进/移除；RTSFlow 每 tick 调 AdvanceTick）</summary>
         private readonly List<RTSMoveState> _activeMovers = new List<RTSMoveState>();
@@ -1225,13 +1324,11 @@ namespace GIC.Battle
 
         // ==================== 弹性分离（2026-11-08 拍板：友军按重量加权挤开） ====================
 
-        /// <summary>待下发推挤绝对位（unitId→cm）——Host 权威位移 5Hz 批量成段下发（MovePushed），
-        /// 客户端短补间消费（移动中单位由客户端续跑原目标）；下发后清空。
-        /// SortedDictionary：确定性枚举序（段内命令序进回放 diff）。</summary>
+        /// <summary>5Hz 待发推挤校正，按 unitId 定序。旧版保存推挤拍位置，v8 发出时读取当前坐标。</summary>
         public readonly SortedDictionary<string, UnityEngine.Vector2Int> PushPending =
             new SortedDictionary<string, UnityEngine.Vector2Int>(StringComparer.Ordinal);
 
-        /// <summary>本 tick 各单位已分离位移（cm，单 tick 位移上限记账——UnitSeparationSystem 每 tick 清空）</summary>
+        /// <summary>单拍各单位已用的被动位移预算（cm）。</summary>
         public readonly Dictionary<string, int> SeparationDisplacedCm =
             new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -1462,6 +1559,7 @@ namespace GIC.Battle
                 if (stats != null && stats.HP <= 0)
                 {
                     unit.GetUnitComponent<UnitStatus>()?.SetStatus(StatusType.Dead, true);
+                    Navigation.InvalidateBodies();
                     ClearUnitControl(unit, unit.GetUnitComponent<UnitIdentity>()?.UnitID);
                     dead.Add(unit);
                 }
@@ -1615,6 +1713,7 @@ namespace GIC.Battle
                 constellation = unit.ConstellationLevel, // 命座（B8 批：展示/升命门控真源）
                 tier = (int)BattleHeuristics.TierOf(unit), // 操控层级单源（TierOverrideStars 覆盖随此进快照——客户端门控同源）
                 exploreVision = stats?.VisionRange ?? 0, // 探索视野真源（迷雾批追拍六：stats 终值=config 基值+1命 StatBoost；0=未填→客户端回落 config 链）
+                hasPositionCm = SweptMovementEnabled,
                 posX = GetPosCm(unit).x,   // 连续位置（决策九十五 P3，蓝图 §8）：弹道求交/欧氏域真值源
                 posZ = GetPosCm(unit).y,
                 attackCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Normal), // 攻击 CD 剩余（HUD CD 转圈 P4 接线）
@@ -1729,6 +1828,10 @@ namespace GIC.Battle
         /// <summary>片内冻结秒消耗视图（unitId → 已消耗秒累计；真实剩余=活态冻结秒−累计。
         /// 只记消耗不记全量：编译期冻结秒无其它写入点〔秒递减在秒拍结束段〕，活态即初值）</summary>
         private Dictionary<string, int> _compileFreezeView;
+        private ResourceGate.Reservations _compilePayments;
+        internal ResourceGate.Reservations CompilePayments => _compilePayments;
+        internal ResourceGate.Reservations ReserveCompilePayments()
+            => CombatRevisionEnabled && _compileDyeView != null ? _compilePayments ??= new ResourceGate.Reservations() : null;
 
         /// <summary>开启编译视图（片/即时段编译期入口调用，紧跟 TakeSnapshot 之后）</summary>
         public void BeginCompileDyeView()
@@ -1742,6 +1845,7 @@ namespace GIC.Battle
         {
             _compileDyeView = null;
             _compileFreezeView = null;
+            _compilePayments = null;
         }
 
         /// <summary>编译期附着读取：视图优先，未命中回退片前快照态；无快照（秒拍结束段 tick——

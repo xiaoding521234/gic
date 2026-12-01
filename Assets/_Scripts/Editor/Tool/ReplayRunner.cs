@@ -213,7 +213,8 @@ namespace GIC.Editor
                         summary.Append($"\nFAIL：终局不一致（录制胜方 {recording.Over.winnerTeam}，回放胜方 {over?.winnerTeam} / tick {over?.finalTick}）");
                     else
                     {
-                        summary.Append($"\n终局一致：胜方队伍 {over.winnerTeam}（回放 tick {over.finalTick}）");
+                        string result = over.IsDraw ? "平局" : $"胜方队伍 {over.winnerTeam}";
+                        summary.Append($"\n终局一致：{result}（回放 tick {over.finalTick}）");
                         if (checkFinalHash)
                         {
                             int actual = RTSFlowController.ComputeStateHash(sim);
@@ -479,6 +480,8 @@ namespace GIC.Editor
             sim.TickSkillHitsEnabled = header.formatVersion >= ReplayHeaderLine.TickSkillHitsFormat;
             sim.DirectControlsEnabled = header.formatVersion >= ReplayHeaderLine.DirectControlsFormat;
             sim.SkillBufferEnabled = header.formatVersion >= ReplayHeaderLine.SkillBufferFormat;
+            sim.SweptMovementEnabled = header.formatVersion >= ReplayHeaderLine.SweptMovementFormat;
+            sim.CombatRevisionEnabled = header.formatVersion >= ReplayHeaderLine.CombatRevisionFormat;
 
             var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
             foreach (var pl in header.players)
@@ -701,6 +704,8 @@ namespace GIC.Editor
             try
             {
                 root = new GameObject("FSSelfTestRoot") { hideFlags = HideFlags.HideAndDontSave };
+                const string p1 = BattleDebugPlayerIds.P1, p2 = BattleDebugPlayerIds.P2;
+                const UnitName orderCard = UnitName.FavoniusBanner; // Both cores sell this building.
                 var hostSim = BuildSimFromHeader(header, root);
                 var hostTransport = new BatchRecordingTransport();
                 hostGo = new GameObject("FSSelfTestHost") { hideFlags = HideFlags.HideAndDontSave };
@@ -712,10 +717,11 @@ namespace GIC.Editor
 
                 // 目标拍设为 2；即使以后修改输入延迟，本自检仍覆盖相同的封存边界。
                 int submitTick = 2 - BattleMetrics.InputDelayTicks;
-                host.ReceiveInputCommand(InputOf(BattleDebugPlayerIds.P2, seq: 0, submitTick: submitTick), BattleDebugPlayerIds.P2);
-                host.ReceiveInputCommand(InputOf(BattleDebugPlayerIds.P1, seq: 1, submitTick: submitTick), BattleDebugPlayerIds.P1);
-                host.ReceiveInputCommand(InputOf(BattleDebugPlayerIds.P1, seq: 0, submitTick: submitTick), BattleDebugPlayerIds.P1);
-                bool noEarlyPublish = hostTransport.FindBatch(2) == null;
+                bool acceptedP2 = host.ReceiveInputCommand(PurchaseInput(p2, orderCard, 0, submitTick), p2);
+                bool acceptedP1Second = host.ReceiveInputCommand(PurchaseInput(p1, orderCard, 1, submitTick), p1);
+                bool acceptedP1First = host.ReceiveInputCommand(PurchaseInput(p1, orderCard, 0, submitTick), p1);
+                bool noEarlyPublish = hostTransport.FindBatch(2) == null
+                    && CountHandUnit(hostSim, p1, orderCard) == 0 && CountHandUnit(hostSim, p2, orderCard) == 0;
                 bool stepped = Tick(host);
                 var ordered = hostTransport.FindBatch(2);
                 bool orderOk = ordered?.inputs?.Count == 3
@@ -725,18 +731,23 @@ namespace GIC.Editor
                     && ordered.inputs[1].seq == 1
                     && ordered.inputs[2].playerId == BattleDebugPlayerIds.P2;
                 failures += Check(sb, "②第 1 拍末封存第 2 拍并按玩家、序号定序",
-                    noEarlyPublish && stepped && host.CurrentTick == 1 && orderOk, "");
+                    acceptedP2 && acceptedP1Second && acceptedP1First && noEarlyPublish && stepped && host.CurrentTick == 1 && orderOk, "");
 
-                var late = InputOf(BattleDebugPlayerIds.P2, seq: 1, submitTick: submitTick);
-                host.ReceiveInputCommand(late, BattleDebugPlayerIds.P2); // 第 2 拍已封存，顺延到第 3 拍。
+                string orderedBefore = ordered == null ? null : JsonUtility.ToJson(ordered);
+                var late = PurchaseInput(p2, orderCard, 1, submitTick);
+                bool lateAccepted = host.ReceiveInputCommand(late, p2); // 第 2 拍已封存，顺延到第 3 拍。
                 stepped = Tick(host);
                 var rebased = hostTransport.FindBatch(3);
-                bool movedForward = rebased?.inputs?.Count == 1 && rebased.inputs[0].seq == late.seq;
+                bool movedForward = rebased?.inputs?.Count == 1 && rebased.inputs[0].seq == late.seq
+                    && CountHandUnit(hostSim, p2, orderCard) == 1;
                 failures += Check(sb, "③晚到输入不改已发批，而是顺延到未封存拍",
-                    stepped && hostTransport.CountBatches(2) == 1 && movedForward && late.action.turnNumber == -1, "");
+                    lateAccepted && stepped && hostTransport.CountBatches(2) == 1 && movedForward && late.action.turnNumber == -1, "");
+                string rebasedBefore = rebased == null ? null : JsonUtility.ToJson(rebased);
                 stepped = Tick(host);
-                failures += Check(sb, "④顺延输入在第 3 拍执行，第 4 拍仍发送空批",
-                    stepped && late.action.turnNumber == 0 && hostTransport.FindBatch(4)?.inputs?.Count == 0, "");
+                failures += Check(sb, "④第 3 拍购买到账、不反写已封存输入，第 4 拍仍发送空批",
+                    stepped && host.CurrentTick == 3 && hostSim.CurrentTick == 3 && CountHandUnit(hostSim, p2, orderCard) == 2
+                    && movedForward && late.action.turnNumber == -1 && rebased.inputs[0].action.turnNumber == -1
+                    && JsonUtility.ToJson(rebased) == rebasedBefore && hostTransport.FindBatch(4)?.inputs?.Count == 0, "");
 
                 var clientSim = BuildSimFromHeader(header, root);
                 var clientTransport = new BatchRecordingTransport();
@@ -751,9 +762,9 @@ namespace GIC.Editor
                 client.ReceiveInputBatch(new InputBatchMessage { tick = 2 }); // 重复批不能替换首份。
                 client.ReceiveInputBatch(opening); // 用经 JsonUtility 往返后的空批解锁。
                 bool tookOpening = Tick(client) && client.CurrentTick == 1;
-                bool tookOrdered = Tick(client) && client.CurrentTick == 2
-                    && orderOk && ordered.inputs[0].action.turnNumber == 0
-                    && ordered.inputs[1].action.turnNumber == 0 && ordered.inputs[2].action.turnNumber == 0;
+                bool tookOrdered = Tick(client) && client.CurrentTick == 2 && clientSim.CurrentTick == 2
+                    && CountHandUnit(clientSim, p1, orderCard) == 2 && CountHandUnit(clientSim, p2, orderCard) == 1
+                    && orderOk && ordered.inputs.All(i => i.action.turnNumber == -1) && JsonUtility.ToJson(ordered) == orderedBefore;
                 client.ReceiveInputBatch(opening); // 已消费的批也不能重复推进。
                 failures += Check(sb, "⑥空批解锁，原输入批应用，重复批不重放",
                     tookOpening && tookOrdered && !Tick(client) && client.CurrentTick == 2, "");
@@ -762,7 +773,8 @@ namespace GIC.Editor
                 bool deferred = client.Phase == BattlePhase.Selecting && clientTransport.LastBattleOver == null;
                 client.ReceiveInputBatch(rebased);
                 bool finished = Tick(client) && client.CurrentTick == 3 && client.Phase == BattlePhase.Finished
-                    && clientTransport.LastBattleOver?.winnerTeam == (int)TeamType.A;
+                    && clientTransport.LastBattleOver?.winnerTeam == (int)TeamType.A && SameState(hostSim, clientSim)
+                    && rebasedBefore != null && JsonUtility.ToJson(rebased) == rebasedBefore;
                 failures += Check(sb, "⑦Host 终局在终局拍消费后才生效", deferred && finished && !Tick(client), "");
 
                 // 单机不要求输入批，开局和普通推进都不产生联机确认包。
@@ -800,6 +812,7 @@ namespace GIC.Editor
                 var hostSim2 = BuildSimFromHeader(header, root);
                 var startMsg = new BattleStartMessage
                 {
+                    rulesVersion = BattleStartMessage.CurrentRulesVersion,
                     map = hostSim2.Map,
                     seed = header.seed,
                     fogMode = header.fogMode,
@@ -818,14 +831,11 @@ namespace GIC.Editor
                     },
                 };
                 startMsg = JsonUtility.FromJson<BattleStartMessage>(JsonUtility.ToJson(startMsg));
-                var clientSim2 = new BattleSimState(startMsg.map, startMsg.seed);
-                clientSim2.LogicRoot = root.transform;
-                clientSim2.FogMode = (BattleFogMode)startMsg.fogMode;
-                bool clientBuilt = BattleSession.TryBuildClientSimUnits(clientSim2, startMsg);
+                bool clientBuilt = BattleSession.TryBuildClientSim(startMsg, root.transform, out var clientSim2);
                 int hostHash = RTSFlowController.ComputeStateHash(hostSim2);
-                int clientHash = RTSFlowController.ComputeStateHash(clientSim2);
+                int clientHash = clientBuilt ? RTSFlowController.ComputeStateHash(clientSim2) : 0;
                 failures += Check(sb, "⑩双端 Sim 开局同构（hash 一致）", clientBuilt && hostHash == clientHash,
-                    $"host={hostHash} client={clientHash} units={hostSim2.Units.Count}/{clientSim2.Units.Count}");
+                    $"host={hostHash} client={clientHash} units={hostSim2.Units.Count}/{clientSim2?.Units.Count}");
 
                 // 制造客户端先判另一队胜出的漂移，仍以 Host 的拍号和胜方为准。
                 var divergentTransport = new BatchRecordingTransport();
@@ -849,6 +859,7 @@ namespace GIC.Editor
                     clientBuilt && CheckBuildingIncome(hostSim2, clientSim2, header.players)
                     && clientSim2.GetAiDifficulty(BattleDebugPlayerIds.P2) == AIDifficulty.Providence
                     && clientSim.ScaleMoraIncome(BattleDebugPlayerIds.P2, 5) == 5, "");
+                failures += Check(sb, "⑲联机表现的延迟地形命令不会反写模拟", clientBuilt && CheckClientTerrainIsolation(startMsg, clientSim2), "");
             }
             finally
             {
@@ -857,9 +868,22 @@ namespace GIC.Editor
                 if (root != null) UnityEngine.Object.DestroyImmediate(root);
             }
 
-            sb.Append(failures == 0 ? "\nPASS：18/18" : $"\nFAIL：{failures} 项不通过");
-            sb.Append("\n注：重复批、终局分歧、无卡部署和归属不符会打印预期警告");
+            sb.Append(failures == 0 ? "\nPASS：19/19" : $"\nFAIL：{failures} 项不通过");
+            sb.Append("\n注：重复批、终局分歧和归属不符会打印预期警告");
             return sb.ToString();
+        }
+
+        private static bool CheckClientTerrainIsolation(BattleStartMessage message, BattleSimState client)
+        {
+            var initial = message.map.GetTile(0, 0);
+            var newer = initial == TileType.Water ? TileType.ThinIce : TileType.Water;
+            client.Map.SetTile(0, 0, newer);
+            bool viewDidNotAdvanceEarly = message.map.GetTile(0, 0) == initial;
+            int hashBeforePlayback = RTSFlowController.ComputeStateHash(client);
+            // The view replays an older change after the simulation has advanced.
+            message.map.SetTile(0, 0, initial);
+            return viewDidNotAdvanceEarly && client.Map.GetTile(0, 0) == newer
+                && RTSFlowController.ComputeStateHash(client) == hashBeforePlayback;
         }
 
         private static bool CheckBuildingIncome(BattleSimState host, BattleSimState client,
@@ -985,10 +1009,13 @@ namespace GIC.Editor
             var clientSim = BuildSimFromHeader(header, root);
             var hostWire = new BatchRecordingTransport();
             var clientWire = new BatchRecordingTransport();
-            var hostA = SpawnFixture(hostSim, player, UnitName.Amber, overlap);
+            var hostA = SpawnFixture(hostSim, player, UnitName.Kaeya, overlap);
             var hostB = SpawnFixture(hostSim, player, UnitName.Kaeya, overlap);
-            var clientA = SpawnFixture(clientSim, player, UnitName.Amber, overlap);
+            var hostAir = SpawnFixture(hostSim, player, UnitName.Amber, overlap);
+            var clientA = SpawnFixture(clientSim, player, UnitName.Kaeya, overlap);
             var clientB = SpawnFixture(clientSim, player, UnitName.Kaeya, overlap);
+            var clientAir = SpawnFixture(clientSim, player, UnitName.Amber, overlap);
+            var airStart = hostSim.GetPosCm(hostAir);
             host.Bind(hostSim, hostWire, isNetworked: true);
             client.Bind(clientSim, clientWire, isHost: false, isNetworked: true);
             host.StartBattle();
@@ -1003,8 +1030,9 @@ namespace GIC.Editor
             bool pushed = hostWire.Segments.Count == 1 && hostWire.Segments[0].startTick == emitTick
                 && hostWire.Segments[0].commands.Count == 2
                 && hostWire.Segments[0].commands.All(c => c.type == BattleCommandType.Move && c.metadata == BattleCommand.MovePushed);
-            return Check(sb, "⑰重叠单位在双端分离，位置、hash 与 5Hz MovePushed 一致",
+            return Check(sb, "⑰同层重叠双端分离，异层不推挤，hash 与 5Hz MovePushed 一致",
                 early && reached && posA != posB && posA == clientSim.GetPosCm(clientA) && posB == clientSim.GetPosCm(clientB)
+                && hostSim.GetPosCm(hostAir) == airStart && clientSim.GetPosCm(clientAir) == airStart
                 && SameState(hostSim, clientSim) && pushed && DiffSegments(hostWire.Segments, clientWire.Segments).StartsWith("PASS"), "");
         }
 
@@ -1043,19 +1071,19 @@ namespace GIC.Editor
                 buyCardValue = (int)unitName,
             };
 
-        private static InputCommandMessage InputOf(string playerId, int seq, int submitTick)
-            => new InputCommandMessage
+        private static InputCommandMessage PurchaseInput(string playerId, UnitName card, int seq, int submitTick)
+        {
+            var action = BuyUnitInput(playerId, card);
+            action.submitTick = submitTick;
+            action.turnNumber = -1;
+            return new InputCommandMessage
             {
                 playerId = playerId,
                 seq = seq,
                 submitTick = submitTick,
-                // 合法的玩家级请求，但自检手牌无此卡，执行时不改变状态。
-                action = new ActionData
-                {
-                    playerId = playerId, actionType = ActionType.DeployUnit, deployUnitName = (int)UnitName.Amber,
-                    submitTick = submitTick, turnNumber = -1,
-                },
+                action = action,
             };
+        }
 
         private static bool Tick(RTSFlowController flow)
             => typeof(RTSFlowController)

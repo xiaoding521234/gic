@@ -192,7 +192,9 @@ namespace GIC.Battle
         public const int TickSkillHitsFormat = 5;
         public const int DirectControlsFormat = 6;
         public const int SkillBufferFormat = 7;
-        public const int CurrentFormat = SkillBufferFormat;
+        public const int SweptMovementFormat = 8;
+        public const int CombatRevisionFormat = 9;
+        public const int CurrentFormat = CombatRevisionFormat;
         public int formatVersion = CurrentFormat;
         public int seed;
         public string mapName;

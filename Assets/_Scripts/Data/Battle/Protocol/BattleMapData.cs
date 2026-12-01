@@ -26,6 +26,16 @@ namespace GIC.Data
         /// <summary>地图所属势力（FactionType 的 int 值）：HUD 徽标等表现层取用（B7 客户端无 mapConfig 资产）</summary>
         public int faction;
 
+        internal BattleMapData Clone() => new BattleMapData
+        {
+            width = width,
+            height = height,
+            tiles = new List<int>(tiles),
+            spawnCenters = spawnCenters == null ? null : new List<BattleCell>(spawnCenters),
+            resourceNodes = resourceNodes?.ConvertAll(node => node?.Clone()),
+            faction = faction,
+        };
+
         public bool InBounds(int x, int y) => x >= 0 && x < width && y >= 0 && y < height;
 
         /// <summary>
@@ -43,10 +53,39 @@ namespace GIC.Data
         /// </summary>
         public bool HasTile(int x, int y) => InBounds(x, y) && tiles[y * width + x] > 0;
 
+        [NonSerialized] private int _terrainRevision;
+        internal int TerrainRevision => _terrainRevision;
+
+        [Flags]
+        private enum Passability : byte { Walk = 1, Fly = 2, Water = 4 }
+
+        // Tile tags are attributes. Resolve them once, not at every grid edge of every swept route.
+        private static readonly Dictionary<TileType, Passability> PassabilityByTile = BuildPassability();
+
+        private static Dictionary<TileType, Passability> BuildPassability()
+        {
+            var result = new Dictionary<TileType, Passability>();
+            foreach (TileType tile in Enum.GetValues(typeof(TileType)))
+            {
+                Passability flags = 0;
+                foreach (var tag in tile.GetTags())
+                {
+                    if (tag == TileTag.AllowWalk) flags |= Passability.Walk;
+                    else if (tag == TileTag.AllowFly) flags |= Passability.Fly;
+                    else if (tag == TileTag.WaterTerrain) flags |= Passability.Water;
+                }
+                result[tile] = flags;
+            }
+            return result;
+        }
+
         public void SetTile(int x, int y, TileType type)
         {
             if (!InBounds(x, y)) return;
-            tiles[y * width + x] = (int)type;
+            int index = y * width + x;
+            if (tiles[index] == (int)type) return;
+            tiles[index] = (int)type;
+            _terrainRevision++;
         }
 
         /// <summary>
@@ -56,18 +95,18 @@ namespace GIC.Data
         {
             if (!HasTile(x, y)) return false; // 虚空不可通行
 
-            var tile = GetTile(x, y);
+            PassabilityByTile.TryGetValue(GetTile(x, y), out var flags);
             switch (forceType)
             {
                 case ForceType.Walk:
-                    return tile.AllowWalk();
+                    return (flags & Passability.Walk) != 0;
                 case ForceType.Fly:
-                    return tile.AllowFly();
+                    return (flags & Passability.Fly) != 0;
                 case ForceType.Amphibious:
-                    return tile.AllowWalk() || tile.HasTag(TileTag.WaterTerrain);
+                    return (flags & (Passability.Walk | Passability.Water)) != 0;
                 case ForceType.Knockback:
                 case ForceType.Pull:
-                    return tile.AllowWalk(); // 强制位移按地面路径判定（牵引无视阻挡但受地形/体积约束）
+                    return (flags & Passability.Walk) != 0; // 强制位移按地面路径判定
                 case ForceType.Jump:
                 case ForceType.Teleport:
                     return true; // 跳跃/瞬移落点校验由调用方做

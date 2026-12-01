@@ -7,17 +7,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 即时制 tick 移动推进器（决策九十五 P2，蓝图 §3.3）：
-    /// - **启动**：BuildCmMover（RTSPathfinder A* 路径+移速）→入 sim.ActiveMovers；移动免费
-    ///   （0 体力 0 元能——蓝图 §3.3「移动不消耗体力、不获取元能」，旧轨获能/扣费随 P5 旧轨退役消失）；
-    /// - **推进**：RTSFlowController 每 tick 调 AdvanceTick——整数速度累积器（AccumSpeedCm 累积
-    ///   speedCm/秒，每 tick 取 Accum/20 为步预算——非整除移速零偏差，全整数确定性）；
-    /// - **碰撞**（蓝图 §3.2 语义连续化）：敌方/尸体/核心=硬挡圆（停于接触前=Blocked 收尾）；
-    ///   友军=可穿不可停（推进期零阻挡）；地形=ForceType（寻径层已保证，推进期不再判）；
-    /// - **收尾**：到达目标点（Arrived）或被挡（Blocked）→ 由 Flow 交 BattleResolver.ResolveMoveArrivals
-    ///   产位置校正段；快速采集在 BattleResolver.ResolveHarvestTick 按实际位置逐 tick 检测。
-    /// 客户端表现（P2 中间态）：启动段随 casts 发旧格式 Move 命令（格路径+方向）——旧播放器照播
-    /// 行走动画；连续位置插值播放随 P4 客户端批改造。
+    /// 路径移动状态：以整数速度预算推进实际路点，碰撞后仍以确认位置为准。
     /// </summary>
     public class RTSMoveState
     {
@@ -31,6 +21,10 @@ namespace GIC.Battle
         public bool Arrived;
         public bool Blocked;
         public Direction2D BlockedDirection;   // P4-E 被挡方向（被挡校正命令 direction 载荷——客户端弹回表现）
+        internal int CrowdWaitTicks;
+        internal Vector2Int RequestedCm;
+        internal Vector2Int LegStart, LegPosition;
+        internal int LegLengthCm, LegProgressCm;
     }
 
     public static class RTSMovementSystem
@@ -44,20 +38,24 @@ namespace GIC.Battle
         {
             moveCommand = null;
             var unit = sim.GetUnit(action.unitId);
-            if (unit == null || BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) return null;
+            if (unit == null || BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)
+                || (sim.SweptMovementEnabled && MovementCollision.IsBuilding(unit))) return null;
 
-            var moveable = unit.GetUnitComponent<UnitMoveable>();
-            var forceType = moveable != null ? moveable.NormalMoveType : ForceType.Walk;
+            var forceType = MovementCollision.MoveTypeOf(unit);
 
             var posCm = sim.GetPosCm(unit);
             var waypoints = RTSPathfinder.FindPath(sim, posCm.x, posCm.y,
-                action.targetX, action.targetZ, forceType);
+                action.targetX, action.targetZ, forceType, RadiusCmOf(unit));
             if (waypoints == null || waypoints.Count == 0) return null;
 
             // 移速：UnitStats 当前值（cm/s，蓝图 §3.3 全员 100=资产迁移 P3 前=现值 30/50 直读——
             // 移速语义已随蓝图改厘米/秒，30→30cm/s 慢是 P3 资产批前的预期中间态）
             int speedCm = unit.GetUnitComponent<UnitStats>()?.MoveSpeed ?? BattleMetrics.DefaultMoveSpeedCm;
-            if (speedCm <= 0) speedCm = BattleMetrics.DefaultMoveSpeedCm;
+            if (speedCm <= 0)
+            {
+                if (sim.SweptMovementEnabled) return null;
+                speedCm = BattleMetrics.DefaultMoveSpeedCm;
+            }
 
             var mover = new RTSMoveState
             {
@@ -66,6 +64,7 @@ namespace GIC.Battle
                 WaypointsCm = waypoints,
                 PathCells = BuildPathCells(sim, posCm, waypoints),
                 SpeedCmPerSecond = speedCm,
+                RequestedCm = new Vector2Int(action.targetX, action.targetZ),
             };
 
             // 启动 Move 命令（旧协议格式：格路径+方向——客户端按实际移速逐段补间〔P4-E：speedCm 载荷，
@@ -88,7 +87,7 @@ namespace GIC.Battle
         internal static BattleCommand StopAt(BattleSimState sim, Unit unit, string unitId)
         {
             var pos = sim.GetPosCm(unit);
-            if (sim.DirectControlsEnabled) sim.PushPending.Remove(unitId);
+            if (sim.DirectControlsEnabled && !sim.SweptMovementEnabled) sim.PushPending.Remove(unitId);
             var stop = BattleCommand.Move(unitId, 0, 0, new List<BattleCell>(), 0, (int)Direction2D.Right);
             stop.hitX = pos.x;
             stop.hitY = pos.y;
@@ -115,6 +114,167 @@ namespace GIC.Battle
         /// <summary>推进全部活跃移动者一 tick；返回本 tick 收尾者（Arrived/Blocked——Flow 交
         /// BattleResolver.ResolveMoveArrivals 产命令段）</summary>
         public static List<RTSMoveState> AdvanceTick(BattleSimState sim)
+            => sim.SweptMovementEnabled ? AdvanceSweptTick(sim) : AdvanceLegacyTick(sim);
+
+        private static List<RTSMoveState> AdvanceSweptTick(BattleSimState sim)
+        {
+            List<RTSMoveState> finished = null;
+            var movers = sim.ActiveMoversInternal;
+            for (int i = movers.Count - 1; i >= 0; i--)
+            {
+                var mover = movers[i];
+                if (mover.Unit == null || BattleSimState.IsDead(mover.Unit))
+                {
+                    movers.RemoveAt(i);
+                    continue;
+                }
+                if (!BattleSimState.CanAct(mover.Unit) || sim.IsCastLocked(mover.UnitId)) continue;
+
+                int speed = mover.Unit.GetUnitComponent<UnitStats>()?.MoveSpeed ?? BattleMetrics.DefaultMoveSpeedCm;
+                if (speed <= 0) continue;
+                mover.AccumSpeedCm += speed;
+                int budget = mover.AccumSpeedCm / BattleMetrics.TicksPerSecond;
+                mover.AccumSpeedCm %= BattleMetrics.TicksPerSecond;
+                var pos = sim.GetPosCm(mover.Unit);
+                var last = mover.WaypointsCm[mover.WaypointsCm.Count - 1];
+                var goal = new Vector2Int(last.x, last.z);
+                while (mover.WaypointIndex < mover.WaypointsCm.Count)
+                {
+                    var wp = mover.WaypointsCm[mover.WaypointIndex];
+                    var target = new Vector2Int(wp.x, wp.z);
+                    if (pos == target)
+                    {
+                        mover.WaypointIndex++;
+                        mover.LegLengthCm = 0;
+                        continue;
+                    }
+                    if (budget <= 0) break;
+
+                    // Project from the start of the leg, not from each truncated centimeter position.
+                    // Otherwise a slow diagonal drops its fractional displacement every tick.
+                    if (mover.LegLengthCm == 0 || mover.LegPosition != pos)
+                    {
+                        var delta = target - pos;
+                        long d2 = (long)delta.x * delta.x + (long)delta.y * delta.y;
+                        int length = SqrtI(d2);
+                        mover.LegLengthCm = (long)length * length < d2 ? length + 1 : length;
+                        mover.LegProgressCm = 0;
+                        mover.LegStart = mover.LegPosition = pos;
+                    }
+                    int step = Math.Min(budget, mover.LegLengthCm - mover.LegProgressCm);
+                    mover.LegProgressCm += step;
+                    budget -= step;
+                    var leg = target - mover.LegStart;
+                    var end = mover.LegStart + new Vector2Int(
+                        Project(leg.x, mover.LegProgressCm, mover.LegLengthCm),
+                        Project(leg.y, mover.LegProgressCm, mover.LegLengthCm));
+                    var next = MovementCollision.Advance(sim, mover.Unit, pos, end, target - pos, goal, out var stop);
+                    if (stop != MovementCollision.Obstacle.None)
+                    {
+                        mover.LegLengthCm = 0;
+                        if (stop == MovementCollision.Obstacle.Fixed
+                            && RecoverStaticRoute(sim, mover, next, target, goal)) break;
+                        mover.Blocked = stop != MovementCollision.Obstacle.Crowd
+                            || (next == pos && ++mover.CrowdWaitTicks >= BattleMetrics.AiBeatTicks);
+                        if (mover.Blocked)
+                            mover.BlockedDirection = DirectionOfSegment(pos.x, pos.y, end.x, end.y);
+                        else if (next != pos) mover.CrowdWaitTicks = 0;
+                        break;
+                    }
+                    if (next != pos) mover.CrowdWaitTicks = 0;
+                    if (next != end) mover.LegLengthCm = 0;
+                    mover.LegPosition = next;
+                    pos = next;
+                    if (pos != target) break; // A side-step uses this budget and keeps the same waypoint.
+                }
+                mover.Arrived = mover.WaypointIndex == mover.WaypointsCm.Count;
+                if (mover.Arrived || mover.Blocked)
+                {
+                    movers.RemoveAt(i);
+                    (finished ??= new List<RTSMoveState>()).Add(mover);
+                }
+            }
+            return finished;
+        }
+
+        private static int Project(int delta, int progress, int length)
+            => Math.Sign(delta) * (int)((Math.Abs((long)delta) * progress + length / 2) / length);
+
+        private static bool RecoverStaticRoute(BattleSimState sim, RTSMoveState mover, Vector2Int pos, Vector2Int waypoint,
+            Vector2Int goal)
+        {
+            var force = MovementCollision.MoveTypeOf(mover.Unit);
+            int radius = RadiusCmOf(mover.Unit);
+            var graph = sim.Navigation.For(sim, force, radius);
+            // An integer projection can end a centimeter off a valid continuous segment, e.g. at a tile vertex.
+            // Take a checked neighboring step that restores a clear route without discarding the player's order.
+            var best = pos;
+            long distance = DistanceSq(pos, waypoint);
+            foreach (var (x, z, _) in BattleNavigation.Neighbors)
+            {
+                var candidate = pos + new Vector2Int(x, z);
+                long nextDistance = DistanceSq(candidate, waypoint);
+                if (nextDistance >= distance || !graph.CanTravel(candidate, waypoint)
+                    || !MovementCollision.CanDisplace(sim, mover.Unit, pos, candidate)) continue;
+                best = candidate;
+                distance = nextDistance;
+            }
+            if (best != pos)
+            {
+                sim.CommitMovement(mover.Unit, pos, best, walking: true);
+                return true;
+            }
+            // A new corpse/terrain change or a displacement off the route can invalidate the next segment.
+            if (graph.CanTravel(pos, waypoint)) return false;
+            var path = RTSPathfinder.FindPath(sim, pos.x, pos.y, goal.x, goal.y, force, radius);
+            if (path == null || (path.Count == 1 && path[0].x == pos.x && path[0].z == pos.y)) return false;
+            mover.WaypointsCm = path;
+            mover.PathCells = BuildPathCells(sim, pos, path);
+            mover.WaypointIndex = 0;
+            mover.CrowdWaitTicks = 0;
+            return true;
+        }
+
+        private static long DistanceSq(Vector2Int a, Vector2Int b)
+        {
+            long x = (long)a.x - b.x, z = (long)a.y - b.y;
+            return x * x + z * z;
+        }
+
+        internal static int FoldHash(BattleSimState sim, int hash)
+        {
+            // List order is advancement priority. Positions alone do not identify the next simulated step.
+            hash = hash * 31 + sim.ActiveMovers.Count;
+            foreach (var mover in sim.ActiveMovers)
+            {
+                foreach (char c in mover.UnitId) hash = hash * 31 + c;
+                hash = hash * 31 + mover.AccumSpeedCm;
+                hash = hash * 31 + mover.CrowdWaitTicks;
+                if (sim.CombatRevisionEnabled)
+                {
+                    hash = hash * 31 + mover.RequestedCm.x;
+                    hash = hash * 31 + mover.RequestedCm.y;
+                }
+                hash = hash * 31 + mover.LegLengthCm;
+                if (mover.LegLengthCm > 0)
+                {
+                    hash = hash * 31 + mover.LegStart.x;
+                    hash = hash * 31 + mover.LegStart.y;
+                    hash = hash * 31 + mover.LegPosition.x;
+                    hash = hash * 31 + mover.LegPosition.y;
+                    hash = hash * 31 + mover.LegProgressCm;
+                }
+                hash = hash * 31 + mover.WaypointsCm.Count - mover.WaypointIndex;
+                for (int i = mover.WaypointIndex; i < mover.WaypointsCm.Count; i++)
+                {
+                    hash = hash * 31 + mover.WaypointsCm[i].x;
+                    hash = hash * 31 + mover.WaypointsCm[i].z;
+                }
+            }
+            return hash;
+        }
+
+        private static List<RTSMoveState> AdvanceLegacyTick(BattleSimState sim)
         {
             List<RTSMoveState> finished = null;
             var movers = sim.ActiveMoversInternal;
@@ -167,7 +327,7 @@ namespace GIC.Battle
                     int nx = x + (int)((long)dx * budgetStep / dist);
                     int nz = z + (int)((long)dz * budgetStep / dist);
                     int stepFromX = x, stepFromZ = z; // P4-E：被挡方向采样（步进前位）
-                    (x, z, _) = CheckBlocked(sim, mover, x, z, nx, nz, out blockedHit);
+                    (x, z, _) = CheckBlockedLegacy(sim, mover, x, z, nx, nz, out blockedHit);
                     if (blockedHit)
                         mover.BlockedDirection = DirectionOfSegment(stepFromX, stepFromZ, nx, nz);
                     budgetStep = 0;
@@ -193,7 +353,7 @@ namespace GIC.Battle
         /// <summary>碰撞检查：步进线段上与硬挡圆（敌方存活/尸体/核心）的接触判定——
         /// 重叠时回退至接触前并报阻挡（「被敌圆阻挡=停于接触前」蓝图语义）。
         /// 友军零阻挡（可穿不可停）；阻挡圆半径=受击圆柱直径同源（CylinderDiameterOf）</summary>
-        private static (int x, int z, bool blocked) CheckBlocked(BattleSimState sim, RTSMoveState mover,
+        private static (int x, int z, bool blocked) CheckBlockedLegacy(BattleSimState sim, RTSMoveState mover,
             int fromX, int fromZ, int toX, int toZ, out bool blockedHit)
         {
             blockedHit = false;

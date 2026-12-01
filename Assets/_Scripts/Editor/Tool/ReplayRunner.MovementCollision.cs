@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using GIC.Battle;
+using GIC.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace GIC.Editor
+{
+    public static partial class ReplayRunner
+    {
+        [MenuItem("Tools/TG/移动碰撞自检")]
+        public static void MovementCollisionSelfTestMenu() => ReportResult(MovementCollisionSelfTest(), "移动碰撞自检");
+
+        public static string MovementCollisionSelfTest()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || BattleRecorder.IsRecording)
+                return "FAIL：只能在非播放、非录制状态运行碰撞自检";
+            EnsureEditorConfigs();
+            var report = new StringBuilder("移动碰撞自检（20 Hz）");
+            int failures = 0, cases = 0;
+            void RunCase(string title, Action test)
+            {
+                cases++;
+                try { test(); failures += Check(report, title, true, ""); }
+                catch (Exception e) { failures += Check(report, title, false, e.Message); }
+            }
+            RunCase("最后一厘米不进硬挡，v7 仍用录制时的旧规则", VerifyLastMovementStep);
+            RunCase("连续顶推不压进建筑，既有重叠按重量分离", VerifyPushNearCore);
+            RunCase("点水面钳到岸边，同拍化冰更新可达性", VerifyWaterClamp);
+            RunCase("点走对向和摇杆对向均侧让，不交换穿透", VerifyHeadOnMovement);
+            RunCase("地面绕建筑；在途新障碍可重新规划", VerifyStaticDetour);
+            RunCase("尸体按原有空地层挡，飞越地面建筑", VerifyCorpsePlanes);
+            RunCase("同拍转角播放经过真路点，不补间穿水", VerifyTraceCorner);
+            RunCase("慢速对角保持距离，硬控期间路径不偷跑", VerifyPathSpeed);
+            RunCase("v8 双端与回放逐拍一致，5 Hz 校正使用发出拍坐标", VerifyCollisionSync);
+            return report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过").ToString();
+        }
+
+        private static int CollisionRadius(Unit unit)
+            => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(unit) * CellMetrics.CellSizeCm * 0.5f);
+
+        private static long MovementDistanceSq(Vector2Int a, Vector2Int b)
+        {
+            long x = (long)a.x - b.x, z = (long)a.y - b.y;
+            return x * x + z * z;
+        }
+
+        private static void VerifyLastMovementStep()
+        {
+            foreach (bool swept in new[] { false, true })
+            {
+                int format = swept ? ReplayHeaderLine.SweptMovementFormat : ReplayHeaderLine.SkillBufferFormat;
+                using var f = new AmberTickFixture(format: format, replay: true);
+                var unit = f.Spawn(0, UnitName.Kaeya, 183, 150);
+                unit.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 60);
+                f.MoveTo(unit, AmberTickFixture.P1, 186, 150);
+                var path = f.Sim.ActiveMovers.Single();
+                f.Spawn(0, UnitName.ProtocolCore, 250, 150); // The obstacle did not exist at path issuance.
+                f.StepTo(1);
+                Expect(path.Blocked == swept && path.Arrived != swept
+                    && f.Sim.GetPosCm(unit) == new Vector2Int(swept ? 185 : 186, 150), "末步落点或版本闸错误");
+            }
+        }
+
+        private static void VerifyPushNearCore()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var a = f.Spawn(0, UnitName.Kaeya, 137, 150);
+            var b = f.Spawn(0, UnitName.Kaeya, 185, 150);
+            var core = f.Spawn(0, UnitName.ProtocolCore, 250, 150);
+            int contact = CollisionRadius(b) + CollisionRadius(core);
+            f.StepTo(1);
+            Expect(f.Sim.GetPosCm(a) == new Vector2Int(135, 150) && f.Sim.GetPosCm(b) == new Vector2Int(185, 150),
+                "贴墙一方没有合法退路，另一方应让出重叠");
+            f.Hold(a, AmberTickFixture.P1, 1000, 0);
+            for (int i = 2; i <= 60; i++)
+            {
+                f.StepTo(i);
+                Expect(MovementDistanceSq(f.Sim.GetPosCm(b), f.Sim.GetPosCm(core)) >= (long)contact * contact,
+                    $"第 {i} 拍把同队单位压进建筑");
+            }
+            Expect(f.Sim.GetPosCm(core) == new Vector2Int(250, 150), "建筑被推动");
+
+            using var open = new AmberTickFixture(replay: true);
+            a = open.Spawn(0, UnitName.Kaeya, 325, 250);
+            b = open.Spawn(1, UnitName.Hilichurl, 335, 250);
+            open.StepTo(1);
+            Expect(open.Sim.GetPosCm(a) == new Vector2Int(324, 250)
+                && open.Sim.GetPosCm(b) == new Vector2Int(340, 250), "同拍的反重量分摊应为 1cm : 5cm");
+        }
+
+        private static void VerifyWaterClamp()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var walker = f.Spawn(0, UnitName.Kaeya, 150, 150);
+            var map = f.Sim.Map;
+            map.SetTile(3, 1, TileType.Water);
+            Expect(!BattleHeuristics.PathReachable(f.Sim, walker, 350, 150), "AI 不应把水中精确目标当作可达");
+            f.MoveTo(walker, AmberTickFixture.P1, 350, 150);
+            f.StepTo(40);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(299, 150), "水格钳制不是可达的岸边停点");
+            Expect(!BattleHeuristics.PathReachable(f.Sim, walker, 350, 150), "尚未冻结的水中站位可达");
+            map.SetTile(3, 1, TileType.ThinIce);
+            Expect(BattleHeuristics.PathReachable(f.Sim, walker, 350, 150), "同拍冻结仍命中旧地形缓存");
+            f.MoveTo(walker, AmberTickFixture.P1, 350, 150);
+            f.StepTo(60);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(350, 150), "薄冰实际推进与可达性不符");
+            map.SetTile(3, 1, TileType.Water);
+            f.MoveTo(walker, AmberTickFixture.P1, 450, 150);
+            f.StepTo(85);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(450, 150), "脚下融冰后无法撤回陆地");
+
+            f.Sim.SetPosCm(walker, 3, 150);
+            f.Hold(walker, AmberTickFixture.P1, -1000, 0);
+            f.StepTo(87);
+            var state = f.Sim.TakeSnapshot(f.Sim.CurrentSecond).units.Single(u => u.unitId == AmberTickFixture.Id(walker));
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(0, 150) && state.PosXCm() == 0 && state.PosZCm() == 150,
+                "地图边缘发生越界，或合法的 0cm 被误当作缺省值");
+        }
+
+        private static void VerifyHeadOnMovement()
+        {
+            foreach (bool useStick in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var a = f.Spawn(0, UnitName.Kaeya, 125, 150);
+                var b = f.Spawn(0, UnitName.Kaeya, 176, 150);
+                int touching = CollisionRadius(a) + CollisionRadius(b);
+                a.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 80);
+                b.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 80);
+                if (useStick) f.Hold(a, AmberTickFixture.P1, 1000, 0);
+                else f.MoveTo(a, AmberTickFixture.P1, 300, 150);
+                f.MoveTo(b, AmberTickFixture.P1, 50, 150);
+                bool oppositeShoulders = false;
+                for (int i = 1; i <= 100; i++)
+                {
+                    f.StepTo(i);
+                    var pa = f.Sim.GetPosCm(a);
+                    var pb = f.Sim.GetPosCm(b);
+                    Expect(MovementDistanceSq(pa, pb) >= (long)touching * touching, $"第 {i} 拍同层友军穿身");
+                    oppositeShoulders |= pa.y < 150 && pb.y > 150;
+                }
+                Expect(oppositeShoulders && f.Sim.GetPosCm(b) == new Vector2Int(50, 150)
+                    && (useStick ? f.Sim.GetPosCm(a).x >= 300 : f.Sim.GetPosCm(a) == new Vector2Int(300, 150)),
+                    "未让到不同侧，或接触后未继续原方向/目标");
+            }
+
+            using var bridge = new AmberTickFixture(replay: true);
+            for (int x = 0; x < bridge.Sim.Map.width; x++) bridge.Sim.Map.SetTile(x, 0, TileType.Water);
+            var light = bridge.Spawn(0, UnitName.Hilichurl, 125, 102);
+            var heavy = bridge.Spawn(0, UnitName.Kaeya, 176, 102);
+            bridge.MoveTo(light, AmberTickFixture.P1, 300, 102);
+            bridge.StepTo(80);
+            Expect(bridge.Sim.GetPosCm(light) == new Vector2Int(300, 102)
+                && bridge.Sim.GetPosCm(heavy) == new Vector2Int(176, 102), "临水一侧不可走时，应从另一侧绕过重友军");
+        }
+
+        private static void VerifyStaticDetour()
+        {
+            foreach (bool afterIssuing in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var walker = f.Spawn(0, UnitName.Kaeya, 150, 250);
+                Unit Build() => f.Spawn(0, UnitName.ProtocolCore, 350, 250);
+                var core = afterIssuing ? null : Build();
+                f.MoveTo(walker, AmberTickFixture.P1, 550, 250);
+                if (afterIssuing) { f.StepTo(12); core = Build(); }
+                long radius = CollisionRadius(walker) + CollisionRadius(core);
+                bool detoured = false;
+                for (int i = f.Flow.CurrentTick + 1; i <= 140; i++)
+                {
+                    f.StepTo(i);
+                    var p = f.Sim.GetPosCm(walker);
+                    Expect(MovementDistanceSq(p, f.Sim.GetPosCm(core)) >= radius * radius, $"第 {i} 拍走进建筑");
+                    detoured |= p.y != 250;
+                }
+                Expect(detoured && f.Sim.GetPosCm(walker) == new Vector2Int(550, 250), "地面寻路未绕过建筑");
+            }
+        }
+
+        private static void VerifyCorpsePlanes()
+        {
+            foreach (bool samePlane in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var map = f.Sim.Map;
+                for (int z = 0; z < map.height; z++)
+                for (int x = 0; x < map.width; x++)
+                    if (z != 1 || x < 1 || x > 3) map.SetTile(x, z, TileType.None);
+                f.Sim.SetPosCm(f.Caster, 150, 150);
+                f.Spawn(0, UnitName.ProtocolCore, 300, 150);
+                var body = f.Spawn(1, samePlane ? UnitName.Amber : UnitName.Kaeya, 250, 150);
+                Expect(BattleHeuristics.PathReachable(f.Sim, f.Caster, 350, 150), "存活单位不该进入静态图");
+                f.Sim.ApplyDamage(body, body.GetUnitComponent<UnitStats>().HP);
+                Expect(f.Sim.ResolveDeaths(new[] { body }).Count == 1, "测试尸体未生成");
+                Expect(BattleHeuristics.PathReachable(f.Sim, f.Caster, 350, 150) != samePlane, "尸体的空地层或同拍失效错误");
+                f.MoveTo(f.Caster, AmberTickFixture.P1, 350, 150);
+                f.StepTo(45);
+                Expect(f.Sim.GetPosCm(f.Caster) == new Vector2Int(samePlane ? 200 : 350, 150), "飞行的寻路和实际碰撞不一致");
+            }
+        }
+
+        private static void VerifyTraceCorner()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var walker = f.Spawn(0, UnitName.Kaeya, 99, 199);
+            walker.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 200);
+            f.Sim.Map.SetTile(1, 1, TileType.Water);
+            f.Sim.ActiveMoversInternal.Add(new RTSMoveState
+            {
+                Unit = walker, UnitId = AmberTickFixture.Id(walker),
+                WaypointsCm = new List<Vector2IntCm> { new Vector2IntCm(99, 203), new Vector2IntCm(105, 203) },
+            });
+            f.StepTo(1);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(105, 203), "未在单拍执行两段路点");
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var trace = typeof(BattleSimState).GetMethod("MovementTraceOf", flags)?.Invoke(f.Sim, new object[] { AmberTickFixture.Id(walker) });
+            var points = trace?.GetType().GetField("Points", flags)?.GetValue(trace) as List<Vector2Int>;
+            Expect(points != null && points.SequenceEqual(new[] { new Vector2Int(99, 199), new Vector2Int(99, 203), new Vector2Int(105, 203) }),
+                "客户端轨迹没有保留确认转角");
+            var sample = typeof(BattlePlayer).GetMethod("SampleMovementTrace", BindingFlags.NonPublic | BindingFlags.Static);
+            Expect(sample?.Invoke(null, new object[] { points, 0.4f }) is Vector2 p && p == new Vector2(99, 203), "插值切了直线捷径");
+
+            // The continuous line clears this corner, but a rounded waypoint can fall one centimeter inside it.
+            f.Sim.Map.SetTile(2, 4, TileType.Water);
+            walker = f.Spawn(0, UnitName.Kaeya, 204, 396);
+            walker.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 20);
+            Expect(BattleHeuristics.PathReachable(f.Sim, walker, 195, 404), "安全擦角线应可达");
+            f.MoveTo(walker, AmberTickFixture.P1, 195, 404);
+            f.StepTo(20);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(195, 404), "整数厘米取整导致合法路径卡死在格角");
+        }
+
+        private static void VerifyPathSpeed()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var walker = f.Spawn(0, UnitName.Kaeya, 150, 150);
+            walker.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 50);
+            f.MoveTo(walker, AmberTickFixture.P1, 550, 550);
+            f.StepTo(20);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(185, 185), "对角每拍丢掉了小数移速");
+            var status = walker.GetUnitComponent<UnitStatus>();
+            status.SetStatus(StatusType.Stunned, true);
+            f.StepTo(30);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(185, 185), "受控单位沿既有路径偷跑");
+            status.SetStatus(StatusType.Stunned, false);
+            f.StepTo(50);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(221, 221), "恢复后错误补走暂停期间的步数");
+        }
+
+        private static void VerifyCollisionSync()
+        {
+            using var host = new AmberTickFixture(networked: true);
+            using var client = new AmberTickFixture(networked: true, host: false);
+            using var replay = new AmberTickFixture(networked: true, replay: true);
+            Unit front = null, back = null;
+            foreach (var f in new[] { host, client, replay })
+            {
+                var a = f.Spawn(0, UnitName.Kaeya, 330, 350);
+                var b = f.Spawn(0, UnitName.Kaeya, 378, 350);
+                if (f == host) { back = a; front = b; }
+            }
+            Expect(StepBothTo(host.Flow, host.Wire, client.Flow, 1)
+                && replay.Flow.StepReplay(host.Wire.FindBatch(1)) && host.Sim.GetPosCm(front) == new Vector2Int(379, 350),
+                "初始重叠没有在第一拍让位");
+            host.Hold(front, AmberTickFixture.P1, 1000, 0);
+            host.MoveTo(back, AmberTickFixture.P1, 330, 500);
+            for (int tick = 2; tick <= 41; tick++)
+            {
+                Expect(StepBothTo(host.Flow, host.Wire, client.Flow, tick), $"联机推进失败 tick={tick}");
+                var batch = JsonUtility.FromJson<InputBatchMessage>(JsonUtility.ToJson(host.Wire.FindBatch(tick)));
+                Expect(replay.Flow.StepReplay(batch) && SameState(host.Sim, client.Sim) && SameState(host.Sim, replay.Sim),
+                    $"位移状态不一致 tick={tick}");
+                if (tick == UnitSeparationSystem.PushEmitIntervalTicks)
+                {
+                    var pos = host.Sim.GetPosCm(front);
+                    var push = host.Commands(BattleCommandType.Move).SingleOrDefault(c => c.Tick == tick
+                        && c.Command.metadata == BattleCommand.MovePushed && c.Command.actorUnitId == AmberTickFixture.Id(front));
+                    Expect(pos.x > 379 && push.Command?.hitX == pos.x && push.Command.hitY == pos.y, "发出了过期的推挤坐标");
+                }
+            }
+            foreach (var f in new[] { client, replay })
+            {
+                string diff = DiffSegments(host.Wire.Segments, f.Wire.Segments);
+                Expect(diff.StartsWith("PASS", StringComparison.Ordinal), diff);
+            }
+        }
+    }
+}

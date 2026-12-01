@@ -21,16 +21,25 @@ namespace GIC.Battle
 
         /// <summary>只检查门槛，不扣费。僵直独立于就绪条件：可以确认意图，但不能实际施放。</summary>
         internal static Readiness CheckReadiness(BattleSimState sim, ActionData action, Unit caster,
-            out BaseSkill skill, out SkillCostEntry missing)
+            out BaseSkill skill, out SkillCostEntry missing, ResourceGate.Reservations payments = null)
         {
             missing = null;
             skill = GetSkill(caster, action.skillIndex);
-            if (!BattleSimState.CanAct(caster) || skill?.RawData == null || !skill.CanCast(caster))
+            if (!BattleSimState.CanAct(caster) || skill?.RawData == null
+                || (sim.CombatRevisionEnabled && !IsActiveCast(skill.RawData.skillType)) || !skill.CanCast(caster))
                 return Readiness.Unavailable;
             if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
-            return ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing,
-                isPlayerDirectControl: action.isPlayerDirectControl) ? Readiness.Ready : Readiness.MissingResources;
+            bool payable = payments != null
+                ? payments.TryReserve(sim, caster, action.playerId, skill.RawData.costs, out missing, direct: action.isPlayerDirectControl)
+                : ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing,
+                    isPlayerDirectControl: action.isPlayerDirectControl);
+            return payable ? Readiness.Ready : Readiness.MissingResources;
         }
+
+        internal static bool IsActiveSlot(Unit caster, int slot)
+            => GetSkill(caster, slot)?.RawData is SkillConfig.SkillData data && IsActiveCast(data.skillType);
+
+        private static bool IsActiveCast(SkillType type) => type != SkillType.Move && type.IsActive();
 
         public static List<BattleEffect> Resolve(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             List<BattleCommand> castsOut = null)
@@ -42,7 +51,8 @@ namespace GIC.Battle
             if (BattleSimState.IsDead(attacker) || !BattleSimState.CanAct(attacker)) return effects;
             if (sim.IsCastLocked(action.unitId)) return effects;
 
-            var readiness = CheckReadiness(sim, action, attacker, out var skill, out var missing);
+            var payments = sim.CombatRevisionEnabled ? sim.ReserveCompilePayments() ?? new ResourceGate.Reservations() : null;
+            var readiness = CheckReadiness(sim, action, attacker, out var skill, out var missing, payments);
             if (readiness == Readiness.Unavailable)
             {
                 if (skill == null)
@@ -75,8 +85,11 @@ namespace GIC.Battle
                             $"（{missingDesc}×{missing.amount}），行动落空");
                 return effects;
             }
-            ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData?.costs, effects,
-                isPlayerDirectControl: action.isPlayerDirectControl);
+            if (payments == null)
+                ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData.costs, effects,
+                    isPlayerDirectControl: action.isPlayerDirectControl);
+            else if (sim.CompilePayments == null)
+                payments.PrependTo(effects);
             sim.CancelHarvestChannel(action.unitId); // 全部门槛通过的真实主动施放才中断读条
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
             int castRate = BattleMetrics.ReleaseSpeedPerMille(casterState?.attackSpeed ?? 0);

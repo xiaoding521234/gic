@@ -1007,6 +1007,10 @@ MonoBehaviour:
     m_Localized: Defeat
     m_Metadata:
       m_Items: []
+  - m_Id: 12045
+    m_Localized: "Draw"
+    m_Metadata:
+      m_Items: []
   - m_Id: 12033
     m_Localized: Confirm
     m_Metadata:

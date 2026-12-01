@@ -184,7 +184,11 @@ namespace GIC.UI
 
             if (_isLanClient)
             {
-                EventBusHub.Instance.Send(new ClientBattleReadyEvent { MatchId = launchConfig.MatchId });
+                EventBusHub.Instance.Send(new ClientBattleReadyEvent
+                {
+                    MatchId = launchConfig.MatchId,
+                    RulesVersion = BattleStartMessage.CurrentRulesVersion,
+                });
                 float deadline = Time.realtimeSinceStartup + 60f;
                 while (!isClosing && _session.Phase == BattlePhase.Idle && _session.StartupError == null
                        && Mirror.NetworkClient.isConnected && Time.realtimeSinceStartup < deadline)
@@ -205,7 +209,7 @@ namespace GIC.UI
             {
                 if (_networkBattle && !_roomManager.TryCompleteBattleExchange(launchConfig.MatchId))
                 {
-                    AbortBattleStartup("远端在开局装配期间掉线");
+                    AbortBattleStartup(BattleExchangeFailure(launchConfig.MatchId, "远端在开局装配期间掉线"));
                     yield break;
                 }
                 // HUD 与联机开局门都通过后再建录制，避免一次装配失败覆盖“最新录制”的入口。
@@ -278,7 +282,8 @@ namespace GIC.UI
                 {
                     if (failed || Time.realtimeSinceStartup >= deadline)
                     {
-                        AbortBattleStartup(failed ? "开局期间有玩家掉线" : "等待玩家上报卡组和就绪超时");
+                        AbortBattleStartup(BattleExchangeFailure(launchConfig.MatchId,
+                            failed ? "开局期间有玩家掉线" : "等待玩家上报卡组和就绪超时"));
                         yield break;
                     }
                     yield return null;
@@ -614,10 +619,13 @@ namespace GIC.UI
             else
             {
                 if (_roomManager?.CanContinueBattleExchange(config.MatchId) == true) return true;
-                AbortBattleStartup("开局期间房间已关闭或有玩家掉线");
+                AbortBattleStartup(BattleExchangeFailure(config.MatchId, "开局期间房间已关闭或有玩家掉线"));
             }
             return false;
         }
+
+        private string BattleExchangeFailure(string matchId, string fallback)
+            => _roomManager?.HasBattleRulesMismatch(matchId) == true ? BattleStartMessage.RulesMismatchMessage : fallback;
 
         private void AbortBattleStartup(string reason)
         {

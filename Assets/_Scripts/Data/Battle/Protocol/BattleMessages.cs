@@ -41,6 +41,10 @@ namespace GIC.Data
     [Serializable]
     public class BattleStartMessage
     {
+        // Bump when changing deterministic LAN simulation; missing on unversioned peers (0).
+        public const int CurrentRulesVersion = 2;
+        public const string RulesMismatchMessage = "联机战斗规则版本不一致，请使用同一版本的游戏";
+        public int rulesVersion;
         public BattleMapData map;
         public BattleSnapshot initialSnapshot;
 
@@ -134,13 +138,14 @@ namespace GIC.Data
         public string reason;
     }
 
-    /// <summary>战斗结束消息（S10 轻量软停）：winnerTeam=存活方队伍（TeamType 枚举值）——
-    /// 恰好一队全灭时下发；双方同秒互灭不下发（结算语义 B8 定义）</summary>
+    /// <summary>战斗结束消息：winnerTeam 为存活队伍，所有核心在同一结算阶段互毁时为 -1。</summary>
     [Serializable]
     public class BattleOverMessage
     {
+        public const int Draw = -1;
         public int winnerTeam;
         public int finalTick;   // 联机客户端应消费至这一拍，再发布 Host 终局结果。
+        public bool IsDraw => winnerTeam == Draw;
     }
 
     // （TurnPlanMessage/TurnPlanEntry 已随回合机退役删除——2026-11-09 残留清理批；

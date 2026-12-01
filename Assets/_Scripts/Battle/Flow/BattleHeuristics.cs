@@ -476,14 +476,15 @@ namespace GIC.Battle
             return new Vector2IntCm(anchorXCm + dx * standoff / dist, anchorZCm + dz * standoff / dist);
         }
 
-        /// <summary>路径可达性预判（v8 可达性语义的连续版）：RTSPathfinder 从自身到目标点寻路——
-        /// 不可达（被地形/尸体围死）=false，防「追一个永远打不到的目标傻站不攻城」。占用避让
-        /// （旧 I-D 移动意图占位）随 BFS 退役——执行层 A* 尸体/地形硬挡+友军可穿，真阻挡由
-        /// 碰撞收尾（被挡停+下拍重决策）自然吸收</summary>
+        /// <summary>预判能否抵达精确驻位点；静态图与移动同口径，活体绕让由推进层处理。</summary>
         public static bool PathReachable(BattleSimState sim, Unit self, int toXCm, int toZCm)
         {
             if (sim == null || self == null) return false;
             var pos = sim.GetPosCm(self);
+            var forceType = MovementCollision.MoveTypeOf(self);
+            if (sim.SweptMovementEnabled)
+                return RTSPathfinder.IsReachable(sim, pos.x, pos.y, toXCm, toZCm, forceType,
+                    RTSMovementSystem.RadiusCmOf(self));
             if (pos.x == toXCm && pos.y == toZCm) return true; // 已到=可达
 
             // 同 tick 结果缓存（2026-11-07 后期卡顿 A 批）：位置与占位只在该 tick 开头推进
@@ -504,8 +505,6 @@ namespace GIC.Battle
                 if (_reachCache.TryGetValue(key, out var cached)) return cached;
             }
 
-            var moveable = self.GetUnitComponent<UnitMoveable>();
-            var forceType = moveable != null ? moveable.NormalMoveType : ForceType.Walk;
             // 2026-11-07 三轮：可达性从「每次跑完整 A*」改为查按 tick 构建的连通域（O(1)）——
             // RTSPathfinder.IsReachable 与 FindPath 同口径（钳制/防穿角/尸体阻塞全同源），
             // 「同连通域 ⇔ A* 能到」严格成立，决策结果逐条一致。

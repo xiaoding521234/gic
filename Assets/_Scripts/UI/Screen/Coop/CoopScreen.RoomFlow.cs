@@ -295,6 +295,7 @@ namespace GIC.UI
                 EventBusHub.Instance.SendToPlayers(remotePlayers, new StartBattleEvent
                 {
                     MatchId = config.MatchId,
+                    RulesVersion = BattleStartMessage.CurrentRulesVersion,
                     MapConfigName = config.MapConfigName,
                     Seed = config.Seed,
                     FogMode = (int)config.FogMode,
@@ -313,6 +314,12 @@ namespace GIC.UI
             if (isClosing || _currentState != RoomState.ConnectedClient || NetworkServer.active
                 || !NetworkClient.isConnected || evt.SourcePlayerID != PlayerID.Host)
                 return;
+            if (evt.RulesVersion != BattleStartMessage.CurrentRulesVersion)
+            {
+                OnLeaveRoomClick();
+                PopupManager.Instance?.ShowToast(BattleStartMessage.RulesMismatchMessage);
+                return;
+            }
             if (string.IsNullOrEmpty(evt.MatchId) || evt.Players == null || evt.Players.Count < 2
                 || evt.Players.Any(p => p == null || string.IsNullOrEmpty(p.PlayerId) || p.MoraIncomePercent <= 0))
             {
@@ -344,6 +351,7 @@ namespace GIC.UI
             EventBusHub.Instance.Send(new ClientDeckEvent
             {
                 MatchId = config.MatchId,
+                RulesVersion = BattleStartMessage.CurrentRulesVersion,
                 Entries = BattleDeckBuilder.BuildCurrentDeck(saveManager, cardManager),
                 OwnedUnitIds = saveManager?.CurrentSave?.EnumerateOwnedUnitIds().ToList() ?? new List<int>(),
             });
@@ -435,7 +443,8 @@ namespace GIC.UI
                     ? _roomManager?.CanContinueBattleExchange(config.MatchId) != true
                     : !NetworkClient.isConnected))
             {
-                CancelBattleTransition("开局期间有玩家掉线");
+                CancelBattleTransition(_roomManager?.HasBattleRulesMismatch(config.MatchId) == true
+                    ? BattleStartMessage.RulesMismatchMessage : "开局期间有玩家掉线");
                 yield break;
             }
 

@@ -887,13 +887,20 @@ namespace GIC.Battle
                     // 使用手牌物品（2026-10-16 首个可打出物品批）：施放者玩家手牌持有 subType 子类型物品
                     // 则消耗 1 个并结算其效果（目标=本原子目标=饮用者）；无持有=空产出不阻断其他原子
                     //（「如果持有」条件语义——首个消费方=凯亚变奏冷血之剑「持有饮品会饮用1瓶」）。
-                    // 消耗走 AnyItem 模式 ItemConsumeEffect（手牌列表序确定性扣减+客户端逐条镜像，
-                    // 与 ResourceGate.Charge 同源效应）；物品效果编译=CompileItemUse 单出口（防递归：
-                    // 物品效果原子不接 UseHandItem——嵌套饮用无语义，Warn 跳过）
-                    var entries = ResourceGate.CollectAnyItems(sim, action.playerId, atom.subType);
-                    if (entries.Count == 0) break; // 未持有=空产出（条件原子语义，非阻断）
-                    var itemName = entries[0].item; // 手牌列表序首个（确定性，零随机）
-                    effects.Add(new ItemConsumeEffect(action.playerId, atom.subType, 1));
+                    // 从本片剩余库存锁定实际饮用的实例，再按那张物品编译；同一瓶不能被两个变奏共享。
+                    ItemName itemName;
+                    var payments = sim.ReserveCompilePayments();
+                    if (payments != null)
+                    {
+                        if (!payments.TryReserveUse(sim, action.playerId, atom.subType, out itemName)) break;
+                    }
+                    else
+                    {
+                        var entries = ResourceGate.CollectAnyItems(sim, action.playerId, atom.subType);
+                        if (entries.Count == 0) break;
+                        itemName = entries[0].item;
+                        effects.Add(new ItemConsumeEffect(action.playerId, atom.subType, 1));
+                    }
                     var itemConfig = Wargame.Instance?.Context?.Get<ItemConfig>();
                     var itemData = itemConfig?.GetItemData(itemName);
                     if (itemData != null && itemData.HasEffects)

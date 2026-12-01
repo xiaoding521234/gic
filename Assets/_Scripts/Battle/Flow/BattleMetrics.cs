@@ -85,9 +85,6 @@ namespace GIC.Battle
 
         // ==================== 元能（B6a；获取端拍板 2026-09-22） ====================
 
-        /// <summary>移动使用即获得的元能（被挡也算——移动行动已使用）</summary>
-        public const int EnergyGainPerMove = 10;
-
         /// <summary>战技至少 1 次命中获得的元能（多次命中不叠加——同片按行动者合并去重；
         /// 爆发/延奏命中不获能）</summary>
         public const int EnergyGainPerSkillHit = 10;
@@ -102,10 +99,6 @@ namespace GIC.Battle
 
         // （MoraGainPerTurn/StaminaGainPerTurn 每回合发放常量已删除——2026-11-09 残留清理批：
         //  零消费死常量，生产单源=MoraGainPerSecond/StaminaGainPerSecond，见秒拍 tick 机节）
-
-        /// <summary>配额行动消耗体力（docs/05 §5.1：移动/战技/爆发各 10；
-        /// 低级单位 1~2 星自主行动豁免，延奏/契约等特殊技能 0）</summary>
-        public const int StaminaCostPerAction = 10;
 
         // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
 

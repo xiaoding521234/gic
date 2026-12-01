@@ -236,6 +236,7 @@ namespace GIC.Data
     public class StartBattleEvent : BaseEvent
     {
         public string MatchId;
+        public int RulesVersion;
         public string MapConfigName;
         public int Seed;
         public List<BattlePlayerSetup> Players = new List<BattlePlayerSetup>();
@@ -257,6 +258,7 @@ namespace GIC.Data
     public class ClientDeckEvent : BaseEvent
     {
         public string MatchId;
+        public int RulesVersion;
         public List<HandCard> Entries = new List<HandCard>();
         public List<int> OwnedUnitIds = new List<int>();
 
@@ -275,6 +277,7 @@ namespace GIC.Data
     public class ClientBattleReadyEvent : BaseEvent
     {
         public string MatchId;
+        public int RulesVersion;
 
         public ClientBattleReadyEvent()
         {

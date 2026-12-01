@@ -229,7 +229,9 @@ namespace GIC.Editor
                 f.StepTo(22); // 从线外刚走入，受击圆恰好相切。
                 Expect(f.TargetStats.HP < hp && f.Exposed && f.Sim.IsFogExplored(TeamType.A, ice)
                     && !f.Sim.IsFogExplored(TeamType.B, nonB) && f.Sim.Map.GetTile(ice.x, ice.y) == TileType.Water,
-                    "首波按实况受击，融冰并且只为施法队伍破雾");
+                    $"首波应命中并融冰/破雾：位置={f.Sim.GetPosCm(f.Target)}，HP={f.TargetStats.HP}/{hp}，"
+                    + $"暴露={f.Exposed}，探索={f.Sim.IsFogExplored(TeamType.A, ice)}/{f.Sim.IsFogExplored(TeamType.B, nonB)}，"
+                    + $"地形={f.Sim.Map.GetTile(ice.x, ice.y)}");
                 f.MoveTarget(385);
                 f.StepTo(25);
                 f.MoveTarget(374);
@@ -391,8 +393,10 @@ namespace GIC.Editor
 
             internal void MoveTarget(int z) => Move(Target, P2, z);
 
-            internal void Move(Unit unit, string playerId, int z) => Submit(new ActionData { playerId = playerId,
-                unitId = Id(unit), actionType = ActionType.Move, targetX = Sim.GetPosCm(unit).x, targetZ = z });
+            internal void Move(Unit unit, string playerId, int z) => MoveTo(unit, playerId, Sim.GetPosCm(unit).x, z);
+
+            internal void MoveTo(Unit unit, string playerId, int x, int z) => Submit(new ActionData { playerId = playerId,
+                unitId = Id(unit), actionType = ActionType.Move, targetX = x, targetZ = z });
 
             internal void Hold(Unit unit, string playerId, int x, int z, bool release = false) => Submit(new ActionData
             {

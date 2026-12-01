@@ -18,7 +18,7 @@ namespace GIC.Battle
     /// 四层滚动壳，镜像手牌壳命名与参数——Elastic 0.1/灵敏度 30）；行=运行时建（QueueSlot 头像牌
     /// +Skill.prefab 图标实例×2——复用 SkillIconView 全链：InitWithData 元素色底/SetConditionDimmed
     /// 资源不足置暗/SetResourceProgress 底面水位〔决策四十八在面板行内同样生效〕）。
-    /// 数据=RefreshFromSnapshot 驱动：成员/次序签名比对（含存亡）变化才重建行、其余就地刷新；
+    /// 成员/次序签名（含存亡）随快照更新，变化才重建行；支付显示跟随本端结算即时刷新。
     /// 行点击与 PC 数字键共用此行列表及 SelectUnit 选中链；镜头持续跟随所选立牌。
     /// </summary>
     public partial class BattleHud
@@ -48,10 +48,10 @@ namespace GIC.Battle
             public Image bg;         // 行底=选中高亮兼点击射线承接
             public Image avatar;
             public Image ring;
-            public GameObject burstHost;
-            public GameObject factionHost;
             public SkillIconView burstView;
             public SkillIconView factionView;
+            public SkillConfig.SkillData burstSkill;
+            public SkillConfig.SkillData factionSkill;
         }
 
         /// <summary>快捷面板壳寻址（Build 分件 ResolveHudReferences 调；结构真源=prefab，
@@ -181,8 +181,6 @@ namespace GIC.Battle
                     bg = bg,
                     avatar = tileRt.Find("AvatarMask/Avatar")?.GetComponent<Image>(),
                     ring = tileRt.Find("Ring")?.GetComponent<Image>(),
-                    burstHost = burstView != null ? burstView.gameObject : null,
-                    factionHost = factionView != null ? factionView.gameObject : null,
                     burstView = burstView,
                     factionView = factionView,
                 });
@@ -273,29 +271,25 @@ namespace GIC.Battle
                     var pc = BattlePlayerColors.Resolve(_session, _myPlayerId, u.playerId);
                     row.ring.color = new Color(pc.r, pc.g, pc.b, 0.8f);
                 }
-                var burst = FindQuickSkill(data, SkillType.Burst);
+                var burst = FindSkillByType(data, SkillType.Burst);
                 var faction = FindQuickFactionSkill(data);
-                RefreshQuickSkillIcon(row.burstHost, row.burstView, burst, data, u);
-                RefreshQuickSkillIcon(row.factionHost, row.factionView, faction, data, u);
+                BindQuickSkillIcon(row.burstView, ref row.burstSkill, burst, data);
+                BindQuickSkillIcon(row.factionView, ref row.factionSkill, faction, data);
             }
         }
 
-        /// <summary>单枚技能图标刷新：InitWithData（元素色底+主动环）→ 资源不足置暗 → 底面水位
-        /// （决策四十八链在面板行内复用——魔神/伙伴均按各自元能/玩家池就地判定）；
-        /// 单位无该技能=隐藏占位不显示</summary>
-        private void RefreshQuickSkillIcon(GameObject host, SkillIconView view,
-            SkillConfig.SkillData skill, UnitConfig.UnitData unitData, UnitState u)
+        private void BindQuickSkillIcon(SkillIconView view, ref SkillConfig.SkillData boundSkill,
+            SkillConfig.SkillData skill, UnitConfig.UnitData unitData)
         {
+            if (view == null) return;
             bool has = skill != null;
-            if (host != null && host.activeSelf != has) host.SetActive(has);
-            if (!has || view == null) return;
-            view.InitWithData(skill, unitData, ViewType.OnlyDisplay, null);
-            view.SetConditionDimmed(!UnitHasSkillResources(skill, u), 资源不足变暗系数);
-            view.SetResourceProgress(UnitSkillResourceProgress(skill, u));
+            if (view.gameObject.activeSelf != has) view.gameObject.SetActive(has);
+            if (has && boundSkill != skill) view.InitWithData(skill, unitData, ViewType.OnlyDisplay, null);
+            boundSkill = skill;
         }
 
         /// <summary>单位技能表取指定类型首条（无= null）</summary>
-        private static SkillConfig.SkillData FindQuickSkill(UnitConfig.UnitData unitData, SkillType type)
+        private static SkillConfig.SkillData FindSkillByType(UnitConfig.UnitData unitData, SkillType type)
         {
             return unitData.skills?.FirstOrDefault(s => s != null && s.data != null && s.data.skillType == type)?.data;
         }
@@ -304,7 +298,7 @@ namespace GIC.Battle
         /// ——面板与现存 enso 键同口径，契约实装批后自然带上）</summary>
         private static SkillConfig.SkillData FindQuickFactionSkill(UnitConfig.UnitData unitData)
         {
-            return FindQuickSkill(unitData, SkillType.Enso) ?? FindQuickSkill(unitData, SkillType.Contract);
+            return FindSkillByType(unitData, SkillType.Enso) ?? FindSkillByType(unitData, SkillType.Contract);
         }
 
         /// <summary>从速览选中角色，视角切回角色所在的主世界。</summary>
@@ -331,54 +325,5 @@ namespace GIC.Battle
             }
         }
 
-        // ==================== 按单位的资源判定（面板行口径——与选中键口径同形不同源） ====================
-
-        /// <summary>指定单位对该技能的资源门槛（与 HasSkillResources 同形——元能=该单位快照值、
-        /// 体力=该单位层级换算、摩拉/物品=本端缓存；面板行就地判各自单位）；
-        /// 2026-10-12 拍板伙伴技能解锁：玩家操控伙伴=体力减免 5（可减免为负数=获得体力），减免后 ≤0=门槛恒过</summary>
-        private bool UnitHasSkillResources(SkillConfig.SkillData skillData, UnitState unit)
-        {
-            if (skillData == null || !skillData.HasCosts) return true;
-            foreach (var cost in skillData.costs)
-            {
-                if (cost == null || cost.amount <= 0) continue;
-                if (cost.kind == CostKind.Stamina)
-                {
-                    var tier = TierOfUnit(unit);
-                    int amount = unit != null
-                        ? UnitTierHelper.StaminaCostOf(tier)
-                        : cost.amount; // 无状态兜底按声明值（理论不可达）
-                    // 玩家操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
-                    if (tier == UnitTier.Companion) amount -= 5;
-                    if (amount > 0 && _myStamina < amount) return false;
-                    continue;
-                }
-                if (UnitHeldAmount(cost, unit) < cost.amount) return false;
-            }
-            return true;
-        }
-
-        /// <summary>指定单位的技能资源进度（决策四十八口径——非体力消耗 min(持有/需求) 钳 0~1、
-        /// 无非体力消耗=1）：元能=该单位快照 energy，玩家池资源与选中键共 HeldPoolAmount 单源</summary>
-        private float UnitSkillResourceProgress(SkillConfig.SkillData skillData, UnitState unit)
-        {
-            if (skillData == null || !skillData.HasCosts) return 1f;
-            float progress = 1f;
-            bool any = false;
-            foreach (var cost in skillData.costs)
-            {
-                if (cost == null || cost.amount <= 0 || cost.kind == CostKind.Stamina) continue;
-                any = true;
-                progress = Mathf.Min(progress, UnitHeldAmount(cost, unit) / (float)cost.amount);
-            }
-            return any ? Mathf.Clamp01(progress) : 1f;
-        }
-
-        /// <summary>消耗条目持有量（单位口径）：元能=单位快照值，其余走 HeldPoolAmount 单源</summary>
-        private int UnitHeldAmount(SkillCostEntry cost, UnitState unit)
-        {
-            if (cost.kind == CostKind.Energy) return unit != null ? unit.energy : 0;
-            return HeldPoolAmount(cost);
-        }
     }
 }

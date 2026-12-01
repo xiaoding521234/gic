@@ -129,6 +129,30 @@ namespace GIC.Battle
             internal bool TouchesCircle(Vector2Int before, Vector2Int after, int radiusMm, out int fraction)
                 => TryContact(Start - before, End - At(before, after, ActiveFraction), radiusMm, out fraction);
 
+            internal bool TouchesTrace(BattleSimState.MovementTrace trace, int radiusMm, out int fraction)
+            {
+                int from = 0;
+                for (int i = 1; i < trace.Points.Count; i++)
+                {
+                    int boundary = trace.FractionAt(i);
+                    int to = Math.Min(boundary, ActiveFraction);
+                    var targetStart = trace.Points[i - 1] * 10;
+                    var targetEnd = trace.Points[i] * 10;
+                    if (to < boundary) targetEnd = At(targetStart, targetEnd, to - from, boundary - from);
+                    var arrowStart = At(Start, End, from, ActiveFraction);
+                    var arrowEnd = At(Start, End, to, ActiveFraction);
+                    if (TryContact(arrowStart - targetStart, arrowEnd - targetEnd, radiusMm, out int local))
+                    {
+                        fraction = (from * Fraction + (to - from) * local) / ActiveFraction;
+                        return true;
+                    }
+                    if (to == ActiveFraction) break; // 射程耗尽后不再扫后续位移。
+                    from = to;
+                }
+                fraction = 0;
+                return false;
+            }
+
             internal Vector2Int PointAt(int fraction) => At(Start, End, fraction);
         }
 

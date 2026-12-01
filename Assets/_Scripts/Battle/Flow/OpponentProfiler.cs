@@ -191,8 +191,7 @@ namespace GIC.Battle
 
         /// <summary>
         /// 段命令流观察（Host 侧、Segment 完整构建后、广播前）：
-        /// Damage→元素习惯/最爱目标/交战距离；Death(建筑)→事件账本核心摧毁标记（永久）。
-        /// 死亡归因=同段内该受击者最近一次 Damage 的攻击者（ResolveDeaths 与伤害同段结算）。
+        /// Damage→元素习惯/最爱目标/交战距离；旧版仍尝试从 Death 命令回查核心归属。
         /// </summary>
         public static void ObserveCommands(BattleSimState sim, List<BattleCommand> commands, int turnNumber)
         {
@@ -222,25 +221,16 @@ namespace GIC.Battle
                             profile.EngageDistance.AddSample(turnNumber, dist);
                             break;
                         }
-                        case BattleCommandType.Death:
+                        case BattleCommandType.Death when !sim.CombatRevisionEnabled:
                         {
                             // 事件账本：核心摧毁=永久标记不衰减（§4「记仇是可依赖的长期行为」；
                             // 归因=同段最近攻击者——核心单位（Core tag，2026-10-13 tag 化：
                             // 协议核心/未来世界树同记账）死亡即记账）
                             var victim = sim.GetUnit(cmd.targetUnitId);
                             if (victim == null || !BattleHeuristics.IsCore(victim)) break;
-                            // 死亡归因单源（2026-10-20 审查批#7）：KillCredit.LastDamagerBefore 与装备掠夺
-                            // （BattleResolver.KillerPlayerOf）同一条「同段最近 Damage」口径——两份旧实现的
-                            // 暗差（本类原跳过无主伤害不记 vs 掠夺按最近直取）统一为决策八十一口径：
-                            // 最近 Damage 直取，归属解析后无主=不记账
                             var killerId = KillCredit.LastDamagerBefore(commands, i, cmd.targetUnitId);
                             if (killerId == null) break;
-                            var killerOwner = OwnerOf(sim, killerId);
-                            var victimIdentity = victim.GetUnitComponent<UnitIdentity>();
-                            if (killerOwner == null || victimIdentity == null
-                                || killerOwner == victimIdentity.OwnerPlayerID) break;
-                            if (ProfileOf(killerOwner).DestroyedCoresOf.Add(victimIdentity.Team))
-                                GICLog.Info($"[对手档案] {killerOwner} 摧毁 {victimIdentity.Team} 方协议核心——事件账本永久标记（记仇）");
+                            ObserveDestroyedCore(sim, turnNumber, OwnerOf(sim, killerId), victim.GetUnitComponent<UnitIdentity>());
                             break;
                         }
                     }
@@ -250,6 +240,15 @@ namespace GIC.Battle
             {
                 GICLog.Warn($"[对手档案] 命令流观察异常 T{turnNumber}（跳过本段，不阻塞推段）: {ex.Message}");
             }
+        }
+
+        /// <summary>在核心注销前入账；归属与掠夺使用同一条致死伤害事实。</summary>
+        internal static void ObserveDestroyedCore(BattleSimState sim, int turnNumber, string killer, UnitIdentity victim)
+        {
+            if (string.IsNullOrEmpty(killer) || victim == null || killer == victim.OwnerPlayerID) return;
+            EnsureFresh(sim, turnNumber);
+            if (ProfileOf(killer).DestroyedCoresOf.Add(victim.Team))
+                GICLog.Info($"[对手档案] {killer} 摧毁 {victim.Team} 方协议核心——事件账本永久标记");
         }
 
         // ==================== 内部 ====================

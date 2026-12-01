@@ -106,15 +106,16 @@ namespace GIC.Battle
                 var delta = new Vector2Int(x / StepDivisor, z / StepDivisor);
                 if (delta == Vector2Int.zero) continue;
 
-                var force = unit.GetUnitComponent<UnitMoveable>()?.NormalMoveType ?? ForceType.Walk;
-                var pos = Step(sim, unit, driver.UnitId, force, driver.PreviousCm, delta);
+                var pos = sim.SweptMovementEnabled
+                    ? MovementCollision.Advance(sim, unit, driver.PreviousCm, driver.PreviousCm + delta, driver.Direction, null, out _)
+                    : StepLegacy(sim, unit, driver.UnitId, MovementCollision.MoveTypeOf(unit), driver.PreviousCm, delta);
                 if (pos == driver.PreviousCm) continue;
-                sim.SetPosCm(unit, pos.x, pos.y);
+                if (!sim.SweptMovementEnabled) sim.SetPosCm(unit, pos.x, pos.y);
                 driver.Moved = true;
             }
         }
 
-        private static Vector2Int Step(BattleSimState sim, Unit unit, string unitId, ForceType force,
+        private static Vector2Int StepLegacy(BattleSimState sim, Unit unit, string unitId, ForceType force,
             Vector2Int from, Vector2Int delta)
         {
             var pos = from;

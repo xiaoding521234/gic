@@ -994,6 +994,10 @@ MonoBehaviour:
     m_Localized: "\u6557\u5317"
     m_Metadata:
       m_Items: []
+  - m_Id: 12045
+    m_Localized: "\u5f15\u304d\u5206\u3051"
+    m_Metadata:
+      m_Items: []
   - m_Id: 12033
     m_Localized: "\u6C7A\u5B9A"
     m_Metadata:

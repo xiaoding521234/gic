@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using GIC.Framework;
 using GIC.Data;
@@ -8,7 +9,7 @@ namespace GIC.Battle
     /// <summary>
     /// 统一消耗门（统一消耗模型，docs/30 §2.2——StaminaGate 的泛化收编；
     /// **C-2 存量迁移完成（2026-09-28）：StaminaGate/GetStaminaCost/GetEnergyCost 已退役删除，
-    /// 本门为消耗检查/登记唯一出口**——移动走 MoveExecutor.GetMoveCosts（无 Move 条目单位常量兜底）。
+    /// 本门为技能消耗检查/登记唯一出口**；即时制移动免费。
     /// 资源路由（docs/18 决策十五）：
     /// - Energy（单位级）：Has=HasEnoughEnergy（门槛=消耗值非上限，B6a）；Charge=EnergyEffect(-, CategoryCost)
     /// - Stamina（玩家账户）：**实际扣值按施法者层级强制换算**（D 批次操控分层 docs/32 §5.2——
@@ -22,7 +23,7 @@ namespace GIC.Battle
     ///   Charge=ItemConsumeEffect(同类任意)——应用时按手牌列表序确定性逐条扣（零随机）、
     ///   **原子性**（防御路径不足额=不扣分毫零命令）；**货币卡（摩拉/体力）不可被 AnyItem 匹配**
     ///   （账户资源不经物品消耗链——LoseCard(货币) 会动资源池，属语义错误）；眷属豁免
-    /// 门槛语义：不足=行动落空且不扣（调用方先对 costs 全条目 Has 再全条目 Charge——防「扣了体力才发现苹果不够」）。
+    /// v9 按整招预留，同片共用账本；不足时撤销本招的全部预留。旧回放继续逐条查再逐条扣。
     /// </summary>
     public static class ResourceGate
     {
@@ -115,15 +116,18 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// costs 全条目门槛检查（SkillExecutor 消耗段第一段：任一不足=行动落空且不登记任何消耗）。
-        /// staminaPoolOverride 透传 Has（CompanionBrain 决策期虚拟池口径）。
+        /// 完整技能的只读支付门槛。体力预估可用 CompanionBrain 决策期虚拟池。
         /// </summary>
         public static bool HasAll(BattleSimState sim, Unit actor, string playerId,
-            System.Collections.Generic.List<SkillCostEntry> costs, out SkillCostEntry missing,
+            List<SkillCostEntry> costs, out SkillCostEntry missing,
             int? staminaPoolOverride = null, bool isPlayerDirectControl = false)
         {
             missing = null;
-            if (costs == null) return true;
+            if (costs == null || costs.Count == 0) return true;
+            if (sim.CombatRevisionEnabled && (costs.Count > 1
+                || costs[0]?.kind is not (null or CostKind.Energy or CostKind.Stamina or CostKind.Mora)))
+                return new Reservations().TryReserve(sim, actor, playerId, costs, out missing,
+                    staminaPoolOverride, isPlayerDirectControl);
             foreach (var cost in costs)
             {
                 if (Has(sim, actor, playerId, cost, staminaPoolOverride, isPlayerDirectControl)) continue;
@@ -131,6 +135,183 @@ namespace GIC.Battle
                 return false;
             }
             return true;
+        }
+
+        /// <summary>只读支付预览：底色以最紧的资源池为准，体力只置暗、不参与水位。</summary>
+        internal static (bool CanPay, float Fill) PreviewSkillPayment(BattleSimState sim, Unit actor,
+            string playerId, List<SkillCostEntry> costs, bool direct)
+        {
+            if (HasAll(sim, actor, playerId, costs, out _, isPlayerDirectControl: direct)) return (true, 1f);
+            bool familiar = BattleHeuristics.IsFamiliar(actor);
+            float fill = 1f;
+            var hand = sim.GetHand(playerId);
+            var items = Wargame.Instance?.Context?.Get<ItemConfig>();
+            foreach (var cost in costs)
+            {
+                if (cost == null || cost.amount <= 0) continue;
+                var kind = PaymentPool(cost);
+                if (kind == CostKind.Stamina || (familiar && kind != CostKind.Energy)) continue;
+
+                // 同类任意同时占用该类指定物品的库存；两者都达标才算满。
+                long required = 0;
+                foreach (var entry in costs)
+                {
+                    if (entry == null || entry.amount <= 0) continue;
+                    var pool = PaymentPool(entry);
+                    bool samePool = pool == kind && (kind != CostKind.Item || entry.item == cost.item)
+                        && (kind != CostKind.AnyItem || entry.subType == cost.subType);
+                    if (samePool || (kind == CostKind.AnyItem && pool == CostKind.Item
+                        && IsItemOfType(items, entry.item, cost.subType)))
+                        required += entry.amount;
+                }
+
+                long held = 0;
+                if (kind == CostKind.Energy) held = actor?.GetUnitComponent<UnitStats>()?.Energy ?? 0;
+                else if (kind == CostKind.Mora) held = sim.GetMora(playerId);
+                else if (hand != null && (kind == CostKind.Item || kind == CostKind.AnyItem))
+                    foreach (var card in hand)
+                        if (card.cardType == (int)CardType.Item && (kind == CostKind.Item ? card.value == (int)cost.item
+                            : IsItemOfType(items, (ItemName)card.value, cost.subType))) held += card.count;
+                fill = Math.Min(fill, (float)Math.Max(0, held) / required);
+            }
+            return (false, fill);
+        }
+
+        private static CostKind PaymentPool(SkillCostEntry cost) => cost.kind != CostKind.Item ? cost.kind
+            : cost.item == ItemName.Mora ? CostKind.Mora : cost.item == ItemName.Stamina ? CostKind.Stamina : CostKind.Item;
+
+        private static bool IsItemOfType(ItemConfig items, ItemName item, ItemSubType type)
+            => type != ItemSubType.Currency && item != ItemName.Mora && item != ItemName.Stamina
+                && items?.GetItemData(item)?.subType == type;
+
+        /// <summary>编译期支付账本。每次施放先预留全部资源；失败只撤销本次预留，不改战场。</summary>
+        internal sealed class Reservations
+        {
+            private readonly List<(CostKind Kind, string Owner, int Amount, ItemName Item, int Durability)> _entries = new();
+
+            internal bool TryReserve(BattleSimState sim, Unit actor, string playerId, List<SkillCostEntry> costs,
+                out SkillCostEntry missing, int? staminaOverride = null, bool direct = false)
+            {
+                missing = null;
+                if (costs == null || costs.Count == 0) return true;
+                var unitId = actor?.GetUnitComponent<UnitIdentity>()?.UnitID;
+                var stats = actor?.GetUnitComponent<UnitStats>();
+                UnitTier? tier = actor != null ? BattleHeuristics.TierOf(actor) : (UnitTier?)null;
+                return TryReserve(costs, unitId, playerId, tier, direct, stats?.Energy ?? 0,
+                    staminaOverride ?? sim.GetStamina(playerId), sim.GetMora(playerId), sim.GetHand(playerId),
+                    Wargame.Instance?.Context?.Get<ItemConfig>(), out missing);
+            }
+
+            internal bool TryReserve(List<SkillCostEntry> costs, string unitId, string playerId, UnitTier? tier, bool direct,
+                int energy, int stamina, int mora, IReadOnlyList<HandCard> hand, ItemConfig items, out SkillCostEntry missing)
+            {
+                missing = null;
+                if (costs == null || costs.Count == 0) return true;
+                int start = _entries.Count;
+                int energyCost = 0;
+                // 先锁定指定物品，再用剩余库存满足同类任意；配置表的排列不会让后者抢走指定材料。
+                for (int pass = 0; pass < 2; pass++)
+                    foreach (var cost in costs)
+                    {
+                        if (cost == null || cost.amount <= 0 || (cost.kind == CostKind.AnyItem) != (pass == 1)) continue;
+                        bool paid = false;
+                        switch (cost.kind)
+                        {
+                            case CostKind.Energy:
+                                paid = cost.amount <= Left(energy, CostKind.Energy, unitId) - energyCost;
+                                if (paid) energyCost += cost.amount;
+                                break;
+                            case CostKind.Stamina:
+                                paid = ReservePool(CostKind.Stamina, playerId, StaminaAmountOf(tier, cost.amount, direct), stamina);
+                                break;
+                            case CostKind.Mora:
+                                paid = tier == UnitTier.Familiar || ReservePool(CostKind.Mora, playerId, cost.amount, mora);
+                                break;
+                            case CostKind.Item:
+                                paid = tier == UnitTier.Familiar || (cost.item == ItemName.Mora
+                                    ? ReservePool(CostKind.Mora, playerId, cost.amount, mora)
+                                    : cost.item == ItemName.Stamina
+                                        ? ReservePool(CostKind.Stamina, playerId, cost.amount, stamina)
+                                        : ReserveItems(playerId, hand, items, cost.amount, cost.item, null));
+                                break;
+                            case CostKind.AnyItem:
+                                paid = tier == UnitTier.Familiar || ReserveItems(playerId, hand, items, cost.amount, null, cost.subType);
+                                break;
+                        }
+                        if (paid) continue;
+                        _entries.RemoveRange(start, _entries.Count - start);
+                        missing = cost;
+                        return false;
+                    }
+                // 一个技能的元能支出只发一笔，避免按来源去重吞掉重复消耗条目。
+                if (energyCost > 0) _entries.Add((CostKind.Energy, unitId, energyCost, default, 0));
+                return true;
+            }
+
+            private int Left(int total, CostKind kind, string owner, ItemName item = default, int durability = 0)
+            {
+                foreach (var entry in _entries)
+                    if (entry.Kind == kind && entry.Owner == owner && entry.Item == item && entry.Durability == durability)
+                        total -= entry.Amount;
+                return total;
+            }
+
+            private bool ReservePool(CostKind kind, string owner, int amount, int pool)
+            {
+                if (amount <= 0) return true;
+                if (Left(pool, kind, owner) < amount) return false;
+                _entries.Add((kind, owner, amount, default, 0));
+                return true;
+            }
+
+            private bool ReserveItems(string owner, IReadOnlyList<HandCard> hand, ItemConfig items, int amount,
+                ItemName? exact, ItemSubType? subType)
+            {
+                if (hand == null || subType == ItemSubType.Currency) return false;
+                foreach (var card in hand)
+                {
+                    if (card.cardType != (int)CardType.Item) continue;
+                    var item = (ItemName)card.value;
+                    if (item == ItemName.Mora || item == ItemName.Stamina) continue;
+                    if (exact.HasValue ? exact.Value != item : !IsItemOfType(items, item, subType.Value)) continue;
+                    int take = Math.Min(amount, Left(card.count, CostKind.Item, owner, item, card.durability));
+                    if (take <= 0) continue;
+                    _entries.Add((CostKind.Item, owner, take, item, card.durability));
+                    amount -= take;
+                    if (amount == 0) return true;
+                }
+                return false;
+            }
+
+            internal bool TryReserveUse(BattleSimState sim, string playerId, ItemSubType subType, out ItemName item)
+            {
+                if (ReserveItems(playerId, sim.GetHand(playerId), Wargame.Instance?.Context?.Get<ItemConfig>(),
+                    1, null, subType))
+                {
+                    item = _entries[_entries.Count - 1].Item;
+                    return true;
+                }
+                item = default;
+                return false;
+            }
+
+            internal void PrependTo(List<BattleEffect> effects)
+            {
+                if (_entries.Count == 0) return;
+                var costs = new List<BattleEffect>(_entries.Count);
+                foreach (var entry in _entries)
+                {
+                    BattleEffect effect = entry.Kind switch
+                    {
+                        CostKind.Energy => new EnergyEffect(entry.Owner, -entry.Amount, EnergyEffect.CategoryCost),
+                        CostKind.Stamina => new StaminaEffect(entry.Owner, -entry.Amount),
+                        CostKind.Mora => new MoraSpendEffect(entry.Owner, entry.Amount),
+                        _ => new ItemConsumeEffect(entry.Owner, entry.Item, entry.Amount) { Durability = entry.Durability },
+                    };
+                    costs.Add(effect);
+                }
+                effects.InsertRange(0, costs); // 支出先于普通效果；同段回能、掠夺、掉牌不能吃掉已承诺的支付。
+            }
         }
 
         /// <summary>costs 全条目消耗登记（第二段：门槛全过后调用）</summary>
@@ -148,12 +329,15 @@ namespace GIC.Battle
         /// （眷属 0/伙伴 5/魔神 10）。**玩家直接操控伙伴时减免 5（2026-10-12 拍板）**——可减免为负数
         /// （负值=获得体力）；AI 伙伴自主不减免。伙伴势力技能号令同带旗标（AI-1 批）——延奏/契约
         /// 资产无体力条目=本函数恒不触，其「0→−5 获得体力」由 SkillExecutor 号令津贴实现。
-        /// HUD 置灰镜像（BattleHud.HasSkillResources）与 AI 脑门槛同读此口径。</summary>
+        /// HUD 支付预览与 AI 脑门槛同读此口径。</summary>
         private static int StaminaAmountOf(Unit actor, int declaredAmount, bool isPlayerDirectControl = false)
+            => StaminaAmountOf(actor != null ? BattleHeuristics.TierOf(actor) : (UnitTier?)null,
+                declaredAmount, isPlayerDirectControl);
+
+        internal static int StaminaAmountOf(UnitTier? tier, int declaredAmount, bool isPlayerDirectControl)
         {
-            if (actor == null) return declaredAmount; // 无行动单位（理论不可达）：按声明值
-            var tier = BattleHeuristics.TierOf(actor);
-            int tierCost = UnitTierHelper.StaminaCostOf(tier);
+            if (!tier.HasValue) return declaredAmount;
+            int tierCost = UnitTierHelper.StaminaCostOf(tier.Value);
             // 玩家直接操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
             if (isPlayerDirectControl && tier == UnitTier.Companion)
                 return tierCost - 5;

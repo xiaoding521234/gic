@@ -1,31 +1,47 @@
 using System;
 using System.Collections.Generic;
 using GIC.Data;
+using UnityEngine;
 namespace GIC.Battle
 {
 
 
     /// <summary>
-    /// tile A* 寻路（决策九十五 P2，蓝图 §3.3——业界选型论证见 48 §3.3：本作单位量级十几~几十，
-    /// grid A* 优于 flow field/NavMesh；动态障碍重建成本≈0）。8 向寻路（直线代价 10/斜向 14，
-    /// 整数化 √2×10），阻塞=不可走 tile（按 ForceType）+尸体格；输出=格心厘米路径点序列，
-    /// 末点=精确目标点（自由落点）。确定性纪律：闭集遍历按序、零随机。
+    /// 确定性的八向 A*。现行图检查固定圆体、地形和格心之间的线段；旧格图只供旧版回放。
     /// </summary>
     public static class RTSPathfinder
     {
         // 8 向邻格（固定序=确定性）：直 4 向在前、斜 4 向在后；代价直 10 斜 14
-        private static readonly (int dx, int dy, int cost)[] Neighbors =
-        {
-            (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10),
-            (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14),
-        };
+        private static readonly (int dx, int dy, int cost)[] Neighbors = BattleNavigation.Neighbors;
 
         /// <summary>
-        /// 寻路：起点格→目标格 A*（目标不可走时自动钳到最近可走格——A* 展开域内最近可达）；
-        /// 返回厘米 waypoint 序列（格心逐点+末点=精确目标 cm；空=起终点同格/不可达）。
-        /// 尸体格=硬阻塞（蓝图 §3.2：尸体=死亡位静态碰撞圆——占格近似）；友军不阻塞路径（可穿）。
+        /// 返回实际可用的厘米路点。精确目标非法或不可达时，可钳到可达的合法停点；无路返回 null。
         /// </summary>
         public static List<Vector2IntCm> FindPath(BattleSimState sim, int fromXCm, int fromZCm,
+            int toXCm, int toZCm, ForceType forceType, int radiusCm = 25)
+        {
+            if (!sim.SweptMovementEnabled) return FindLegacyPath(sim, fromXCm, fromZCm, toXCm, toZCm, forceType);
+            var from = new Vector2Int(fromXCm, fromZCm);
+            var graph = sim.Navigation.For(sim, forceType, radiusCm);
+            if (!graph.TryRoute(from, new Vector2Int(toXCm, toZCm), true,
+                    out int first, out int last, out var destination)) return null;
+            if (first < 0 || graph.CanTravel(from, destination))
+                return new List<Vector2IntCm> { new Vector2IntCm(destination.x, destination.y) };
+
+            int w = sim.Map.width;
+            var start = new BattleCell(first % w, first / w);
+            var goal = new BattleCell(last % w, last / w);
+            int goalNode = Search(sim.Map, forceType, start, goal, null, graph.Edges);
+            if (goalNode < 0) return null;
+            var result = Reconstruct(goalNode);
+            // Keep the centers that the endpoint links were checked against; replacing them can cut a corner.
+            if (result[0].x == fromXCm && result[0].z == fromZCm) result.RemoveAt(0);
+            if (result.Count == 0 || result[result.Count - 1].x != destination.x || result[result.Count - 1].z != destination.y)
+                result.Add(new Vector2IntCm(destination.x, destination.y));
+            return result;
+        }
+
+        private static List<Vector2IntCm> FindLegacyPath(BattleSimState sim, int fromXCm, int fromZCm,
             int toXCm, int toZCm, ForceType forceType)
         {
             var start = BattleCell.FromCm(fromXCm, fromZCm);
@@ -53,7 +69,17 @@ namespace GIC.Battle
             // 旧实现每次寻路都「复制全单位 id + 排序 + 逐单位拼 "x,y" 字符串」重建集合；后期 AI
             // 每拍上千次寻路（AI 预判 + 执行层 A*）= 纯分配风暴（实测每帧数百 KB 分配的主源之一）
             // 2026-11-07：改用按格索引的 bool 掩码——A* 里「每节点 8 邻居各查一次」不再触发字符串插值
-            var corpseMask = sim.CorpseMaskOfTick();
+            int goalNode = Search(map, forceType, start, goal, sim.CorpseMaskOfTick(), null);
+            if (goalNode < 0) return new List<Vector2IntCm> { new Vector2IntCm(fromXCm, fromZCm) };
+            var waypoints = Reconstruct(goalNode);
+            waypoints[0] = new Vector2IntCm(fromXCm, fromZCm);
+            waypoints[waypoints.Count - 1] = new Vector2IntCm(toXCm, toZCm);
+            return waypoints;
+        }
+
+        private static int Search(BattleMapData map, ForceType forceType, BattleCell start, BattleCell goal,
+            bool[] corpseMask, byte[] checkedEdges)
+        {
 
             int w = map.width, h = map.height;
             int size = w * h;
@@ -78,7 +104,7 @@ namespace GIC.Battle
 
             int goalNode = -1;
             int guard = 0;
-            while (_open.Count > 0 && guard++ < 10000)
+            while (_open.Count > 0 && (checkedEdges != null || guard++ < 10000))
             {
                 // 取 f 最小（tie=g 最小→再 tie=先入 open 者）——保持与旧实现的线性扫描逐条等价
                 //（曾试过二叉堆：无论比较键怎么设都出现路径差异，判断踩到「同格多次入 open、
@@ -99,6 +125,7 @@ namespace GIC.Battle
                 }
                 _open.RemoveAt(minOpenIndex);
                 var current = _nodes[bestNode];
+                if (checkedEdges != null && _closedCells[current.cell]) continue;
                 _closedCells[current.cell] = true;
 
                 if (current.cell == goalIdx)
@@ -113,14 +140,15 @@ namespace GIC.Battle
                     var (dx, dy, cost) = Neighbors[ni];
                     int nx = cx + dx, ny = cy + dy;
                     if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-                    if (!map.HasTile(nx, ny)) continue;
-                    if (!map.IsPassable(nx, ny, forceType)) continue;
                     int nIdx = ny * w + nx;
-                    if (corpseMask[nIdx]) continue; // 尸体格硬阻塞
-                    if (dx != 0 && dy != 0)
+                    if (checkedEdges != null)
                     {
-                        // 斜向防穿角：两相邻直格都不可走则不许斜穿
-                        if (!map.IsPassable(cx + dx, cy, forceType)
+                        if ((checkedEdges[current.cell] & (1 << ni)) == 0) continue;
+                    }
+                    else
+                    {
+                        if (!map.IsPassable(nx, ny, forceType) || corpseMask[nIdx]) continue;
+                        if (dx != 0 && dy != 0 && !map.IsPassable(cx + dx, cy, forceType)
                             && !map.IsPassable(cx, cy + dy, forceType)) continue;
                     }
                     if (_closedCells[nIdx]) continue;
@@ -133,31 +161,20 @@ namespace GIC.Battle
                 }
             }
 
-            if (goalNode < 0)
-            {
-                // 不可达（被地形/尸体围死）：原地待命
-                var stuck = new List<Vector2IntCm> { new Vector2IntCm(fromXCm, fromZCm) };
-                return stuck;
-            }
+            return goalNode;
+        }
 
-            // 回溯路径→waypoint（格心 cm；末点替换为精确目标 cm）
+        private static List<Vector2IntCm> Reconstruct(int goalNode)
+        {
             var waypoints = new List<Vector2IntCm>();
             for (int n = goalNode; n >= 0; n = _nodes[n].parentIndex)
             {
                 var node = _nodes[n];
-                waypoints.Insert(0, new Vector2IntCm(
+                waypoints.Add(new Vector2IntCm(
                     node.x * CellMetrics.CellSizeCm + CellMetrics.CellHalfCm,
                     node.y * CellMetrics.CellSizeCm + CellMetrics.CellHalfCm));
             }
-            if (waypoints.Count > 0)
-            {
-                // P5-D 零推进修复：首点=精确起点（对称于末点=精确目标）。旧形态首点=起点格心——
-                // AI 每 0.5s 重决策替换 mover 时，新 mover 先回走格心再前进，单位围绕格心震荡、
-                // 净推进≈0（双 AI 观察局实锤：8 秒净位移 1~48cm）；首点改精确起点后重决策=从
-                // 当前位连续推进（同格直达/钳制回退的单点路径不经过本段，零影响）
-                waypoints[0] = new Vector2IntCm(fromXCm, fromZCm);
-                waypoints[waypoints.Count - 1] = new Vector2IntCm(toXCm, toZCm);
-            }
+            waypoints.Reverse();
             return waypoints;
         }
 
@@ -187,10 +204,14 @@ namespace GIC.Battle
         private static int _compSim = int.MinValue;
         private static int _compTick = int.MinValue;
 
-        /// <summary>可达性判定（与 FindPath 同口径：目标不可走时先按同方向钳到最近可走格）</summary>
-        public static bool IsReachable(BattleSimState sim, int fromXCm, int fromZCm, int toXCm, int toZCm, ForceType forceType)
+        /// <summary>使用同一通行图测试精确驻位点，不把另找的钳制停点计为可达。</summary>
+        public static bool IsReachable(BattleSimState sim, int fromXCm, int fromZCm, int toXCm, int toZCm,
+            ForceType forceType, int radiusCm = 25)
         {
             if (sim == null || sim.Map == null) return false;
+            if (sim.SweptMovementEnabled)
+                return sim.Navigation.For(sim, forceType, radiusCm).TryRoute(new Vector2Int(fromXCm, fromZCm),
+                    new Vector2Int(toXCm, toZCm), false, out _, out _, out _);
             var start = BattleCell.FromCm(fromXCm, fromZCm);
             var goal = BattleCell.FromCm(toXCm, toZCm);
             if (start.Equals(goal)) return true;

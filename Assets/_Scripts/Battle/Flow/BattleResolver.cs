@@ -115,6 +115,7 @@ namespace GIC.Battle
         {
             if (actions == null || actions.Count == 0) return;
             var valid = new List<ActionData>();
+            var seen = _sim.CombatRevisionEnabled && actions.Count > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
             foreach (var action in actions)
             {
                 if (action == null) continue;
@@ -122,6 +123,7 @@ namespace GIC.Battle
                 if (unit == null) continue;
                 if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue; // 跨拍击杀落空
                 if (_sim.IsCastLocked(action.unitId) || _sim.DirectMovement.For(unit) != null) continue;
+                if (seen != null && !seen.Add(action.unitId)) continue;
                 valid.Add(action);
             }
             if (valid.Count == 0) return;
@@ -195,7 +197,11 @@ namespace GIC.Battle
             var effects = new List<BattleEffect>();
             var visuals = new List<BattleCommand>();
             _sim.BeginCompileDyeView();
-            try { TickSkillResolver.Advance(_sim, beforeMove, effects, visuals); }
+            try
+            {
+                TickSkillResolver.Advance(_sim, beforeMove, effects, visuals);
+                _sim.CompilePayments?.PrependTo(effects);
+            }
             finally { _sim.EndCompileDyeView(); }
             if (effects.Count == 0 && visuals.Count == 0) return false;
 
@@ -498,8 +504,9 @@ namespace GIC.Battle
             {
                 var push = BattleCommand.Move(kv.Key, 0, 0, new List<BattleCell>(),
                     BattleCommand.MovePushed, (int)Direction2D.Right);
-                push.hitX = kv.Value.x;
-                push.hitY = kv.Value.y;
+                var pos = _sim.SweptMovementEnabled ? _sim.GetPosCm(_sim.GetUnit(kv.Key)) : kv.Value;
+                push.hitX = pos.x;
+                push.hitY = pos.y;
                 commands.Add(push);
             }
             pending.Clear();
@@ -547,15 +554,37 @@ namespace GIC.Battle
             // 片前快照（瞬发效应读取状态）+ 片内附着编译视图（2026-10-01 双蒸发修复）：
             // 同片多次命中的反应消耗/新附着随编译序对后续命中可见——快照只是附着初值
             var snapshot = _sim.TakeSnapshot(turnNumber);
-            _sim.BeginCompileDyeView();
-
             var effects = new List<BattleEffect>();
             var casts = new List<BattleCommand>(); // 时轮施放事件（B-S1）
-
-            // 枚举序：unitId 升序（命令排列与写-写冲突合并依据；不影响结算结果）
-            actions.Sort((a, b) => string.CompareOrdinal(a.unitId, b.unitId));
-            foreach (var action in actions)
+            var vanishes = new List<BattleCommand>();
+            _sim.BeginCompileDyeView();
+            try
             {
+                CompileSliceActions(actions, snapshot, effects, casts);
+                TickSkillResolver.Schedule(_sim, effects, casts);
+                ProjectileResolver.Resolve(_sim, snapshot, effects, vanishes);
+                _sim.CompilePayments?.PrependTo(effects);
+            }
+            finally { _sim.EndCompileDyeView(); }
+
+            var shatters = new List<(string holderId, string sourceId, BaseBuff buff)>();
+            var appliedBuffs = ApplyEffects(effects, shatters);
+            var newlyDead = _sim.ResolveDeaths(CollectDamagedTargets(effects));
+            EmitSliceCommands($"秒{turnNumber}片{sliceIndex}", segment, sliceIndex,
+                effects, appliedBuffs, vanishes, newlyDead, expired: null, skillCasts: casts,
+                shattered: shatters);
+            GICLog.Info($"[BattleResolver] {segment}");
+            return segment;
+        }
+
+        private void CompileSliceActions(List<ActionData> actions, BattleSnapshot snapshot,
+            List<BattleEffect> effects, List<BattleCommand> casts)
+        {
+            // 枚举序：unitId 升序（命令排列与同片资源竞争的稳定顺序）。
+            actions.Sort((a, b) => string.CompareOrdinal(a.unitId, b.unitId));
+            foreach (var submitted in actions)
+            {
+                var action = submitted;
                 var unit = _sim.GetUnit(action.unitId);
                 if (unit == null) continue;
 
@@ -585,6 +614,7 @@ namespace GIC.Battle
                         //（部署碰撞原语由 DeployUnitExecutor 自持同构实现，移动执行早已不走它）
                         if (action.targetX <= 0 && action.targetZ <= 0 && action.moveMagnitude > 0)
                         {
+                            if (_sim.CombatRevisionEnabled) action = action.Copy();
                             var delta = SkillHitResolver.DirectionToDelta(action.direction);
                             var fromCell = BattleCell.FromCm(_sim.GetPosCm(unit).x, _sim.GetPosCm(unit).y);
                             var targetCell = new BattleCell(
@@ -595,13 +625,33 @@ namespace GIC.Battle
                         }
                         if (action.targetX > 0 || action.targetZ > 0)
                         {
-                            // 同单位重复移动=替换（玩家连点重定目标/AI 每 0.5 秒重决策——旧 mover 作废）
-                            _sim.ActiveMoversInternal.RemoveAll(m => m.UnitId == action.unitId);
+                            var movers = _sim.ActiveMoversInternal;
+                            string id = action.unitId;
+                            if (_sim.CombatRevisionEnabled)
+                            {
+                                var requested = new Vector2Int(action.targetX, action.targetZ);
+                                var active = movers.Find(m => m.UnitId == id);
+                                // 同一个目标无需重启；保留已走路点、小数步长、排队位置和避障等待。
+                                if (active != null && active.RequestedCm == requested && requested != _sim.GetPosCm(unit)) break;
+                                if (requested == _sim.GetPosCm(unit))
+                                {
+                                    var stop = RTSMovementSystem.StopPath(_sim, unit, id);
+                                    if (stop != null)
+                                    {
+                                        _sim.CancelHarvestChannel(id);
+                                        casts.Add(stop);
+                                    }
+                                    break;
+                                }
+                            }
+                            else movers.RemoveAll(m => m.UnitId == id);
+
                             var cmMover = RTSMovementSystem.BuildCmMover(_sim, action, out var moveCommand);
                             if (cmMover != null)
                             {
-                                _sim.CancelHarvestChannel(action.unitId);
-                                _sim.ActiveMoversInternal.Add(cmMover);
+                                if (_sim.CombatRevisionEnabled) movers.RemoveAll(m => m.UnitId == id);
+                                _sim.CancelHarvestChannel(id);
+                                movers.Add(cmMover);
                                 if (moveCommand != null) casts.Add(moveCommand); // 启动 Move 命令（casts 首发位——客户端按 MoveStepSeconds=1s/格补间）
                                 AddMoveCast(casts, unit, action, snapshot); // 时轮（B-S1b）：移动=特殊技能
                             }
@@ -621,34 +671,6 @@ namespace GIC.Battle
                         break;
                 }
             }
-
-            // （旧格轨移动执行链已整体退役删除——2026-11-04 拍板「1 米/秒」Move 分支全部桥入
-            // RTSMovementSystem tick 新轨；MovementResolver/MoveActionState/legacyMovers 随
-            // 2026-11-09 残留清理批删除。快速采集由 ResolveHarvestTick 按实际连续位置逐 tick 结算）
-
-            // 投射物连续命中判定（B5）：移动展开后按执行阶段时间轴模拟接触（读移动者完整轨迹
-            //——即时制新轨 mover/静止快照，docs/22 §11；命中点/消散点随命令毫米定点下发）
-            TickSkillResolver.Schedule(_sim, effects, casts);
-            var vanishes = new List<BattleCommand>();
-            ProjectileResolver.Resolve(_sim, snapshot, effects, vanishes);
-            _sim.EndCompileDyeView(); // 命中编译全部完成（此后效应应用/命令发射不再读附着）
-
-            // 效应统一应用（伤害/治疗合并 HP 天然成立；Buff 施加记入注册表）；碎裂记录=寒冰之棱
-            // 「元能>50% 立刻触发」（2026-10-01 复测拍板）——ApplyEffects 元能增益段即时产出
-            var shatters = new List<(string holderId, string sourceId, BaseBuff buff)>();
-            var appliedBuffs = ApplyEffects(effects, shatters);
-
-            // 死亡判定（效应应用后统一判；同片互杀 = 同归于尽）
-            var damagedUnits = CollectDamagedTargets(effects);
-            var newlyDead = _sim.ResolveDeaths(damagedUnits);
-
-            // 产出片命令块（三段唯一出口 EmitSliceCommands——命令发射序与对账见其内注释）
-            EmitSliceCommands($"秒{turnNumber}片{sliceIndex}", segment, sliceIndex,
-                effects, appliedBuffs, vanishes, newlyDead, expired: null, skillCasts: casts,
-                shattered: shatters);
-
-            GICLog.Info($"[BattleResolver] {segment}");
-            return segment;
         }
 
         /// <summary>
@@ -1192,6 +1214,7 @@ namespace GIC.Battle
                 ApplyHitMs(applyBuffCommand, applied.HitSeconds);
                 segment.commands.Add(applyBuffCommand);
             }
+            var killingPlayers = _sim.CombatRevisionEnabled && newlyDead.Count > 0 ? CollectKillingPlayers(effects) : null;
             foreach (var dead in newlyDead)
             {
                 bool hasId = _sim.TryGetUnitId(dead, out var deadId);
@@ -1223,12 +1246,14 @@ namespace GIC.Battle
                 bool dissolve = BattleHeuristics.ShouldDissolve(dead);
                 if (hasId)
                     segment.commands.Add(BattleCommand.Death(deadId, sliceIndex, indexInSlice++, dissolve ? 1 : 0));
-                // 装备掠夺（决策八十一「单位被击杀，其具有的装备被击杀方掠夺，放入手牌，耐久不变」）：
-                // 死亡命令随发——击杀方=同段内该单位最近一次 Damage 的攻击者归属玩家（OpponentProfiler
-                // 死亡归因同源口径）；掠夺条目=武器+全部配件（含耐久），入击杀方手牌后清死单位槽位
-                //（词条随撤——复苏不残留幻影词条）；无击杀归属=装备随葬（无动作）
                 if (hasId)
-                    LootDeadEquipment(dead, deadId, segment, sliceIndex, ref indexInSlice);
+                {
+                    string killer = null;
+                    killingPlayers?.TryGetValue(deadId, out killer);
+                    if (BattleHeuristics.IsCore(dead) && dead.GetUnitComponent<UnitIdentity>() is UnitIdentity identity)
+                        OpponentProfiler.ObserveDestroyedCore(_sim, segment.turnNumber, killer, identity);
+                    LootDeadEquipment(dead, deadId, killer, segment, sliceIndex, ref indexInSlice);
+                }
                 // 消散分支（建筑+眷属，拍板 #5）：装备掠夺先行（上方已跑）→ 全部 Buff 注销（注册表
                 // 同步清——「死亡不清理」通则对消散单位作废：鞭尸 tick 天然停）→ 移除+销毁（格子/
                 // 碰撞/同名查找/复苏目标域随之消失）。RemoveBuff 命令不发——客户端整单位走消散
@@ -1322,16 +1347,16 @@ namespace GIC.Battle
         // ==================== 死亡装备掠夺（决策八十一「单位被击杀，其具有的装备被击杀方掠夺，放入手牌，耐久不变」） ====================
 
         /// <summary>阵亡单位装备掠夺：武器+全部配件逐件入击杀方手牌（携带当前耐久——耐久不变），
-        /// 随发 UnequipItem（客户端图标行清槽）+ItemGain（击杀方手牌镜像）；随后清死单位槽位
-        ///（词条随撤——复苏不残留幻影词条）。击杀归属=同段内该单位最近一次 Damage 命令的攻击者
-        /// 所属玩家（OpponentProfiler 死亡归因同源口径）；无归属=装备随葬（无动作）。
+        /// 随发 UnequipItem（客户端图标行清槽）+ItemGain（击杀方手牌镜像）；随后清死单位槽位。
+        /// v9 归属取实际致死一击，无归属=装备随葬。旧回放保留命令末击口径。
         /// **归零停效装备同样可被掠夺**（耐久 0 原样入牌——装备后 +0 补充/占槽安装，语义自洽）</summary>
-        private void LootDeadEquipment(Unit dead, string deadId, Segment segment,
+        private void LootDeadEquipment(Unit dead, string deadId, string killingPlayer, Segment segment,
             int sliceIndex, ref int indexInSlice)
         {
             var equipment = dead.GetUnitComponent<UnitEquipment>();
             if (equipment == null || !equipment.HasAnyEquipment) return;
-            string killer = KillerPlayerOf(deadId, segment);
+            string killer = _sim.CombatRevisionEnabled ? killingPlayer
+                : OwnerOf(KillCredit.LastDamagerBefore(segment.commands, segment.commands.Count, deadId));
             if (string.IsNullOrEmpty(killer))
             {
                 GICLog.Info($"[掠夺] {deadId} 阵亡但无击杀归属（非伤害致死/攻击者无主人），装备随葬");
@@ -1377,17 +1402,17 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>击杀方归属（同段死亡归因——扫描已下沉 KillCredit.LastDamagerBefore 单源，
-        /// 2026-10-20 审查批#7：与 OpponentProfiler 核心摧毁记账共用同一实现）：段命令流内该单位
-        /// 最近一次 Damage 命令的 actorUnitId → 该单位所属玩家。攻击者已被击倒仍可归属（尸体归属
-        /// 玩家不变——掠夺归玩家）；无 Damage 命令/攻击者不存在/无主人=返回 null</summary>
-        private string KillerPlayerOf(string deadId, Segment segment)
+        private Dictionary<string, string> CollectKillingPlayers(List<BattleEffect> effects)
         {
-            var damagerId = KillCredit.LastDamagerBefore(segment.commands, segment.commands.Count, deadId);
-            if (damagerId == null) return null;
-            var attacker = _sim.GetUnit(damagerId);
-            return attacker?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
+            Dictionary<string, string> result = null;
+            // 先解析击杀方，再移除任何单位；互杀的结果不依赖尸体/建筑注销顺序。
+            foreach (var effect in effects)
+                if (effect is DamageEffect damage && damage.KillingBlow)
+                    (result ??= new Dictionary<string, string>(StringComparer.Ordinal))[damage.TargetUnitId] = OwnerOf(damage.AttackerUnitId);
+            return result;
         }
+
+        private string OwnerOf(string unitId) => _sim.GetUnit(unitId)?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
 
         /// <summary>
         /// 效应统一应用（伤害/治疗/Buff 施加）；返回已施 Buff 列表（含合并后的级别与剩余秒，供命令产出）。
@@ -1556,6 +1581,9 @@ namespace GIC.Battle
 
                 if (effect is DamageEffect damage)
                 {
+                    var hitStats = _sim.CombatRevisionEnabled ? target.GetUnitComponent<UnitStats>() : null;
+                    int hpBefore = hitStats?.HP ?? 0;
+                    bool wasAlive = !BattleSimState.IsDead(target) && (!_sim.CombatRevisionEnabled || hpBefore > 0);
                     // 装备配件格挡（装备批 2026-10-18·兔兔伯爵）：活体单位受到 ≥BlockThreshold 的伤害
                     // 被完全抵挡——耐久 -1（**决策八十一：归零留槽停效不销毁**——撤词条、槽位保留），
                     // Amount 保留原值（命令层「格挡」文案尺寸用）但应用侧跳过扣血与吸血；
@@ -1564,7 +1592,7 @@ namespace GIC.Battle
                     // foreach 中 List.Add 炸枚举器）→命令层发 EquipItem 同槽重发=角标更新；
                     // **耐久爆炸（兔兔伯爵增强·决策八十一）**：ExplodePercent>0 时耐久减少触发
                     // 「对半径内敌人 %攻击力火伤」——编译点同样循环后统一处理（bunnyExplosionBlocks）
-                    if (damage.Amount > 0 && damage.BlockedByItem == 0 && !BattleSimState.IsDead(target))
+                    if (damage.Amount > 0 && damage.BlockedByItem == 0 && wasAlive)
                     {
                         var equipment = target.GetUnitComponent<UnitEquipment>();
                         if (equipment != null && equipment.TryConsumeBlock(damage.Amount, out var block))
@@ -1596,6 +1624,9 @@ namespace GIC.Battle
                     // 尸体 HP 恒 0，继续扣无意义但保持链路统一（属性保留）；格挡=跳过扣血
                     if (damage.BlockedByItem == 0)
                         _sim.ApplyDamage(target, damage.Amount);
+                    int dealt = !_sim.CombatRevisionEnabled ? damage.Amount
+                        : wasAlive ? hpBefore - hitStats.HP : 0;
+                    damage.KillingBlow = _sim.CombatRevisionEnabled && dealt > 0 && hitStats.HP == 0;
 
                     // 吸血（2026-10-01 实装——此前 LifeSteak 只有数据位零消费，用户问「当前吸血还没
                     // 实际生效吗」实证未生效）：攻击者存活且吸血>0 → 按实际伤害量×LifeSteak% 回血
@@ -1608,10 +1639,10 @@ namespace GIC.Battle
                         && lifestealAttacker != null && !BattleSimState.IsDead(lifestealAttacker))
                     {
                         int lifestealPercent = lifestealAttacker.GetUnitComponent<UnitStats>()?.LifeSteal ?? 0;
-                        if (lifestealPercent > 0 && damage.Amount > 0)
+                        if (lifestealPercent > 0 && dealt > 0)
                         {
                             int heal = EffectCompiler.ApplyHealEfficiency(lifestealAttacker, lifestealAttacker,
-                                Mathf.FloorToInt(damage.Amount * lifestealPercent / 100f));
+                                Mathf.FloorToInt(dealt * lifestealPercent / 100f));
                             if (heal > 0)
                             {
                                 string attackerIdForHeal = damage.AttackerUnitId;
@@ -1651,6 +1682,7 @@ namespace GIC.Battle
                     if (BattleSimState.IsDead(target))
                     {
                         target.GetUnitComponent<UnitStatus>()?.SetStatus(StatusType.Dead, false);
+                        _sim.Navigation.InvalidateBodies();
                         _sim.ApplyHeal(target, revive.HealAmount);
                         revive.Applied = true;
                         // 灵魂归体消散（决策九十一）：尸体复苏→所链灵魂移除（「同一实体的两半」系统级
@@ -2060,22 +2092,22 @@ namespace GIC.Battle
         /// 时轮 B-S1：合并键含 LaunchMs——逐发（发射时刻不同）不并，各产独立 Damage 命令
         /// （两发箭矢=两个伤害数字分时弹出）；同发内同目标多来源仍合并。
         /// </summary>
-        private static List<DamageEffect> MergeDamageEffects(List<BattleEffect> effects)
+        private List<DamageEffect> MergeDamageEffects(List<BattleEffect> effects)
         {
-            var merged = new Dictionary<string, DamageEffect>();
+            var merged = new Dictionary<(string Attacker, string Target, int LaunchMs, int Block), DamageEffect>();
             var result = new List<DamageEffect>();
             foreach (var effect in effects)
             {
                 if (!(effect is DamageEffect damage)) continue;
-                string key = $"{damage.AttackerUnitId}->{damage.TargetUnitId}:{damage.LaunchMs}";
+                var key = (damage.AttackerUnitId ?? "", damage.TargetUnitId ?? "", damage.LaunchMs,
+                    _sim.CombatRevisionEnabled ? damage.BlockedByItem : 0);
                 if (merged.TryGetValue(key, out var existing))
                 {
                     existing.Amount += damage.Amount;
                     // 暴击合并口径（2026-10-02 幸运暴击批）：任一段暴击即标暴——Amount 已含暴击
                     // 份额，标大更近真（非首条独裁；命中点/反应标记仍取首条不变）
                     existing.IsCrit |= damage.IsCrit;
-                    // 装备格挡标记（装备批）：任一段被格挡即标——同键=同发同量伤害，段间格挡结局
-                    // 恒一致（同 launch 同目标同量 → 同阈值比较），混合态实际不可达
+                    // 旧版只要有一段格挡便标记整条；v9 分开格挡与实伤，最后一点耐久耗尽也不吞伤害表现。
                     if (damage.BlockedByItem != 0) existing.BlockedByItem = damage.BlockedByItem;
                 }
                 else

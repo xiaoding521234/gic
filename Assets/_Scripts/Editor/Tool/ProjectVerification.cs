@@ -43,6 +43,12 @@ namespace GIC.Editor
                 var controls = ReplayRunner.DirectControlsSelfTest();
                 Debug.Log(controls);
                 Require(!controls.Contains("FAIL") && controls.Contains("PASS"), "Direct controls regression failed");
+                var collisions = ReplayRunner.MovementCollisionSelfTest();
+                Debug.Log(collisions);
+                Require(!collisions.Contains("FAIL") && collisions.Contains("PASS"), "Movement collision regression failed");
+                var combat = ReplayRunner.CombatRulesSelfTest();
+                Debug.Log(combat);
+                Require(!combat.Contains("FAIL") && combat.Contains("PASS"), "Combat rules regression failed");
                 var replay = ReplayRunner.SelfTest();
                 Debug.Log(replay);
                 Require(!replay.Contains("FAIL") && replay.Contains("PASS"), "Replay regression failed");
@@ -64,9 +70,9 @@ namespace GIC.Editor
             var online = new HashSet<string> { "1", "2", "3" };
             bool IsOnline(string id) => online.Contains(id);
             ClientDeckEvent Deck(string id, string matchId = "match")
-                => new ClientDeckEvent { MatchId = matchId, SourcePlayerID = id };
+                => new ClientDeckEvent { MatchId = matchId, SourcePlayerID = id, RulesVersion = BattleStartMessage.CurrentRulesVersion };
             ClientBattleReadyEvent Ready(string id, string matchId = "match")
-                => new ClientBattleReadyEvent { MatchId = matchId, SourcePlayerID = id };
+                => new ClientBattleReadyEvent { MatchId = matchId, SourcePlayerID = id, RulesVersion = BattleStartMessage.CurrentRulesVersion };
 
             exchange.MarkDisconnected("3"); // An unlisted connection leaving is not a launch failure.
             Require(exchange.CanContinue("match", IsOnline) && !exchange.CanContinue("old", IsOnline),
@@ -102,6 +108,20 @@ namespace GIC.Editor
                 && next.TryMarkReady(Ready("1", "next")) && next.TryAcceptDeck(Deck("1", "next"))
                 && next.TryStart("next", IsOnline) && !next.TryStart("next", IsOnline),
                 "A new launch reused old state or completed twice");
+
+            var incompatible = new BattleStartExchange("match", seats);
+            var oldDeck = Deck("1", "old");
+            oldDeck.RulesVersion = 0; // An unversioned peer serializes no rules field.
+            Require(!incompatible.TryAcceptDeck(oldDeck) && !incompatible.RulesMismatch,
+                "A stale deck aborted a different match");
+            oldDeck.MatchId = "match";
+            Require(!incompatible.TryAcceptDeck(oldDeck) && incompatible.RulesMismatch
+                && !incompatible.CanContinue("match", IsOnline), "An unversioned peer was not rejected");
+            var wrongReady = Ready("1");
+            wrongReady.RulesVersion++;
+            incompatible = new BattleStartExchange("match", seats);
+            Require(!incompatible.TryMarkReady(wrongReady) && incompatible.RulesMismatch
+                && !incompatible.TryStart("match", IsOnline), "A future rules version was not rejected");
         }
 
         public static void VerifyPendingBattleLaunch()
