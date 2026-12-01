@@ -44,6 +44,7 @@ namespace GIC.Editor
             RunCase("Pending and sealed input do not change after submission or playback", VerifyFrozenInputs);
             RunCase("Terrain desync is visible to the state hash", VerifyTerrainHash);
             RunCase("Same-impact core trades end in a synchronized draw", VerifyCoreDraw);
+            RunCombatSystemsCases(RunCase);
             report.Append(failures == 0 ? $"\nPASS: {count}/{count}" : $"\nFAIL: {failures}/{count}");
             return report.ToString();
         }

@@ -29,6 +29,31 @@ namespace GIC.Editor
                 catch (Exception e) { failures += Check(report, name, false, e.Message); }
             }
 
+            RunCase("技能资产驱动冷却：安柏 4 秒，类型默认值不变", () =>
+            {
+                using var f = new AmberTickFixture();
+                var data = f.Caster.Skills.Single(s => s.RawData != null
+                    && s.RawData.skillID == SkillName.Amber_DoubleShot).RawData;
+                var negative = new SkillConfig.SkillData { skillType = SkillType.Normal, cooldownSeconds = -1 };
+                Expect(data.cooldownSeconds == 4
+                    && BattleMetrics.SkillCooldownTicks(SkillType.Normal, data) == 80
+                    && BattleMetrics.SkillCooldownTicks(SkillType.Normal) == 60
+                    && BattleMetrics.SkillCooldownTicks(SkillType.Normal, negative) == 60
+                    && BattleMetrics.SkillCooldownTicks(SkillType.Burst) == 120
+                    && BattleMetrics.SkillCooldownTicks(SkillType.Move, data) == 0,
+                    "技能资产冷却或默认回落错误");
+                f.Cast(SkillName.Amber_DoubleShot);
+                int readyTick = f.Sim.CurrentTick + 80;
+                Expect(f.Sim.SkillCdRemainTicks(f.CasterId, SkillType.Normal) == 80,
+                    "安柏施放拍未启动 80 tick CD");
+                f.StepTo(readyTick - 1);
+                Expect(f.Sim.SkillCdRemainTicks(f.CasterId, SkillType.Normal) == 1,
+                    "安柏 CD 不应提前结束");
+                f.StepTo(readyTick);
+                Expect(f.Sim.SkillCdRemainTicks(f.CasterId, SkillType.Normal) == 0,
+                    "安柏 CD 应在 80 tick 后结束");
+            });
+
             RunCase("战技起飞后才侧移，两箭可全躲", () =>
             {
                 using var f = new AmberTickFixture();
@@ -36,8 +61,8 @@ namespace GIC.Editor
                 int stamina = f.Sim.GetStamina(AmberTickFixture.P1);
                 f.Cast(SkillName.Amber_DoubleShot);
                 Expect(f.Sim.GetStamina(AmberTickFixture.P1) == stamina - UnitTierHelper.StaminaCostOf(UnitTier.Archon)
-                    && f.Sim.SkillCdRemainTicks(f.CasterId, SkillType.Normal) == BattleMetrics.CasterCooldownTicks,
-                    "施放拍立即扣体力并开始 CD");
+                    && f.Sim.SkillCdRemainTicks(f.CasterId, SkillType.Normal) == 4 * BattleMetrics.TicksPerSecond,
+                    "施放拍立即扣体力并开始资产配置的 4 秒 CD");
                 f.StepTo(6);
                 Expect(f.Effects(BattleCommand.EffectKindTickProjectileLaunch).SequenceEqual(new[] { 6 })
                     && f.TargetStats.HP == hp && f.CasterStats.Energy == 0, "首箭刚起飞时不得扣血/获能");

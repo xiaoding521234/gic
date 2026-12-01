@@ -413,7 +413,7 @@ namespace GIC.Editor
                     if (!live.OnSubmitAction(new ActionData { playerId = player, unitId = caster.Key,
                             actionType = ActionType.Skill, skillIndex = slot, aimX = 1000 }))
                         return "FAIL：终局自测霜袭未受理";
-                    nextCast += BattleMetrics.SkillCooldownTicks(SkillType.Normal);
+                    nextCast += BattleMetrics.SkillCooldownTicks(SkillType.Normal, caster.Value.Skills[slot].RawData);
                 }
                 else if (live.CurrentTick % BattleMetrics.AiBeatTicks == BattleMetrics.AiBeatTicks - 1)
                 {
@@ -482,6 +482,7 @@ namespace GIC.Editor
             sim.SkillBufferEnabled = header.formatVersion >= ReplayHeaderLine.SkillBufferFormat;
             sim.SweptMovementEnabled = header.formatVersion >= ReplayHeaderLine.SweptMovementFormat;
             sim.CombatRevisionEnabled = header.formatVersion >= ReplayHeaderLine.CombatRevisionFormat;
+            sim.CombatSystemsEnabled = header.formatVersion >= ReplayHeaderLine.CombatSystemsFormat;
 
             var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
             foreach (var pl in header.players)

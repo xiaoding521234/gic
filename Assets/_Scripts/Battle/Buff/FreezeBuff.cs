@@ -14,16 +14,16 @@ namespace GIC.Battle
     /// </summary>
     public class FreezeBuff : BaseBuff
     {
-        private FreezeBuffConfig Cfg => (FreezeBuffConfig)Config;
-
         public override BuffType Type => BuffType.Freeze;
 
         public FreezeBuff(FreezeBuffConfig config, int level = 1)
         {
             Config = config;
             Level = Mathf.Max(1, level);
-            RemainingSeconds = Cfg.每级持续秒数 * Level;
+            RemainingSeconds = DurationOf(config, Level);
         }
+
+        internal static int DurationOf(FreezeBuffConfig config, int level) => config.每级持续秒数 * level;
 
         public override List<BattleEffect> OnEffectBeat()
         {

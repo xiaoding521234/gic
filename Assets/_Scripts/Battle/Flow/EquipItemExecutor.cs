@@ -34,21 +34,8 @@ namespace GIC.Battle
 
             // 手牌持有校验（Host 权威——实例三元组匹配：cardType==Item + value + 实例耐久；
             // 装备条目按耐久分实例〔决策八十一〕，非装备物品恒 0 不受影响）
-            var hand = sim.GetHand(action.playerId);
-            bool inHand = false;
-            if (hand != null)
-            {
-                foreach (var card in hand)
-                {
-                    if ((CardType)card.cardType != CardType.Item) continue;
-                    if (card.value == (int)itemName && card.durability == action.equipDurability && card.count >= 1)
-                    {
-                        inHand = true;
-                        break;
-                    }
-                }
-            }
-            if (!inHand)
+            if (!sim.HasCard(action.playerId, new CardId(itemName), action.equipDurability)
+                || (sim.CombatSystemsEnabled && action.equipDurability < 0))
             {
                 GICLog.Warn($"[EquipItem] {action.playerId} 手牌无 {itemName}（耐久 {action.equipDurability}）实例，装备拒绝（手牌形态：{DumpHand(sim, action.playerId)}）");
                 return false;
@@ -94,7 +81,8 @@ namespace GIC.Battle
             {
                 int cap = UnitEquipment.SlotCapOf(itemName);
                 int current = isWeapon ? equipment.WeaponDurability : equipment.HeldAccessoryDurability(itemName);
-                if (current >= cap)
+                if (sim.CombatSystemsEnabled ? !UnitEquipment.CanRefillFromCard(itemName, current, action.equipDurability)
+                    : current >= cap)
                 {
                     GICLog.Info($"[EquipItem] {action.playerId} 装备 {itemName} → {action.targetUnitId} 已持有且已满" +
                                 $"（{current}/{cap}），装备落空");
@@ -111,12 +99,14 @@ namespace GIC.Battle
                 }
             }
 
-            // 消耗 1 张（装备即消耗，docs/01）+ 装备效应（应用层挂槽/补充+词条，命令层 EquipItem）
-            effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1) { Durability = action.equipDurability });
+            // 在新版规则中只在装入槽位或实际补充后扣同一张牌。
+            if (!sim.CombatSystemsEnabled)
+                effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1) { Durability = action.equipDurability });
             effects.Add(new EquipEffect(action.playerId, action.targetUnitId, (int)itemName)
             {
                 Replenish = alreadyHeld,
                 IncomingDurability = incoming,
+                HandDurability = sim.CombatSystemsEnabled ? action.equipDurability : -1,
             });
 
             GICLog.Info($"[EquipItem] {action.playerId} {(alreadyHeld ? "补充耐久" : "装备")} {itemName}" +

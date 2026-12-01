@@ -35,7 +35,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "·选择任意方向，射出{DamageCount}发箭矢\n·每发造成{Damage}火伤"
+    m_Localized: "·选择任意方向，射出{DamageCount}发箭矢\n·箭矢可穿过友军\n·每发造成{Damage}火伤"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003

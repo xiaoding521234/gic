@@ -44,39 +44,18 @@ namespace GIC.Battle
     /// </summary>
     public static class FamiliarBrain
     {
-        /// <summary>核心锚滞回锁（凌晨批议题③，2026-10-24 2v2 观察挂账「双核心等距线上眷属锚定
-        /// 小步游移」）：familiar unitId → 锁定的敌方核心 unitId。static 生命周期=进程——DecideAll
-        /// 里 turn≤1 自清（与 CompanionBrain E-3 同款零接线）。根治机制：纯距离序在绕行段
-        /// 「到核 A 距离翻转超过到核 B」时逐拍换核=推进方向反复横跳；锁+门槛（另一核心须严格近
-        /// 「锚点滞回门槛」格才接管=TPS CurrentHidepoint 惯性复核先例）使方向在等距邻域内稳定。
-        /// 预测器复用（OpponentThreatModel.DecideOne 直跑）：锁定规则为一步收敛不动点（锁内
-        /// 延续/显著更优换锁后，同输入重跑恒同输出）——预测与权威 DecideAll 同拍幂等。</summary>
-        private static readonly Dictionary<string, string> _coreLocks = new Dictionary<string, string>();
-
-        /// <summary>静态槽跨局自清判据（sim 实例号——2026-10-25 复审批修复，OpponentProfiler.EnsureFresh 同款）</summary>
-        private static int _lastSimInstance = -1;
-
         /// <summary>
         /// 全部眷属单位的本拍行动（存活的；不可动者缺席=无行动——无结算意义不出命令）。
         /// **摊平切片（2026-11-06 后期卡顿修复）**：后期百余眷属在同一个 0.5 秒节拍里全量决策，
-        /// 实测单拍 0.7~0.87 秒主线程卡顿。按调用方给的相位/片数只处理「候选序号 % span == phase」
-        /// 的候选——每单位仍按节拍决策一次，只是各单位的决策时刻错开（现役调用方=4 片，峰值降为 1/4）。
+        /// 按稳定的注册序分相位，单位进入/离开候选域不影响其他单位的相位。
         /// span&lt;=1=全量（旧语义，观测/回放/预测器调用方沿用）。
         /// </summary>
         public static List<ActionData> DecideAll(BattleSimState sim, int turnNumber, int phase = -1, int span = 1)
         {
             // 决策快照（纯读，与选择阶段广播同源状态）——技能预判的唯一状态源
-            var snapshot = sim.TakeSnapshot(turnNumber);
-            // 新战斗自清（2026-10-25 复审批修复：sim 实例号判据——旧 turn<=1 对秒弃调试局/回放失效；
-            // docs/18 2026-10-15 四定案②：新静态 AI 注册表一律 InstanceId）
-            if (sim.InstanceId != _lastSimInstance)
-            {
-                _coreLocks.Clear();
-                _lastSimInstance = sim.InstanceId;
-            }
-
+            BattleSnapshot snapshot = null;
             var actions = new List<ActionData>();
-            int eligible = 0; // 候选序号（切片分配用——只数「真正会决策」的眷属，分布均匀）
+            int phaseIndex = span > 1 ? (phase % span + span) % span : 0;
             foreach (var kv in sim.SortedUnits())
             {
                 var unit = kv.Value;
@@ -85,14 +64,22 @@ namespace GIC.Battle
                 if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
                 if (sim.IsCastLocked(kv.Key)) continue;
 
-                int slot = eligible++;
-                if (span > 1 && slot % span != ((phase % span + span) % span)) continue; // 本 tick 相位不归本片
+                if (span > 1 && DecisionSlot(kv.Key, span) != phaseIndex) continue;
 
-                var action = DecideOne(sim, snapshot, kv.Key, unit, turnNumber);
+                var action = DecideOne(sim, snapshot ??= sim.TakeSnapshot(turnNumber), kv.Key, unit,
+                    turnNumber, rememberCore: true);
                 if (action != null)
                     actions.Add(action);
             }
             return actions;
+        }
+
+        private static int DecisionSlot(string unitId, int span)
+        {
+            // 单位 ID 的十进制后缀为稳定注册序，避免候选列表压缩造成同一拍重跑或漏跑。
+            int slot = 0;
+            for (int i = 1; i < unitId.Length; i++) slot = (int)(((long)slot * 10 + unitId[i] - '0') % span);
+            return slot;
         }
 
         /// <summary>
@@ -110,7 +97,12 @@ namespace GIC.Battle
         /// </summary>
         public static ActionData DecideOne(BattleSimState sim, BattleSnapshot snapshot,
             string unitId, Unit unit, int turnNumber)
+            => DecideOne(sim, snapshot, unitId, unit, turnNumber, rememberCore: false);
+
+        private static ActionData DecideOne(BattleSimState sim, BattleSnapshot snapshot,
+            string unitId, Unit unit, int turnNumber, bool rememberCore)
         {
+            if (sim.IsCastLocked(unitId)) return null;
             var identity = unit.GetUnitComponent<UnitIdentity>();
             if (identity == null) return null;
 
@@ -148,54 +140,76 @@ namespace GIC.Battle
                 {
                     // 核心锚滞回锁（议题③）：双核心场（2v2）——现锁存活且在门槛内延续，
                     // 另一核心须严格近「锚点滞回门槛」cm 才接管；锁失效（死亡/不可感知）自然重锁最近
-                    if (_coreLocks.TryGetValue(unitId, out var lockedCoreId))
+                    if (!string.IsNullOrEmpty(unit.FamiliarCoreTargetId))
                     {
-                        var lockedCore = sim.GetUnit(lockedCoreId);
+                        var lockedCore = sim.GetUnit(unit.FamiliarCoreTargetId);
                         if (lockedCore != null && !BattleSimState.IsDead(lockedCore) && cores.Contains(lockedCore))
                         {
                             int lockedDist = BattleHeuristics.DistanceCm(sim, unit, lockedCore); // 欧氏 cm（P5）
                             int nearestDist = BattleHeuristics.DistanceCm(sim, unit, cores[0]);
-                            if (lockedDist <= nearestDist + AITuningConfig.Instance.锚点滞回门槛) // cm 域（P5 资产 ×100）
+                            if (lockedDist - nearestDist <= AITuningConfig.Instance.锚点滞回门槛)
                                 core = lockedCore; // 门槛内延续锁定（抗等距邻域距离翻转游移）
                         }
                     }
-                    if (sim.TryGetUnitId(core, out var chosenCoreId))
-                        _coreLocks[unitId] = chosenCoreId; // 重锁当前选择（无锁首批即锁最近）
                 }
             }
+            if (rememberCore) unit.FamiliarCoreTargetId = core?.GetUnitComponent<UnitIdentity>()?.UnitID;
             int coreDist = core != null ? BattleHeuristics.DistanceCm(sim, unit, core) : int.MaxValue;
             int attackVision = BattleHeuristics.TacticalSightOf(unit); // 战术视距单源（cm——P5）
             int attackRangeCm = BattleHeuristics.AttackRangeCmOf(sim, unit, identity.OwnerPlayerID);
 
             foreach (var target in enemies)
             {
-                if (target != core)
-                {
-                    int targetDist = BattleHeuristics.DistanceCm(sim, unit, target);
-                    if (targetDist > attackVision) continue; // 攻击视野外：不关心（CR 式感知）
-                    if (targetDist >= coreDist) continue;   // 不严格近于核心：不追（同距核心优先）
-                }
-                // 已进射程（敌圆边可及=dist ≤ 射程+敌半径，与命中几何同口径）：驻位即最优，不产移动
-                //（战技 CD 期站桩等下一拍——对锚抖动防线；核心/其它敌同判）
-                int distToTarget = BattleHeuristics.DistanceCm(sim, unit, target);
-                if (distToTarget <= attackRangeCm + BattleHeuristics.UnitRadiusCm(target)) continue;
-
-                // v8 可达性预判（连续版）：驻位点不可达（被地形/尸体围死）跳过——防「追一个
-                // 永远打不到的目标，却忘了攻城」的傻站行为。核心也走同一口（防御性统一）
-                var dest = BattleHeuristics.StandoffTargetCm(sim, unit, target, attackRangeCm);
-                if (!BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z)) continue;
-
-                return new ActionData
-                {
-                    playerId = identity.OwnerPlayerID,
-                    unitId = unitId,
-                    actionType = ActionType.Move,
-                    targetX = dest.x,
-                    targetZ = dest.z,
-                    turnNumber = turnNumber,
-                };
+                if (BattleHeuristics.IsCore(target)) continue;
+                int targetDist = BattleHeuristics.DistanceCm(sim, unit, target);
+                if (targetDist > attackVision || targetDist >= coreDist) continue;
+                if (TryApproach(target, out var approach)) return approach;
             }
-            return null; // 全场敌都不可达/已进射程无需动（或移速被压到 0）：缺席
+            if (core != null)
+            {
+                if (TryApproach(core, out var approach)) return approach;
+            }
+            // 另一座核心不参加近敌抢占；只有锁定核心走不通才尝试后备攻城路线。
+            foreach (var other in cores)
+            {
+                if (other == core) continue;
+                if (!TryApproach(other, out var approach)) continue;
+                if (rememberCore) unit.FamiliarCoreTargetId = other.GetUnitComponent<UnitIdentity>()?.UnitID;
+                return approach;
+            }
+            return null;
+
+            bool TryApproach(Unit target, out ActionData action)
+            {
+                action = null;
+                int distToTarget = BattleHeuristics.DistanceCm(sim, unit, target);
+                if (distToTarget <= attackRangeCm + BattleHeuristics.UnitRadiusCm(target))
+                {
+                    // 已进射程与不可达是两种结果：前者停在射程内，不回退到远处目标。
+                    if (sim.IsUnitMoving(unitId))
+                    {
+                        var position = sim.GetPosCm(unit);
+                        action = MoveTo(position.x, position.y);
+                    }
+                    return true;
+                }
+
+                var dest = BattleHeuristics.StandoffTargetCm(sim, unit, target, attackRangeCm);
+                if (!BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z)) return false;
+                action = MoveTo(dest.x, dest.z);
+                return true;
+            }
+
+            ActionData MoveTo(int x, int z) => new ActionData
+            {
+                playerId = identity.OwnerPlayerID,
+                unitId = unitId,
+                actionType = ActionType.Move,
+                moveAtPoint = true,
+                targetX = x,
+                targetZ = z,
+                turnNumber = turnNumber,
+            };
         }
 
         /// <summary>

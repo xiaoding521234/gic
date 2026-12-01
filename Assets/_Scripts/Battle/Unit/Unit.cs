@@ -15,6 +15,9 @@ namespace GIC.Battle
         public List<BaseSkill> Skills = new();
         public List<BaseBuff> Buffs = new();
 
+        // 只由权威眷属脑更新；预测可读，不进帧同步状态。
+        internal string FamiliarCoreTargetId;
+
         // ==================== 命座（B8 批 2026-09-30，docs/09：0命=固有被动、1-3命=重复出战升命） ====================
 
         /// <summary>命座等级（0~3；3★+同名重复出战提升、封顶 MaxConstellation=3；尸体照升〔docs/05 §5.4〕

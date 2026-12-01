@@ -86,6 +86,8 @@ namespace GIC.Battle
             UnitConfig.UnitData deployData)
         {
             if (!sim.Map.HasTile(cell.x, cell.y)) return false;
+            if (sim.CombatSystemsEnabled)
+                return IsDeployPointValid(sim, playerId, cell.CenterXCm, cell.CenterYCm, deployData);
             // 锚点层（2026-10-23 拍板）：落点须落在任一自己存活建筑锚的部署半径内——
             // 多锚并集取代旧「核心单锚」（锚序/半径=CollectDeployAnchors/DeployRadiusOf 单源；
             // P3 欧氏 cm 域：格心距平方 ≤ 半径²）
@@ -125,6 +127,7 @@ namespace GIC.Battle
             {
                 var other = kv.Value;
                 if (other == null) continue;
+                if (sim.CombatSystemsEnabled && !MovementCollision.IsOnPlane(other, CollisionPlaneOf(selfData))) continue;
                 var otherPos = sim.GetPosCm(other);
                 int otherRadiusCm = Mathf.RoundToInt(
                     BattleMetrics.CylinderDiameterOf(other) * CellMetrics.CellSizeCm * 0.5f);
@@ -143,6 +146,22 @@ namespace GIC.Battle
         public static bool IsDeployPointValid(BattleSimState sim, string playerId, int xCm, int zCm,
             UnitConfig.UnitData deployData)
         {
+            if (sim.CombatSystemsEnabled)
+            {
+                if (!MovementCollision.CanStandOnTerrain(sim.Map, deployData?.normalMoveType ?? ForceType.Walk,
+                    new Vector2Int(xCm, zCm))) return false;
+                foreach (var kv in sim.SortedUnits())
+                {
+                    var unit = kv.Value;
+                    if (unit == null || !MovementCollision.IsBuilding(unit) || BattleSimState.IsDead(unit)
+                        || unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID != playerId) continue;
+                    var center = sim.GetPosCm(unit);
+                    if (WithinDeployRadius(xCm, zCm, center.x, center.y, BattleHeuristics.IsCore(unit), deployData))
+                        return !HasCollisionOverlap(sim, xCm, zCm, deployData);
+                }
+                return false;
+            }
+
             var cell = BattleCell.FromCm(xCm, zCm);
             if (!sim.Map.HasTile(cell.x, cell.y)) return false;
 
@@ -168,6 +187,45 @@ namespace GIC.Battle
             // （P6 残留审计 B1/B2：与格落点 IsDeployCellValid/召唤 CellCanHost 共用单源）
             return !HasCollisionOverlap(sim, xCm, zCm, deployData);
         }
+
+        private static ForceType CollisionPlaneOf(UnitConfig.UnitData data)
+            => data?.unitType != UnitType.Building && data?.normalMoveType == ForceType.Fly ? ForceType.Fly : ForceType.Walk;
+
+        internal static bool WithinDeployRadius(int x, int z, int anchorX, int anchorZ, bool isCore, UnitConfig.UnitData data)
+        {
+            long dx = (long)x - anchorX, dz = (long)z - anchorZ;
+            long radius = DeployRadiusOf(isCore, data?.unitType == UnitType.Building);
+            return Math.Abs(dx) <= radius && Math.Abs(dz) <= radius && dx * dx + dz * dz <= radius * radius;
+        }
+
+        /// <summary>HUD 用过滤后的快照预判，不让隐藏的敌人影响颜色；正式上交仍以完整战场为准。</summary>
+        internal static bool IsDeployPointValid(BattleMapData map, BattleSnapshot snapshot, UnitConfig config,
+            string playerId, int x, int z, UnitConfig.UnitData data)
+        {
+            var point = new Vector2Int(x, z);
+            if (data == null || config == null || snapshot == null
+                || !MovementCollision.CanStandOnTerrain(map, data.normalMoveType, point)) return false;
+            var plane = CollisionPlaneOf(data);
+            int radius = RadiusOf(data);
+            bool hasAnchor = false;
+            foreach (var unit in snapshot.MainWorldUnits())
+            {
+                if (!Enum.TryParse(unit.unitName, out UnitName name)) continue;
+                var other = config.GetUnitData(name);
+                var center = new Vector2Int(unit.PosXCm(), unit.PosZCm());
+                if (!hasAnchor && unit.playerId == playerId && unit.isCorpse == 0 && other?.unitType == UnitType.Building)
+                {
+                    bool core = other.tags != null && Array.IndexOf(other.tags, UnitTag.Core) >= 0;
+                    hasAnchor = WithinDeployRadius(x, z, center.x, center.y, core, data);
+                }
+                if (CollisionPlaneOf(other) == plane && MovementCollision.Overlaps(point, center, radius + RadiusOf(other)))
+                    return false;
+            }
+            return hasAnchor;
+        }
+
+        private static int RadiusOf(UnitConfig.UnitData data)
+            => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(data) * CellMetrics.CellSizeCm * 0.5f);
 
         /// <summary>
         /// 执行部署：校验+扣费+生成单位。成功=true 且返回命令（Summon+StatChange 摩拉变化；
@@ -296,8 +354,10 @@ namespace GIC.Battle
             // 落点校验双轨（决策九十五 P3，蓝图 §3.4）：deployX&gt;0=自由落点（厘米——欧氏锚+可走
             // tile+无碰撞圆重叠，HUD 自由落点瞄准 P4 接线）；=0=旧 deployCell 格轨（欧氏锚+体积/阻挡链）
             int deployXCm = action.deployX, deployZCm = action.deployZ;
+            bool hasPoint = sim.CombatSystemsEnabled
+                ? action.deployAtPoint || deployXCm != 0 || deployZCm != 0 : deployXCm > 0 || deployZCm > 0;
             BattleCell deployCell = action.deployCell;
-            if (deployXCm > 0 || deployZCm > 0)
+            if (hasPoint)
             {
                 if (!IsDeployPointValid(sim, action.playerId, deployXCm, deployZCm, data))
                 {
@@ -313,7 +373,7 @@ namespace GIC.Battle
             }
 
             int cost = data.GetEffectiveDeployCost();
-            if (!sim.TrySpendMora(action.playerId, cost))
+            if (sim.CombatSystemsEnabled ? sim.GetMora(action.playerId) < cost : !sim.TrySpendMora(action.playerId, cost))
             {
                 GICLog.Info($"[DeployUnit] {action.playerId} 摩拉不足（{sim.GetMora(action.playerId)}/{cost}），部署落空");
                 return false;
@@ -322,10 +382,15 @@ namespace GIC.Battle
             // 生成登场（复用 UnitFactory 真实数据链；技能/组件与开局单位同构——同 BattleSession.SpawnDebugUnit）
             var unit = UnitFactory.CreateUnitWithData(data);
             if (unit == null) return false;
+            if (sim.CombatSystemsEnabled && !sim.TrySpendMora(action.playerId, cost))
+            {
+                UnityEngine.Object.Destroy(unit.gameObject);
+                return false;
+            }
             if (sim.LogicRoot != null)
                 unit.transform.SetParent(sim.LogicRoot, false);
             var unitId = sim.RegisterUnit(unit, action.playerId, sim.GetTeamOf(action.playerId), deployCell);
-            if (deployXCm > 0 || deployZCm > 0)
+            if (hasPoint)
                 sim.SetPosCm(unit, deployXCm, deployZCm); // 自由落点连续位置（RegisterUnit 落格心，覆写为 cm 落点——半格自由站位）
 
             // 全量 UnitState 单一出口（2026-09-23 审查 Y3：与快照同构——登场拍附着/元能/防御

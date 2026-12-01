@@ -194,7 +194,8 @@ namespace GIC.Battle
         public const int SkillBufferFormat = 7;
         public const int SweptMovementFormat = 8;
         public const int CombatRevisionFormat = 9;
-        public const int CurrentFormat = CombatRevisionFormat;
+        public const int CombatSystemsFormat = 10;
+        public const int CurrentFormat = CombatSystemsFormat;
         public int formatVersion = CurrentFormat;
         public int seed;
         public string mapName;

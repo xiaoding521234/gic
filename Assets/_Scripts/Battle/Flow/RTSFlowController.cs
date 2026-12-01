@@ -264,7 +264,7 @@ namespace GIC.Battle
 
         /// <summary>
         /// 眷属脑摊平波（2026-11-06 后期卡顿修复）：节拍 tick 起的 FamiliarDecisionSlices 个 tick 内，
-        /// 每个 tick 只决策「候选序号 % 片数 == 本 tick 偏移」的眷属——每单位仍每 0.5 秒决策一次，
+        /// 每个 tick 只决策「单位注册序 % 片数 == 本 tick 偏移」的眷属——每单位仍每 0.5 秒决策一次，
         /// 只是把同拍峰值切成 4 小片。上交/录制/广播链与节拍批完全同构。
         /// </summary>
         private void RunFamiliarBrainWave()
@@ -826,6 +826,9 @@ namespace GIC.Battle
                 hash = hash * 31 + unit.ConstellationLevel;
                 foreach (int choice in unit.ConstellationChoices) hash = hash * 31 + choice;
 
+                if (sim.CombatSystemsEnabled)
+                    hash = FoldCombatUnitState(hash, unitId, unit, stats);
+
                 // Buff：身份（族×资产名）+ 层数 + 剩余秒——先排序再折叠，列表序差异不致漂
                 var buffKeys = new List<string>();
                 if (unit.Buffs != null)
@@ -927,6 +930,62 @@ namespace GIC.Battle
             if (sim.SkillBufferEnabled) hash = sim.SkillInputs.FoldHash(hash);
             if (sim.SweptMovementEnabled) hash = RTSMovementSystem.FoldHash(sim, hash);
             return TickSkillResolver.FoldHash(sim, hash);
+        }
+
+        private static readonly StatType[] CombatStatTypes = (StatType[])Enum.GetValues(typeof(StatType));
+
+        private static int FoldCombatUnitState(int hash, string unitId, Unit unit, UnitStats stats)
+        {
+            var identity = unit.GetUnitComponent<UnitIdentity>();
+            hash = FoldText(hash, unitId);
+            hash = FoldText(hash, identity?.OwnerPlayerID);
+            hash = hash * 31 + (int)(identity?.Team ?? default);
+            hash = hash * 31 + (int)(identity?.UnitName ?? default);
+            hash = FoldText(hash, unit.LinkedCorpseUnitId);
+            hash = hash * 31 + (int)BattleHeuristics.TierOf(unit);
+
+            var element = unit.GetUnitComponent<UnitElement>();
+            hash = hash * 31 + (int)(element?.SelfElement ?? ElementType.Physical);
+            hash = hash * 31 + (int)(element?.DyedElement ?? ElementType.Physical);
+            hash = hash * 31 + (element?.DyedLayers ?? 0);
+
+            var status = unit.GetUnitComponent<UnitStatus>();
+            int flags = 0;
+            if (status != null)
+            {
+                if (status.IsDead) flags |= 1;
+                if (status.IsFrozen) flags |= 2;
+                if (status.IsStunned) flags |= 4;
+                if (status.IsPetrified) flags |= 8;
+                if (status.IsSilenced) flags |= 16;
+                if (status.IsInvisible) flags |= 32;
+                if (status.IsSuperArmor) flags |= 64;
+            }
+            hash = hash * 31 + flags;
+            foreach (var stat in CombatStatTypes) hash = hash * 31 + stats.GetFinalStat(stat);
+            hash = hash * 31 + stats.GetStatStruct(StatType.HP).Max;
+            hash = hash * 31 + stats.GetStatStruct(StatType.Energy).Max;
+
+            // 顺序与来源决定光环的处理顺序和归属，不能只比徽章名和剩余秒。
+            hash = hash * 31 + unit.Buffs.Count;
+            foreach (var buff in unit.Buffs)
+            {
+                if (buff == null) { hash *= 31; continue; }
+                hash = FoldText(hash, buff.Config?.name);
+                hash = hash * 31 + (int)buff.Type;
+                hash = hash * 31 + buff.ApplicationIndex;
+                hash = hash * 31 + buff.value;
+                hash = hash * 31 + buff.SourceSkillId;
+                hash = FoldText(hash, buff.source == null ? null : buff.source.GetUnitComponent<UnitIdentity>()?.UnitID);
+            }
+            return hash;
+        }
+
+        private static int FoldText(int hash, string value)
+        {
+            hash = hash * 31 + (value?.Length ?? 0);
+            if (value != null) foreach (char c in value) hash = hash * 31 + c;
+            return hash;
         }
 
         private void OnDestroy()

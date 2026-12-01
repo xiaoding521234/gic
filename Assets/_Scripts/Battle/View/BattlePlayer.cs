@@ -1637,27 +1637,34 @@ namespace GIC.Battle
                             var buffActor = command.actorUnitId;
                             var buffSourceSkill = command.metadata;
                             var buffKey = command.buffKey;
+                            void ApplyBadge()
+                            {
+                                if (buffedView == null) return;
+                                buffedView.ApplyBuffBadge(buffType, buffTurns, buffLevel, buffActor, buffSourceSkill, buffKey);
+                                if (buffType == (int)BuffType.Freeze) buffedView.SetFrozenVisual(true);
+                            }
                             if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command),
-                                    () =>
-                                    {
-                                        if (buffedView != null)
-                                            buffedView.ApplyBuffBadge(buffType, buffTurns, buffLevel,
-                                                buffActor, buffSourceSkill, buffKey);
-                                    })));
+                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), ApplyBadge)));
                             else
-                                buffedView.ApplyBuffBadge(buffType, buffTurns, buffLevel,
-                                    buffActor, buffSourceSkill, buffKey);
+                                ApplyBadge();
                         }
                         break;
 
                     case BattleCommandType.RemoveBuff:
                         if (_views.TryGetValue(command.targetUnitId, out var unbuffed))
                         {
-                            unbuffed.RemoveBuffBadge(command.buffType, command.buffKey);
-                            // 冻结到期即时退冰色（与 Reaction(Freeze) 即时上色对称；其它视觉仍随快照）
-                            if (command.buffType == (int)BuffType.Freeze)
-                                unbuffed.SetFrozenVisual(false);
+                            var buffType = command.buffType;
+                            var buffKey = command.buffKey;
+                            void RemoveBadge()
+                            {
+                                if (unbuffed == null) return;
+                                unbuffed.RemoveBuffBadge(buffType, buffKey);
+                                if (buffType == (int)BuffType.Freeze) unbuffed.SetFrozenVisual(false);
+                            }
+                            if (command.launchMs > 0)
+                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), RemoveBadge)));
+                            else
+                                RemoveBadge();
                         }
                         break;
 
@@ -1747,16 +1754,15 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.Reaction:
-                        // 反应发生事件：冻结=立牌冰色即时同步（此前冰色只随快照来，反应当回合不显）；
-                        // 融化=反应爆发特效属 B5/B6 画面批次，此处仅留挂点。
-                        // 反应消耗（决策二十五：反应 1:1 双方全消耗、等层零残留）——到点清附着图标
-                        // （命中时刻 launchMs>0 延迟到点；0=立即；Physical=图标隐藏）
                         if (_views.TryGetValue(command.targetUnitId, out var reacted))
                         {
-                            if (command.metadata == BattleCommand.ReactionKindFreeze)
-                                reacted.SetFrozenVisual(true);
-                            float consumeDelay = command.launchMs > 0 ? LaunchDelayOf(command) : 0f;
-                            playbacks.Add(StartCoroutine(PlayAttachConsumeCoroutine(reacted, consumeDelay)));
+                            var remaining = command.elementAfterReaction > 0
+                                ? (ElementType)(command.elementAfterReaction - 1) : ElementType.Physical;
+                            void ApplyReaction() { if (reacted != null) reacted.SetAttachedElement(remaining); }
+                            if (command.launchMs > 0)
+                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), ApplyReaction)));
+                            else
+                                ApplyReaction();
                         }
                         break;
 
@@ -2141,16 +2147,6 @@ namespace GIC.Battle
         ///（短命数字对象直接求值当前语言，同 ReactionNameOf 模式）</summary>
         private static string BlockName()
             => new LocalizedString("UIText", "Battle_Block").GetLocalizedString();
-
-        /// <summary>反应消耗附着图标（决策二十五：反应 1:1 双方全消耗、等层零残留——到点清；
-        /// Physical=图标隐藏；与伤害数字/清附着同一时刻=反应消耗所见即所得）</summary>
-        private IEnumerator PlayAttachConsumeCoroutine(UnitView view, float delay)
-        {
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-            if (view != null)
-                view.SetAttachedElement(ElementType.Physical);
-        }
 
         /// <summary>带命中时刻的状态命令到点应用（决策七十六复测返修 WYSIWYG「应当始终遵循所见即所得」）：
         /// 地形变化/附着图标/Buff 徽章类状态命令的通用延迟壳——箭在飞时冰不提前融/目标不提前结冰；

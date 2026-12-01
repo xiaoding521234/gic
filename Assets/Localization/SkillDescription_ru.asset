@@ -39,7 +39,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "·Выпускает {DamageCount} стрелы в любом направлении\n·Каждая стрела наносит {Damage} Пиро урон"
+    m_Localized: "·Выпускает {DamageCount} стрелы в любом направлении\n·Стрелы проходят сквозь союзников\n·Каждая стрела наносит {Damage} Пиро урон"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003

@@ -39,6 +39,9 @@ namespace GIC.Battle
         /// -1=配置解析〔防御默认〕）</summary>
         public int IncomingDurability = -1;
 
+        // >=0 requires this exact hand entry to be available when the operation commits.
+        internal int HandDurability = -1;
+
         public EquipEffect(string playerId, string targetUnitId, int item)
         {
             PlayerId = playerId;

@@ -33,6 +33,9 @@ namespace GIC.Data
             [Header("技能类型")]
             public SkillType skillType = SkillType.Normal;
 
+            [Tooltip("仅战技/爆发生效；0=沿用技能类型默认冷却，大于0=该技能的完整冷却秒数")]
+            public int cooldownSeconds = 0;
+
             [Header("技能标签（2026-10-11 决策六十四：技能盘按钮显示的功能标签——战斗 HUD 四键与被动盘显示此标签而非技能名；None=回落技能名；调标签改此下拉零代码）")]
             public SkillTag 技能标签 = SkillTag.None;
 

@@ -606,7 +606,8 @@ namespace GIC.Battle
                 if (viaFreeze)
                 {
                     // 冻结层消耗（决策七十四）：消耗=级别秒；归零立即解冻（应用层 ConsumeFreezeEffect）
-                    effects.Add(new ConsumeFreezeEffect(attackerId, targetUnitId, outcome.FreezeConsumed));
+                    effects.Add(new ConsumeFreezeEffect(attackerId, targetUnitId, outcome.FreezeConsumed)
+                    { HitSeconds = hitSeconds });
                     sim.ConsumeCompileFreeze(targetUnitId, outcome.FreezeConsumed); // 后续命中见已扣减的冻结秒
                 }
                 else
@@ -635,20 +636,28 @@ namespace GIC.Battle
                     {
                         HitSeconds = hitSeconds,
                     });
+                    if (reactCfg is FreezeBuffConfig freezeCfg)
+                        sim.RefreshCompileFreeze(targetUnitId, FreezeBuff.DurationOf(freezeCfg, outcome.Level));
                 }
                 // 多余的来袭层仍附着（docs/06 §6.3 双向：等层=不附着〔决策二十五〕；2层火 vs 1层冰=
                 // 1级融化+剩1层火附着；2层火 vs 2秒冻结=2级融化清零全耗）
                 int incomingLeft = incomingLayers - outcome.Level;
                 if (incomingLeft > 0)
                 {
-                    effects.Add(new AttachElementEffect(attackerId, targetUnitId, (int)element, incomingLeft)
-                    {
-                        HitSeconds = hitSeconds, // 箭到才附着（WYSIWYG，决策七十六复测返修）
-                    });
-                    sim.SetCompileDye(targetUnitId, element, incomingLeft);
+                    AppendAttachment(sim, attackerId, targetUnitId, targetState, element, incomingLeft, hitSeconds, effects);
                 }
             }
             return zeroLayer || outcome.HasReaction; // 0层/反应=来袭已被处置，调用方跳过自带附着
+        }
+
+        // 技能、光环和反应剩余层共享同一编译视图。环境泡湿是强制覆盖，不走这里。
+        internal static void AppendAttachment(BattleSimState sim, string sourceId, string targetId,
+            UnitState targetState, ElementType element, int layers, float hitSeconds, List<BattleEffect> effects)
+        {
+            if (sim.CombatSystemsEnabled && sim.GetCompileDye(targetId, targetState) == element)
+                layers = Math.Max(layers, sim.GetCompileDyeLayers(targetId, targetState));
+            effects.Add(new AttachElementEffect(sourceId, targetId, (int)element, layers) { HitSeconds = hitSeconds });
+            sim.SetCompileDye(targetId, element, layers);
         }
 
         // ==================== 单原子编译（OnCast/OnHit 共用） ====================
@@ -774,6 +783,9 @@ namespace GIC.Battle
                     {
                         HitSeconds = hitSeconds,
                     });
+                    if (sim.CombatSystemsEnabled && resolvedBuffType == BuffType.Freeze
+                        && (atom.buffAsset ?? BuffConfig.OfType(resolvedBuffType)) is FreezeBuffConfig freezeCfg)
+                        sim.RefreshCompileFreeze(targetUnitId, FreezeBuff.DurationOf(freezeCfg, 1));
                     break;
                 }
 
@@ -784,11 +796,7 @@ namespace GIC.Battle
                     if (element != ElementType.Physical) // 物理不附着（docs/06）
                     {
                         int layers = Mathf.Max(1, atom.elementLayers); // 附着原子层=0 视为 1（0层语义属 Damage 原子）
-                        effects.Add(new AttachElementEffect(action.unitId, targetUnitId, (int)element, layers)
-                        {
-                            HitSeconds = hitSeconds, // 箭到才挂附着图标（WYSIWYG，决策七十六复测返修）
-                        });
-                        sim.SetCompileDye(targetUnitId, element, layers); // 覆盖语义对片内后续命中可见（双蒸发修复）
+                        AppendAttachment(sim, action.unitId, targetUnitId, targetState, element, layers, hitSeconds, effects);
                     }
                     break;
                 }

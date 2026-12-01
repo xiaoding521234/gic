@@ -265,7 +265,7 @@ namespace GIC.Battle
                         if (remaining < 0) break;
                         AppendHarvestEffects(effects, unitId, identity.OwnerPlayerID, quickNode.cell, remaining,
                             collect.staminaGain, collect.energyGain);
-                        unit.GetUnitComponent<UnitEquipment>()?.OnCollect();
+                        unit.GetUnitComponent<UnitEquipment>()?.OnCollect(identity.OwnerPlayerID, unitId, effects);
                         completed++;
                     }
                     if (completed > 0)
@@ -298,7 +298,7 @@ namespace GIC.Battle
                 if (channelIdentity == null) continue;
                 AppendHarvestEffects(effects, unitId, channelIdentity.OwnerPlayerID, node.cell,
                     remainingAfterChannel, 0, 0);
-                unit.GetUnitComponent<UnitEquipment>()?.OnCollect();
+                unit.GetUnitComponent<UnitEquipment>()?.OnCollect(channelIdentity.OwnerPlayerID, unitId, effects);
             }
 
             var controlCommands = new List<BattleCommand>();
@@ -612,7 +612,8 @@ namespace GIC.Battle
                         //（100cm/s tick 推进+圆碰撞+1 米/秒节奏）。旧格轨移动执行退役（0.18s/格
                         //≈5.5 米/秒观感被否）；MovementResolver 已随 2026-11-09 残留清理批整体删除
                         //（部署碰撞原语由 DeployUnitExecutor 自持同构实现，移动执行早已不走它）
-                        if (action.targetX <= 0 && action.targetZ <= 0 && action.moveMagnitude > 0)
+                        bool explicitPoint = _sim.CombatSystemsEnabled && action.moveAtPoint;
+                        if (!explicitPoint && action.targetX <= 0 && action.targetZ <= 0 && action.moveMagnitude > 0)
                         {
                             if (_sim.CombatRevisionEnabled) action = action.Copy();
                             var delta = SkillHitResolver.DirectionToDelta(action.direction);
@@ -623,7 +624,7 @@ namespace GIC.Battle
                             action.targetX = targetCell.CenterXCm;
                             action.targetZ = targetCell.CenterYCm;
                         }
-                        if (action.targetX > 0 || action.targetZ > 0)
+                        if (explicitPoint || action.targetX > 0 || action.targetZ > 0)
                         {
                             var movers = _sim.ActiveMoversInternal;
                             string id = action.unitId;
@@ -726,12 +727,9 @@ namespace GIC.Battle
                         && summonData.建筑效果 == BuildingEffectKind.PeriodicSummon
                         && summonData.召唤单位 != UnitName.Amber)
                     {
-                        // 召唤锚=本次部署落点（TryResolve 已把新建筑注册到 action.deployCell）——
-                        // 勿按名字查同名单位：多座同种建筑时 FindOwnUnitByName 恒命中先部署那座，
-                        // 后部署建筑的部署即召全挤到老建筑旁（2026-10-23 报障「两座骑士团产出的
-                        // 骑士都从第一座出来」根因）
+                        var origin = _sim.CombatSystemsEnabled ? summon?.summonUnit.position ?? action.deployCell : action.deployCell;
                         if (DeployUnitExecutor.TrySummonAtNearestCell(_sim, action.playerId, summonData.召唤单位,
-                                action.deployCell, out var instantSummon))
+                                origin, out var instantSummon))
                         {
                             instantSummon.sliceIndex = sliceIndex;
                             instantSummon.indexInSlice = indexInSlice++;
@@ -795,7 +793,7 @@ namespace GIC.Battle
         /// **2026-11-04 追拍「效果触发时间翻倍」**：拆秒拍/效果拍两档——秒拍=发放 1摩拉+1体力/Buff 计时
         /// 递减/泡湿/资源点站立采集/快照；**效果拍（每 EffectBeatTicks=2 秒）=Buff tick 效果〔OnEffectBeat
         /// 产出——歌声之环/冰棱/燃烧〕+建筑效果〔教堂/旗帜/餐馆/骑士引擎〕**，单次数值不动=触发频率
-        /// 减半；战技/爆发 CD 不受影响（独立 3s/6s 拍板））：
+        /// 减半；战技/爆发 CD 不受效果拍影响）：
         /// ①每玩家发放 → ②Buff 整拍效果按注册序结算（docs/22 §2——Buff 计时随 RemainingSeconds 语义改秒）
         /// → ③计时减一（上 buff 当拍结束即减）→ 到期移除 → 产出 turnEnd 段（发放恒非空，段必推）。
         /// 由 RTSFlowController 每秒整拍（tick%20==0）调用；胜负检查归调用方。
@@ -843,9 +841,25 @@ namespace GIC.Battle
                 if (effectBeat) effects.AddRange(buff.OnEffectBeat());
                 if (!buff.IsPermanent) buff.RemainingSeconds--;
             }
-            if (effectBeat)
-                ResolveAuraHits(effects);
+            Dictionary<BattleCell, TerrainChangeEffect> terrainThisBeat = null;
+            if (_sim.CombatSystemsEnabled)
+                foreach (var effect in effects)
+                    if (effect is TerrainChangeEffect terrain)
+                        (terrainThisBeat ??= new Dictionary<BattleCell, TerrainChangeEffect>())[terrain.Cell] = terrain;
+            if (effectBeat) ResolveAuraHits(effects, ref terrainThisBeat);
             var expired = _sim.CollectExpiredBuffs();
+
+            Dictionary<string, float> lastElementHit = null;
+            if (_sim.CombatSystemsEnabled)
+                foreach (var effect in effects)
+                {
+                    float time = effect is AttachElementEffect attach ? attach.HitSeconds
+                        : effect is ReactionEffect reaction ? reaction.HitSeconds : 0f;
+                    if (time <= 0f) continue;
+                    lastElementHit ??= new Dictionary<string, float>(StringComparer.Ordinal);
+                    if (!lastElementHit.TryGetValue(effect.TargetUnitId, out var previous) || time > previous)
+                        lastElementHit[effect.TargetUnitId] = time;
+                }
 
             // 泡湿附着（决策七十六拍板②「在水面上，且不为飞行或两栖移动的单位，每个回合结束时
             // 附着 1 层水」）：地形判据=WaterTerrain 标签（水面/沼泽；**薄冰不带该标签=站薄冰不挂**），
@@ -861,8 +875,13 @@ namespace GIC.Battle
                 if (moveType == ForceType.Fly || moveType == ForceType.Amphibious) continue;
                 var pos = _sim.GetPosition(unit);
                 if (!_sim.Map.HasTile(pos.x, pos.y)) continue;
-                if (_sim.Map.GetTile(pos.x, pos.y).HasTag(TileTag.WaterTerrain))
-                    effects.Add(new AttachElementEffect(kv.Key, kv.Key, (int)ElementType.Hydro, 1));
+                var tile = EffectBeatTile(pos, terrainThisBeat, out var time);
+                if (tile.HasTag(TileTag.WaterTerrain))
+                {
+                    if (lastElementHit != null && lastElementHit.TryGetValue(kv.Key, out var hitTime))
+                        time = Math.Max(time, hitTime);
+                    effects.Add(new AttachElementEffect(kv.Key, kv.Key, (int)ElementType.Hydro, 1) { HitSeconds = time });
+                }
             }
 
             // 地脉维度秒拍末规则（决策九十一，2026-10-25）：①灵魂衰减（每秒拍末 −⌊10%×MaxHp⌋，
@@ -909,59 +928,66 @@ namespace GIC.Battle
         /// 编译产物追加进 effects（命令时刻=拍时刻显式携带，段内发射序无关紧要）；附着统一应用
         /// 落定=排序序后到者胜。
         /// </summary>
-        private void ResolveAuraHits(List<BattleEffect> effects)
+        private void ResolveAuraHits(List<BattleEffect> effects, ref Dictionary<BattleCell, TerrainChangeEffect> terrainThisBeat)
         {
-            var hits = new List<PendingAuraHit>();
+            var hits = new List<(PendingAuraHit hit, int order)>();
             for (int i = effects.Count - 1; i >= 0; i--)
             {
                 if (effects[i] is PendingAuraHit hit)
                 {
-                    hits.Add(hit);
+                    hits.Add((hit, i));
                     effects.RemoveAt(i);
                 }
             }
             if (hits.Count == 0) return;
             hits.Sort((a, b) =>
             {
-                int byBeat = a.BeatSeconds.CompareTo(b.BeatSeconds);
+                int byBeat = a.hit.BeatSeconds.CompareTo(b.hit.BeatSeconds);
                 if (byBeat != 0) return byBeat;
-                int byAttacker = string.CompareOrdinal(a.AttackerUnitId, b.AttackerUnitId);
+                int byAttacker = string.CompareOrdinal(a.hit.AttackerUnitId, b.hit.AttackerUnitId);
                 if (byAttacker != 0) return byAttacker;
-                return string.CompareOrdinal(a.TargetUnitId, b.TargetUnitId);
+                int byTarget = string.CompareOrdinal(a.hit.TargetUnitId, b.hit.TargetUnitId);
+                return byTarget != 0 || !_sim.CombatSystemsEnabled ? byTarget : a.order.CompareTo(b.order);
             });
 
             _sim.BeginCompileDyeView(); // 共享视图：初值回落活态=秒拍末段开始态；交错序列全程接力
-            foreach (var hit in hits)
+            try
             {
-                // 元素×地形（决策七十六泛化拍板）：火元素 tick（燃烧 DoT 等）命中站在薄冰上的单位
-                // →其格融化为水面——与 CompileOnHit 出口同口径（一切火元素伤害命中薄冰上单位即融）；
-                // 纯附着事件（Request=null）非伤害不融；HitSeconds=拍时刻（逐拍到点融化）
-                if (hit.Element == ElementType.Pyro && hit.Request != null && hit.Target != null)
+                foreach (var (hit, _) in hits)
                 {
-                    var hitPos = _sim.GetPosition(hit.Target);
-                    if (_sim.Map.GetTile(hitPos.x, hitPos.y) == TileType.ThinIce)
-                        effects.Add(new TerrainChangeEffect(hitPos, (int)TileType.Water)
-                        {
-                            HitSeconds = hit.BeatSeconds,
-                        });
-                }
-
-                // 统一出口（Request=null=纯附着事件只过反应预判）；返回=来袭已被处置（反应消耗/
-                // 0层/剩余层附着，决策七十四）——该层**不再附着**；无反应层才附着（覆盖，带层数）
-                bool consumed = EffectCompiler.CompileElementalDamage(_sim, hit.AttackerUnitId, hit.TargetUnitId, null,
-                    hit.Element, hit.Request, hit.BeatSeconds, hit.BeatSeconds, effects,
-                    incomingLayers: hit.Layers);
-                if (hit.Attach && !consumed)
-                {
-                    effects.Add(new AttachElementEffect(hit.AttackerUnitId, hit.TargetUnitId, (int)hit.Element,
-                        Mathf.Max(1, hit.Layers))
+                    // 光环到达时读取本段已声明的地形，由应用层统一提交。
+                    if (hit.Element == ElementType.Pyro && hit.Request != null && hit.Target != null)
                     {
-                        HitSeconds = hit.BeatSeconds, // 逐拍到点挂附着图标（WYSIWYG，决策七十六复测返修）
-                    });
-                    _sim.SetCompileDye(hit.TargetUnitId, hit.Element, Mathf.Max(1, hit.Layers));
+                        var hitPos = _sim.GetPosition(hit.Target);
+                        if (EffectBeatTile(hitPos, terrainThisBeat, out _) == TileType.ThinIce)
+                        {
+                            var melt = new TerrainChangeEffect(hitPos, (int)TileType.Water) { HitSeconds = hit.BeatSeconds };
+                            effects.Add(melt);
+                            if (_sim.CombatSystemsEnabled)
+                                (terrainThisBeat ??= new Dictionary<BattleCell, TerrainChangeEffect>())[hitPos] = melt;
+                        }
+                    }
+
+                    bool consumed = EffectCompiler.CompileElementalDamage(_sim, hit.AttackerUnitId, hit.TargetUnitId, null,
+                        hit.Element, hit.Request, hit.BeatSeconds, hit.BeatSeconds, effects,
+                        incomingLayers: hit.Layers);
+                    if (hit.Attach && !consumed)
+                        EffectCompiler.AppendAttachment(_sim, hit.AttackerUnitId, hit.TargetUnitId, null,
+                            hit.Element, Mathf.Max(1, hit.Layers), hit.BeatSeconds, effects);
                 }
             }
-            _sim.EndCompileDyeView();
+            finally { _sim.EndCompileDyeView(); }
+        }
+
+        private TileType EffectBeatTile(BattleCell cell, Dictionary<BattleCell, TerrainChangeEffect> changes, out float time)
+        {
+            if (changes != null && changes.TryGetValue(cell, out var terrain))
+            {
+                time = terrain.HitSeconds;
+                return (TileType)terrain.NewTile;
+            }
+            time = 0f;
+            return _sim.Map.GetTile(cell.x, cell.y);
         }
 
         // ==================== 段命令发射（三段唯一出口，2026-09-23 审查 Y1 收口） ====================
@@ -1036,21 +1062,13 @@ namespace GIC.Battle
                 }
             }
 
-            foreach (var effect in EnumerateEffects<AttachElementEffect>(effects))
+            // 同刻的挂元素、反应、冻结与解冻必须按因果序回放，而不是按命令类型分组。
+            if (_sim.CombatSystemsEnabled)
+                AppendElementCommands(segment, sliceIndex, ref indexInSlice, effects);
+            else
             {
-                var attachCommand = BattleCommand.ElementAttach(effect.SourceUnitId, effect.TargetUnitId,
-                    sliceIndex, indexInSlice++, effect.Element);
-                // 命中时刻到点挂图标（决策七十六复测返修 WYSIWYG：箭在飞时目标不提前显示附着）
-                ApplyHitMs(attachCommand, effect.HitSeconds);
-                segment.commands.Add(attachCommand);
-            }
-            foreach (var effect in EnumerateEffects<ReactionEffect>(effects))
-            {
-                var reactionCommand = BattleCommand.Reaction(effect.SourceUnitId, effect.TargetUnitId,
-                    sliceIndex, indexInSlice++, effect.ReactionType, effect.Level);
-                // 命中时刻（决策二十五）：客户端到点清附着图标（反应 1:1 双方全消耗、等层零残留）
-                ApplyHitMs(reactionCommand, effect.HitSeconds);
-                segment.commands.Add(reactionCommand);
+                AppendElementCommands(segment, sliceIndex, ref indexInSlice, EnumerateEffects<AttachElementEffect>(effects));
+                AppendElementCommands(segment, sliceIndex, ref indexInSlice, EnumerateEffects<ReactionEffect>(effects));
             }
             foreach (var effect in MergeEnergyEffects(effects))
             {
@@ -1179,12 +1197,8 @@ namespace GIC.Battle
             }
             // 冻结层消耗归零（决策七十四「消耗到 0 立即解冻」）：RemoveBuff 命令（客户端徽章+霜化
             // 即时退场，随碎裂先例立即应用）；未归零=零命令（冻结徽章秒数下一拍快照自愈）
-            foreach (var effect in EnumerateEffects<ConsumeFreezeEffect>(effects))
-            {
-                if (!effect.Depleted) continue;
-                segment.commands.Add(BattleCommand.RemoveBuff(effect.SourceUnitId, effect.TargetUnitId,
-                    sliceIndex, indexInSlice++, (int)BuffType.Freeze, effect.AppliedKey)); // 具名 key（决策五十七）
-            }
+            if (!_sim.CombatSystemsEnabled)
+                AppendElementCommands(segment, sliceIndex, ref indexInSlice, EnumerateEffects<ConsumeFreezeEffect>(effects));
             // 地形变化（决策七十六元素×地形）：每格一条 TerrainChange——客户端本地 map SetTile+刷新该格
             foreach (var effect in EnumerateEffects<TerrainChangeEffect>(effects))
             {
@@ -1206,13 +1220,8 @@ namespace GIC.Battle
             }
             foreach (var applied in MergeAppliedBuffs(appliedBuffs))
             {
-                var applyBuffCommand = BattleCommand.ApplyBuff(applied.SourceUnitId, applied.TargetUnitId,
-                    sliceIndex, indexInSlice++, applied.BuffType, applied.Level, applied.Seconds,
-                    applied.SourceSkillId, applied.BuffKey); // 具名 key（决策五十七——异资产同族各一条命令）
-                // 命中时刻到点挂徽章（决策七十六复测返修 WYSIWYG：箭在飞时目标不提前结冰/挂减防；
-                // 合并取首条时刻=徽章首现拍；OnCast 施放/效果拍光环 BeatSeconds 语义不变）
-                ApplyHitMs(applyBuffCommand, applied.HitSeconds);
-                segment.commands.Add(applyBuffCommand);
+                if (_sim.CombatSystemsEnabled && applied.BuffType == (int)BuffType.Freeze) continue;
+                segment.commands.Add(BuildBuffCommand(applied, sliceIndex, indexInSlice++));
             }
             var killingPlayers = _sim.CombatRevisionEnabled && newlyDead.Count > 0 ? CollectKillingPlayers(effects) : null;
             foreach (var dead in newlyDead)
@@ -1297,6 +1306,9 @@ namespace GIC.Battle
             {
                 foreach (var buff in expired)
                 {
+                    // 该实例可能已刷新、耗尽或随持有者消散，不重复注销。
+                    if (_sim.CombatSystemsEnabled && (buff.RemainingSeconds != 0
+                        || buff.owner == null || !buff.owner.Buffs.Contains(buff))) continue;
                     if (_sim.TryGetUnitId(buff.owner, out var targetId))
                     {
                         string sourceId = targetId;
@@ -1318,6 +1330,48 @@ namespace GIC.Battle
                 segment.commands[i].tick = segment.startTick;
 
             BattleEffectCommandAudit.Assert(context, effects, appliedBuffs, segment.commands, buildingSummonFacts);
+        }
+
+        private void AppendElementCommands(Segment segment, int slice, ref int index, IEnumerable<BattleEffect> effects)
+        {
+            foreach (var effect in effects)
+            {
+                BattleCommand command;
+                switch (effect)
+                {
+                    case AttachElementEffect attach:
+                        command = BattleCommand.ElementAttach(attach.SourceUnitId, attach.TargetUnitId, slice, index, attach.Element);
+                        if (_sim.CombatSystemsEnabled) command.value = attach.Layers;
+                        ApplyHitMs(command, attach.HitSeconds);
+                        break;
+                    case ReactionEffect reaction:
+                        command = BattleCommand.Reaction(reaction.SourceUnitId, reaction.TargetUnitId,
+                            slice, index, reaction.ReactionType, reaction.Level);
+                        if (_sim.CombatSystemsEnabled) command.elementAfterReaction = (int)reaction.ElementAfterReaction + 1;
+                        ApplyHitMs(command, reaction.HitSeconds);
+                        break;
+                    case ApplyBuffEffect freeze when freeze.BuffType == (int)BuffType.Freeze && freeze.Seconds > 0:
+                        command = BuildBuffCommand(freeze, slice, index);
+                        break;
+                    case ConsumeFreezeEffect consume when consume.Depleted:
+                        command = BattleCommand.RemoveBuff(consume.SourceUnitId, consume.TargetUnitId,
+                            slice, index, (int)BuffType.Freeze, consume.AppliedKey);
+                        if (_sim.CombatSystemsEnabled) ApplyHitMs(command, consume.HitSeconds);
+                        break;
+                    default:
+                        continue;
+                }
+                segment.commands.Add(command);
+                index++;
+            }
+        }
+
+        private static BattleCommand BuildBuffCommand(ApplyBuffEffect buff, int slice, int index)
+        {
+            var command = BattleCommand.ApplyBuff(buff.SourceUnitId, buff.TargetUnitId, slice, index,
+                buff.BuffType, buff.Level, buff.Seconds, buff.SourceSkillId, buff.BuffKey);
+            ApplyHitMs(command, buff.HitSeconds);
+            return command;
         }
 
         // ==================== 分桶与应用 ====================
@@ -1440,6 +1494,7 @@ namespace GIC.Battle
             // 产出，循环后并入 effects=命令发射载体（同吸血先例）——EquipItem 同槽重发=角标更新
             //（**决策八十一：归零留槽停效，不再有 UnequipItem 路径**）
             var equipBlockUpdates = new List<EquipEffect>();
+            List<ItemConsumeEffect> equippedCardCosts = null;
             // 耐久爆炸收集（兔兔伯爵增强·决策八十一「耐久每次减少，对半径1内敌人造成100%攻击力火伤」）：
             // 格挡点收集 (持有者,命中时刻,爆炸%,半径)，主循环后统一编译+递归应用（防枚举器炸，
             // 同 equipBlockUpdates 先例）；编译走 CompileElementalDamage 单出口=反应/附着/暴击全链
@@ -1707,44 +1762,52 @@ namespace GIC.Battle
                         GICLog.Warn($"[BattleResolver] 装备效应落空（{effect.TargetUnitId} 缺组件或物品 {(ItemName)equip.Item} 无配置）");
                         continue;
                     }
+                    var item = (ItemName)equip.Item;
+                    var cardId = new CardId(item);
+                    bool paidFromHand = equip.HandDurability >= 0;
+                    if (paidFromHand && (BattleSimState.IsDead(target)
+                        || !_sim.HasCard(equip.PlayerId, cardId, equip.HandDurability))) continue;
                     int incoming = equip.IncomingDurability;
-                    if (equip.Replenish)
+                    bool isWeapon = itemData.subType == ItemSubType.Weapon;
+                    if (paidFromHand ? equipment.HasEquipped(item) : equip.Replenish)
                     {
-                        bool replenished;
-                        if (itemData.subType == ItemSubType.Weapon)
+                        if (isWeapon)
                         {
-                            replenished = equipment.ReplenishWeapon((ItemName)equip.Item, incoming, out int weaponLeft);
+                            equip.Applied = equipment.ReplenishWeapon(item, incoming, out int weaponLeft);
                             equip.SlotKind = BattleCommand.EquipKindWeapon;
                             equip.SlotIndex = 0;
                             equip.DurabilityLeft = weaponLeft;
                         }
                         else
                         {
-                            replenished = equipment.ReplenishAccessory((ItemName)equip.Item, incoming, out int slot,
+                            equip.Applied = equipment.ReplenishAccessory(item, incoming, out int slot,
                                 out int accessoryLeft, out _);
                             equip.SlotKind = BattleCommand.EquipKindAccessory;
                             equip.SlotIndex = slot;
                             equip.DurabilityLeft = accessoryLeft;
                         }
-                        equip.Applied = replenished;
-                        continue;
                     }
-                    bool equipped;
-                    if (itemData.subType == ItemSubType.Weapon)
+                    else if (isWeapon)
                     {
-                        equipped = equipment.EquipWeapon((ItemName)equip.Item, incoming);
+                        equip.Applied = equipment.EquipWeapon(item, incoming);
                         equip.SlotKind = BattleCommand.EquipKindWeapon;
                         equip.SlotIndex = 0;
                         equip.DurabilityLeft = equipment.WeaponDurability;
                     }
                     else
                     {
-                        equipped = equipment.EquipAccessory((ItemName)equip.Item, out int slot, incoming);
+                        equip.Applied = equipment.EquipAccessory(item, out int slot, incoming);
                         equip.SlotKind = BattleCommand.EquipKindAccessory;
                         equip.SlotIndex = slot;
                         equip.DurabilityLeft = equipment.GetAccessoryDurability(slot);
                     }
-                    equip.Applied = equipped;
+                    if (equip.Applied && paidFromHand && _sim.LoseCard(equip.PlayerId, cardId, 1, equip.HandDurability))
+                    {
+                        var cost = new ItemConsumeEffect(equip.PlayerId, item, 1)
+                        { Durability = equip.HandDurability, AppliedAmount = 1 };
+                        cost.Consumed.Add((equip.Item, 1, equip.HandDurability));
+                        (equippedCardCosts ??= new List<ItemConsumeEffect>()).Add(cost);
+                    }
                 }
                 else if (effect is EnergyEffect energy)
                 {
@@ -1835,6 +1898,7 @@ namespace GIC.Battle
                     // 决策七十四按层消耗：多层剩余层仍附着（ConsumeDyeLayers 内置等层=清）；
                     // 冻结层路径 ConsumedLayers=0 且附着本空 → Physical 守卫 no-op
                     _sim.ConsumeDyeLayers(target, reaction.ConsumedLayers);
+                    reaction.ElementAfterReaction = target.GetUnitComponent<UnitElement>()?.DyedElement ?? ElementType.Physical;
                 }
                 else if (effect is ConsumeFreezeEffect consumeFreeze)
                 {
@@ -1865,6 +1929,7 @@ namespace GIC.Battle
             // 吸血治疗效应并入（状态已在主循环内联应用——此处仅为命令发射载体，同溢出转移先例；
             // 主循环 foreach 内直接 Add 会炸枚举器，故先收后并）
             effects.AddRange(lifestealHeals);
+            if (equippedCardCosts != null) effects.AddRange(equippedCardCosts);
             effects.AddRange(overflowShatters); // 寒冰之棱溢出碎裂治疗（状态已内联，同上仅命令载体）
             effects.AddRange(equipBlockUpdates); // 装备格挡耐久变化（状态已内联〔TryConsumeBlock 消耗〕，命令载体）
 
@@ -2058,6 +2123,13 @@ namespace GIC.Battle
                     var hp = stats.GetStatStruct(StatType.HP);
                     if (hp.Max <= 0) continue;
                     int decay = hp.Max * BattleMetrics.SoulDecayPercentPerSecond / 100;
+                    if (_sim.CombatSystemsEnabled)
+                    {
+                        // 两次累计差保留余数；不受治疗影响，每十拍恰好扣掉一个最大生命值。
+                        int age = _sim.BattleSecond - unit.DeployedSecond;
+                        long scaled = (long)hp.Max * BattleMetrics.SoulDecayPercentPerSecond;
+                        decay = (int)(scaled * age / 100 - scaled * (age - 1) / 100);
+                    }
                     if (decay > 0)
                         effects.Add(new SoulDecayEffect(kv.Key, decay));
                 }

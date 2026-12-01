@@ -61,6 +61,9 @@ namespace GIC.Battle
         /// <summary>v9 起启用分段命中、事务扣费和明确的平局终局；旧回放沿用原规则。</summary>
         public bool CombatRevisionEnabled { get; set; } = true;
 
+        /// <summary>v10 起启用新版附着、部署、装备和技能资产冷却；存量回放保留原演算口径。</summary>
+        internal bool CombatSystemsEnabled { get; set; } = true;
+
         /// <summary>是否还有已确认但未消费的技能。</summary>
         public bool HasBufferedSkills => SkillInputs.HasPending;
 
@@ -716,6 +719,9 @@ namespace GIC.Battle
             return null;
         }
 
+        internal bool HasCard(string playerId, CardId cardId, int durability = 0)
+            => playerId != null && FindHandEntry(playerId, cardId, durability)?.count > 0;
+
         /// <summary>玩家核心位置（B6c 部署落点判定基准）。核心 tag 化（2026-10-13）：真源=该玩家
         /// 存活的核心单位位置（多核心取 unitId 升序首个；核心免疫强制位移、永不移动）；
         /// 全部核心被击倒（战败已成立）或无核心（装配异常防御）回落出生区中心代理
@@ -911,6 +917,8 @@ namespace GIC.Battle
         {
             string unitId = $"U{_nextUnitId++}";
             unit.GetUnitComponent<UnitIdentity>()?.SetIdentity(unitId, playerId, team);
+            if (unit.GetUnitComponent<UnitEquipment>() is UnitEquipment equipment)
+                equipment.CombatSystemsEnabled = CombatSystemsEnabled;
             unit.GetUnitComponent<UnitGridPosition>()?.SetPosition(BoardType.MainWorld, position.ToVector2Int());
             _units[unitId] = unit;
             if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
@@ -1336,7 +1344,7 @@ namespace GIC.Battle
         /// 空/地分层 2026-11-08：飞行×地面不参与分离）</summary>
         public bool[] SeparationAirborneScratch;
 
-        // ==================== 攻击冷却（决策九十五 P3，蓝图 §4.3——战技 3 秒/爆发 6 秒） ====================
+        // ==================== 攻击冷却（决策九十五 P3，蓝图 §4.3——默认战技 3 秒/爆发 6 秒，技能资产可覆盖） ====================
         // 纪元制（到期 tick 记账，非逐 tick 递减——零每帧遍历、回放由命令流派生天然确定）：
         // Normal 型（战技+AI 普攻条目同享）→攻击 CD；Burst 型→爆发 CD；其余类型（延奏/契约/势力/
         // 变奏/移动/命座）无 CD。单位死亡不清条目（量=单位数上限，无泄漏面；unitId 不复用）。
@@ -1367,11 +1375,11 @@ namespace GIC.Battle
             return remain > 0 ? remain : 0;
         }
 
-        /// <summary>消耗技能 CD（门槛全过后调用——与资源扣减同拍；写就绪 tick 纪元）</summary>
-        public void ConsumeSkillCooldown(string unitId, GIC.Data.SkillType skillType)
+        /// <summary>消耗技能 CD（门槛全过后调用——与资源扣减同拍；按技能资产写就绪 tick 纪元）</summary>
+        public void ConsumeSkillCooldown(string unitId, GIC.Data.SkillType skillType, SkillConfig.SkillData skill)
         {
             if (skillType != GIC.Data.SkillType.Burst && skillType != GIC.Data.SkillType.Normal) return;
-            int cdTicks = BattleMetrics.SkillCooldownTicks(skillType);
+            int cdTicks = BattleMetrics.SkillCooldownTicks(skillType, CombatSystemsEnabled ? skill : null);
             var table = skillType == GIC.Data.SkillType.Burst ? _burstCdReadyTick : _attackCdReadyTick;
             table[unitId] = CurrentTick + cdTicks;
         }
@@ -1825,8 +1833,7 @@ namespace GIC.Battle
         /// <summary>片内附着编译视图（unitId → (附着元素, 层数)；null=未开启，读取回落快照=旧行为）</summary>
         private Dictionary<string, (ElementType element, int layers)> _compileDyeView;
 
-        /// <summary>片内冻结秒消耗视图（unitId → 已消耗秒累计；真实剩余=活态冻结秒−累计。
-        /// 只记消耗不记全量：编译期冻结秒无其它写入点〔秒递减在秒拍结束段〕，活态即初值）</summary>
+        // 与附着视图一样，显式记录本段已消耗或刷新后的剩余秒数。
         private Dictionary<string, int> _compileFreezeView;
         private ResourceGate.Reservations _compilePayments;
         internal ResourceGate.Reservations CompilePayments => _compilePayments;
@@ -1895,23 +1902,25 @@ namespace GIC.Battle
 
         // ==================== 冻结秒编译视图（决策七十四「冻结层=第二冰源」） ====================
 
-        /// <summary>编译期冻结剩余秒读取：活态冻结 Buff 秒 − 本片已消耗累计（视图未开启=活态直读，
-        /// 秒拍结束段 tick 亦然）；无冻结 Buff=0</summary>
+        /// <summary>编译期冻结余量：先读本段变化，再读活态。</summary>
         public int GetCompileFreezeSeconds(string unitId)
         {
-            var freeze = GetFreezeBuff(unitId);
-            int seconds = freeze != null ? freeze.RemainingSeconds : 0;
-            if (_compileFreezeView != null && _compileFreezeView.TryGetValue(unitId, out var consumed))
-                seconds -= consumed;
-            return UnityEngine.Mathf.Max(0, seconds);
+            if (_compileFreezeView != null && _compileFreezeView.TryGetValue(unitId, out var remaining))
+                return remaining;
+            return Math.Max(0, GetFreezeBuff(unitId)?.RemainingSeconds ?? 0);
         }
 
         /// <summary>编译期冻结秒消耗推进（同片后续命中见已扣减的冻结秒）</summary>
         public void ConsumeCompileFreeze(string unitId, int seconds)
         {
             if (_compileFreezeView == null || seconds <= 0) return;
-            _compileFreezeView.TryGetValue(unitId, out var consumed);
-            _compileFreezeView[unitId] = consumed + seconds;
+            _compileFreezeView[unitId] = Math.Max(0, GetCompileFreezeSeconds(unitId) - seconds);
+        }
+
+        internal void RefreshCompileFreeze(string unitId, int duration)
+        {
+            if (CombatSystemsEnabled && _compileFreezeView != null && duration > 0)
+                _compileFreezeView[unitId] = Math.Max(GetCompileFreezeSeconds(unitId), duration);
         }
     }
 }

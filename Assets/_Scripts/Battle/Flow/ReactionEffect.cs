@@ -26,6 +26,8 @@ namespace GIC.Battle
         /// 等层=清附着〔决策二十五零残留〕；默认 1=存量单层行为不变）</summary>
         public int ConsumedLayers = 1;
 
+        public ElementType ElementAfterReaction;
+
         public ReactionEffect(string sourceUnitId, string targetUnitId, int reactionType, int level)
         {
             SourceUnitId = sourceUnitId;

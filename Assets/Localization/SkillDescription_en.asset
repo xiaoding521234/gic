@@ -35,7 +35,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "·Shoot {DamageCount} arrows in any direction\n·Deal {Damage} Pyro DMG per arrow"
+    m_Localized: "·Shoot {DamageCount} arrows in any direction\n·Arrows pass through allies\n·Deal {Damage} Pyro DMG per arrow"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003

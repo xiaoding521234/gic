@@ -38,6 +38,7 @@ namespace GIC.Battle
     public class UnitEquipment : MonoBehaviour, IUnitComponent
     {
         private Unit _owner;
+        internal bool CombatSystemsEnabled { get; set; } = true;
 
         /// <summary>武器槽（恒 1，docs/05 §5.2——null=未装备）</summary>
         private ItemName? _weapon;
@@ -127,6 +128,9 @@ namespace GIC.Battle
         /// <summary>是否堆叠配件（EquipStackLimit>0——每层全效、无停效态；与耐久配件互斥配置）</summary>
         public static bool IsStackAccessory(ItemName item) => StackLimitOf(item) > 0;
 
+        internal static bool CanRefillFromCard(ItemName item, int current, int cardDurability)
+            => current >= 0 && current < SlotCapOf(item) && (IsStackAccessory(item) || cardDurability > 0);
+
         /// <summary>武器槽是否空闲</summary>
         public bool HasFreeWeaponSlot => !_weapon.HasValue;
 
@@ -165,7 +169,7 @@ namespace GIC.Battle
             else _weaponDurability = durabilityOverride >= 0
                 ? durabilityOverride
                 : (data != null ? data.GetInt(nameof(SkillParamKey.Durability), 0) : 0);
-            ApplyEquipStats(data, _weaponMods);
+            ApplyEquipStats(data, _weaponMods, ModifierCopies(weapon, _weaponDurability));
             return true;
         }
 
@@ -175,6 +179,7 @@ namespace GIC.Battle
         public bool EquipAccessory(ItemName accessory, out int slotIndex, int durabilityOverride = -1)
         {
             slotIndex = -1;
+            if (CombatSystemsEnabled && HasEquipped(accessory)) return false;
             for (int i = 0; i < _accessories.Count; i++)
             {
                 if (_accessories[i].HasValue) continue;
@@ -184,7 +189,7 @@ namespace GIC.Battle
                 else _accessoryDurability[i] = durabilityOverride >= 0
                     ? durabilityOverride
                     : (data != null ? data.GetInt(nameof(SkillParamKey.Durability), 0) : 0);
-                ApplyEquipStats(data, _accessoryMods[i]);
+                ApplyEquipStats(data, _accessoryMods[i], ModifierCopies(accessory, _accessoryDurability[i]));
                 slotIndex = i;
                 return true;
             }
@@ -237,10 +242,10 @@ namespace GIC.Battle
                 _accessoryDurability[i] += appliedAdd;
                 slotIndex = i;
                 durabilityLeft = _accessoryDurability[i];
-                if (crossZero)
+                if (CombatSystemsEnabled || crossZero)
                 {
-                    _accessoryMods[i].Clear();
-                    ApplyEquipStats(ItemDataOf(accessory), _accessoryMods[i]);
+                    RemoveSlotMods(i);
+                    ApplyEquipStats(ItemDataOf(accessory), _accessoryMods[i], ModifierCopies(accessory, durabilityLeft));
                 }
                 return true;
             }
@@ -269,15 +274,23 @@ namespace GIC.Battle
         /// 数据驱动单源（描述文案绑定兔兔伯爵，现役耐久件仅此一件；未来「采集恢复」型装备零代码）。
         /// 耐久件判定=MaxDurabilityOf>0（纯词条武器恒满/堆叠件勾玉=层语义，均不吃采集恢复）；
         /// 恢复经 RecoverDurability 单口（跨 0 恢复重挂词条同款）</summary>
-        public void OnCollect()
+        internal void OnCollect(string playerId, string unitId, List<BattleEffect> effects)
         {
-            if (_weapon.HasValue && MaxDurabilityOf(_weapon.Value) > 0)
-                RecoverDurability(_weapon.Value, 1);
+            if (_weapon.HasValue && MaxDurabilityOf(_weapon.Value) > 0 && RecoverDurability(_weapon.Value, 1) > 0)
+                AppendRecovery(_weapon.Value, BattleCommand.EquipKindWeapon, 0, WeaponDurability);
             for (int i = 0; i < _accessories.Count; i++)
             {
                 var item = _accessories[i];
                 if (!item.HasValue || MaxDurabilityOf(item.Value) <= 0) continue;
-                RecoverDurability(item.Value, 1);
+                if (RecoverDurability(item.Value, 1) > 0)
+                    AppendRecovery(item.Value, BattleCommand.EquipKindAccessory, i, _accessoryDurability[i]);
+            }
+
+            void AppendRecovery(ItemName item, int kind, int slot, int counter)
+            {
+                if (CombatSystemsEnabled)
+                    effects.Add(new EquipEffect(playerId, unitId, (int)item)
+                    { SlotKind = kind, SlotIndex = slot, DurabilityLeft = counter, Applied = true });
             }
         }
 
@@ -351,8 +364,12 @@ namespace GIC.Battle
                     SlotIndex = i,
                     DurabilityLeft = _accessoryDurability[i],
                 };
-                if (_accessoryDurability[i] <= 0)
-                    RemoveSlotMods(i); // 归零停效：撤词条——槽位保留（决策八十一「不会销毁，仍然留在槽位里」）
+                if (_accessoryDurability[i] <= 0 || (CombatSystemsEnabled && IsStackAccessory(accessory.Value)))
+                {
+                    RemoveSlotMods(i);
+                    if (_accessoryDurability[i] > 0)
+                        ApplyEquipStats(data, _accessoryMods[i], ModifierCopies(accessory.Value, _accessoryDurability[i]));
+                }
                 return true;
             }
             return false;
@@ -363,10 +380,17 @@ namespace GIC.Battle
         private static ItemConfig.ItemData ItemDataOf(ItemName item)
             => Wargame.Instance?.Context?.Get<ItemConfig>()?.GetItemData(item);
 
-        /// <summary>装备词条挂 UnitStats（BaseFlat 平伏加值——Percent 基准暂不支持，首个百分比武器需求时扩）</summary>
-        private void ApplyEquipStats(ItemConfig.ItemData data, List<StatModifier> into)
+        private int ModifierCopies(ItemName item, int counter)
         {
-            if (data?.equipStats == null || data.equipStats.Count == 0) return;
+            if (!CombatSystemsEnabled) return 1;
+            if (IsStackAccessory(item)) return counter;
+            return MaxDurabilityOf(item) > 0 && counter <= 0 ? 0 : 1;
+        }
+
+        /// <summary>装备词条挂 UnitStats（BaseFlat 平伏加值——Percent 基准暂不支持，首个百分比武器需求时扩）</summary>
+        private void ApplyEquipStats(ItemConfig.ItemData data, List<StatModifier> into, int copies = 1)
+        {
+            if (copies <= 0 || data?.equipStats == null || data.equipStats.Count == 0) return;
             var stats = _owner != null ? _owner.GetUnitComponent<UnitStats>() : null;
             if (stats == null)
             {
@@ -376,7 +400,7 @@ namespace GIC.Battle
             foreach (var entry in data.equipStats)
             {
                 if (entry == null || entry.value == 0) continue;
-                var mod = new StatModifier(entry.statType, entry.value, StatModifierType.BaseFlat);
+                var mod = new StatModifier(entry.statType, entry.value * copies, StatModifierType.BaseFlat);
                 stats.AddModifier(mod);
                 into.Add(mod);
             }

@@ -126,18 +126,19 @@ namespace GIC.Data
         /// <summary>离开手操时交还控制权。仅对 moveContinuous 有效；无 unitId 的交权只由房主产生。</summary>
         public bool releaseMoveControl;
 
-        /// <summary>移动目标点 X（厘米，决策九十五蓝图 §8 Move 双轨）：&gt;0 时走即时制 tick 移动
-        /// （tile A* 路径+steering 每步推进+圆碰撞，RTSMovementSystem）；=0 时回落旧
-        /// direction+magnitude 格移动（Host 侧桥为目标点 cm 走 RTSMovementSystem——旧格轨
-        /// MovementResolver 已随 2026-11-09 残留清理批删除）</summary>
+        /// <summary>显式连续移动落点；(0,0) 不回落旧方向和格步数。</summary>
+        public bool moveAtPoint;
+
+        /// <summary>移动目标点 X（厘米）。</summary>
         public int targetX;
 
         /// <summary>移动目标点 Z（厘米，同上）</summary>
         public int targetZ;
 
-        /// <summary>部署自由落点 X（厘米，蓝图 §3.4 DeployUnit 双轨）：&gt;0 时自由落点校验
-        /// （欧氏半径+可走 tile+无碰撞圆重叠）；=0 时回落旧 deployCell 格部署（HUD 自由落点
-        /// 瞄准随 P4 批接线）</summary>
+        /// <summary>显式连续落点；即使坐标是 (0,0) 也不回落 deployCell。</summary>
+        public bool deployAtPoint;
+
+        /// <summary>部署自由落点 X（厘米）。旧格指令未声明连续点且两轴均为零。</summary>
         public int deployX;
 
         /// <summary>部署自由落点 Z（厘米，同上）</summary>

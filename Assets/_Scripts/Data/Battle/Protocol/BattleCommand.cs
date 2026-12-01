@@ -156,6 +156,9 @@ namespace GIC.Data
         [Header("反应标记（Damage 命令=元素反应子类型，0=无反应——本次命中触发的反应，客户端伤害数字带反应名；Effect(投射物消散)/SkillCast(技能施放)=投射物/技能元素 ElementType——箭矢/箭雨元素色染色单源，Host 按 Damage.metadata 同口径下发）")]
         public int reactionKind;
 
+        /// <summary>Reaction 专用：消耗后附着元素 + 1。0 代表旧命令未携带该状态。</summary>
+        public int elementAfterReaction;
+
         [Header("暴击标记（Damage 命令；1=本次命中暴击——Host 幸运 roll 结论〔暴击率=幸运/100、效果=理智乘区〕，客户端数字放大；0=未暴击。2026-10-02 幸运暴击批）")]
         public int crit;
 

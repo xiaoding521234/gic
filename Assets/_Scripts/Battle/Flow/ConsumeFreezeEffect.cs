@@ -15,6 +15,7 @@ namespace GIC.Battle
     /// </summary>
     public class ConsumeFreezeEffect : BattleEffect
     {
+        public float HitSeconds;
         public string SourceUnitId;
 
         /// <summary>申请消耗秒数（=反应级别；原回合数语义随 2026-11-09 残留清理批秒化改名）</summary>

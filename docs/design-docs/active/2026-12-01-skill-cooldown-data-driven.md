@@ -1,6 +1,6 @@
 # 技能冷却数据驱动与安柏战技 4 秒调整
 
-> 状态：资产结构已由用户确认（2026-12-01），待书面规格复核后实施。
+> 状态：已实施（2026-12-01）；静态验证通过，Tuanjie 编译与运行验收待可用环境。
 > 范围：为 Normal/Burst 技能增加资产级冷却覆盖；安柏「一箭双丘丘」由默认 3 秒改为 4 秒。
 > 关联：`2026-12-01-amber-double-shot-through-allies.md` 的穿友军文案工作继续保留，其中“冷却不变”的原范围由本需求补充取代。
 
@@ -60,3 +60,11 @@ BattleMetrics.SkillCooldownTicks(SkillType skillType, SkillConfig.SkillData skil
 6. 执行静态 diff 检查与 Tuanjie 编译；引擎不可用时明确标记实机待验，不以静态检查替代运行结论。
 
 本次不新增命令字段、快照字段或回放版本；既有 readyTick/remainingTicks 已能承载 80 tick。冷却数值变化会影响后续战斗行为，现有涉及安柏连续施放的旧基线应按既有纪律重录，不宣称旧基线仍可原样通过。
+
+## 6. 实施记录（2026-12-01）
+
+- 已新增 `SkillData.cooldownSeconds`，`Amber_DoubleShot.asset=4`；Host 消耗入口、选中单位 HUD、快捷面板和编辑器终局自测均传入技能数据。
+- 安柏自检新增资产覆盖、负值回落、Normal/Burst 默认值及 80 tick 到期边界断言；原施放拍断言同步改为 4 秒。
+- 已同步安柏角色文档与 00/04/05 的现行口径，历史决策未改写。
+- 通过：IDE 无诊断、`git diff --check`、确定性审计无硬违规、资产与 Host/HUD 接线静态断言。
+- 未执行：Tuanjie 编译、编辑器安柏自检、实机 HUD 与新基线回放。`tools/project-preflight.py` 因本机缺少 Tuanjie 本地扩展包及 Mirror/Addressables 依赖而失败，因此不宣称运行验收通过。

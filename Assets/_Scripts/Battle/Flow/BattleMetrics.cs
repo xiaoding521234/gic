@@ -271,30 +271,32 @@ namespace GIC.Battle
         /// <summary>效果拍节拍（tick 数——2026-11-04 拍板「效果触发时间翻倍，现在太频繁」：Buff tick
         /// 效果〔歌声之环/冰棱/燃烧等 OnEffectBeat 产出〕+建筑效果〔教堂治疗/旗帜元能/餐馆摩拉/骑士团
         /// 引擎〕自每秒整拍改**每 2 秒一拍**——单次数值不动（DPS/产出随之减半，属拍板预期，嫌伤害低
-        /// 再单独调数值）；**战技/爆发 CD 不受影响**（战技 3s/爆发 6s）；Buff 持续计时仍按秒（Duration
+        /// 再单独调数值）；**战技/爆发 CD 不受效果拍影响**（数值由技能资产覆盖值或类型默认值决定）；Buff 持续计时仍按秒（Duration
         /// 语义不变）；资源发放/泡湿保持每秒整拍，普通读条与移动快速采集改由逐 tick 采集系统推进；
         /// P6 调参旋钮=本常量）</summary>
         public const int EffectBeatTicks = 2 * TicksPerSecond;
 
         // ==================== 攻击冷却与释放速度（决策九十五 P3，蓝图 §4.3——战技=MOBA 普攻地位） ====================
 
-        /// <summary>战技攻击 CD（秒——蓝图拍板：战技+AI 普攻条目〔Normal 型〕同享 3 秒 CD；
-        /// Normal 无 CD 会被 AI 每 0.5 秒连放，CD=即时制攻击节流主闸；per-skill 覆写后续按需）</summary>
+        /// <summary>战技默认 CD（秒——Normal 型缺省 3 秒；技能资产 cooldownSeconds&gt;0 时按技能覆盖；
+        /// Normal 无 CD 会被 AI 每 0.5 秒连放，CD=即时制攻击节流主闸）</summary>
         public const int CasterCooldownSeconds = 3;
 
-        /// <summary>爆发 CD（秒——全角色统一 6 秒+元能门槛双 gate；costs 条目不变）</summary>
+        /// <summary>爆发默认 CD（秒——缺省 6 秒+元能门槛双 gate；技能资产可按 cooldownSeconds 覆盖）</summary>
         public const int BurstCooldownSeconds = 6;
 
-        /// <summary>战技 CD（tick）=CasterCooldownSeconds×TicksPerSecond</summary>
+        /// <summary>战技默认 CD（tick）=CasterCooldownSeconds×TicksPerSecond；技能资产覆盖由 SkillCooldownTicks 解析</summary>
         public const int CasterCooldownTicks = CasterCooldownSeconds * TicksPerSecond;
 
-        /// <summary>爆发 CD（tick）=BurstCooldownSeconds×TicksPerSecond</summary>
+        /// <summary>爆发默认 CD（tick）=BurstCooldownSeconds×TicksPerSecond；技能资产覆盖由 SkillCooldownTicks 解析</summary>
         public const int BurstCooldownTicks = BurstCooldownSeconds * TicksPerSecond;
 
-        /// <summary>技能总 CD 单源：Host 写就绪 tick 与 HUD 转圈共用；安柏 3B 已改资源命座，不再修正 CD。</summary>
-        public static int SkillCooldownTicks(SkillType skillType)
+        /// <summary>技能总 CD 单源：Host 写就绪 tick 与 HUD 转圈共用；技能资产 cooldownSeconds>0 时覆盖类型默认值。</summary>
+        public static int SkillCooldownTicks(SkillType skillType, SkillConfig.SkillData skill = null)
         {
             if (skillType != SkillType.Normal && skillType != SkillType.Burst) return 0;
+            if (skill != null && skill.cooldownSeconds > 0)
+                return skill.cooldownSeconds * TicksPerSecond;
             return skillType == SkillType.Burst ? BurstCooldownTicks : CasterCooldownTicks;
         }
 

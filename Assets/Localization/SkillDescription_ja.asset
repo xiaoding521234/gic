@@ -35,7 +35,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "·任意の方向に{DamageCount}本の矢を放つ\n·1本につき{Damage}炎ダメージを与える"
+    m_Localized: "·任意の方向に{DamageCount}本の矢を放つ\n·矢は味方をすり抜ける\n·1本につき{Damage}炎ダメージを与える"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003

@@ -101,8 +101,8 @@ namespace GIC.Battle
                 var stop = RTSMovementSystem.StopPath(sim, attacker, action.unitId);
                 if (stop != null) castsOut?.Add(stop);
             }
-            // CD 消耗（门槛全过后与资源扣减同拍——纪元制写就绪 tick）
-            sim.ConsumeSkillCooldown(action.unitId, skill.RawData.skillType);
+            // CD 消耗（门槛全过后与资源扣减同拍——按技能资产写就绪 tick）
+            sim.ConsumeSkillCooldown(action.unitId, skill.RawData.skillType, skill.RawData);
             // AI 施放节流记账（P5-D）：全 gate 通过=实际出招——三脑候选域按「单位×技能槽」判节流
             BattleHeuristics.RecordSkillCast(sim, action.unitId, action.skillIndex);
 
