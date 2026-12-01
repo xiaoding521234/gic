@@ -1,0 +1,224 @@
+Assets/Localization/UIText_zh-Hans.asset
+  s_85c846afa0844d::t_c4c0401545639f 995-998
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatRules.cs
+  s_85c846afa0844d::t_34221db277a982 1-13,17-31,34,36,38,41,44,46-60,62-66,120-143,161-206,210,215-217,219-223,225-226,319-333,407-414,416,419-423,431-486,490-493
+  s_85c846afa0844d::t_963d199ea6b8dc 14-16,32-33,42-43,45,61,67-79,81-90,93-119,334-406
+  s_85c846afa0844d::t_32b7c44aa4702f 415,417-418,424-430
+  s_85c846afa0844d::t_bbd5937e2c47a3 37,251-274
+  s_85c846afa0844d::t_4db6d1cb5ab5c0 35,40,144-160,275-318
+  s_85c846afa0844d::t_0abec54c8d307c 39,207-209,211-214,218,224,227-250
+  s_85c846afa0844d::t_7302e5f6dc3791 80,91-92,487-489
+Assets/_Scripts/Battle/Flow/BattleNavigation.cs.meta
+  s_85c846afa0844d::t_95c110180084e3 1-11
+Assets/Localization/UIText_ru.asset
+  s_85c846afa0844d::t_c4c0401545639f 1103-1106
+Assets/_Scripts/Editor/Tool/ReplayRunner.DirectControls.cs
+  s_85c846afa0844d::t_1877c8bd987994 349,352-354
+Assets/_Scripts/Battle/Flow/MovementCollision.cs.meta
+  s_85c846afa0844d::t_95c110180084e3 1-11
+Assets/_Scripts/Battle/View/BattlePlayer.DirectMovement.cs
+  s_85c846afa0844d::t_fc6e111796c629 2,15-16,21-27,51-62,65-72,86-103
+  s_85c846afa0844d::t_0daf05adb4d9e5 63-64,73-85
+  s_d263f04ddd939d::t_30e1f671e9ca5e 104
+Assets/_Scripts/Framework/Network/BattleStartExchange.cs
+  s_85c846afa0844d::t_195afd783728e9 21,35-36,44-45,85-90
+  s_85c846afa0844d::t_6c1240a9a3c2d6 91-92
+Assets/_Scripts/Data/Event/PlayerNetworkEvents.cs
+  s_85c846afa0844d::t_195afd783728e9 239,261,280
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_85c846afa0844d::t_3801c7db455963 28-29,39-42
+  s_85c846afa0844d::t_fa806db8b6d8c0 24,32-36,55,88-92
+  s_85c846afa0844d::t_2dabe94a54ac98 54
+  s_85c846afa0844d::t_97a32bffcfa8df 43
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_85c846afa0844d::t_6fb0c3fa1d0626 118,126,200-204,559-578,580-582,617,628-638,644-648,652-654
+  s_85c846afa0844d::t_5a7e1d4f760a73 507-509,1685
+  s_85c846afa0844d::t_2dabe94a54ac98 583
+  s_85c846afa0844d::t_eb879b203d0e8a 1627,1642,1645
+  s_85c846afa0844d::t_b43519fe30e730 585,587,639-643
+  s_85c846afa0844d::t_c8b9b4378568d8 1217,1250-1256,1350-1351,1353,1358-1359,1405,1407-1412,1415-1416,1584-1586,1595,1628-1629,2095,2097,2102-2103,2110
+Assets/_Scripts/Battle/Flow/TickSkillResolver.cs
+  s_85c846afa0844d::t_0daf05adb4d9e5 55,57-58,65,67-69,129,152-155,157,210,242-246,268
+Assets/_Scripts/Data/Battle/Protocol/BattleSnapshot.cs
+  s_85c846afa0844d::t_c01d7dd541c903 82,87,121,125,127,131
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_85c846afa0844d::t_0daf05adb4d9e5 196-197
+  s_85c846afa0844d::t_5a7e1d4f760a73 195
+Assets/_Scripts/Battle/Flow/TickSkillGeometry.cs
+  s_85c846afa0844d::t_0daf05adb4d9e5 132-155
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.RoomFlow.cs
+  s_85c846afa0844d::t_195afd783728e9 298,317-322,354,446-447
+Assets/_Scripts/Battle/Flow/MovementCollision.cs
+  s_85c846afa0844d::t_a7533cce71066c 119,172,174,181-188
+  s_85c846afa0844d::t_c21f59b2e44d56 9,61-63,79,110-111,113-118,120-129,131,133,138,140-143,146,153,155-156,163-166,168,171,175-180,189-192,194-204,206,208-209,212,216,219
+  s_85c846afa0844d::t_0cd6e8750d36f7 134-137,139
+  s_85c846afa0844d::t_0e967bf7db58d0 224
+  s_85c846afa0844d::t_2a9981e2083538 29,33-36
+  s_85c846afa0844d::t_298db55e6fc74d 1-8,10-28,30-32,37-60,64-78,80-109,112,130,132,144-145,147-152,154,157-162,167,169-170,173,193,205,207,210-211,213-215,217-218,220-223,225-236
+Assets/_Scripts/Battle/Flow/BattleAssemblyInfo.cs.meta
+  s_85c846afa0844d::t_54be11c9f25b67 1-11
+Assets/_Scripts/Battle/Flow/ResourceGate.cs
+  s_85c846afa0844d::t_1498c7d1eb3bf5 12,337
+  s_85c846afa0844d::t_2dabe94a54ac98 195-196
+  s_85c846afa0844d::t_68f89f844f4bc2 173
+  s_85c846afa0844d::t_1d7b1668a4838d 140-160,165-172,174,176-186,276
+  s_85c846afa0844d::t_fa806db8b6d8c0 1,126,129-130,187-194,197-275,277-316,334-336,339-340
+  s_85c846afa0844d::t_18ef9402bbb70b 26,119,122,127-128,161-164,175,332
+Assets/_Scripts/Battle/View/BattleHud.QuickPanel.cs
+  s_85c846afa0844d::t_6f4d0ce3065984 21,53-54,274,276-277,281-282,284,286-288,292,301
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_85c846afa0844d::t_b43519fe30e730 686
+  s_85c846afa0844d::t_5f447a2b0fe3e8 4338,4340-4347,4349-4351,4355-4356,4358-4363
+  s_85c846afa0844d::t_6b307a5fa9c050 459,544,4245,4374
+  s_85c846afa0844d::t_3801c7db455963 4232,4235
+  s_85c846afa0844d::t_a65ef1e69abf99 2599,2612,4406-4410
+  s_85c846afa0844d::t_b36f074febd9b2 178,578-603,782,906,908,4234,4260-4261,4263,4274,4277,4281
+Assets/_Scripts/UI/Screen/Battle/BattleScreen.cs
+  s_85c846afa0844d::t_195afd783728e9 187-191,212,285-286,622,627-628
+  s_85c846afa0844d::t_548d511320b11a 629
+Assets/_Scripts/Battle/Flow/RTSMovementSystem.cs
+  s_85c846afa0844d::t_8b4715109770ca 24,44,48,54-58,117-147,149-152,156,163,172-173,178-183,187-197,275-277,330,356
+  s_85c846afa0844d::t_1a0662d5d82b63 175-176,203,208-226,228,236-241
+  s_85c846afa0844d::t_c0b763028609f7 10,26-27,41-42,90,148,153-155,157-162,164-171,174,177,184-186,198-202,204-207,227,229-235,242-252,258-274
+  s_85c846afa0844d::t_6fb0c3fa1d0626 25,67,253-257
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs.meta
+  s_85c846afa0844d::t_95c110180084e3 1-11
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_85c846afa0844d::t_0daf05adb4d9e5 45
+  s_85c846afa0844d::t_195afd783728e9 44,46-47
+  s_85c846afa0844d::t_b43519fe30e730 141,145,148
+Assets/_Scripts/Battle/Flow/BattleHeuristics.cs
+  s_85c846afa0844d::t_9229940ad1516d 479,484-487
+docs/05-行动系统.md
+  s_85c846afa0844d::t_b8aec659cfdf36 85-87,96-100,105-106
+  s_85c846afa0844d::t_7fc9906581e125 37,63,88-89
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_85c846afa0844d::t_eb879b203d0e8a 5
+  s_85c846afa0844d::t_1498c7d1eb3bf5 562
+  s_85c846afa0844d::t_2a9981e2083538 89-91
+  s_85c846afa0844d::t_c0b763028609f7 1299-1308
+  s_85c846afa0844d::t_cebf53ea7cf068 57-58,60,1235-1242,1280-1290,1293-1298,1309-1315
+  s_85c846afa0844d::t_2dabe94a54ac98 1833-1834
+  s_85c846afa0844d::t_5a7e1d4f760a73 1220
+  s_85c846afa0844d::t_fa806db8b6d8c0 1831-1832,1848
+  s_85c846afa0844d::t_0daf05adb4d9e5 61-63,1243-1279,1292
+  s_85c846afa0844d::t_87cd61b6173445 59,916,948-950,1231-1234,1562
+  s_85c846afa0844d::t_c01d7dd541c903 1291,1327,1331,1716
+Assets/Localization/UIText_ja.asset
+  s_85c846afa0844d::t_c4c0401545639f 997-1000
+Assets/_Scripts/Editor/Tool/ReplayRunner.TickSkills.cs
+  s_85c846afa0844d::t_1877c8bd987994 396-399
+  s_85c846afa0844d::t_d217005bd3f140 232-234
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_85c846afa0844d::t_b43519fe30e730 466,482-483,488,506,508,510-515,519-523,525-526,632,655-657,660,668
+  s_85c846afa0844d::t_c8b9b4378568d8 916-921
+  s_85c846afa0844d::t_3801c7db455963 451-452
+  s_85c846afa0844d::t_c0b763028609f7 928
+  s_85c846afa0844d::t_7ce334874899e9 361,683-684,708,981,984-993
+  s_85c846afa0844d::t_597ebc76e65991 922-923
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatRules.cs.meta
+  s_85c846afa0844d::t_7adc97725cff28 1-11
+Assets/Localization/UIText_zh-TW.asset
+  s_85c846afa0844d::t_c4c0401545639f 987-990
+Assets/_Scripts/Battle/Flow/MoveExecutor.cs
+  s_85c846afa0844d::t_1498c7d1eb3bf5 9,59
+Assets/_Scripts/Framework/Network/RoomManager.cs
+  s_85c846afa0844d::t_195afd783728e9 268-270
+Assets/_Scripts/Battle/Flow/KillCredit.cs
+  s_85c846afa0844d::t_c8b9b4378568d8 7
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_85c846afa0844d::t_9229940ad1516d 1039-1040,1047
+  s_85c846afa0844d::t_6374771760e56d 276,425,502,649-650,1094-1095,1941-1942,1944-1946,1948-1949,1952-1956,1958
+Assets/_Scripts/Battle/Flow/BattleAssemblyInfo.cs
+  s_85c846afa0844d::t_54be11c9f25b67 1-6
+Assets/_Scripts/Editor/Tool/ReplayRunner.cs
+  s_85c846afa0844d::t_2a9981e2083538 815
+  s_85c846afa0844d::t_5a62e8ef8a02da 749
+  s_85c846afa0844d::t_0daf05adb4d9e5 484
+  s_85c846afa0844d::t_e7a77666cfb2f2 834,836,838
+  s_85c846afa0844d::t_acc2b9b41678c7 862,871,876-886
+  s_85c846afa0844d::t_1877c8bd987994 1012,1014-1015,1017-1018,1033,1035
+  s_85c846afa0844d::t_3a0896caf4b4c9 707-708,720-724,734,736-738,741-742,744-745,747-748,750,765-767,776-777,872,887,1074-1079,1084,1086
+  s_85c846afa0844d::t_5a7e1d4f760a73 483
+  s_85c846afa0844d::t_b43519fe30e730 216-217
+  s_85c846afa0844d::t_3640ba9960514a 888
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_85c846afa0844d::t_b8aec659cfdf36 278-279
+  s_85c846afa0844d::t_54be11c9f25b67 277
+  s_85c846afa0844d::t_0cd6e8750d36f7 276
+  s_85c846afa0844d::t_7fc9906581e125 280-281
+Assets/Localization/UIText_en.asset
+  s_85c846afa0844d::t_c4c0401545639f 1010-1013
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_85c846afa0844d::t_195afd783728e9 195-199,224,362
+  s_85c846afa0844d::t_e7a77666cfb2f2 208,228-229,236-238,240
+  s_85c846afa0844d::t_54be11c9f25b67 230-235
+  s_85c846afa0844d::t_2a9981e2083538 266
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_85c846afa0844d::t_fa806db8b6d8c0 891,894,896-903
+  s_85c846afa0844d::t_2dabe94a54ac98 890,892-893,895
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_85c846afa0844d::t_c01d7dd541c903 73,92
+  s_85c846afa0844d::t_4402ca98e28cb7 1-72,74-91,93-111,123-150,160-226,236-293
+  s_85c846afa0844d::t_2a9981e2083538 112-122
+  s_85c846afa0844d::t_d56d2ab5efee15 227-235
+  s_85c846afa0844d::t_f76d7c56199c25 151-159
+Assets/_Scripts/Battle/Flow/BattleNavigation.cs
+  s_85c846afa0844d::t_1a0662d5d82b63 222-225
+  s_85c846afa0844d::t_31f985a18dd06f 243-244,250-251
+  s_85c846afa0844d::t_3cb932e2e2b2af 170,186-191,195-201,206-211,214-221,226-242,245-249,252-255,257,259
+  s_85c846afa0844d::t_16a013ae23a4a4 1-169,171-185,192-194,202-205,212-213,256,258,260-269
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_85c846afa0844d::t_1877c8bd987994 46-48,73,75,111-124
+  s_85c846afa0844d::t_34221db277a982 49-51
+Assets/_Scripts/Battle/Flow/UnitSeparationSystem.cs
+  s_85c846afa0844d::t_c83801c377afb0 44,118-120,123-138,151,173-190
+  s_85c846afa0844d::t_c01d7dd541c903 10-11,32,93-104,233
+  s_85c846afa0844d::t_04298152a2457a 191-192
+Assets/_Scripts/Battle/Flow/RTSPathfinder.cs
+  s_85c846afa0844d::t_0cd6e8750d36f7 10,18,207
+  s_85c846afa0844d::t_87cd61b6173445 4,15,21-44,72-82,107,128,144,146-151,164-165,167-168,173,177,208-209,212-214
+Assets/_Scripts/Battle/Flow/OpponentProfiler.cs
+  s_85c846afa0844d::t_c8b9b4378568d8 194,224,233,245-251
+  s_85c846afa0844d::t_72abd101562283 252-253
+"Assets/Localization/UIText Shared Data.asset"
+  s_85c846afa0844d::t_c4c0401545639f 990-993
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_85c846afa0844d::t_2a9981e2083538 2626
+  s_85c846afa0844d::t_b43519fe30e730 774,777-778
+  s_85c846afa0844d::t_fc6e111796c629 754,1449,2620-2625,2627
+Assets/_Scripts/Data/Battle/Protocol/BattleMapData.cs
+  s_85c846afa0844d::t_54be11c9f25b67 29-38
+  s_85c846afa0844d::t_87cd61b6173445 56-58,85-88
+  s_85c846afa0844d::t_395edd227f77e1 59-80,98,102,104,106,109
+  s_85c846afa0844d::t_cc4d9bd11b937d 81
+Assets/_Scripts/Battle/Flow/DirectMovementSystem.cs
+  s_85c846afa0844d::t_c83801c377afb0 109,111,113,118
+  s_85c846afa0844d::t_c0b763028609f7 110
+Assets/_Scripts/Battle/Flow/DamageEffect.cs
+  s_85c846afa0844d::t_c8b9b4378568d8 46-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "ec4024bd6a723a2cab107077838f25ec9648001f",
+  "prompts": {},
+  "sessions": {
+    "s_85c846afa0844d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f62-d1b7-7011-919d-3e1459eaef99",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_d263f04ddd939d": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "3a120fcc-7930-4ebd-92de-011a0821f2d4",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
