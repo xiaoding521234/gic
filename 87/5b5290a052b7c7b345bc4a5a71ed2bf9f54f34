@@ -1,0 +1,143 @@
+Assets/Localization/SkillDescription_ru.asset
+  s_a8f7e7435cbc6e::t_9458c3fca010d6 42
+docs/design-docs/active/2026-12-01-skill-cooldown-data-driven.md
+  s_a8f7e7435cbc6e::t_14bec63dc1ab21 63-70
+  s_a8f7e7435cbc6e::t_a657c23ed25327 3
+Assets/_Scripts/Data/Battle/Protocol/ActionData.cs
+  s_85c846afa0844d::t_3add66203dbb60 138-141
+  s_85c846afa0844d::t_b38f5cc51a06b0 129-132
+Assets/_Scripts/Data/Battle/Skill/SkillConfig.cs
+  s_a8f7e7435cbc6e::t_ba3bcdd5fb6bcb 36-38
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_85c846afa0844d::t_e7837d27c581c2 1321-1323,1327,1329-1333,1336,1461-1476,1490-1492,2196,2200-2201,2204,2208,2213,2216,2314,2316,2318,2325,2330-2331,2333-2334,2337,2349-2355,2362-2364,3527
+  s_85c846afa0844d::t_204a3a3c933fa6 1477-1478,2488-2491
+  s_a8f7e7435cbc6e::t_dcea62d03a4026 816
+  s_a8f7e7435cbc6e::t_1b32dcc8e22ccc 847,849
+  s_a8f7e7435cbc6e::t_7f835825439979 864,876
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_85c846afa0844d::t_2f27e23cf30a35 45
+Assets/_Scripts/Battle/Buff/FreezeBuff.cs
+  s_85c846afa0844d::t_2f27e23cf30a35 23,26
+  s_85c846afa0844d::t_b7391ca5a9f3f0 27
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_85c846afa0844d::t_33b8453b9b4276 1640-1645,1647,1649,1656-1667,1759-1765
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_85c846afa0844d::t_1c9487070acfa7 722-724,920-921
+  s_a8f7e7435cbc6e::t_50710f14cb7028 1378-1379
+  s_85c846afa0844d::t_2f27e23cf30a35 64-66,1382,1836,1905,1908-1910,1917-1923
+  s_a8f7e7435cbc6e::t_a250242d21ff87 1347
+Assets/_Scripts/Battle/Flow/DeployUnitExecutor.cs
+  s_85c846afa0844d::t_3add66203dbb60 89-90,130,149-164,191-229,357-358,360,376,385-389,393
+Assets/_Scripts/Battle/Flow/ConsumeFreezeEffect.cs
+  s_85c846afa0844d::t_290441d76a2180 18
+docs/design-docs/active/2026-12-01-amber-double-shot-through-allies.md
+  s_a8f7e7435cbc6e::t_baa8d580ec29f5 47
+  s_a8f7e7435cbc6e::t_657643c7a32c8b 3
+  s_a8f7e7435cbc6e::t_5a486be389178c 55-61
+Assets/_Scripts/Battle/Flow/BattleMetrics.cs
+  s_a8f7e7435cbc6e::t_f9bddbcd3959df 288
+  s_a8f7e7435cbc6e::t_f4d5300d193390 294-295,298-299
+  s_a8f7e7435cbc6e::t_d4051f272dbc8d 291
+  s_a8f7e7435cbc6e::t_d4fb473ac15f04 281-282
+  s_a8f7e7435cbc6e::t_704cb7aa45e94f 274
+  s_a8f7e7435cbc6e::t_b9bfda233583ec 285
+Assets/_Scripts/Battle/Flow/EquipEffect.cs
+  s_85c846afa0844d::t_1c9487070acfa7 42-44
+Assets/_Scripts/Battle/Flow/EquipItemExecutor.cs
+  s_85c846afa0844d::t_1c9487070acfa7 37-38,84-85,102-104,109
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_85c846afa0844d::t_2f27e23cf30a35 197-198
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_a8f7e7435cbc6e::t_b2793a9f363e9c 38
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs.meta
+  s_85c846afa0844d::t_a6aa7fa73ff559 1-11
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_85c846afa0844d::t_b38f5cc51a06b0 267
+  s_85c846afa0844d::t_b78d9778e76e35 829-831,935-989
+  s_85c846afa0844d::t_630a30967eb662 990
+Assets/_Scripts/Editor/Tool/ReplayRunner.cs
+  s_85c846afa0844d::t_2f27e23cf30a35 485
+  s_a8f7e7435cbc6e::t_4a6b886d100951 416
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_a8f7e7435cbc6e::t_08fc4af7a35d40 38
+Assets/_Scripts/Battle/Flow/UseItemExecutor.cs
+  s_85c846afa0844d::t_1f28b3a47d5cef 39-40,42-43
+Assets/Resources/Configs/Skills/Amber_DoubleShot.asset
+  s_a8f7e7435cbc6e::t_77a74040b4857c 19
+Assets/_Scripts/Editor/Tool/ReplayRunner.TickSkills.cs
+  s_a8f7e7435cbc6e::t_7910a53120bda2 32-56
+  s_a8f7e7435cbc6e::t_838e74b49aa1a0 64-65
+docs/units/蒙德/安柏.md
+  s_a8f7e7435cbc6e::t_408d36ea1f5486 78
+  s_a8f7e7435cbc6e::t_6bdaddc51d3a75 285
+  s_a8f7e7435cbc6e::t_49a2f2ae5c2ace 87
+Assets/_Scripts/Data/Battle/AI/AITuningConfig.cs
+  s_85c846afa0844d::t_b38f5cc51a06b0 162,164
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_85c846afa0844d::t_dbeac80b5dee5e 639-640,647,653-662,786-788,799
+  s_85c846afa0844d::t_290441d76a2180 609-610
+Assets/_Scripts/Battle/Unit/Unit.cs
+  s_85c846afa0844d::t_1598447d43c250 18-20
+docs/00-概述.md
+  s_a8f7e7435cbc6e::t_f1bb8825bda613 113
+docs/05-行动系统.md
+  s_a8f7e7435cbc6e::t_9abc757d4666ba 33
+  s_a8f7e7435cbc6e::t_a75b4237a0b0b9 77
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs
+  s_85c846afa0844d::t_057b6e3f5f6d2f 1-18,20-21,23-24,26-27,31-54,59-99,119-171,189-244,246-250,265-297,320-330,349-351
+  s_85c846afa0844d::t_f81f30e040078c 29,245,331-332
+  s_85c846afa0844d::t_204a3a3c933fa6 184
+  s_85c846afa0844d::t_9d23951264af70 19,22,25,28,30,55-58,100-118,172-183,185-188,251-264,298-319,333-348
+Assets/Localization/SkillDescription_en.asset
+  s_a8f7e7435cbc6e::t_6436263b51a09b 38
+docs/04-战斗流程.md
+  s_a8f7e7435cbc6e::t_928e4ab088099e 23
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatRules.cs
+  s_85c846afa0844d::t_057b6e3f5f6d2f 47
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_85c846afa0844d::t_b38f5cc51a06b0 615-616,627
+  s_85c846afa0844d::t_290441d76a2180 1065-1068,1070-1071,1200-1201,1223-1224,1335-1375,1901
+  s_85c846afa0844d::t_3add66203dbb60 730,732
+  s_85c846afa0844d::t_204a3a3c933fa6 796,844-849,852,855-862,878,880-884,931,933,938,945,947,949-950,954,956,959-962,964-969,971-976,979-990
+  s_85c846afa0844d::t_dbeac80b5dee5e 853-854,863,879,1309-1311,1810,2126-2132
+  s_85c846afa0844d::t_84f060c36bb68c 958
+  s_85c846afa0844d::t_1f28b3a47d5cef 268,301,1497,1765-1769,1771-1772,1774,1776,1783,1790,1792,1799,1804-1809,1932
+  s_85c846afa0844d::t_5385c9eb7e865f 1376
+Assets/_Scripts/Battle/Unit/Component/UnitEquipment.cs
+  s_85c846afa0844d::t_1c9487070acfa7 41,131-133,172,182,192,245,247-248,277,279-280,285-293,367-372,383-389,391,393,403
+Assets/_Scripts/Battle/Flow/FamiliarBrain.cs
+  s_85c846afa0844d::t_b38f5cc51a06b0 50,56,69-70,150,166,170,176,182,184-186,188-194,198-200,202-212
+  s_85c846afa0844d::t_1598447d43c250 58,67,77-84,100-103,105,143,145,156,163-165,167-169,171-175,177-181,183
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_a8f7e7435cbc6e::t_702a864d00987b 104-105
+Assets/Localization/SkillDescription_ja.asset
+  s_a8f7e7435cbc6e::t_c73a424c46f235 38
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_85c846afa0844d::t_290441d76a2180 159-161
+Assets/_Scripts/Battle/Flow/ReactionEffect.cs
+  s_85c846afa0844d::t_290441d76a2180 29-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "875b5290a052b7c7b345bc4a5a71ed2bf9f54f34",
+  "prompts": {},
+  "sessions": {
+    "s_85c846afa0844d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f62-d1b7-7011-919d-3e1459eaef99",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_a8f7e7435cbc6e": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "3439b91c-17c0-417f-9649-f50dcce9c600",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
