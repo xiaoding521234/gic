@@ -62,7 +62,7 @@ namespace GIC.Battle
         }
 
         private static bool CanKeep(Unit caster, string playerId)
-            => DirectMovementSystem.CanControl(caster, playerId) && BattleSimState.CanAct(caster);
+            => DirectMovementSystem.CanControl(caster, playerId) && SkillExecutor.CanUseSkills(caster);
 
         internal void Cancel(string playerId, string unitId = null)
         {

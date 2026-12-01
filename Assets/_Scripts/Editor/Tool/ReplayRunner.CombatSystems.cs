@@ -20,6 +20,7 @@ namespace GIC.Editor
             run("A zero-durability item has no stats and cannot be spent on a zero-point refill", VerifyBrokenEquipment);
             run("Equip stack modifiers scale per copy and rejected copies stay in hand", VerifyStackEquipment);
             run("Harvest recovery sends the actual durability to the view", VerifyHarvestEquipment);
+            run("Quick harvest uses the actual walking tick, including the last step", VerifyQuickHarvestMovement);
             run("Deployment keeps air and ground separate and rejects negative points", VerifyDeploymentCollisionPlane);
             run("The instant summon uses the deployed building's actual cell", VerifyInstantSummonAnchor);
             run("The board origin is an explicit move destination", VerifyMoveToOrigin);
@@ -28,6 +29,8 @@ namespace GIC.Editor
             run("A familiar in weapon range stops its old route instead of chasing a core", VerifyFamiliarHoldsRange);
             run("The state hash detects divergent attachments and control state", VerifyCombatStateFields);
             run("v9 and v10 preserve their own cooldown and elemental command rules", VerifyCombatSystemsVersionIsolation);
+            run("Same-tick fire and ice read the terrain left by the preceding contact", VerifyTickTerrainContacts);
+            run("Silence blocks direct and buffered combat skills without taking movement away", VerifySilence);
         }
 
         private static void VerifySameElementLayers()
@@ -39,6 +42,78 @@ namespace GIC.Editor
             var element = f.Target.GetUnitComponent<UnitElement>();
             Expect(f.DamageTicks().Length == 1 && element.DyedElement == ElementType.Pyro
                 && element.DyedLayers == 3, "A weaker attachment replaced the stronger one");
+        }
+
+        private static void VerifyTickTerrainContacts()
+        {
+            foreach (bool startsFrozen in new[] { false, true })
+            foreach (bool repeat in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(targetX: 350, replay: true);
+                var cell = f.Sim.GetPosition(f.Target);
+                var original = startsFrozen ? TileType.ThinIce : TileType.Water;
+                var flipped = startsFrozen ? TileType.Water : TileType.ThinIce;
+                f.Sim.Map.SetTile(cell.x, cell.y, original);
+                var timeline = ScriptableObject.CreateInstance<SkillTimelineAsset>();
+                try
+                {
+                    timeline.clips.Add(new SkillTimelineClip { kind = (int)SkillJudgmentKind.LineBurst,
+                        startTime = BattleMetrics.TickSeconds, maxRange = 400 });
+                    var first = startsFrozen ? ElementType.Pyro : ElementType.Cryo;
+                    var second = repeat ? first : startsFrozen ? ElementType.Cryo : ElementType.Pyro;
+                    var scheduled = new List<BattleEffect> { Impact(first), Impact(second) };
+                    TickSkillResolver.Schedule(f.Sim, scheduled, new List<BattleCommand>());
+                    f.StepTo(1);
+                    var changes = f.Commands(BattleCommandType.TerrainChange).Select(c => (TileType)c.Command.value);
+                    Expect(changes.SequenceEqual(repeat ? new[] { flipped } : new[] { flipped, original })
+                        && f.Sim.Map.GetTile(cell.x, cell.y) == (repeat ? flipped : original),
+                        $"同拍地形顺序错误：{original}, {first} → {second}，实际 [{string.Join(",", changes)}]");
+
+                    BattleEffect Impact(ElementType element)
+                        => new TickSkillResolver.Request(new ActionData { playerId = AmberTickFixture.P1, unitId = f.CasterId },
+                            new SkillConfig.SkillData { timeline = timeline,
+                                effects = new List<SkillEffectConfig> { new SkillEffectConfig { element = element } } },
+                            150, 350, new Vector2Int(1000, 0), 1000);
+                }
+                finally { UnityEngine.Object.DestroyImmediate(timeline); }
+            }
+        }
+
+        private static void VerifySilence()
+        {
+            foreach (var skill in new[] { SkillName.Amber_DoubleShot, SkillName.Amber_ArrowRain })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var status = f.Caster.GetUnitComponent<UnitStatus>();
+                status.SetStatus(StatusType.Silenced, true);
+                var stamina = f.Sim.GetStamina(AmberTickFixture.P1);
+                f.Sim.ApplyEnergy(f.Caster, f.CasterStats.GetStatStruct(StatType.Energy).Max);
+                int energy = f.CasterStats.Energy;
+                f.Cast(skill);
+                Expect(!f.Commands(BattleCommandType.SkillCast).Any() && f.Sim.GetStamina(AmberTickFixture.P1) == stamina
+                    && f.CasterStats.Energy == energy && !f.Sim.IsSkillOnCooldown(f.CasterId, SkillType.Normal)
+                    && !f.Sim.IsSkillOnCooldown(f.CasterId, SkillType.Burst), $"沉默时仍施放 {skill} 或扣除了消耗");
+                f.Hold(f.Caster, AmberTickFixture.P1, 1000, 0);
+                f.StepTo(2);
+                Expect(f.Sim.GetPosCm(f.Caster).x > 150, "沉默阻止了摇杆移动");
+                status.SetStatus(StatusType.Silenced, false);
+                f.Cast(skill);
+                Expect(f.Commands(BattleCommandType.SkillCast).Count() == 1, "解除沉默后不能施法");
+            }
+
+            using (var f = new AmberTickFixture(replay: true))
+            {
+                f.Sim.BeginCastLock(f.Caster, f.CasterId, 4);
+                f.Cast(SkillName.Amber_DoubleShot, buffered: true);
+                Expect(f.Sim.HasBufferedSkills, "测试前置：僵直中技能应已缓冲");
+                var status = f.Caster.GetUnitComponent<UnitStatus>();
+                status.SetStatus(StatusType.Silenced, true);
+                f.StepTo(1);
+                Expect(!f.Sim.HasBufferedSkills, "沉默没有取消已缓冲的战技");
+                status.SetStatus(StatusType.Silenced, false);
+                f.StepTo(4);
+                Expect(!f.Commands(BattleCommandType.SkillCast).Any(), "被沉默取消的技能在解控后偷放");
+            }
         }
 
         private static void VerifySameBeatFreeze()
@@ -184,6 +259,42 @@ namespace GIC.Editor
             Expect(updates.Length == 1 && updates[0].Command.value == (int)item && updates[0].Command.buffLevel == 1
                 && f.Caster.GetUnitComponent<UnitEquipment>().HeldAccessoryDurability(item) == 1,
                 "Collecting recovered the item without refreshing its durability command");
+        }
+
+        private static void VerifyQuickHarvestMovement()
+        {
+            using (var f = new AmberTickFixture(replay: true))
+            {
+                f.Sim.SetPosCm(f.Caster, 199, 350); // 51 cm from the node; only the final centimeter enters range.
+                AddNode(f, new BattleCell(2, 3));
+                f.MoveTo(f.Caster, AmberTickFixture.P1, 200, 350);
+                f.StepTo(1);
+                Expect(!f.Sim.IsUnitMoving(f.CasterId) && f.Sim.GetPosCm(f.Caster).x == 200,
+                    "测试前置：应在第 1 拍走完最后一厘米");
+                Expect(f.Commands(BattleCommandType.ResourceHarvest).SingleOrDefault().Tick == 1
+                    && !f.Commands(BattleCommandType.HarvestChannelStart).Any(), "走到终点的一拍未触发快捷采集");
+            }
+
+            foreach (bool pushed in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                AddNode(f, f.Sim.GetPosition(f.Caster));
+                var at = f.Sim.GetPosCm(f.Caster);
+                f.MoveTo(f.Caster, AmberTickFixture.P1, 250, 350);
+                f.CasterStats.SetBaseValue(StatType.MoveSpeed, 0);
+                if (pushed) f.Spawn(0, UnitName.Amber, 190, 350);
+                f.StepTo(1);
+                Expect(f.Sim.IsUnitMoving(f.CasterId) && (f.Sim.GetPosCm(f.Caster) != at) == pushed,
+                    "测试前置：在途指令没有主动移动，只有可选推挤");
+                Expect(!f.Commands(BattleCommandType.ResourceHarvest).Any()
+                    && f.Commands(BattleCommandType.HarvestChannelStart).Any(c => c.Command.actorUnitId == f.CasterId),
+                    "排队或被动受推被误算为快速采集");
+            }
+
+            static void AddNode(AmberTickFixture f, BattleCell cell)
+                => Expect(f.Sim.TryAddResourceNode(new ResourceNodeState { cell = cell,
+                    kind = (int)ResourceNodeKind.MoraPile, remainingCharges = 2, harvestSeconds = 1 }),
+                    "测试资源点未生成");
         }
 
         private static void WithAttackItem(ItemName item, Action<ItemName> test)

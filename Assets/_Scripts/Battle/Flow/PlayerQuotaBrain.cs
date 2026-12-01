@@ -804,6 +804,7 @@ namespace GIC.Battle
             Unit caster, int turn, CompanionBrain.CandidateTracker tracker,
             OpponentThreatModel.ThreatMap threat, float ensoMul = 1f)
         {
+            if (!SkillExecutor.CanUseSkills(caster)) return;
             var skills = caster.Skills;
             for (int i = 0; i < skills.Count; i++)
             {

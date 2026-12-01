@@ -246,7 +246,9 @@ namespace GIC.Battle
                     continue;
                 }
 
-                bool moving = _sim.IsUnitMoving(unitId);
+                // 到达拍可能已经移除了 mover；反过来，有路线也不代表本拍真的走了一步。
+                bool moving = _sim.SweptMovementEnabled ? _sim.MovementTraceOf(unitId)?.Walked == true
+                    : _sim.IsUnitMoving(unitId);
                 if (moving)
                 {
                     _sim.CancelHarvestChannel(unitId);

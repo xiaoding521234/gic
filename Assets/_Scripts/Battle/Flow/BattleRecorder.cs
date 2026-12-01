@@ -11,7 +11,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战斗回放 JSONL v7：记录开局规则、演算输入、表现命令、秒拍和终局 hash、结束拍号。
+    /// 战斗回放 JSONL：记录开局规则、演算输入、表现命令、秒拍和终局 hash、结束拍号。
     /// 单机记录本地决策/上交窗口；联机只记录房主已消费的非空输入批，空拍由结束拍号补齐。
     /// </summary>
     public static class BattleRecorder
@@ -61,6 +61,7 @@ namespace GIC.Battle
 
             var line = new ReplayHeaderLine
             {
+                formatVersion = ReplayHeaderLine.CurrentFormat,
                 seed = seed,
                 mapName = mapConfigName,
                 fogMode = fogMode,
@@ -195,8 +196,9 @@ namespace GIC.Battle
         public const int SweptMovementFormat = 8;
         public const int CombatRevisionFormat = 9;
         public const int CombatSystemsFormat = 10;
-        public const int CurrentFormat = CombatSystemsFormat;
-        public int formatVersion = CurrentFormat;
+        // 确定性规则变化时递增；开发回归只重演当前版录制。
+        public const int CurrentFormat = 11;
+        public int formatVersion;
         public int seed;
         public string mapName;
         public int fogMode;

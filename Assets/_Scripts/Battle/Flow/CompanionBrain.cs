@@ -681,6 +681,7 @@ namespace GIC.Battle
             OpponentThreatModel.ThreatMap threat, TeamIntentBoard board,
             bool isPlayerDirectControl, bool reactionPreview, float legionAggression)
         {
+            if (!SkillExecutor.CanUseSkills(unit)) return false;
             var skills = unit.Skills;
             var fromCm = sim.GetPosCm(unit); // P5：连续位（任意角瞄准向量源）
             var selfBoardId = UnitIdOf(sim, unit); // 议题⑤：声明附着消费的自身排除键

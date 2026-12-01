@@ -223,6 +223,7 @@ namespace GIC.Battle
             Unit unit, UnitIdentity identity, string unitId, int turnNumber, SkillType skillType,
             ref List<Unit> enemiesCache)
         {
+            if (!SkillExecutor.CanUseSkills(unit)) return null;
             int skillIndex = BattleHeuristics.FindSkillIndex(unit, skillType);
             if (skillIndex < 0) return null;
             var skill = unit.Skills[skillIndex];

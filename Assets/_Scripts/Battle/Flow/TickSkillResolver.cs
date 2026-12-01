@@ -183,14 +183,17 @@ namespace GIC.Battle
             // 一拍内的接触按接触时刻顺序消耗附着，时间相同用排程号稳定定序。
             contacts.Sort((a, b) => a.Fraction != b.Fraction ? a.Fraction.CompareTo(b.Fraction) : a.Pulse.Id.CompareTo(b.Pulse.Id));
             BattleSnapshot snapshot = null; // 空飞/空落不拷贝手牌、资源点等全场快照。
+            Dictionary<BattleCell, TileType> terrainAtContact = null;
             foreach (var contact in contacts)
             {
                 var cast = contact.Cast;
                 var pulse = contact.Pulse;
                 var request = cast.Request;
+                if (cast.Element == ElementType.Cryo || cast.Element == ElementType.Pyro)
+                    terrainAtContact ??= new Dictionary<BattleCell, TileType>();
                 if (!pulse.IsProjectile)
                 {
-                    EffectCompiler.AppendLineTerrain(sim, cast.Element, pulse.LineCells, 0f, effects);
+                    EffectCompiler.AppendLineTerrain(sim, cast.Element, pulse.LineCells, 0f, effects, terrainAtContact);
                     var impact = Visual(cast, pulse, BattleCommand.EffectKindTickLineImpact, pulse.Line.End);
                     if (pulse.Id == pulse.WarningId && sim.FogMode != BattleFogMode.None &&
                         sim.GetUnit(request.Action.unitId)?.HasConstellationChoice(SkillName.Amber_C2A_FogScouting) == true)
@@ -210,7 +213,7 @@ namespace GIC.Battle
                     var unitAtHit = unit.At(contact.Fraction);
                     foreach (var effect in EffectCompiler.CompileOnHit(sim, request.Action, snapshot, request.Skill,
                         unit.Id, cast.AttackPercent, 0, fromCell, contact.Point.x / 10f, contact.Point.y / 10f, 0f,
-                        targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit)))
+                        targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit), terrainAtContact: terrainAtContact))
                     {
                         if (effect is EnergyEffect energy && energy.Category == EnergyEffect.CategorySkillHitGain)
                         {

@@ -1603,7 +1603,7 @@ namespace GIC.Battle
             target.AddBuff(buff); // Unit.AddBuff 置 owner
             _activeBuffs.Add(buff);
             buff.OnApplied(); // 如冻结写入 UnitStatus（B4）
-            if (SkillInputs.HasPending && !CanAct(target)) CancelUnitSkillInput(target);
+            if (SkillInputs.HasPending && !SkillExecutor.CanUseSkills(target)) CancelUnitSkillInput(target);
         }
 
         /// <summary>移除 Buff（到期/驱散）：OnRemoved 生命周期回调 + 同步清注册表</summary>

@@ -25,7 +25,7 @@ namespace GIC.Battle
         {
             missing = null;
             skill = GetSkill(caster, action.skillIndex);
-            if (!BattleSimState.CanAct(caster) || skill?.RawData == null
+            if (!CanUseSkills(caster) || skill?.RawData == null
                 || (sim.CombatRevisionEnabled && !IsActiveCast(skill.RawData.skillType)) || !skill.CanCast(caster))
                 return Readiness.Unavailable;
             if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
@@ -38,6 +38,9 @@ namespace GIC.Battle
 
         internal static bool IsActiveSlot(Unit caster, int slot)
             => GetSkill(caster, slot)?.RawData is SkillConfig.SkillData data && IsActiveCast(data.skillType);
+
+        internal static bool CanUseSkills(Unit caster)
+            => caster?.GetUnitComponent<UnitStatus>()?.CanUseSkills == true;
 
         private static bool IsActiveCast(SkillType type) => type != SkillType.Move && type.IsActive();
 

@@ -23,6 +23,7 @@ namespace GIC.Battle
         public Direction2D BlockedDirection;   // P4-E 被挡方向（被挡校正命令 direction 载荷——客户端弹回表现）
         internal int CrowdWaitTicks;
         internal Vector2Int RequestedCm;
+        internal int RouteTerrainRevision = -1;
         internal Vector2Int LegStart, LegPosition;
         internal int LegLengthCm, LegProgressCm;
     }
@@ -47,6 +48,9 @@ namespace GIC.Battle
             var waypoints = RTSPathfinder.FindPath(sim, posCm.x, posCm.y,
                 action.targetX, action.targetZ, forceType, RadiusCmOf(unit));
             if (waypoints == null || waypoints.Count == 0) return null;
+            // 被完全钳回原地不是主动停步；不能覆盖仍在执行的旧路线。
+            if (sim.SweptMovementEnabled && waypoints.Count == 1 && waypoints[0].x == posCm.x && waypoints[0].z == posCm.y)
+                return null;
 
             // 移速：UnitStats 当前值（cm/s，蓝图 §3.3 全员 100=资产迁移 P3 前=现值 30/50 直读——
             // 移速语义已随蓝图改厘米/秒，30→30cm/s 慢是 P3 资产批前的预期中间态）
@@ -65,6 +69,7 @@ namespace GIC.Battle
                 PathCells = BuildPathCells(sim, posCm, waypoints),
                 SpeedCmPerSecond = speedCm,
                 RequestedCm = new Vector2Int(action.targetX, action.targetZ),
+                RouteTerrainRevision = sim.Map.TerrainRevision,
             };
 
             // 启动 Move 命令（旧协议格式：格路径+方向——客户端按实际移速逐段补间〔P4-E：speedCm 载荷，
@@ -136,8 +141,7 @@ namespace GIC.Battle
                 int budget = mover.AccumSpeedCm / BattleMetrics.TicksPerSecond;
                 mover.AccumSpeedCm %= BattleMetrics.TicksPerSecond;
                 var pos = sim.GetPosCm(mover.Unit);
-                var last = mover.WaypointsCm[mover.WaypointsCm.Count - 1];
-                var goal = new Vector2Int(last.x, last.z);
+                var goal = RestoreRequestedGoal(sim, mover, pos);
                 while (mover.WaypointIndex < mover.WaypointsCm.Count)
                 {
                     var wp = mover.WaypointsCm[mover.WaypointIndex];
@@ -200,6 +204,22 @@ namespace GIC.Battle
         private static int Project(int delta, int progress, int length)
             => Math.Sign(delta) * (int)((Math.Abs((long)delta) * progress + length / 2) / length);
 
+        private static Vector2Int RestoreRequestedGoal(BattleSimState sim, RTSMoveState mover, Vector2Int pos)
+        {
+            var last = mover.WaypointsCm[mover.WaypointsCm.Count - 1];
+            var goal = new Vector2Int(last.x, last.z);
+            if (mover.RouteTerrainRevision < 0 || mover.RouteTerrainRevision == sim.Map.TerrainRevision
+                || goal == mover.RequestedCm) return goal;
+
+            // 只重试还在途且曾被钳过的指令；无关地形变化不能替换仍然有效的岸边路线。
+            mover.RouteTerrainRevision = sim.Map.TerrainRevision;
+            var path = RTSPathfinder.FindExactPath(sim, pos, mover.RequestedCm,
+                MovementCollision.MoveTypeOf(mover.Unit), RadiusCmOf(mover.Unit));
+            if (path == null) return goal;
+            ReplaceRoute(sim, mover, pos, path);
+            return mover.RequestedCm;
+        }
+
         private static bool RecoverStaticRoute(BattleSimState sim, RTSMoveState mover, Vector2Int pos, Vector2Int waypoint,
             Vector2Int goal)
         {
@@ -228,11 +248,18 @@ namespace GIC.Battle
             if (graph.CanTravel(pos, waypoint)) return false;
             var path = RTSPathfinder.FindPath(sim, pos.x, pos.y, goal.x, goal.y, force, radius);
             if (path == null || (path.Count == 1 && path[0].x == pos.x && path[0].z == pos.y)) return false;
+            ReplaceRoute(sim, mover, pos, path);
+            return true;
+        }
+
+        private static void ReplaceRoute(BattleSimState sim, RTSMoveState mover, Vector2Int pos, List<Vector2IntCm> path)
+        {
             mover.WaypointsCm = path;
             mover.PathCells = BuildPathCells(sim, pos, path);
             mover.WaypointIndex = 0;
             mover.CrowdWaitTicks = 0;
-            return true;
+            mover.LegLengthCm = 0;
+            if (mover.RouteTerrainRevision >= 0) mover.RouteTerrainRevision = sim.Map.TerrainRevision;
         }
 
         private static long DistanceSq(Vector2Int a, Vector2Int b)

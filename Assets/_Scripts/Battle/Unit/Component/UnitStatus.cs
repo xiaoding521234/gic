@@ -50,6 +50,9 @@ namespace GIC.Battle
         /// </summary>
         public bool CanAct => !IsHardControlled && !IsDead;
 
+        /// <summary>沉默只禁止施放技能，不禁止移动。</summary>
+        public bool CanUseSkills => CanAct && !IsSilenced;
+
         /// <summary>
         /// 是否可以被敌方选中
         /// </summary>

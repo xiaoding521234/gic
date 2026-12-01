@@ -31,12 +31,14 @@ namespace GIC.Editor
             RunCase("最后一厘米不进硬挡，v7 仍用录制时的旧规则", VerifyLastMovementStep);
             RunCase("连续顶推不压进建筑，既有重叠按重量分离", VerifyPushNearCore);
             RunCase("点水面钳到岸边，同拍化冰更新可达性", VerifyWaterClamp);
+            RunCase("途中结冰恢复原落点，不必重复点地", VerifyClampedRouteReopens);
+            RunCase("完全不可达的新落点不会吞掉原路径", VerifyClampedNoOpKeepsRoute);
             RunCase("点走对向和摇杆对向均侧让，不交换穿透", VerifyHeadOnMovement);
             RunCase("地面绕建筑；在途新障碍可重新规划", VerifyStaticDetour);
             RunCase("尸体按原有空地层挡，飞越地面建筑", VerifyCorpsePlanes);
             RunCase("同拍转角播放经过真路点，不补间穿水", VerifyTraceCorner);
             RunCase("慢速对角保持距离，硬控期间路径不偷跑", VerifyPathSpeed);
-            RunCase("v8 双端与回放逐拍一致，5 Hz 校正使用发出拍坐标", VerifyCollisionSync);
+            RunCase("双端与回放逐拍一致，5 Hz 校正使用发出拍坐标", VerifyCollisionSync);
             return report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过").ToString();
         }
 
@@ -157,6 +159,42 @@ namespace GIC.Editor
             bridge.StepTo(80);
             Expect(bridge.Sim.GetPosCm(light) == new Vector2Int(300, 102)
                 && bridge.Sim.GetPosCm(heavy) == new Vector2Int(176, 102), "临水一侧不可走时，应从另一侧绕过重友军");
+        }
+
+        private static void VerifyClampedRouteReopens()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var walker = f.Spawn(0, UnitName.Kaeya, 150, 150);
+            var map = f.Sim.Map;
+            map.SetTile(3, 1, TileType.Water);
+            f.MoveTo(walker, AmberTickFixture.P1, 350, 150);
+            var mover = f.Sim.ActiveMovers.Single();
+            Expect(mover.WaypointsCm.Last().x == 299, "测试前置：目标应先钳到岸边");
+
+            f.StepTo(10);
+            map.SetTile(7, 5, TileType.ThinIce);
+            f.StepTo(11);
+            Expect(f.Sim.ActiveMovers.Single() == mover && mover.WaypointsCm.Last().x == 299,
+                "无关地形变化不应取消原路线或改变停点");
+
+            map.SetTile(3, 1, TileType.ThinIce);
+            f.StepTo(40);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(350, 150) && !f.Sim.IsUnitMoving(AmberTickFixture.Id(walker)),
+                "薄冰已开放原落点，但单位仍在岸边结束原指令");
+        }
+
+        private static void VerifyClampedNoOpKeepsRoute()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            for (int z = 0; z < f.Sim.Map.height; z++) f.Sim.Map.SetTile(3, z, TileType.Water);
+            var walker = f.Spawn(0, UnitName.Kaeya, 299, 150);
+            f.MoveTo(walker, AmberTickFixture.P1, 150, 150);
+            var route = f.Sim.ActiveMovers.Single();
+            f.MoveTo(walker, AmberTickFixture.P1, 350, 150); // Legal prefix would be exactly the current position.
+            Expect(f.Sim.ActiveMovers.Single() == route && f.Commands(BattleCommandType.Move).Count() == 1,
+                "新指令只钳到原地，却替换了仍然合法的旧路线");
+            f.StepTo(30);
+            Expect(f.Sim.GetPosCm(walker) == new Vector2Int(150, 150), "被拒绝的改道使单位原地停下");
         }
 
         private static void VerifyStaticDetour()

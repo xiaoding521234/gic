@@ -15,7 +15,7 @@ namespace GIC.Editor
 {
 
 
-    /// <summary>用正式逐拍逻辑重演录制，并比对命令、状态及终局；旧版联机 v2 仅供诊断。</summary>
+    /// <summary>用当前逐拍规则重演同版录制，并比对命令、状态及终局。</summary>
     public static partial class ReplayRunner
     {
         private static string ReplayDir => Path.Combine(Application.persistentDataPath, "Replays");
@@ -111,20 +111,16 @@ namespace GIC.Editor
                     return "FAIL：请退出 Play Mode 并结束当前录制后重演";
                 var recording = ParseFile(jsonlPath);
                 var header = recording.Header;
-                bool hasEndTick = header.formatVersion >= ReplayHeaderLine.ExactEndTickFormat;
-                if (header.formatVersion < 2 || header.formatVersion > ReplayHeaderLine.CurrentFormat)
-                    return $"FAIL：不支持的回放格式 v{header.formatVersion}";
-                if (header.isNetworked && !hasEndTick)
-                    return "FAIL：旧联机 v2 录制仅供诊断；请用当前版本重新录制";
-                if (hasEndTick && recording.End == null)
+                if (header.formatVersion != ReplayHeaderLine.CurrentFormat)
+                    return $"FAIL：录制版本 v{header.formatVersion} 与当前 v{ReplayHeaderLine.CurrentFormat} 不匹配；请用当前版本重录，或在对应版本查看原录制";
+                if (recording.End == null)
                     return $"FAIL：v{header.formatVersion} 缺少结束拍（录制仍在写入或未正常收笔）";
-                bool checkFinalHash = recording.Over != null && header.formatVersion >= ReplayHeaderLine.FinalStateHashFormat;
                 int expectedFinalHash = 0;
-                if (checkFinalHash && !int.TryParse(recording.Over.finalStateHash, NumberStyles.Integer,
+                if (recording.Over != null && !int.TryParse(recording.Over.finalStateHash, NumberStyles.Integer,
                         CultureInfo.InvariantCulture, out expectedFinalHash))
                     return "FAIL：缺少或无法读取终局状态 hash";
                 if (header.players == null || header.players.Count < 2
-                    || (hasEndTick && header.players.Any(p => p == null || p.moraIncomePercent <= 0)))
+                    || header.players.Any(p => p == null || p.moraIncomePercent <= 0))
                     return "FAIL：回放开局名册或玩家规则不完整";
                 if (header.isNetworked && (recording.AiBatches.Count != 0 || recording.Submits.Count != 0)
                     || !header.isNetworked && recording.Inputs.Count != 0)
@@ -134,27 +130,17 @@ namespace GIC.Editor
                 foreach (var batch in recording.AiBatches)
                 {
                     int tick = batch.actions[0].submitTick;
-                    if (tick <= 0) tick = batch.turn * BattleMetrics.TicksPerSecond;
-                    if (tick <= 0 || decisions.ContainsKey(tick)) return $"FAIL：无效或重复的 AI 批 tick={tick}";
+                    if (tick <= 0 || batch.actions.Any(a => a.submitTick != tick) || decisions.ContainsKey(tick))
+                        return $"FAIL：无效或重复的 AI 批 tick={tick}";
                     decisions.Add(tick, batch.actions);
                 }
                 int latestEvidenceTick = Math.Max(recording.LastInputTick,
                     Math.Max(recording.LastHashTick, recording.LastSubmitTick));
                 if (decisions.Count != 0) latestEvidenceTick = Math.Max(latestEvidenceTick, decisions.Keys.Max());
-                int endTick;
-                if (hasEndTick)
-                {
-                    endTick = recording.End.tick;
-                    if (endTick < latestEvidenceTick || endTick < 0
-                        || (recording.Over != null && recording.Over.finalTick != endTick))
-                        return "FAIL：结束拍与录制输入/终局拍不一致";
-                }
-                else
-                {
-                    // v2 没有精确结束拍，终局只知道秒号；最多演算至该秒的最后一拍。
-                    endTick = recording.Over == null ? latestEvidenceTick
-                        : Math.Max(latestEvidenceTick, checked((recording.Over.finalTurn + 1) * BattleMetrics.TicksPerSecond - 1));
-                }
+                int endTick = recording.End.tick;
+                if (endTick < latestEvidenceTick || endTick < 0
+                    || (recording.Over != null && recording.Over.finalTick != endTick))
+                    return "FAIL：结束拍与录制输入/终局拍不一致";
                 if (endTick == 0 && recording.Submits.Count == 0)
                     return "FAIL：录制未执行任何行动或拍";
 
@@ -175,7 +161,7 @@ namespace GIC.Editor
                         else if (differences.Length == 0)
                             differences.Append($"\nFAIL：状态 hash 漂移首现 tick {tick}（录制 {expected} vs 回放 {actual}）");
                     }
-                    else if (hasEndTick && differences.Length == 0)
+                    else if (differences.Length == 0)
                         differences.Append($"\nFAIL：录制缺少 tick {tick} 的状态 hash");
                 });
                 flow.StartBattle();
@@ -207,22 +193,16 @@ namespace GIC.Editor
                 var over = transport.BattleOver;
                 if (recording.Over != null)
                 {
-                    if (over == null || over.winnerTeam != recording.Over.winnerTeam
-                        || (hasEndTick ? over.finalTick != recording.Over.finalTick
-                            : over.finalTick / BattleMetrics.TicksPerSecond != recording.Over.finalTurn))
+                    if (over == null || over.winnerTeam != recording.Over.winnerTeam || over.finalTick != recording.Over.finalTick)
                         summary.Append($"\nFAIL：终局不一致（录制胜方 {recording.Over.winnerTeam}，回放胜方 {over?.winnerTeam} / tick {over?.finalTick}）");
                     else
                     {
                         string result = over.IsDraw ? "平局" : $"胜方队伍 {over.winnerTeam}";
                         summary.Append($"\n终局一致：{result}（回放 tick {over.finalTick}）");
-                        if (checkFinalHash)
-                        {
-                            int actual = RTSFlowController.ComputeStateHash(sim);
-                            summary.Append(actual == expectedFinalHash
-                                ? "\n终局状态 hash PASS"
-                                : $"\nFAIL：终局状态 hash 不一致（录制 {expectedFinalHash} vs 回放 {actual}）");
-                        }
-                        else summary.Append("\n旧格式未记录终局状态 hash");
+                        int actual = RTSFlowController.ComputeStateHash(sim);
+                        summary.Append(actual == expectedFinalHash
+                            ? "\n终局状态 hash PASS"
+                            : $"\nFAIL：终局状态 hash 不一致（录制 {expectedFinalHash} vs 回放 {actual}）");
                     }
                 }
                 else if (over != null)
@@ -231,7 +211,7 @@ namespace GIC.Editor
                     summary.Append($"\n未终局录制：执行到 tick {flow.CurrentTick}");
 
                 if (submits.Count > 0) summary.Append($"\nFAIL：{submits.Count} 条上交行动未消费");
-                if (flow.CurrentTick < latestEvidenceTick || hasEndTick && flow.CurrentTick != endTick)
+                if (flow.CurrentTick != endTick)
                     summary.Append("\nFAIL：未消费到录制结束拍");
                 return summary.ToString();
             }
@@ -259,14 +239,12 @@ namespace GIC.Editor
                     summaries.Add(SelfTest(isNetworked, false, directory));
                     summaries.Add(SelfTest(isNetworked, true, directory));
                 }
-                summaries.Add(SelfTest(false, true, directory, ReplayHeaderLine.ExactEndTickFormat));
                 return string.Join("\n", summaries);
             }
             finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
         }
 
-        private static string SelfTest(bool isNetworked, bool finishBattle, string directory,
-            int format = ReplayHeaderLine.CurrentFormat)
+        private static string SelfTest(bool isNetworked, bool finishBattle, string directory)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode || BattleRecorder.CurrentPath != null)
                 return "FAIL：只能在非播放、非录制状态运行自测";
@@ -302,7 +280,7 @@ namespace GIC.Editor
             foreach (var setup in setups) setup.ResolveRules();
             var header = new ReplayHeaderLine
             {
-                formatVersion = format,
+                formatVersion = ReplayHeaderLine.CurrentFormat,
                 seed = seed,
                 mapName = BattleLaunchConfig.DefaultMapName,
                 fogMode = (int)BattleFogMode.None,
@@ -359,27 +337,27 @@ namespace GIC.Editor
             }
 
             var lines = File.ReadAllLines(path);
-            if (format == ReplayHeaderLine.ExactEndTickFormat)
-            {
-                // Run legacy rules while recording too: a v6 recording cannot be converted by renaming the header.
-                var oldHeader = JsonUtility.FromJson<ReplayHeaderLine>(lines[0]);
-                oldHeader.formatVersion = format;
-                lines[0] = JsonUtility.ToJson(oldHeader);
-                var oldOver = JsonUtility.FromJson<ReplayOverLine>(lines[lines.Length - 2]);
-                oldOver.finalStateHash = null;
-                lines[lines.Length - 2] = JsonUtility.ToJson(oldOver);
-                File.WriteAllLines(path, lines);
-                string legacy = Run(path);
-                return !legacy.Contains("FAIL") && legacy.Contains("旧格式未记录终局状态 hash")
-                    ? $"v{format} 终局回放自测 → {legacy}" : $"FAIL：旧版 v{format} 终局回放不兼容\n{legacy}";
-            }
-
             string summary = Run(path);
             if (summary.Contains("FAIL")) return summary;
             string variant = Path.Combine(directory, "verification-variant.jsonl");
             File.WriteAllLines(variant, lines.Take(lines.Length - 1));
             if (!Run(variant).StartsWith($"FAIL：v{ReplayHeaderLine.CurrentFormat} 缺少结束拍", StringComparison.Ordinal))
                 return "FAIL：缺少收尾行仍被接受";
+            if (!isNetworked && !finishBattle)
+            {
+                var changedHeader = JsonUtility.FromJson<ReplayHeaderLine>(lines[0]);
+                foreach (int version in new[] { ReplayHeaderLine.CurrentFormat - 1, ReplayHeaderLine.CurrentFormat + 1 })
+                {
+                    changedHeader.formatVersion = version;
+                    // 不同版本的正文无需符合当前格式，也不应被解析或模拟。
+                    File.WriteAllLines(variant, new[] { JsonUtility.ToJson(changedHeader), "not a current-format row" });
+                    if (!Run(variant).StartsWith($"FAIL：录制版本 v{version} 与当前", StringComparison.Ordinal))
+                        return $"FAIL：未在读取正文前拒绝不同版本 v{version}";
+                }
+                File.WriteAllText(variant, "{\"kind\":\"header\"}");
+                if (!Run(variant).StartsWith("FAIL：录制版本 v0 与当前", StringComparison.Ordinal))
+                    return "FAIL：录制缺少版本仍被接受";
+            }
 
             if (finishBattle)
             {
@@ -546,7 +524,9 @@ namespace GIC.Editor
                 switch (kind)
                 {
                     case "header" when rec.Header == null:
-                        rec.Header = JsonUtility.FromJson<ReplayHeaderLine>(line);
+                        rec.Header = JsonUtility.FromJson<ReplayHeaderLine>(line)
+                            ?? throw new FormatException("无效的 header 行");
+                        if (rec.Header.formatVersion != ReplayHeaderLine.CurrentFormat) return rec;
                         break;
                     case "actions":
                         var actions = JsonUtility.FromJson<ReplayActionsLine>(line);
@@ -671,6 +651,7 @@ namespace GIC.Editor
 
             var header = new ReplayHeaderLine
             {
+                formatVersion = ReplayHeaderLine.CurrentFormat,
                 seed = 20261106,
                 mapName = BattleLaunchConfig.DefaultMapName,
                 fogMode = (int)BattleFogMode.None,

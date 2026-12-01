@@ -21,10 +21,19 @@ namespace GIC.Battle
             int toXCm, int toZCm, ForceType forceType, int radiusCm = 25)
         {
             if (!sim.SweptMovementEnabled) return FindLegacyPath(sim, fromXCm, fromZCm, toXCm, toZCm, forceType);
-            var from = new Vector2Int(fromXCm, fromZCm);
+            return FindSweptPath(sim, new Vector2Int(fromXCm, fromZCm), new Vector2Int(toXCm, toZCm),
+                forceType, radiusCm, clamp: true);
+        }
+
+        internal static List<Vector2IntCm> FindExactPath(BattleSimState sim, Vector2Int from, Vector2Int to,
+            ForceType forceType, int radiusCm)
+            => FindSweptPath(sim, from, to, forceType, radiusCm, clamp: false);
+
+        private static List<Vector2IntCm> FindSweptPath(BattleSimState sim, Vector2Int from, Vector2Int to,
+            ForceType forceType, int radiusCm, bool clamp)
+        {
             var graph = sim.Navigation.For(sim, forceType, radiusCm);
-            if (!graph.TryRoute(from, new Vector2Int(toXCm, toZCm), true,
-                    out int first, out int last, out var destination)) return null;
+            if (!graph.TryRoute(from, to, clamp, out int first, out int last, out var destination)) return null;
             if (first < 0 || graph.CanTravel(from, destination))
                 return new List<Vector2IntCm> { new Vector2IntCm(destination.x, destination.y) };
 
@@ -35,7 +44,7 @@ namespace GIC.Battle
             if (goalNode < 0) return null;
             var result = Reconstruct(goalNode);
             // Keep the centers that the endpoint links were checked against; replacing them can cut a corner.
-            if (result[0].x == fromXCm && result[0].z == fromZCm) result.RemoveAt(0);
+            if (result[0].x == from.x && result[0].z == from.y) result.RemoveAt(0);
             if (result.Count == 0 || result[result.Count - 1].x != destination.x || result[result.Count - 1].z != destination.y)
                 result.Add(new Vector2IntCm(destination.x, destination.y));
             return result;

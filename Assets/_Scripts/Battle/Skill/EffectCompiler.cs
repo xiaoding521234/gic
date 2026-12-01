@@ -304,17 +304,28 @@ namespace GIC.Battle
         }
 
         internal static void AppendLineTerrain(BattleSimState sim, ElementType element, IEnumerable<BattleCell> cells,
-            float hitSeconds, List<BattleEffect> effects)
+            float hitSeconds, List<BattleEffect> effects, Dictionary<BattleCell, TileType> terrainAtContact = null)
         {
             if (element != ElementType.Cryo && element != ElementType.Pyro) return;
             foreach (var cell in cells)
             {
-                var tile = sim.Map.GetTile(cell.x, cell.y);
+                var tile = ImpactTile(sim, cell, terrainAtContact);
                 if (element == ElementType.Cryo && (tile == TileType.Water || tile == TileType.Swamp))
-                    effects.Add(new TerrainChangeEffect(cell, (int)TileType.ThinIce) { HitSeconds = hitSeconds });
+                    AppendTerrainChange(cell, TileType.ThinIce, hitSeconds, effects, terrainAtContact);
                 else if (element == ElementType.Pyro && tile == TileType.ThinIce)
-                    effects.Add(new TerrainChangeEffect(cell, (int)TileType.Water) { HitSeconds = hitSeconds });
+                    AppendTerrainChange(cell, TileType.Water, hitSeconds, effects, terrainAtContact);
             }
+        }
+
+        private static TileType ImpactTile(BattleSimState sim, BattleCell cell, Dictionary<BattleCell, TileType> terrainAtContact)
+            => terrainAtContact != null && terrainAtContact.TryGetValue(cell, out var tile) ? tile : sim.Map.GetTile(cell.x, cell.y);
+
+        private static void AppendTerrainChange(BattleCell cell, TileType tile, float hitSeconds,
+            List<BattleEffect> effects, Dictionary<BattleCell, TileType> terrainAtContact)
+        {
+            // 记录本拍已声明的变化，后续接触无需提前修改地图也能读到新地形。
+            effects.Add(new TerrainChangeEffect(cell, (int)tile) { HitSeconds = hitSeconds });
+            if (terrainAtContact != null) terrainAtContact[cell] = tile;
         }
 
         /// <summary>线段×敌方受击圆相交判定（整平方整数域；敌方圆心=快照连续位置，半径=受击圆柱
@@ -439,7 +450,8 @@ namespace GIC.Battle
         /// hitSeconds=命中时刻（2026-09-25 拍板「命中时才给」：获能/治疗效应携带，客户端到点应用；0=立即）</summary>
         public static List<BattleEffect> CompileOnHit(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             SkillConfig.SkillData skillData, string targetUnitId, int attackPercent, int delivery, BattleCell fromCell,
-            float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f, BattleCell? targetCellAtHit = null)
+            float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f, BattleCell? targetCellAtHit = null,
+            Dictionary<BattleCell, TileType> terrainAtContact = null)
         {
             var effects = new List<BattleEffect>();
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
@@ -447,17 +459,13 @@ namespace GIC.Battle
 
             // 元素×地形（决策七十六泛化拍板：「一切火元素伤害命中薄冰上的单位→其格融化为水面」——
             // 投射物直线箭矢命中/箭雨命中单位/将来火技能全经此口；tick 类火伤经 ResolveAuraHits 同判定。
-            // 整线迸发（箭雨）已在线格层融过——敌人恰在薄冰上时此处重复产效应，SetTile/命令幂等无害。
             // HitSeconds=命中时刻——箭到才融〔WYSIWYG〕）
             if (SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData) == ElementType.Pyro)
             {
                 var targetState = SkillHitResolver.FindUnitState(sliceSnapshot, targetUnitId);
                 var hitCell = targetCellAtHit ?? targetState?.position;
-                if (hitCell.HasValue && sim.Map.GetTile(hitCell.Value.x, hitCell.Value.y) == TileType.ThinIce)
-                    effects.Add(new TerrainChangeEffect(hitCell.Value, (int)TileType.Water)
-                    {
-                        HitSeconds = hitSeconds,
-                    });
+                if (hitCell.HasValue && ImpactTile(sim, hitCell.Value, terrainAtContact) == TileType.ThinIce)
+                    AppendTerrainChange(hitCell.Value, TileType.Water, hitSeconds, effects, terrainAtContact);
             }
 
             // 反应命中登记（决策二十五：反应双方 1:1 全消耗、等层零残留——**反应命中的来袭元素
