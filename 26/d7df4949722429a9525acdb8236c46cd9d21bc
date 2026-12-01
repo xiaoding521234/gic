@@ -1,0 +1,80 @@
+Assets/_Scripts/Battle/Flow/RTSMovementSystem.cs
+  s_85c846afa0844d::t_ef7b2fb267cfd3 51-53
+  s_85c846afa0844d::t_2d5b9bff30267f 26,72,144,207-222,251-256,261-262
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_85c846afa0844d::t_7dc5ecf937cf18 307,312,314,316,320-330,453-454,467-468
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_85c846afa0844d::t_b3e056779afa94 249-251
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_85c846afa0844d::t_f1a373ee215d5a 64,199,201
+  s_85c846afa0844d::t_ef7b2fb267cfd3 14,200
+Assets/_Scripts/Battle/Flow/SkillInputBuffer.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 65
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_85c846afa0844d::t_b3e056779afa94 807
+docs/03-战场与资源.md
+  s_85c846afa0844d::t_4ce3634a8e66c8 30
+Assets/_Scripts/Battle/Flow/RTSPathfinder.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 24-34,36,47
+Assets/_Scripts/Battle/Unit/Component/UnitStatus.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 53-55
+Assets/_Scripts/Battle/Flow/TickSkillResolver.cs
+  s_85c846afa0844d::t_7dc5ecf937cf18 186,192-193,196,216
+Assets/_Scripts/Editor/Tool/ReplayRunner.cs
+  s_85c846afa0844d::t_f1a373ee215d5a 133-134,283,357-359,654
+  s_85c846afa0844d::t_ef7b2fb267cfd3 18,114-116,119,123,140-143,164,196,202-205,214,247,346-356,360,527-529
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_85c846afa0844d::t_7dc5ecf937cf18 1606
+Assets/_Scripts/Battle/Flow/FamiliarBrain.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 226
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs
+  s_85c846afa0844d::t_840b4bc3b2cc51 32-33,47-66,68-83,85,87-91,93-94,96-99,101-117,298
+  s_85c846afa0844d::t_f1a373ee215d5a 84,86,92,95,100
+  s_85c846afa0844d::t_082b87f53b179f 23,264-297
+  s_85c846afa0844d::t_efeb96a54edce0 67
+  s_18637f9ac38724::t_75ddd4928b4100 118,299
+docs/04-战斗流程.md
+  s_85c846afa0844d::t_4ce3634a8e66c8 8,25-26,44
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_85c846afa0844d::t_ef7b2fb267cfd3 45
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_85c846afa0844d::t_4ce3634a8e66c8 278-279
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 684
+docs/05-行动系统.md
+  s_85c846afa0844d::t_4ce3634a8e66c8 85,181
+docs/06-元素与反应系统.md
+  s_85c846afa0844d::t_4ce3634a8e66c8 208
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_85c846afa0844d::t_2d5b9bff30267f 28,42-43
+  s_85c846afa0844d::t_5dd6182ee9ba9c 44
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_85c846afa0844d::t_b3e056779afa94 35,184-198
+  s_85c846afa0844d::t_f1a373ee215d5a 41
+  s_85c846afa0844d::t_840b4bc3b2cc51 34,164-183
+  s_18637f9ac38724::t_69f0a77fb199a8 199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "26d7df4949722429a9525acdb8236c46cd9d21bc",
+  "prompts": {},
+  "sessions": {
+    "s_18637f9ac38724": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "716c388f-489b-4ae0-a13e-a64ebaf004aa",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_85c846afa0844d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f62-d1b7-7011-919d-3e1459eaef99",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
