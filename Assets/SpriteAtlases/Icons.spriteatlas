@@ -7,7 +7,7 @@ SpriteAtlas:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Icons
-  serializedVersion: 2
+  serializedVersion: 3
   m_EditorData:
     serializedVersion: 2
     textureSettings:
@@ -24,13 +24,15 @@ SpriteAtlas:
       sRGB: 1
     platformSettings: []
     packingSettings:
-      serializedVersion: 2
+      serializedVersion: 3
       padding: 16
       blockOffset: 1
       allowAlphaSplitting: 0
       enableRotation: 0
       enableTightPacking: 0
       enableAlphaDilation: 0
+      powerOfTwo: 1
+      atlasScale: 1
     secondaryTextureSettings: {}
     variantMultiplier: 1
     packables:
@@ -225,3 +227,4 @@ SpriteAtlas:
   m_Tag: Icons
   m_IsVariant: 0
   m_IsPlaceholder: 0
+  m_ASABName: 

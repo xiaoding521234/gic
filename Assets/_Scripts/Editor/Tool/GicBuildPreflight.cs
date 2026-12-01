@@ -42,11 +42,11 @@ namespace GIC.Editor
             var boot = SceneManager.GetSceneByPath(BootPath);
             if (boot.IsValid() && boot.isLoaded) return ValidateBoot(boot);
 
-            // 不打开或保存用户的场景；检查导入后的真实组件引用而不是猜 YAML 文件格式。
-            var preview = EditorSceneManager.OpenPreviewScene(BootPath);
+            // 不保存用户的场景；附加加载 Boot 校验导入后的真实组件引用（而不是猜 YAML 文件格式），随后立即卸载。
+            var preview = EditorSceneManager.OpenScene(BootPath, OpenSceneMode.Additive);
             if (!preview.IsValid()) return "Boot 场景无法加载";
             try { return ValidateBoot(preview); }
-            finally { EditorSceneManager.ClosePreviewScene(preview); }
+            finally { EditorSceneManager.CloseScene(preview, true); }
         }
 
         private static string ValidateBoot(Scene scene)

@@ -3,7 +3,7 @@
 --- !u!129 &1
 PlayerSettings:
   m_ObjectHideFlags: 0
-  serializedVersion: 26
+  serializedVersion: 28
   productGUID: 1afd8fba32b2929478ff4bd8aeaac712
   AndroidProfiler: 0
   hmiUseInternalProfiler: 0
@@ -103,7 +103,6 @@ PlayerSettings:
   usePlayerLog: 1
   autoStreaming: 0
   useFontStreaming: 0
-  cacheASTextureAB: 0
   maxCacheSize: 0
   maxConcurrentLoad: 0
   autoStreamingId: 
@@ -113,12 +112,11 @@ PlayerSettings:
   forceSingleInstance: 0
   useFlipModelSwapchain: 0
   resizableWindow: 0
+  renderOverUI: 0
   useMacAppStoreValidation: 0
   wglDisableFBODepthStencil: 0
   macAppStoreCategory: public.app-category.games
-  gpuSkinning: 0
-  gpuSkinningTransformFeedback: 0
-  vertexShaderSkinning: 0
+  meshSkinning: 0
   xboxPIXTextureCapture: 0
   xboxEnableAvatar: 0
   xboxEnableKinect: 0
@@ -152,6 +150,17 @@ PlayerSettings:
   switchNVNMaxPublicSamplerIDCount: 0
   switchNVNGraphicsFirmwareMemory: 32
   switchMaxWorkerMultiple: 8
+  switch2QueueCommandMemory: 1048576
+  switch2QueueControlMemory: 16384
+  switch2QueueComputeMemory: 262144
+  switch2NVNShaderPoolsGranularity: 33554432
+  switch2NVNDefaultPoolsGranularity: 16777216
+  switch2NVNOtherPoolsGranularity: 16777216
+  switch2GpuScratchPoolGranularity: 2097152
+  switch2AllowGpuScratchShrinking: 0
+  switch2NVNMaxPublicTextureIDCount: 0
+  switch2NVNMaxPublicSamplerIDCount: 0
+  switch2MaxWorkerMultiple: 8
   openHarmonyStartInFullscreen: 1
   openHarmonyRenderOutsideSafeArea: 1
   openHarmonyResizableWindow: 0
@@ -173,6 +182,7 @@ PlayerSettings:
   vulkanEnablePreTransform: 0
   vulkanEnableLateAcquireNextImage: 0
   vulkanEnableCommandBufferRecycling: 1
+  webgpuAsyncPipelineCreation: 0
   loadStoreDebugModeEnabled: 0
   visionOSBundleVersion: 0.1.a
   tvOSBundleVersion: 0.1.a
@@ -225,11 +235,11 @@ PlayerSettings:
   VertexChannelCompressionMask: 4054
   iPhoneSdkVersion: 988
   iOSSimulatorArchitecture: 0
-  iOSTargetOSVersionString: 13.0
+  iOSTargetOSVersionString: 15.0
   tvOSSdkVersion: 0
   tvOSSimulatorArchitecture: 0
   tvOSRequireExtendedGameController: 0
-  tvOSTargetOSVersionString: 13.0
+  tvOSTargetOSVersionString: 15.0
   VisionOSSdkVersion: 0
   VisionOSTargetOSVersionString: 1.0
   uIPrerenderedIcon: 0
@@ -289,8 +299,8 @@ PlayerSettings:
   iOSAutomaticallyDetectAndAddCapabilities: 1
   appleEnableProMotion: 0
   shaderPrecisionModel: 0
-  optimizeInstantGameEnabled: 1
-  useMobileShaderForInstantGame: 1
+  optimizeMiniGameShader: 1
+  useMobileShader: 1
   limitMaxVisibleLights16: 1
   declareTempsInMain: 1
   declareImmCBAsConst: 1
@@ -521,6 +531,9 @@ PlayerSettings:
     WeixinMiniGame: 0
   mobileMTRendering:
     Android: 1
+    HMIAndroid: 1
+    OpenHarmony: 1
+    VisionOS: 1
     iPhone: 1
     tvOS: 1
   m_VirtualGeometryRuntimeMap:
@@ -694,6 +707,152 @@ PlayerSettings:
   switchEnableRamDiskSupport: 0
   switchMicroSleepForYieldTime: 25
   switchRamDiskSpaceSize: 12
+  switch2NMETAOverride: 
+  switch2NetLibKey: 
+  switch2SocketMemoryPoolSize: 6144
+  switch2SocketAllocatorPoolSize: 128
+  switch2SocketConcurrencyLimit: 14
+  switch2ScreenResolutionBehavior: 1
+  switch2HandheldResolution: 1
+  switch2TvResolution: 3
+  switch2UseCPUProfiler: 0
+  switch2EnableFileSystemTrace: 0
+  switch2LTOSetting: 0
+  switch2ApplicationID: 0x0400d4d000020000
+  switch2NSODependencies: 
+  switch2CompilerFlags: 
+  switch2TitleNames_0: 
+  switch2TitleNames_1: 
+  switch2TitleNames_2: 
+  switch2TitleNames_3: 
+  switch2TitleNames_4: 
+  switch2TitleNames_5: 
+  switch2TitleNames_6: 
+  switch2TitleNames_7: 
+  switch2TitleNames_8: 
+  switch2TitleNames_9: 
+  switch2TitleNames_10: 
+  switch2TitleNames_11: 
+  switch2TitleNames_12: 
+  switch2TitleNames_13: 
+  switch2TitleNames_14: 
+  switch2TitleNames_15: 
+  switch2PublisherNames_0: 
+  switch2PublisherNames_1: 
+  switch2PublisherNames_2: 
+  switch2PublisherNames_3: 
+  switch2PublisherNames_4: 
+  switch2PublisherNames_5: 
+  switch2PublisherNames_6: 
+  switch2PublisherNames_7: 
+  switch2PublisherNames_8: 
+  switch2PublisherNames_9: 
+  switch2PublisherNames_10: 
+  switch2PublisherNames_11: 
+  switch2PublisherNames_12: 
+  switch2PublisherNames_13: 
+  switch2PublisherNames_14: 
+  switch2PublisherNames_15: 
+  switch2Icons_0: {fileID: 0}
+  switch2Icons_1: {fileID: 0}
+  switch2Icons_2: {fileID: 0}
+  switch2Icons_3: {fileID: 0}
+  switch2Icons_4: {fileID: 0}
+  switch2Icons_5: {fileID: 0}
+  switch2Icons_6: {fileID: 0}
+  switch2Icons_7: {fileID: 0}
+  switch2Icons_8: {fileID: 0}
+  switch2Icons_9: {fileID: 0}
+  switch2Icons_10: {fileID: 0}
+  switch2Icons_11: {fileID: 0}
+  switch2Icons_12: {fileID: 0}
+  switch2Icons_13: {fileID: 0}
+  switch2Icons_14: {fileID: 0}
+  switch2Icons_15: {fileID: 0}
+  switch2SmallIcons_0: {fileID: 0}
+  switch2SmallIcons_1: {fileID: 0}
+  switch2SmallIcons_2: {fileID: 0}
+  switch2SmallIcons_3: {fileID: 0}
+  switch2SmallIcons_4: {fileID: 0}
+  switch2SmallIcons_5: {fileID: 0}
+  switch2SmallIcons_6: {fileID: 0}
+  switch2SmallIcons_7: {fileID: 0}
+  switch2SmallIcons_8: {fileID: 0}
+  switch2SmallIcons_9: {fileID: 0}
+  switch2SmallIcons_10: {fileID: 0}
+  switch2SmallIcons_11: {fileID: 0}
+  switch2SmallIcons_12: {fileID: 0}
+  switch2SmallIcons_13: {fileID: 0}
+  switch2SmallIcons_14: {fileID: 0}
+  switch2SmallIcons_15: {fileID: 0}
+  switch2ManualHTML: 
+  switch2AccessibleURLs: 
+  switch2LegalInformation: 
+  switch2MainThreadStackSize: 1048576
+  switch2PresenceGroupId: 
+  switch2LogoHandling: 0
+  switch2ReleaseVersion: 0
+  switch2DisplayVersion: 1.0.0
+  switch2StartupUserAccount: 0
+  switch2SupportedLanguagesMask: 0
+  switch2LogoType: 0
+  switch2ApplicationErrorCodeCategory: 
+  switch2UserAccountSaveDataSize: 0
+  switch2UserAccountSaveDataJournalSize: 0
+  switch2ApplicationAttribute: 0
+  switch2CardSpecSize: -1
+  switch2CardSpecClock: -1
+  switch2RatingsMask: 0
+  switch2RatingsInt_0: 0
+  switch2RatingsInt_1: 0
+  switch2RatingsInt_2: 0
+  switch2RatingsInt_3: 0
+  switch2RatingsInt_4: 0
+  switch2RatingsInt_5: 0
+  switch2RatingsInt_6: 0
+  switch2RatingsInt_7: 0
+  switch2RatingsInt_8: 0
+  switch2RatingsInt_9: 0
+  switch2RatingsInt_10: 0
+  switch2RatingsInt_11: 0
+  switch2RatingsInt_12: 0
+  switch2LocalCommunicationIds_0: 
+  switch2LocalCommunicationIds_1: 
+  switch2LocalCommunicationIds_2: 
+  switch2LocalCommunicationIds_3: 
+  switch2LocalCommunicationIds_4: 
+  switch2LocalCommunicationIds_5: 
+  switch2LocalCommunicationIds_6: 
+  switch2LocalCommunicationIds_7: 
+  switch2ParentalControl: 0
+  switch2AllowsScreenshot: 1
+  switch2AllowsVideoCapturing: 1
+  switch2AllowsRuntimeAddOnContentInstall: 0
+  switch2DataLossConfirmation: 0
+  switch2UserAccountLockEnabled: 0
+  switch2SystemResourceMemory: 16777216
+  switch2SupportedNpadStyles: 22
+  switch2NativeFsCacheSize: 32
+  switch2IsHoldTypeHorizontal: 1
+  switch2SupportedNpadCount: 8
+  switch2EnableTouchScreen: 1
+  switch2SocketConfigEnabled: 0
+  switch2TcpInitialSendBufferSize: 32
+  switch2TcpInitialReceiveBufferSize: 64
+  switch2TcpAutoSendBufferSizeMax: 256
+  switch2TcpAutoReceiveBufferSizeMax: 256
+  switch2UdpSendBufferSize: 9
+  switch2UdpReceiveBufferSize: 42
+  switch2SocketBufferEfficiency: 4
+  switch2SocketInitializeEnabled: 1
+  switch2NetworkInterfaceManagerInitializeEnabled: 1
+  switch2DisableHTCSPlayerConnection: 0
+  switch2UseNewStyleFilepaths: 1
+  switch2UseLegacyFmodPriorities: 0
+  switch2UseMicroSleepForYield: 1
+  switch2EnableRamDiskSupport: 0
+  switch2MicroSleepForYieldTime: 25
+  switch2RamDiskSpaceSize: 12
   ps4NPAgeRating: 12
   ps4NPTitleSecret: 
   ps4NPTrophyPackPath: 
@@ -904,10 +1063,10 @@ PlayerSettings:
     m_VersionCode: 1
     m_VersionName: 
   hmiPlayerDataPath: 
-  hmiForceSRGBBlit: 1
   embeddedLinuxEnableGamepadInput: 1
   logStartupTiming: 0
   hmiCpuConfiguration: 
+  overrideBootConfigs: []
   customShaderCachePath: 
   openHarmonySplashScreen: {fileID: 0}
   openHarmonySplashScreenScale: 0
@@ -929,7 +1088,7 @@ PlayerSettings:
   OpenHarmonyKeyaliasName: 
   OpenHarmonyProfile: 
   OpenHarmonyCertificate: 
-  OpenHarmonyCompatibleSdkVersion: 14
+  OpenHarmonyCompatibleSdkVersionName: 
   OpenHarmonyUseCustomKeystore: 0
   OpenHarmonyUseCustomModuleJsonFive: 0
   OpenHarmonyUseCustomTuanjiePlayerAbility: 0
@@ -969,6 +1128,8 @@ PlayerSettings:
   stripBuiltinResources: 0
   minigameMTRendering: 0
   weixinMiniGameInvariantPosition: 0
+  minigameJobEnabled: 0
+  minigameJobWorkerCount: 2
   activeInputHandler: 0
   windowsGamepadBackendHint: 0
   cloudProjectId: 
