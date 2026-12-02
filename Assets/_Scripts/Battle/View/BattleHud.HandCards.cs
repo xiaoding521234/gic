@@ -121,7 +121,6 @@ namespace GIC.Battle
 
         private HandCardDragState _handDrag;          // 进行中的拖拽（一次至多一张）
         private HandCardSlot _playedHandCard;         // 已打出悬浮中的手牌（部署瞄准/升命待确认期；上交成功/取消统一飞回手牌槽）
-        private bool _upgradePending;                 // 升命卡打出待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」——完成选择=确认、拖回/点空白/取消钮=反悔）
         private RectTransform _handDragLayer;         // 拖拽浮层（画布最顶，运行时懒建）
         private HandPlayBoundary _handPlayBoundary;
         private Image _handInsertMarker;
@@ -237,7 +236,7 @@ namespace GIC.Battle
         /// 语义换代退役）：同卡再点=收起、异卡=换内容；打出仍=拖拽专属（决策五十五）</summary>
         private void OnHandCardClicked(string key)
         {
-            if (CombatInputBlocked) return;
+            if (CombatInputBlocked || UpgradeConfirmationOpen) return;
             if (_handDrag != null) return;
             if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情随换卡/收卡收口（手牌态弹窗只可能来自该路径）
             HandCardSlot slot = null;
@@ -738,9 +737,10 @@ namespace GIC.Battle
                 if (!PassesBuildingStarPreview(data, snapshot)) return HandPlayBlockReason.StarChain;
                 if (!PassesBuildingLimitPreview(data, snapshot)) return HandPlayBlockReason.BuildingLimit;
             }
-            if (IsConstellationUpgrade(slot.unitValue) && UpgradeTargetAtMax(slot.unitValue))
+            if (FindUpgradeTarget(data) is { } target && target.ConstellationLevel >= ConstellationApplier.MaxConstellation)
                 return HandPlayBlockReason.ConstellationMax;
-            if (_myMora < data.GetEffectiveDeployCost()) return HandPlayBlockReason.Mora;
+            if ((_session?.Sim?.GetMora(_myPlayerId) ?? _myMora) < data.GetEffectiveDeployCost())
+                return HandPlayBlockReason.Mora;
             return HandPlayBlockReason.None;
         }
 
@@ -921,49 +921,47 @@ namespace GIC.Battle
         }
 
         /// <summary>升命卡打出=待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」）：
-        /// 卡留在松手位悬浮、手牌隐藏、取消钮现——与部署瞄准同构的反悔窗，仅无落格可选
-        /// （aimCells 空——棋盘点任意格都走「点非可选格=取消」弹回）。「完成选择」=确认上交
-        /// （SubmitPlayedUpgrade）；拖回手牌区/点空白/取消钮/战斗结束=反悔取消（ExitAiming
-        /// wasDeployAim 分支统一收口）。_deployAimUnit 复用部署瞄准的会话载体。</summary>
-        private void EnterUpgradePending(int unitNameValue, HandCardSlot slot)
+        /// 卡悬浮，分支命座先选卡再确认。拖回手牌区、点空白、取消钮和战斗结束统一由 ExitAiming 收口。</summary>
+        private void EnterUpgradePending(UnitConfig.UnitData data, Unit target, HandCardSlot slot)
         {
-            if (_state != HudState.Idle) return;
             ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：打出升命待确认自动切回主世界
-            SetPlayedHandCard(slot);
-            _deployAimUnit = unitNameValue;
-            _upgradePending = true;
+            if (_playedHandCard != slot) SetPlayedHandCard(slot);
+            _deployAimUnit = (int)data.unitName;
             _state = HudState.Aiming;
             _aimDef = null;
-            _pendingAimCell = null; // 新会话待定清零（防陈旧提交）
+            _pendingAimCell = null;
+            _pendingAimCm = null;
             ClosePopup();
-            CloseHandCardDetail(); // 待确认期棋盘视线让位（点非可选格=反悔弹回）
+            CloseHandCardDetail();
             _aimCells.Clear();
             _aimRecommendedCells.Clear();
-            ApplyStateVisibility(); // Aiming 态：取消钮现、手牌藏（打出卡在拖拽层不受影响）
-            SetTip("Battle_TipAimUpgrade"); // UIText 12037：确认/反悔双路提示
-            ShowConstellationOptions(unitNameValue);
+            ClearHighlights();
+            if (!TrySetUpgradeSelection(data, target))
+            {
+                ExitAiming(); // 无法展示有效选项时，不能退化为无分支确认。
+                return;
+            }
+            ApplyStateVisibility();
         }
 
         /// <summary>升命待确认=确认上交（OnConfirmButtonClicked 调）：消费当前确认并 ExitAiming
         /// 统一收口态机——打出卡随收口飞回手牌槽（**卡不消耗**，2026-10-07 返拍「不应该把我的卡销毁」）</summary>
         private void SubmitPlayedUpgrade()
         {
-            int unitValue = _deployAimUnit;
-            int constellationChoice = _constellationChoice;
-            _upgradePending = false;
-            var action = new ActionData
+            var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
+            var target = FindUpgradeTarget(data);
+            if (!_upgradeSelection.TryBuildAction(target, _myPlayerId, out var action))
             {
-                playerId = _myPlayerId,
-                actionType = ActionType.DeployUnit,
-                deployUnitName = unitValue,
-                constellationChoice = constellationChoice,
-            };
-            if (!_session.SubmitAction(action))
-            {
-                _upgradePending = PlayerCanParticipate && _state == HudState.Aiming && _deployAimUnit == unitValue;
+                ExitAiming();
                 return;
             }
-            GICLog.Info($"[BattleHud] {_myPlayerId} 上交：升命 {(UnitName)unitValue}");
+            if (_session.Sim.GetMora(_myPlayerId) < data.GetEffectiveDeployCost())
+            {
+                ShowBattleToast("Battle_PurchaseNoMora");
+                return;
+            }
+            if (!_session.SubmitAction(action)) return;
+            GICLog.Info($"[BattleHud] {_myPlayerId} 上交：升命 {(UnitName)action.deployUnitName}");
             ExitAiming(); // 打出卡飞回手牌槽（卡不消耗）
             SetTip("Battle_TipSubmitted");
         }
@@ -998,6 +996,7 @@ namespace GIC.Battle
         private void SettleHandCardsOnRebuild()
         {
             CancelHandCardDrag();
+            if (UpgradeConfirmationOpen) ExitAiming();
             StopHandReturn();
             UpdateHandInsertMarker(-1);
             _handSlotsNeedSettle = false;

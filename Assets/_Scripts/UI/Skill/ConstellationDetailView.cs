@@ -11,7 +11,7 @@ using UnityEngine.UI;
 
 namespace GIC.UI
 {
-    /// <summary>独立的居中命座层；借用关联面板的内容，不借用技能详情的底板和摆位。</summary>
+    /// <summary>独立的居中命座层；浏览与战斗选分支共用卡面，关联内容仅在浏览时打开。</summary>
     public sealed class ConstellationDetailView : MonoBehaviour, IClosable
     {
         private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
@@ -21,6 +21,7 @@ namespace GIC.UI
         private static readonly Color CardBlue = new Color32(37, 56, 72, 224);
         private static readonly Color LockedBlue = new Color32(29, 43, 57, 224);
         private const float MaxWidth = 1740f;
+        private const float ChoiceWidth = 1180f;
         private const float HeaderHeight = 70f;
         private const float Margin = 64f;
 
@@ -33,18 +34,62 @@ namespace GIC.UI
         private RectHome _relatedHome;
         private InputManager _inputManager;
         private Action _onClose;
+        private float _maxWidth = MaxWidth;
 
         internal bool HasRelated => _related != null;
 
         internal static ConstellationDetailView Show(Canvas canvas, UnitConfig.UnitData unit,
             IReadOnlyList<int> choices, Action<string, SkillConfig.SkillData> openLink, Action onClose)
         {
-            var root = NewRect(canvas.transform, "ConstellationDetail");
+            var view = Create(canvas, "ConstellationDetail", onClose);
+            view.BuildFrame(unit);
+            for (int i = 0; i < unit.constellationTiers.Count; i++)
+            {
+                var options = unit.constellationTiers[i]?.options;
+                if (options == null || options.Length < 2) continue;
+                int selected = choices != null && i < choices.Count ? choices[i] : 0;
+                bool locked = choices != null && selected == 0;
+                var pair = view.AddTier(i + 1, locked);
+                for (int n = 0; n < 2; n++)
+                {
+                    var data = options[n]?.skill?.data;
+                    if (data != null) BuildCard(pair, data, n, locked, selected == (int)data.skillID, openLink);
+                }
+            }
+            view.LayoutContent();
+            return view;
+        }
+
+        internal static ConstellationDetailView ShowChoices(Canvas canvas, UnitConfig.UnitData unit, int level,
+            SkillConfig.SkillData optionA, SkillConfig.SkillData optionB, Func<int, bool> select, Action cancel)
+        {
+            var view = Create(canvas, "ConstellationChoices", cancel);
+            // 保留 HUD 的确认、取消与悬浮手牌的绘制和点击优先级；遮罩只接收其余空白处的点击。
+            view._screen.SetAsFirstSibling();
+            view._maxWidth = ChoiceWidth;
+            view.BuildFrame(unit);
+            var pair = view.AddTier(level, locked: false);
+            Action<bool> highlightA = null, highlightB = null;
+            void Pick(SkillConfig.SkillData data, bool isA)
+            {
+                if (!select((int)data.skillID)) return;
+                highlightA(isA);
+                highlightB(!isA);
+            }
+
+            highlightA = BuildCard(pair, optionA, 0, false, false, null, () => Pick(optionA, true));
+            highlightB = BuildCard(pair, optionB, 1, false, false, null, () => Pick(optionB, false));
+            view.LayoutContent();
+            return view;
+        }
+
+        private static ConstellationDetailView Create(Canvas canvas, string name, Action onClose)
+        {
+            var root = NewRect(canvas.transform, name);
             Stretch(root);
             var view = root.gameObject.AddComponent<ConstellationDetailView>();
             view._screen = root;
             view._onClose = onClose;
-            view.Build(unit, choices, openLink);
             EventSystem.current?.SetSelectedGameObject(null);
             return view;
         }
@@ -110,8 +155,7 @@ namespace GIC.UI
             _relatedLayer = _relatedFrame = null;
         }
 
-        private void Build(UnitConfig.UnitData unit, IReadOnlyList<int> choices,
-            Action<string, SkillConfig.SkillData> openLink)
+        private void BuildFrame(UnitConfig.UnitData unit)
         {
             MakeBackdrop(_screen, "Dim", 0.52f, Close);
             _panel = NewRect(_screen, "CenteredContent");
@@ -149,34 +193,29 @@ namespace GIC.UI
             scroll.horizontal = false;
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 36f;
+        }
 
-            for (int i = 0; i < unit.constellationTiers.Count; i++)
-            {
-                var options = unit.constellationTiers[i]?.options;
-                if (options == null || options.Length < 2) continue;
-                int selected = choices != null && i < choices.Count ? choices[i] : 0;
-                bool locked = choices != null && selected == 0;
-                var row = NewRect(_rows, $"Tier{i + 1}");
-                Vertical(row, 7f);
-                var heading = NewRect(row, "TierHeading");
-                Horizontal(heading, 10f).childForceExpandWidth = false;
-                Label(heading, "Level", 25f, Muted, TextAlignmentOptions.MidlineLeft, true).text = $"C{i + 1}";
-                if (locked) AddLock(heading);
-                var pair = NewRect(row, "Branches");
-                Horizontal(pair, 16f);
-                for (int n = 0; n < 2; n++)
-                {
-                    var data = options[n]?.skill?.data;
-                    if (data == null) continue;
-                    BuildCard(pair, data, n, locked, selected == (int)data.skillID, openLink);
-                }
-            }
+        private RectTransform AddTier(int level, bool locked)
+        {
+            var row = NewRect(_rows, $"Tier{level}");
+            Vertical(row, 7f);
+            var heading = NewRect(row, "TierHeading");
+            Horizontal(heading, 10f).childForceExpandWidth = false;
+            Label(heading, "Level", 25f, Muted, TextAlignmentOptions.MidlineLeft, true).text = $"C{level}";
+            if (locked) AddLock(heading);
+            var pair = NewRect(row, "Branches");
+            Horizontal(pair, 16f);
+            return pair;
+        }
+
+        private void LayoutContent()
+        {
             LayoutRebuilder.ForceRebuildLayoutImmediate(_rows);
             Fit();
         }
 
-        private static void BuildCard(RectTransform parent, SkillConfig.SkillData data, int branch,
-            bool locked, bool active, Action<string, SkillConfig.SkillData> openLink)
+        private static Action<bool> BuildCard(RectTransform parent, SkillConfig.SkillData data, int branch,
+            bool locked, bool active, Action<string, SkillConfig.SkillData> openLink, Action choose = null)
         {
             var card = NewRect(parent, data.skillID.ToString());
             var layout = card.gameObject.AddComponent<LayoutElement>();
@@ -184,11 +223,13 @@ namespace GIC.UI
             layout.flexibleWidth = 1f;
             var face = Paint(card, locked ? LockedBlue : CardBlue);
             face.raycastTarget = true; // 无链接处仍可在卡片上拖动滚动区
-            if (active)
+            Outline outline = null;
+            if (active || choose != null)
             {
-                var outline = face.gameObject.AddComponent<Outline>();
+                outline = face.gameObject.AddComponent<Outline>();
                 outline.effectColor = Gold;
                 outline.effectDistance = Vector2.one;
+                outline.enabled = active;
             }
             Vertical(card, 9f).padding = new RectOffset(24, 24, 16, 20);
 
@@ -215,9 +256,21 @@ namespace GIC.UI
 
             var description = Label(card, "Description", 27f, Ink, TextAlignmentOptions.TopLeft);
             var binding = description.gameObject.AddComponent<TextCombiner>();
-            binding.textProcessor = text => SkillDescriptionBuilder.Build(text, data.customParams);
+            binding.textProcessor = text =>
+            {
+                var formatted = SkillDescriptionBuilder.Build(text, data.customParams);
+                return choose == null ? formatted : formatted?.Replace("<u>", "").Replace("</u>", "");
+            };
             binding.SetSingleEntry(data.GetDescriptionEntry());
-            SkillLinkClick.Bind(description, id => openLink(id, data));
+            if (openLink != null) SkillLinkClick.Bind(description, id => openLink(id, data));
+            if (choose == null) return null;
+
+            AddButton(face, choose);
+            return selected =>
+            {
+                outline.enabled = selected;
+                badge.color = selected ? Gold : Muted;
+            };
         }
 
         private void LateUpdate() => Fit();
@@ -237,7 +290,7 @@ namespace GIC.UI
             }
         }
 
-        private static float ContentWidth(float width) => Mathf.Min(MaxWidth, width * 0.9f);
+        private float ContentWidth(float width) => Mathf.Min(_maxWidth, width * 0.9f);
 
         private static void AddLock(RectTransform parent)
         {

@@ -22,6 +22,8 @@ namespace GIC.Editor
             run("Harvest recovery sends the actual durability to the view", VerifyHarvestEquipment);
             run("Quick harvest uses the actual walking tick, including the last step", VerifyQuickHarvestMovement);
             run("Deployment keeps air and ground separate and rejects negative points", VerifyDeploymentCollisionPlane);
+            run("Repeat deployment binds C1, C2 and C3 from the settled state before the next snapshot", VerifyRepeatDeployConstellation);
+            run("Legacy upgrades keep confirm-only; buildings and low-star units still deploy", VerifyLegacyUpgradeRouting);
             run("The instant summon uses the deployed building's actual cell", VerifyInstantSummonAnchor);
             run("The board origin is an explicit move destination", VerifyMoveToOrigin);
             run("A max-HP remainder cannot extend an unhealed soul beyond ten beats", VerifySoulDecayRemainder);
@@ -593,6 +595,106 @@ namespace GIC.Editor
             data.normalMoveType = ForceType.Walk;
             Expect(!DeployUnitExecutor.IsDeployPointValid(f.Sim, AmberTickFixture.P1, 50, 50, data),
                 "A ground deployment overlapped its core");
+        }
+
+        private static void VerifyRepeatDeployConstellation()
+        {
+            const string player = AmberTickFixture.P1;
+            foreach (bool networked in new[] { false, true })
+            {
+                using var host = new AmberTickFixture(networked: networked);
+                using var peer = networked ? new AmberTickFixture(networked: true, host: false) : null;
+                var f = peer ?? host;
+                var data = f.Caster.RawData;
+                foreach (var side in new[] { host, peer })
+                {
+                    if (side == null) continue;
+                    side.Sim.RemoveUnit(side.Caster);
+                    side.Spawn(1, UnitName.Amber, 1050, 350);
+                    side.Sim.GainCard(player, new CardId(UnitName.Amber), 1);
+                    side.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
+                }
+                var priorSnapshot = f.Sim.TakeSnapshot(f.Sim.CurrentSecond);
+                Unit FindTarget() => DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, player, data);
+                void Submit(ActionData action)
+                {
+                    Expect(f.Flow.OnSubmitAction(action), "Input not accepted");
+                    if (peer == null) return;
+                    Expect(host.Flow.ReceiveInputCommand(peer.Wire.LastInputCommand, player), "Host declined peer input");
+                    int applyTick = host.Flow.CurrentTick + BattleMetrics.InputDelayTicks;
+                    while (host.Flow.CurrentTick < applyTick)
+                    {
+                        peer.Flow.ReceiveInputBatch(host.Wire.FindBatch(host.Flow.CurrentTick + 1));
+                        Expect(Tick(host.Flow) && Tick(peer.Flow), "LAN input batch did not advance both peers");
+                    }
+                    Expect(SameState(host.Sim, peer.Sim), "Constellation deployment diverged across peers");
+                }
+
+                Expect(FindTarget() == null, "The opponent's Amber was mistaken for an upgrade target");
+                Submit(new ActionData { playerId = player, actionType = ActionType.DeployUnit,
+                    deployUnitName = (int)data.unitName, deployAtPoint = true, deployX = 195, deployZ = 50 });
+                var target = FindTarget();
+                Expect(target != null && target.ConstellationLevel == 0
+                    && priorSnapshot.units.All(u => u.playerId != player || u.unitName != nameof(UnitName.Amber)),
+                    "The first deployment must register a C0 target before any snapshot includes it");
+
+                var optionsA = new[] { SkillName.Amber_C1A_DoubleHarvest, SkillName.Amber_C2A_FogScouting, SkillName.Amber_C3A_WeaknessScouting };
+                var optionsB = new[] { SkillName.Amber_C1B_KeenSenses, SkillName.Amber_C2B_BaronBunny, SkillName.Amber_C3B_TreasureHunt };
+                var expected = new List<int>();
+                for (int i = 0; i < optionsA.Length; i++)
+                {
+                    int level = i + 1;
+                    int mora = f.Sim.GetMora(player);
+                    var selection = ConstellationUpgradeSelection.Create(data, FindTarget());
+                    Expect(selection != null && selection.NextLevel == level && selection.RequiresChoice
+                        && selection.OptionA.skillID == optionsA[i] && selection.OptionB.skillID == optionsB[i],
+                        $"C{level}: missing or incorrect A/B pair");
+                    Expect(!selection.CanConfirm && !selection.TryBuildAction(target, player, out _)
+                        && !selection.TrySelect((int)optionsA[(i + 1) % optionsA.Length]),
+                        $"C{level}: blank or wrong-tier choice was accepted");
+
+                    Expect(selection.TrySelect((int)optionsA[i]), "A must be selectable");
+                    // Canceling discards the selection. A new play of the same card must start unselected.
+                    selection = ConstellationUpgradeSelection.Create(data, target);
+                    Expect(!selection.CanConfirm && f.Sim.GetMora(player) == mora
+                        && target.ConstellationLevel == i, "Selecting without confirming spent or retained a choice");
+                    Expect(selection.TrySelect((int)optionsB[i]) && selection.CanConfirm
+                        && !selection.TryBuildAction(f.Target, player, out _), "B must select only the original target");
+                    Expect(selection.TryBuildAction(target, player, out var action), "The explicit branch could not be confirmed");
+                    Submit(action);
+                    expected.Add((int)optionsB[i]);
+                    var command = f.Commands(BattleCommandType.UpgradeConstellation).Last().Command;
+                    Expect(command.value == level && command.metadata == (int)optionsB[i]
+                        && target.ConstellationChoices.SequenceEqual(expected) && !selection.CanConfirm,
+                        $"C{level}: upgrade did not preserve its exact choice or invalidate the stale selection");
+                }
+                Expect(f.Flow.CurrentTick < BattleMetrics.TicksPerSecond && f.Commands(BattleCommandType.Summon).Count() == 1
+                    && ConstellationUpgradeSelection.Create(data, target) == null,
+                    "All three upgrades must finish before the next snapshot, without spawning extras or offering C4");
+            }
+        }
+
+        private static void VerifyLegacyUpgradeRouting()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            const string player = AmberTickFixture.P1;
+            var familiar = f.Spawn(0, UnitName.KnightOfFavonius, 250, 350);
+            var core = f.Sim.GetLivingCore(player);
+            Expect(DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, player, familiar.RawData) == null
+                && DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, player, core.RawData) == null,
+                "A familiar or building was routed to upgrade instead of deployment");
+
+            var kaeya = f.Target;
+            kaeya.GetUnitComponent<UnitStatus>().SetStatus(StatusType.Dead, true);
+            var target = DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, AmberTickFixture.P2, kaeya.RawData);
+            var legacy = ConstellationUpgradeSelection.Create(kaeya.RawData, target);
+            Expect(target == kaeya && legacy != null && !legacy.RequiresChoice && legacy.CanConfirm
+                && legacy.TryBuildAction(kaeya, AmberTickFixture.P2, out var action) && action.constellationChoice == 0,
+                "An eligible legacy corpse should retain confirm-only upgrades");
+
+            var incomplete = new UnitConfig.UnitData { constellationTiers = new() { new UnitConfig.ConstellationTier() } };
+            Expect(ConstellationUpgradeSelection.Create(incomplete, f.Caster) == null,
+                "Incomplete branch data must not turn into a confirm-only upgrade");
         }
 
         private static void VerifyInstantSummonAnchor()

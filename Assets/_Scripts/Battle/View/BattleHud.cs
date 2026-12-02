@@ -408,9 +408,9 @@ namespace GIC.Battle
         private bool SeatEliminated => _session?.IsLocalPlayerEliminated == true;
         private BattlePhase CurrentHudPhase => _session?.Phase ?? BattlePhase.Idle;
         private bool PlayerCanParticipate => BattleHudStatus.CanParticipate(CurrentHudPhase, SeatEliminated, _battleResult);
-        private bool UpgradeConfirmationOpen => _state == HudState.Aiming && _upgradePending;
+        private bool UpgradeConfirmationOpen => _state == HudState.Aiming && _upgradeSelection != null;
         private bool CanConfirmUpgrade => PlayerCanParticipate && !_layoutEditing && UpgradeConfirmationOpen
-            && (!_upgradeHasBranch || _constellationChoice != 0);
+            && _handDrag == null && _upgradeSelection.CanConfirm;
 
         /// <summary>技能侧栏或独立命座层打开期间，延续浏览态输入门控。</summary>
         private bool PopupOpen => _skillDetailView != null && _skillDetailView.IsOpen;
@@ -771,6 +771,7 @@ namespace GIC.Battle
             //（EnterUpgradePending 专用确认载体——选择阶段常显/瞄准待定确认语义已随即放退役）；
             // 技能键 CD 转圈+剩余秒数（P4-D，选中单位战技/爆发键逐帧驱动）
             if (_session == null) return;
+            RefreshPendingUpgrade();
             SetLayoutWidgetActive("confirm", UpgradeConfirmationOpen);
             if (_confirmButton != null)
                 _confirmButton.interactable = CanConfirmUpgrade;
@@ -1127,37 +1128,15 @@ namespace GIC.Battle
         /// <summary>通过手牌预检后，升命等待确认，其他角色和建筑进入部署瞄准。</summary>
         private void TryDeployOrUpgrade(int unitNameValue, HandCardSlot slot)
         {
-            if (IsConstellationUpgrade(unitNameValue))
+            var data = _unitConfig?.GetUnitData((UnitName)unitNameValue);
+            var target = FindUpgradeTarget(data);
+            if (target != null)
             {
-                EnterUpgradePending(unitNameValue, slot); // 返拍：不直接上交——待确认态（完成选择=确认）
+                EnterUpgradePending(data, target, slot);
                 return;
             }
             SetPlayedHandCard(slot); // 打出态：卡留在松手位悬浮（部署瞄准期随取随拖）
             EnterDeployAim(unitNameValue);
-        }
-
-        /// <summary>该卡是否升命目标：3★+ 非建筑、我方（本玩家）场上已有同名单位（含尸体）</summary>
-        private bool IsConstellationUpgrade(int unitNameValue)
-        {
-            var data = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)unitNameValue) : null;
-            if (data == null || data.starLevel < 3 || data.unitType == UnitType.Building) return false;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot == null) return false;
-            foreach (var u in snapshot.units)
-                if (u.playerId == _myPlayerId && u.unitName == ((UnitName)unitNameValue).ToString())
-                    return true;
-            return false;
-        }
-
-        /// <summary>升命目标是否已满命（本端拦截省落空；Host 侧 ConstellationApplier.MaxConstellation 权威兜底）</summary>
-        private bool UpgradeTargetAtMax(int unitNameValue)
-        {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot == null) return false;
-            foreach (var u in snapshot.units)
-                if (u.playerId == _myPlayerId && u.unitName == ((UnitName)unitNameValue).ToString())
-                    return u.constellation >= ConstellationApplier.MaxConstellation;
-            return false;
         }
 
         /// <summary>手牌货币物品牌卡数量刷新（B6d：体力/摩拉数量=局内持有，快照/命令增量时随资源链调用；
@@ -1407,6 +1386,7 @@ namespace GIC.Battle
         private void OnBoardTap(Vector2 screenPos)
         {
             if (CombatInputBlocked || _dragAiming) return;
+            if (UpgradeConfirmationOpen) { ExitAiming(); return; }
             if (_camera == null || _board == null || _board.Map == null) return;
             if (HandCardDetailOpen)
             {
@@ -1976,7 +1956,6 @@ namespace GIC.Battle
             _dragAimVecZ = 0;
             _pendingAimCm = null; // P4-C 连续落点随会话清（防陈旧落点污染下一次上交/指示器）
             _hoverAimCm = null;
-            _upgradePending = false; // 升命待确认态随会话收口（决策五十五返拍）
             HideDragWheel();      // 圆盘随会话收口（EndDrag 已隐藏，此处=外部退出安全网，幂等）
             ClosePopup();         // 详情面板随会话收口（2026-09-27 点击循环：详情模式=瞄准+面板并开，
                                   // 任何瞄准退出路径——点非可选格/取消钮/确认提交/阶段切换——面板一并收）
@@ -2301,9 +2280,17 @@ namespace GIC.Battle
             // 部署瞄准分支（B6c）：点可选格=出战上交（玩家级行动，占本秒拍行动配额）
             if (_deployAimUnit != 0)
             {
+                if (UpgradeConfirmationOpen) return false;
+                var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
+                // 联机部署可能在拖出后、点击落点前结算。转为选分支，不能按铺场发送一个无选择的升命。
+                var upgradeTarget = FindUpgradeTarget(data);
+                if (upgradeTarget != null)
+                {
+                    EnterUpgradePending(data, upgradeTarget, _playedHandCard);
+                    return false;
+                }
                 var point = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
-                if (!CanDeployEnterPreview(point.x, point.y, _unitConfig?.GetUnitData((UnitName)_deployAimUnit),
-                    FogFilteredSnapshot(_session.Player.LatestSnapshot)))
+                if (!CanDeployEnterPreview(point.x, point.y, data, FogFilteredSnapshot(_session.Player.LatestSnapshot)))
                 {
                     ClearPendingAimCell();
                     return false;

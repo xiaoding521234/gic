@@ -290,8 +290,8 @@ namespace GIC.Battle
             // 3★+同名重复出战=提升命座（docs/05 §5.4：尸体也仅升命不复苏；封顶 MaxConstellation=3）——
             // 不生成新单位、扣等同出战摩拉、占部署族配额（ActionType 仍=DeployUnit，语义由同名在场判定）。
             // **仅角色**（建筑分支已提前分流——建筑重复部署=铺场新实例）
-            var existingUnit = FindOwnUnitByName(sim, action.playerId, unitName);
-            if (existingUnit != null && data.starLevel >= 3 && data.unitType != UnitType.Building)
+            var existingUnit = FindConstellationUpgradeTarget(sim, action.playerId, data);
+            if (existingUnit != null)
             {
                 if (existingUnit.ConstellationLevel >= ConstellationApplier.MaxConstellation)
                 {
@@ -405,6 +405,11 @@ namespace GIC.Battle
             GICLog.Info($"[DeployUnit] {action.playerId} 出战 {unitName} @ {action.deployCell}（摩拉 {cost}）");
             return true;
         }
+
+        /// <summary>升命结算与手牌预判同口径。局域网各端也有已结算的本地 Sim，不用等表现快照。</summary>
+        internal static Unit FindConstellationUpgradeTarget(BattleSimState sim, string playerId, UnitConfig.UnitData data)
+            => sim != null && data != null && data.starLevel >= 3 && data.unitType != UnitType.Building
+                ? FindOwnUnitByName(sim, playerId, data.unitName) : null;
 
         /// <summary>玩家场上同名单位（含尸体——升命对尸体同样生效〔docs/05 §5.4 仅升命不复苏〕；
         /// 3★+ 同名在场即升命，1~2★ 不适用〔眷属重复出战=加单位〕）。
