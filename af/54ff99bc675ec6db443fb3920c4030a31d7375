@@ -1,0 +1,54 @@
+ProjectSettings/GraphicsSettings.asset
+  s_74c6a9d1a4013b::t_57838f99634fdb 29
+  s_74c6a9d1a4013b::t_01d1be0efe2b73 54
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_74c6a9d1a4013b::t_0396dc73644ff7 130,446,461-462,467,474-475,484-485,487,493,503,507-508,511-512,516-521,524-532,535-536,540-546,552-553,562-565,569-570,596-611,614,616-634,639,643-648,651-658,660,662-680,689,693,701-706
+  s_74c6a9d1a4013b::t_8e0e244c121c20 357-358,360-394,396-401,403-405,411,415,420-425,427-429,431-437
+  s_74c6a9d1a4013b::t_2881f342580ad6 85,463,490,522,720,723,726-731,746-748,770,780-791,795,797,800-801,803-807,809,811,814-817
+  s_74c6a9d1a4013b::t_bc083a7019647e 820-821,823-824,826,828-829,831,834,840-845,847-851,853,855,860-875,877-895,919,970,974,976-977,979-990,1000-1002
+  s_74c6a9d1a4013b::t_2c79e6808a6a65 6,9,14,21-24,26,29-34,38,40,42,53-54,70,86-91,93,126-129,207,214,221,228,247
+  s_74c6a9d1a4013b::t_9ef72054b76093 447-451,494-497,561,659,827
+  s_74c6a9d1a4013b::t_5951acdb6a7a67 637
+Assets/_Scripts/UI/Common/HoverTiltWarp.cs
+  s_74c6a9d1a4013b::t_420e0eb28c5de5 101
+docs/17-代码架构指南.md
+  s_74c6a9d1a4013b::t_3171202da872a4 130-132
+Assets/Shaders/CardSurfaceSheen.shader
+  s_74c6a9d1a4013b::t_01d1be0efe2b73 1-96,98-109,111-123
+  s_74c6a9d1a4013b::t_af6abd6acbff13 97,110
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_74c6a9d1a4013b::t_d424b2a50907b4 783,1121,1128,1136,2009
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_74c6a9d1a4013b::t_d424b2a50907b4 273,280
+Assets/Resources/Prefabs/Backpack/Card.prefab
+  s_74c6a9d1a4013b::t_57838f99634fdb 247,251,255-256
+Assets/_Scripts/UI/Common/HoverTiltEffect.cs
+  s_74c6a9d1a4013b::t_420e0eb28c5de5 91,94,180,208,210,214,228,294,298,341,414,431-437
+  s_74c6a9d1a4013b::t_5951acdb6a7a67 591
+  s_74c6a9d1a4013b::t_7f8dd11d7cc743 11,30,55,61,98-100,103,118-119,121-122,138-140,187,213,233,241,248,252-253,257-268,274,277-287,295-296,299,345,347-349,362-363,372-374,390,393,395,397,419,426-430,518-520,532-538,543-545,547-548,551-554,559-560,562,585-586,588-590,592-621
+Assets/Resources/Prefabs/Battle/BattleHud.prefab
+  s_74c6a9d1a4013b::t_d424b2a50907b4 9767-9769,9771-9773,9775-9777,9782
+Assets/Shaders/CardSurfaceSheen.shader.meta
+  s_74c6a9d1a4013b::t_01d1be0efe2b73 1-6
+  s_74c6a9d1a4013b::t_420e0eb28c5de5 7-9
+Assets/_Scripts/Battle/Card/Card.cs
+  s_74c6a9d1a4013b::t_9ef72054b76093 141-146
+  s_74c6a9d1a4013b::t_d44436fc54f360 73-74,158-162
+  s_74c6a9d1a4013b::t_45b61aeb6b26e6 163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "af54ff99bc675ec6db443fb3920c4030a31d7375",
+  "prompts": {},
+  "sessions": {
+    "s_74c6a9d1a4013b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234c7-6a8d-7230-91c2-fac3daf8046a",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
