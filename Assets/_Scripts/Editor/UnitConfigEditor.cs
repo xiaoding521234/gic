@@ -953,8 +953,9 @@ namespace GIC.Editor
                             issues.Add("Item 消耗未指定物品");
                         // 体力声明=基准值校验（D 批次操控分层，docs/32 §5.2）：Stamina 实际扣值按施法者
                         // 层级强制换算（眷属0/伙伴10/魔神10，AI与手操同价），声明值仅作基准/校验。
-                        if (cost.kind == CostKind.Stamina && cost.amount != GIC.Battle.BattleMetrics.StaminaCostPerAction)
-                            issues.Add($"Stamina 条目数量 {cost.amount}≠基准 {GIC.Battle.BattleMetrics.StaminaCostPerAction}——" +
+                        int staminaBaseline = UnitTierHelper.StaminaCostOf(UnitTier.Companion);
+                        if (cost.kind == CostKind.Stamina && cost.amount != staminaBaseline)
+                            issues.Add($"Stamina 条目数量 {cost.amount}≠基准 {staminaBaseline}——" +
                                        "体力按施法者层级换算（眷属0/伙伴10/魔神10），声明值=基准值，请改回基准防口径漂移");
                     }
                 }

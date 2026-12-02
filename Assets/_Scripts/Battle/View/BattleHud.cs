@@ -859,7 +859,7 @@ namespace GIC.Battle
             for (int i = 0; i < _quickRows.Count; i++)
             {
                 var row = _quickRows[i];
-                if (row.burstView == null || row.burstHost == null || !row.burstHost.activeSelf) continue;
+                if (row.burstView == null || !row.burstView.gameObject.activeSelf) continue;
                 float remain = _cdReadyAtByUnit.TryGetValue(row.unitId, out var rowSlots)
                     ? rowSlots[1] - now : 0f;
                 if (remain > 0f || row.burstView.HasCooldownVisual)

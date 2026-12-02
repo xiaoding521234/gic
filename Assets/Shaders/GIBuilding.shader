@@ -145,7 +145,7 @@ Shader "GIC/Battle/GIBuilding"
             // APS Keywords - use include_with_pragmas for Editor/Build dual-mode
             // Editor: shader_feature for faster compilation
             // Build: multi_compile for correct ShaderKeywordFilter control
-            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/APSKeywords.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.core/Runtime/Lighting/AdaptiveProbeSystem/Shaders/APSKeywords.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRenderingKeywords.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
 
@@ -324,8 +324,8 @@ Shader "GIC/Battle/GIBuilding"
             #pragma only_renderers d3d11 vulkan metal
             //#pragma enable_d3d11_debug_symbols
 
-            #pragma vertex SimpleLitGBufferSplatPassVertexSimple
-            #pragma fragment SimpleLitGBufferSplatPassFragmentSimple
+            #pragma vertex SimpleLitGBufferSplatPassVertex
+            #pragma fragment SimpleLitGBufferSplatPassFragment
 
             // -------------------------------------
             // Material Keywords
