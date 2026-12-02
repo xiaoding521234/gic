@@ -1,0 +1,287 @@
+docs/05-行动系统.md
+  s_933b5f6c198e70::t_88fe63934c5061 71-72
+  s_933b5f6c198e70::t_50dadea926bfd7 163
+  s_933b5f6c198e70::t_859fe84970b484 24,27-29,31,33
+  s_933b5f6c198e70::t_21e0bf22077e66 76
+  s_933b5f6c198e70::t_0be13f81081baa 10
+  s_85c846afa0844d::t_a76b05f6232e58 85,97
+  s_933b5f6c198e70::t_1f90aa917f6e5a 37
+Assets/Localization/UIText_en.asset
+  s_85c846afa0844d::t_94ec8e9ec34d50 1014-1017
+docs/07-势力机制/00-总述.md
+  s_933b5f6c198e70::t_6504a3d094cdb4 11
+  s_933b5f6c198e70::t_93118cf0f1a7d0 12
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_85c846afa0844d::t_11b79337468a6f 214
+Assets/_Scripts/Editor/UnitConfigEditor.cs
+  s_933b5f6c198e70::t_30f400f8439a4a 955,958
+Assets/_Scripts/Battle/Flow/FamiliarBrain.cs
+  s_85c846afa0844d::t_d7ec9c94333c53 236
+Assets/Localization/UIText_zh-TW.asset
+  s_85c846afa0844d::t_94ec8e9ec34d50 991-994
+docs/18-战斗系统决策记录.md
+  s_933b5f6c198e70::t_65ed0874d9bacb 1713-1714,1716-1720
+  s_85c846afa0844d::t_499f5c1ee968f1 1715
+Assets/_Scripts/Battle/Flow/RTSMovementSystem.cs
+  s_85c846afa0844d::t_9c4b7219d36108 26,73,212,214-215,223-232,272,295-298
+  s_85c846afa0844d::t_f6344fa6ffe0d2 294
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatRules.cs
+  s_933b5f6c198e70::t_f1967580e7c5e0 185-198
+  s_85c846afa0844d::t_67992b9b897746 47,467,472-473,503,513-541,543-575,579-587,591-592,599-603,611-620
+  s_85c846afa0844d::t_80a299b288a4aa 507-509
+  s_933b5f6c198e70::t_1f47e64955b342 245-246
+  s_933b5f6c198e70::t_e66234ea46cc2b 257-260,265
+  s_85c846afa0844d::t_f6344fa6ffe0d2 542,576-578,588-590,593-598,604-610
+  s_85c846afa0844d::t_3be1c68c94dd61 621
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_85c846afa0844d::t_358bbc079d76aa 200
+Assets/_Scripts/Data/Battle/Buff/BuffConfig.cs
+  s_933b5f6c198e70::t_3a467fb14baf0e 30-32
+Assets/_Scripts/Battle/Flow/OpponentProfiler.cs
+  s_85c846afa0844d::t_1084c20ea4f5fb 17,19,120,122-126,129,132,144,154,161,170,196,198,202,211,224,229,233,246,249,256,259,263-264,266-269
+Assets/Localization/UIText_ja.asset
+  s_85c846afa0844d::t_94ec8e9ec34d50 1001-1004
+Assets/_Scripts/Battle/Unit/Unit.cs
+  s_85c846afa0844d::t_d7ec9c94333c53 20-33
+  s_85c846afa0844d::t_80a299b288a4aa 62,65-66
+Assets/_Scripts/Battle/Buff/BaseBuff.cs
+  s_933b5f6c198e70::t_61f3c4768e5690 57-60
+Assets/_Scripts/Battle/Flow/OpponentThreatModel.cs
+  s_85c846afa0844d::t_4e975c3ece2863 67,89-90,92-96,98-106,110-112
+  s_85c846afa0844d::t_57156db87178a0 113
+Assets/_Scripts/Data/Battle/Unit/UnitTier.cs
+  s_933b5f6c198e70::t_215f0531d1f23d 37,39-40,46
+  s_933b5f6c198e70::t_11bce2eac263c8 23
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_85c846afa0844d::t_358bbc079d76aa 45
+Assets/_Scripts/Battle/Flow/AIStrategist.cs
+  s_933b5f6c198e70::t_262c1e096274f5 190
+  s_933b5f6c198e70::t_54538424a93d01 191
+  s_85c846afa0844d::t_635cabcde4f7a0 15,21,89,103-106,109,113,127,130,134-137,142,144,146,150-157,159-160,176-177,184,186-187,225
+  s_85c846afa0844d::t_151a0e44a10f25 147-149,202-204,238,240-241
+Assets/Resources/Configs/UnitConfig.asset
+  s_933b5f6c198e70::t_c9c76a1daf683b 3723
+  s_933b5f6c198e70::t_9360c3e34fa4bd 3545
+  s_933b5f6c198e70::t_c52659ebf236c1 3456
+  s_933b5f6c198e70::t_5e582ce266b1af 94,184,273,362,445,611,774,927,1083,1166,1253,1336,1489,1608,1696,1786,1875,1958,2041,2124,2207,2290,2373,2456,2539,2622,2705,2788,2871,2954,3037,3120,3203,3289,3372,3457,3546,3635,3724,3812
+  s_933b5f6c198e70::t_41c1bfcaf3c383 3634
+docs/00-概述.md
+  s_933b5f6c198e70::t_ade4796a3c32cd 111
+  s_933b5f6c198e70::t_47f4f4f1e7a784 24
+  s_933b5f6c198e70::t_3cb5df1081607b 112
+"Assets/Localization/UIText Shared Data.asset"
+  s_85c846afa0844d::t_94ec8e9ec34d50 994-997
+Assets/_Scripts/Battle/Flow/TickSkillResolver.cs
+  s_85c846afa0844d::t_11b79337468a6f 127-145
+docs/02-胜负条件.md
+  s_85c846afa0844d::t_a76b05f6232e58 20-23,25
+docs/active/48-即时制改造技术设计与实施计划.md
+  s_933b5f6c198e70::t_211c73c2da22ff 6
+docs/17-代码架构指南.md
+  s_933b5f6c198e70::t_23ab71eec40f91 7
+Assets/Resources/Configs/AI/AITuning.asset
+  s_933b5f6c198e70::t_ebf19d5542eacb 75
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_85c846afa0844d::t_358bbc079d76aa 45,107
+Assets/Resources/Configs/Buffs/Buff_Icicle.asset
+  s_933b5f6c198e70::t_4af0bb68841ebe 18
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_85c846afa0844d::t_80a299b288a4aa 335,952-953
+  s_85c846afa0844d::t_151a0e44a10f25 1171-1177
+  s_85c846afa0844d::t_358bbc079d76aa 312,314-315,321,324,973-975
+  s_85c846afa0844d::t_11b79337468a6f 307-308,310-311,313,316-320,322-323,325-326,961,963,1597-1600
+  s_85c846afa0844d::t_4e975c3ece2863 329
+  s_85c846afa0844d::t_635cabcde4f7a0 327-328,330-331,451-452
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_85c846afa0844d::t_358bbc079d76aa 406,747-751,753
+  s_85c846afa0844d::t_27cdfc1eb9b862 407-410,687-688,707,711,713,717-718,723-725,728,746,752,4380
+  s_933b5f6c198e70::t_2f3f46307f4f3f 4323
+  s_85c846afa0844d::t_95356734ec8a57 404,411-413,776,778,1534,2543,2586-2587,2589,2594,3339,3342
+  s_933b5f6c198e70::t_33e47a6f20f8e3 4261
+Assets/_Scripts/Data/Battle/Unit/UnitConfig.cs
+  s_933b5f6c198e70::t_ea27ae2494cef4 225
+  s_933b5f6c198e70::t_ff172acd5130c3 5
+  s_933b5f6c198e70::t_84fcc9516ea8b5 240-246
+Assets/_Scripts/Battle/Flow/BuildingEffectsSystem.cs
+  s_933b5f6c198e70::t_2d95d7f577daf0 51-52
+  s_933b5f6c198e70::t_90b7af0f571d8f 29-30
+  s_85c846afa0844d::t_499f5c1ee968f1 20,26,34,53,164
+  s_85c846afa0844d::t_80a299b288a4aa 89-92,96
+Assets/_Scripts/Editor/Tool/ReplayRunner.cs
+  s_85c846afa0844d::t_6f6e941306d81f 887
+Assets/_Scripts/Data/Battle/Protocol/ActionData.cs
+  s_933b5f6c198e70::t_d71ee7fa3dd084 113-115
+Assets/_Scripts/Battle/Flow/BattleNavigation.cs
+  s_85c846afa0844d::t_9c4b7219d36108 23-29
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_85c846afa0844d::t_5b8a52eb201334 35,38,130-149,153-158,160-174,177-178
+  s_85c846afa0844d::t_7c62aa0c82244c 39,150-152,159,175-176
+  s_18637f9ac38724::t_f047d95d2c3e34 179
+docs/20-项目规范.md
+  s_933b5f6c198e70::t_88409cbe1c9225 136
+Assets/_Scripts/Battle/View/BattleHudStatus.cs
+  s_85c846afa0844d::t_27cdfc1eb9b862 1-20
+docs/03-战场与资源.md
+  s_933b5f6c198e70::t_a251b117d723f3 20-21
+docs/active/42-AI玩家系统技术设计.md
+  s_85c846afa0844d::t_151a0e44a10f25 5,217
+  s_933b5f6c198e70::t_0e92968e605536 3
+docs/active/43-联机架构对齐大厂优化技术设计.md
+  s_85c846afa0844d::t_a76b05f6232e58 100-101
+Assets/_Scripts/Battle/Flow/BattleMetrics.cs
+  s_933b5f6c198e70::t_13c66781152bf6 271-272
+  s_933b5f6c198e70::t_efd4bcb92ee644 294
+Assets/Resources/Configs/Buffs/Buff_Burn.asset
+  s_933b5f6c198e70::t_172f8133386244 18
+Assets/_Scripts/Battle/Skill/SkillDescriptionBuilder.cs
+  s_933b5f6c198e70::t_22061fa7493029 131
+  s_933b5f6c198e70::t_9bf3e2ea19ab76 141-143
+docs/39-Buff配置化技术设计.md
+  s_933b5f6c198e70::t_b42ef0e8cd25aa 43
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_85c846afa0844d::t_27cdfc1eb9b862 29
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_933b5f6c198e70::t_674df3996812aa 212-213
+  s_933b5f6c198e70::t_75eb0962987696 443-444
+  s_933b5f6c198e70::t_485e4b4a4edc21 312-313
+  s_85c846afa0844d::t_11b79337468a6f 400,482-483,582,877
+  s_85c846afa0844d::t_80a299b288a4aa 828
+Assets/_Scripts/Battle/Flow/ResourceGate.cs
+  s_933b5f6c198e70::t_dba600107c5775 92-93
+  s_933b5f6c198e70::t_0fb4856f123817 186,193,198
+  s_933b5f6c198e70::t_fe9269a816dbd3 16
+  s_933b5f6c198e70::t_62adf27a3e30ea 39,48-49
+  s_933b5f6c198e70::t_cdf8d1fa536b07 312,316,319-322,324,326,329
+  s_933b5f6c198e70::t_91f26da64b605b 78,81
+  s_933b5f6c198e70::t_9df65f5d0db432 135,137
+  s_933b5f6c198e70::t_4b305de0c4e5e9 218
+  s_933b5f6c198e70::t_9fa43d7277c459 116,123,126
+docs/32-操控分层与号令系统技术设计.md
+  s_933b5f6c198e70::t_2a4760e53d0a7d 78
+  s_933b5f6c198e70::t_61d2b36ac8cacb 60
+  s_933b5f6c198e70::t_c9709c63a5595d 73
+  s_933b5f6c198e70::t_2fc6ddb7f0ee12 15
+  s_933b5f6c198e70::t_196f049699c14b 7
+  s_933b5f6c198e70::t_eb5e250a2091f2 3
+Assets/_Scripts/Battle/Flow/BattleHeuristics.cs
+  s_85c846afa0844d::t_d7ec9c94333c53 647-648,651-653
+  s_85c846afa0844d::t_151a0e44a10f25 650
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_933b5f6c198e70::t_40517735e550cf 604
+  s_933b5f6c198e70::t_bb92497a163b0b 640
+  s_933b5f6c198e70::t_537c21e06e3270 1893
+  s_85c846afa0844d::t_4e975c3ece2863 325
+  s_85c846afa0844d::t_c7610d3ca3f882 298,330,455,584,590,608,666,1052,1108,1111-1112,1114-1115,1121,1123,1156,1177,1179,1182,1284-1287
+  s_85c846afa0844d::t_5f3eb190cd2968 338,340-342,344-345,347-348,350-382,384-392,1185
+  s_933b5f6c198e70::t_7d39613d702c44 668-669
+  s_933b5f6c198e70::t_fa4c67a4659d44 578
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs
+  s_85c846afa0844d::t_6f6e941306d81f 38,119-134
+  s_85c846afa0844d::t_80a299b288a4aa 57,90-93,95-97,101,109,115,145-146
+  s_933b5f6c198e70::t_fa1243fa4f08a6 427-442,449-455,457
+  s_85c846afa0844d::t_39dd30e5ffee98 35-37,39,41,44-56,58-89,94,98-100,102-108,110-114,116-118,135-144,147-162,185-202,204-221
+  s_85c846afa0844d::t_572c3358a0e890 203
+  s_933b5f6c198e70::t_e778ce0d2413e5 34
+  s_85c846afa0844d::t_c05c05c25f32f4 40,163-184
+  s_85c846afa0844d::t_003c8a128401d7 42-43,222-266
+  s_933b5f6c198e70::t_dfe3a471a9ce7f 357,372,379,394,397,417,420
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_933b5f6c198e70::t_3fc17484256361 195,219
+  s_933b5f6c198e70::t_64cbf11dca666f 214
+  s_933b5f6c198e70::t_4ec6d17ce5f0cc 211
+  s_85c846afa0844d::t_1084c20ea4f5fb 159,164,196,210,386,810
+  s_933b5f6c198e70::t_d672620c95838c 27
+  s_85c846afa0844d::t_4e975c3ece2863 188
+  s_85c846afa0844d::t_358bbc079d76aa 115,129
+  s_933b5f6c198e70::t_0d43b03e299032 203-205
+  s_933b5f6c198e70::t_772a457423d347 19
+Assets/_Scripts/Battle/Flow/MovementCollision.cs
+  s_85c846afa0844d::t_9c4b7219d36108 190-194,206-210,220
+  s_85c846afa0844d::t_ef039c306831d9 186-188,195-205
+docs/units/蒙德/丽莎.md
+  s_933b5f6c198e70::t_b5379dbfb85de5 229
+  s_933b5f6c198e70::t_0bb3f46d23c6f9 65
+Assets/_Scripts/Battle/View/BattleHudStatus.cs.meta
+  s_85c846afa0844d::t_27cdfc1eb9b862 1-11
+Assets/Localization/UIText_zh-Hans.asset
+  s_85c846afa0844d::t_94ec8e9ec34d50 999-1002
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_85c846afa0844d::t_80a299b288a4aa 941
+  s_933b5f6c198e70::t_1506b5bdd225cb 881
+  s_85c846afa0844d::t_11b79337468a6f 108-109,111-112,114-117,119,121-138,851
+  s_933b5f6c198e70::t_3e933cdec64eb8 833
+  s_85c846afa0844d::t_1084c20ea4f5fb 1292,2311
+  s_933b5f6c198e70::t_1a0b6484b01cb4 863-865,868-873
+  s_85c846afa0844d::t_358bbc079d76aa 110,120
+  s_85c846afa0844d::t_f6344fa6ffe0d2 113,118
+  s_933b5f6c198e70::t_db0979796dae9b 825-828
+  s_933b5f6c198e70::t_35b56cb1921ddf 927-928
+  s_85c846afa0844d::t_499f5c1ee968f1 930
+  s_933b5f6c198e70::t_74f52115640dbf 831
+Assets/_Scripts/Data/Battle/AI/AITuningConfig.cs
+  s_85c846afa0844d::t_d7ec9c94333c53 197
+  s_933b5f6c198e70::t_a2f8657bcd90ef 192-193,196,198
+Assets/_Scripts/Battle/View/BattleHud.Layout.cs
+  s_85c846afa0844d::t_27cdfc1eb9b862 75,212,237-238,253-254,258
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_933b5f6c198e70::t_0d098331ee2351 33-34
+  s_933b5f6c198e70::t_fee68fb23c6f03 91
+  s_85c846afa0844d::t_d7ec9c94333c53 108
+Assets/Resources/Configs/Buffs/Buff_SongOfLife.asset
+  s_933b5f6c198e70::t_d53b6062399c01 18
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_85c846afa0844d::t_a76b05f6232e58 280,282,284
+docs/45-建筑卡与购买系统技术设计与实施计划.md
+  s_933b5f6c198e70::t_4448c2b3af407f 65
+  s_933b5f6c198e70::t_8cf7c0b590a7e2 138
+  s_85c846afa0844d::t_499f5c1ee968f1 141,147
+  s_933b5f6c198e70::t_361e753549e288 140
+  s_933b5f6c198e70::t_ce7ffcb03da721 74
+Assets/_Scripts/Battle/View/BattlePlayer.TickSkills.cs
+  s_85c846afa0844d::t_358bbc079d76aa 80-85
+Assets/Localization/UIText_ru.asset
+  s_85c846afa0844d::t_94ec8e9ec34d50 1107-1110
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_85c846afa0844d::t_27cdfc1eb9b862 260,459
+  s_85c846afa0844d::t_95356734ec8a57 768,775,822,901-902,922,936-940
+docs/04-战斗流程.md
+  s_933b5f6c198e70::t_bcec40e68c0a3e 34-35
+  s_933b5f6c198e70::t_a65e67d170b49d 40
+  s_85c846afa0844d::t_499f5c1ee968f1 15,17,28
+  s_933b5f6c198e70::t_472986b853f1d1 9
+  s_933b5f6c198e70::t_7cd517548da77c 14
+  s_933b5f6c198e70::t_b5270dc86f4ee9 22
+  s_85c846afa0844d::t_a76b05f6232e58 18,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "7fc8314094fe5430147e7a87fcb4f0577b8a001b",
+  "prompts": {},
+  "sessions": {
+    "s_18637f9ac38724": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "716c388f-489b-4ae0-a13e-a64ebaf004aa",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_85c846afa0844d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22f62-d1b7-7011-919d-3e1459eaef99",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_933b5f6c198e70": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "b775cc47-e107-470f-b82b-cbad6ac361e3",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
