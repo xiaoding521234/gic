@@ -141,8 +141,9 @@ namespace GIC.Battle
                 combiner.最大宽度 = size.x;
                 combiner.最小字号倍率 = 0.65f;
                 if (descriptionData != null)
+                    // 升命选择卡整卡点击选分支，不在这个入口展示链接下划线。
                     combiner.textProcessor = template => SkillDescriptionBuilder.Build(template,
-                        descriptionData.customParams);
+                        descriptionData.customParams)?.Replace("<u>", "").Replace("</u>", "");
                 combiner.AddEntry(entry);
             }
             return text;

@@ -331,6 +331,7 @@ namespace GIC.Battle
         /// 统计面板（点小数据面板开的）随卡详情一并收——它是从卡详情内打开的下层弹窗，宿主关闭须联动</summary>
         private void CloseHandCardDetail()
         {
+            if (HandCardDetailOpen && ConstellationOpen) ClosePopup();
             _handCardDetailSource = null;
             if (_handCardDetailView != null && _handCardDetailView.gameObject.activeSelf)
                 _handCardDetailView.gameObject.SetActive(false);

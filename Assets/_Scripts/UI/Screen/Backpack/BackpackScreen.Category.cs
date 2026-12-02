@@ -50,9 +50,13 @@ namespace GIC.UI
             }
         }
 
-        private void SetCategory(BackpackTab newTab, bool isInit)
+        private void SetCategory(BackpackTab newTab, bool isInit, CardId? target = null)
         {
-            if (currentTab == newTab && !isInit) return;
+            if (currentTab == newTab && !isInit)
+            {
+                if (target.HasValue) RefreshCardList(target);
+                return;
+            }
             currentTab = newTab;
 
             if (categoryText != null)
@@ -66,7 +70,7 @@ namespace GIC.UI
             if (!isInit)
                 SlideSelectLineTo(newTab);
 
-            if (!isInit) RefreshCardList();
+            if (!isInit) RefreshCardList(target);
         }
 
         /// <summary>滑线唯一写入口：X 用世界坐标对齐标签，Y 每帧锚回本地值。
@@ -149,6 +153,7 @@ namespace GIC.UI
         private void OnClose()
         {
             if (isClosing) return;
+            if (skillDetailView != null) skillDetailView.ClosePanel();
             if (isEditMode)
             {
                 ExitEditMode();

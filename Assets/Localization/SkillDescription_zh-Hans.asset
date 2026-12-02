@@ -59,19 +59,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
-    m_Localized: "·探索视野永久增加{C1Vision}厘米\n·半径{EffectRadius}厘米内敌人获得视野暴露{VisionDuration}秒"
+    m_Localized: "·探索视野永久增加{C1Vision}厘米\n·半径{EffectRadius}厘米内敌人获得<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">视野暴露</link></u></color>{VisionDuration}秒"
     m_Metadata:
       m_Items: []
   - m_Id: 3001009
-    m_Localized: "·爆发可以破除迷雾\n·被爆发命中的敌人获得视野暴露{VisionDuration}秒"
+    m_Localized: "·爆发可以破除迷雾\n·被爆发命中的敌人获得<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">视野暴露</link></u></color>{VisionDuration}秒"
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·获得兔兔伯爵（优先直接装备，配件槽已满时加入手牌）"
+    m_Localized: "·获得<color=#FFD700><u><link=\"Item:BaronBunny\">兔兔伯爵</link></u></color>（优先直接装备，配件槽已满时加入手牌）"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·我方单位对处于视野暴露的敌人增伤{C3DamageBonus}"
+    m_Localized: "·我方单位对处于<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">视野暴露</link></u></color>的敌人增伤{C3DamageBonus}"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012

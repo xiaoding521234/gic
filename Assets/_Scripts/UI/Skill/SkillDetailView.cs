@@ -27,12 +27,12 @@ namespace GIC.UI
         [Header("关联面板")]
         public GameObject relatedPanel;
         public GameObject cardModeContainer;
-        [Tooltip("CardModeContainer 下静态预设的只读卡牌详情（场景接线，替代旧版运行时克隆）")]
+        [Tooltip("没有背包跳转入口时使用的只读卡牌详情")]
         public CardDetailView cardDetailView;
         public GameObject ruleModeContainer;
         public TextCombiner relatedName;
         public TextCombiner relatedDescription;
-        [Tooltip("关联面板顶部中间标题（按 link 类型显示：Buff=效果、Concept/其它=诅咒；CardMode 标题随容器隐藏）")]
+        [Tooltip("关联面板标题：Buff=效果、Concept/其它=诅咒")]
         public TextMeshProUGUI 关联标题;
 
         [Header("动画")]
@@ -41,13 +41,11 @@ namespace GIC.UI
         [SerializeField] private float slideOffset = 80f;
 
         private SkillConfig.SkillData skillData;
-        private UnitConfig.UnitData unitData;
         private SkillIconView sourceSkillIconView;
         private ConstellationDetailView _constellationDetail;
-        private bool _constellationMode;
-
-        /// <summary>战斗宿主提供当前单位已选分支；背包等静态详情不提供，六卡统一展示。</summary>
-        public Func<IReadOnlyList<int>> ConstellationChoicesProvider;
+        private SkillConfig.SkillData _relatedSource;
+        internal bool IsConstellationOpen => _constellationDetail != null && _constellationDetail.isActiveAndEnabled;
+        internal bool IsOpen => IsConstellationOpen || (skillDetailPanel != null && skillDetailPanel.activeInHierarchy);
 
         private RectTransform panelRect;
         private Vector2 panelTargetPosition;
@@ -57,7 +55,6 @@ namespace GIC.UI
         private Vector2 relatedPanelTargetPosition;
         private Coroutine relatedSlideCoroutine;
         private Image relatedBackdrop;
-
         private Camera uiCamera;
 
         [Tooltip("面板外按下自动关闭（默认开）。跨场景复用方（如战斗 HUD）应关闭：点外关闭与按钮点击同帧竞态——按下帧关面板会抢跑抬起帧才派发的 PointerClick，让「再点同键进瞄准」永远走重开分支（docs/14 §64b）；战斗的点外收面板由 BattleHud.OnBoardTap 承接")]
@@ -68,11 +65,12 @@ namespace GIC.UI
         /// 并夹画布，2026-10-10 关联面板半遮主面板修复；背包等固定摆位宿主不订阅恒走烘焙位）</summary>
         public Action onRelatedPanelOpening;
 
-        /// <summary>详情面板打开的宿主回调（OpenPanel 内 SetActive 后调用）：战斗 HUD 用它在
+        /// <summary>普通技能侧栏打开的宿主回调：战斗 HUD 用它在
         /// 「卡牌详情内点技能图标」场景把面板抬到卡详情之上（卡详情=运行时实例挂画布最顶、烘焙的
         /// BattleSkillDetail 默认在其下，不抬升会被盖住，2026-10-10 追拍「和背包里一样可以点击」）；
         /// 背包等固定摆位宿主不订阅零回归</summary>
         public Action onPanelOpened;
+        internal Action<CardId> NavigateToBackpackCard { get; set; }
 
         private void Awake()
         {
@@ -83,41 +81,36 @@ namespace GIC.UI
                     panelTargetPosition = panelRect.anchoredPosition;
             }
 
-            if (relatedPanel != null)
-            {
-                relatedPanelRect = relatedPanel.GetComponent<RectTransform>();
-                if (relatedPanelRect != null)
-                    relatedPanelTargetPosition = relatedPanelRect.anchoredPosition;
-                relatedBackdrop = relatedPanel.GetComponent<Image>();
-            }
-
-            Canvas canvas = GetComponentInParent<Canvas>();
+            CacheRelatedPanel();
+            var canvas = GetComponentInParent<Canvas>();
             if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-            {
                 uiCamera = canvas.worldCamera;
-            }
         }
 
         void Update()
         {
-            if (!skillDetailPanel.activeSelf) return;
+            if (IsConstellationOpen || !skillDetailPanel.activeSelf) return;
 
             if (Input.GetMouseButtonDown(0))
             {
-                // 检测技能描述中的链接
-                if (IsPointerOverLink(skillDescription, out string linkId))
+                if (NavigateToBackpackCard == null)
                 {
-                    OnLinkClicked(linkId);
-                    return;
-                }
-
-                // 检测规则描述中的嵌套链接（RuleMode 下）
-                if (relatedPanel.activeSelf && ruleModeContainer.activeSelf)
-                {
-                    if (IsPointerOverLink(relatedDescription, out string nestedLinkId))
+                    // 战斗侧栏保留原本的按下判定，不卡住技能键和棋盘的点击链。
+                    string link = GetPressedLink(skillDescription);
+                    if (link != null)
                     {
-                        OnLinkClicked(nestedLinkId);
+                        OnLinkClicked(link);
                         return;
+                    }
+
+                    if (relatedPanel.activeSelf && ruleModeContainer.activeSelf)
+                    {
+                        link = GetPressedLink(relatedDescription);
+                        if (link != null)
+                        {
+                            OpenLink(link, _relatedSource);
+                            return;
+                        }
                     }
                 }
 
@@ -139,75 +132,70 @@ namespace GIC.UI
             }
         }
 
-        bool IsPointerOverLink(TextCombiner textCombiner, out string linkId)
+        private string GetPressedLink(TextCombiner description)
         {
-            linkId = null;
-
-            if (textCombiner == null) return false;
-
-            var tmpText = textCombiner.GetComponent<TextMeshProUGUI>();
-            if (tmpText == null) return false;
-
-            int linkIndex = TMP_TextUtilities.FindIntersectingLink(tmpText, Input.mousePosition, uiCamera);
-
-            if (linkIndex != -1)
-            {
-                TMP_LinkInfo linkInfo = tmpText.textInfo.linkInfo[linkIndex];
-                linkId = linkInfo.GetLinkID();
-                return true;
-            }
-
-            return false;
+            if (description == null) return null;
+            return SkillLinkClick.FindLink(description.GetComponent<TextMeshProUGUI>(), Input.mousePosition, uiCamera);
         }
 
-        void OnLinkClicked(string linkId)
+        private void OnLinkClicked(string linkId) => OpenLink(linkId, skillData);
+
+        private void OpenLink(string linkId, SkillConfig.SkillData source)
         {
             var (type, id) = LinkParser.Parse(linkId);
+            if (string.IsNullOrWhiteSpace(id)) return;
 
             switch (type)
             {
                 case "Unit":
-                    if (Enum.TryParse<UnitName>(id, out var unitName))
-                        ShowCardMode(new CardId(unitName));
+                    if (Enum.TryParse<UnitName>(id, out var unitName) && Enum.IsDefined(typeof(UnitName), unitName))
+                        OpenCardLink(new CardId(unitName));
                     break;
                 case "Item":
-                    if (Enum.TryParse<ItemName>(id, out var itemName))
-                        ShowCardMode(new CardId(itemName));
+                    if (Enum.TryParse<ItemName>(id, out var itemName) && Enum.IsDefined(typeof(ItemName), itemName))
+                        OpenCardLink(new CardId(itemName));
                     break;
                 case "Concept":
                 default:
-                    ShowRuleMode(id, type);
+                    ShowRuleMode(id, type, source);
                     break;
             }
         }
 
-        #region relatedPanel — cardMode
-
-        void ShowCardMode(CardId cardId)
+        private void OpenCardLink(CardId cardId)
         {
-            cardModeContainer.SetActive(true);
+            if (CardConfigResolver.Instance?.Resolve(cardId)?.GetNameEntry() == null) return;
+            if (NavigateToBackpackCard != null)
+            {
+                NavigateToBackpackCard(cardId);
+                return;
+            }
+
+            ShowCardMode(cardId);
+        }
+
+        private void ShowCardMode(CardId cardId)
+        {
+            if (cardModeContainer == null || cardDetailView == null) return;
+            PrepareConstellationRelated();
             ruleModeContainer.SetActive(false);
-
-            // 卡牌详情自带背景与射线遮蔽——关联面板底板隐藏保持干净（2026-10-19 拍板）
+            cardModeContainer.SetActive(true);
             SetRelatedBackdrop(false);
-
-            // 静态预设实例默认未激活，进入卡片模式时显式激活（旧克隆流程 Instantiate 出来即为激活态）
             cardDetailView.gameObject.SetActive(true);
-            // 静态预设实例重复 Init 即可（Init 为幂等重置：重建标签芯片/技能图标/子面板切换）
-            var saveData = new SaveCardData { id = cardId, count = 1, skin = 0 };
-            cardDetailView.Init(saveData);
-
+            cardDetailView.Init(new SaveCardData { id = cardId, count = 1 });
             ShowRelatedPanel();
         }
 
-        #endregion
+        #region Related descriptions
 
-        #region relatedPanel — strictMode
-
-        void ShowRuleMode(string id, string linkType)
+        void ShowRuleMode(string id, string linkType, SkillConfig.SkillData source)
         {
-            cardModeContainer.SetActive(false);
+            PrepareConstellationRelated();
+            if (cardModeContainer != null) cardModeContainer.SetActive(false);
             ruleModeContainer.SetActive(true);
+            if ((IsConstellationOpen || NavigateToBackpackCard != null) &&
+                relatedDescription.GetComponent<TextMeshProUGUI>() is { } text)
+                SkillLinkClick.Bind(text, OnRelatedLinkClicked);
 
             // 顶部标题按 link 类型显示（2026-10-19 拍板「应当根据link类型显示」：Buff=效果、Concept/其它=诅咒
             // ——同日追拍「规则替换为诅咒」：提瓦特的一切规则都是天理的诅咒，原神最新剧情口径）
@@ -222,13 +210,32 @@ namespace GIC.UI
             // 关联描述模板替换（2026-10-07 决策五十六）：数值=来源技能参数（延奏类 buff）或
             // BuffConfig 资产（行为族——按关联名反查）统一金色高亮，与技能描述同链同观感
             var buffConfig = GIC.Data.BuffConfig.ByRelatedName(id);
-            var sourceParams = skillData != null ? skillData.customParams : null;
+            _relatedSource = source;
+            var sourceParams = source?.customParams;
             relatedDescription.textProcessor = (text) =>
                 SkillDescriptionBuilder.BuildRelated(text, sourceParams, buffConfig);
             relatedDescription.ClearAllEntries();
             relatedDescription.AddEntry(new LocalizedString(TableName.RelatedDescription.ToString(), id));
 
             ShowRelatedPanel();
+        }
+
+        private void PrepareConstellationRelated()
+        {
+            if (!IsConstellationOpen) return;
+            _constellationDetail.MountRelated(relatedPanelRect);
+            relatedPanel.SetActive(true);
+        }
+
+        private void OnRelatedLinkClicked(string linkId)
+        {
+            if (IsConstellationOpen || NavigateToBackpackCard != null)
+                OpenLink(linkId, _relatedSource);
+        }
+
+        private void SetRelatedBackdrop(bool visible)
+        {
+            if (relatedBackdrop != null) relatedBackdrop.enabled = visible;
         }
 
         /// <summary>关联面板标题写值（UIText 表按当前语言取；表未加载/缺条目回落中文兜底——
@@ -239,14 +246,6 @@ namespace GIC.UI
             var table = UnityEngine.Localization.Settings.LocalizationSettings.StringDatabase
                 .GetTable(TableName.UIText.ToString());
             关联标题.text = table?.GetEntry(key)?.Value ?? fallback;
-        }
-
-        /// <summary>关联面板背景板开关：RuleMode 显示深色底板；CardMode 隐藏——卡牌详情面板
-        /// 自带背景与射线遮蔽（隐藏后无点击穿透缺口），双层底板观感脏（2026-10-19 拍板）</summary>
-        void SetRelatedBackdrop(bool show)
-        {
-            if (relatedBackdrop != null)
-                relatedBackdrop.enabled = show;
         }
 
         #endregion
@@ -263,24 +262,40 @@ namespace GIC.UI
 
         public void ClosePanel()
         {
+            if (_constellationDetail != null)
+            {
+                _constellationDetail.Dismiss();
+                _constellationDetail = null;
+                sourceSkillIconView?.SetSelected(false);
+                sourceSkillIconView = null;
+            }
             if (slideCoroutine != null)
+            {
                 StopCoroutine(slideCoroutine);
-            if (relatedSlideCoroutine != null)
-                StopCoroutine(relatedSlideCoroutine);
+                slideCoroutine = null;
+            }
 
+            CloseRelatedPanel();
             skillDetailPanel.SetActive(false);
-            relatedPanel.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (_constellationDetail != null) _constellationDetail.Dismiss(restoreRelated: false);
         }
 
         private void CloseRelatedPanel()
         {
             if (relatedSlideCoroutine != null)
+            {
                 StopCoroutine(relatedSlideCoroutine);
+                relatedSlideCoroutine = null;
+            }
 
             relatedPanel.SetActive(false);
         }
 
-        public void OpenPanel()
+        private void OpenPanel()
         {
             skillDetailPanel.SetActive(true);
             relatedPanel.SetActive(false);
@@ -308,7 +323,7 @@ namespace GIC.UI
         /// 重摆/滑入动画/RuleMode 数值解析全复用）。</summary>
         private void AutoOpenFirstInfoLink()
         {
-            if (_constellationMode || skillDescription == null) return;
+            if (skillDescription == null) return;
             var tmpText = skillDescription.GetComponent<TextMeshProUGUI>();
             if (tmpText == null) return;
 
@@ -354,6 +369,13 @@ namespace GIC.UI
         private void ShowRelatedPanel()
         {
             relatedPanel.SetActive(true);
+            if (IsConstellationOpen)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(relatedPanelRect);
+                if (ruleModeContainer.activeSelf && ruleModeContainer.GetComponentInChildren<ScrollRect>() is { } scroll)
+                    scroll.verticalNormalizedPosition = 1f;
+                return;
+            }
 
             // 宿主重摆回调须在滑入协程启动前：滑入目标=target 字段调用时刻值，先重摆再启动
             // 才能把新位带进滑入动画（2026-10-10 战斗 HUD 关联面板贴面板旁修复）
@@ -384,39 +406,46 @@ namespace GIC.UI
             rectTransform.anchoredPosition = targetPosition;
         }
 
-        public void InitWithData(SkillConfig.SkillData skillData, UnitConfig.UnitData unitData, SkillIconView sourceSkillIconView)
+        /// <summary>普通详情仍用技能侧栏；命座挂在画布上，只有文本链接才打开关联内容。</summary>
+        public void ShowDetails(SkillConfig.SkillData skill, UnitConfig.UnitData unit, SkillIconView source,
+            Action positionSkillPanel = null, IReadOnlyList<int> choices = null)
         {
-            this.skillData = skillData;
-            this.unitData = unitData;
-
-            // 如果关联面板开着，关掉（从 CardMode 内的技能图标跳转过来的场景）
-            CloseRelatedPanel();
-
-            _constellationMode = skillData != null && skillData.skillType == SkillType.Talent
-                                 && unitData != null && unitData.HasBranchConstellation;
-            if (_constellationMode)
+            if (skill == null) return;
+            if (skill.skillType == SkillType.Talent && unit?.HasBranchConstellation == true)
             {
-                if (_constellationDetail == null)
+                var canvas = GetComponentInParent<Canvas>(true);
+                if (canvas != null)
                 {
-                    _constellationDetail = skillDetailPanel.GetComponent<ConstellationDetailView>();
-                    if (_constellationDetail == null)
-                        _constellationDetail = skillDetailPanel.AddComponent<ConstellationDetailView>();
+                    // Awake 可能尚未执行：命座入口不需激活技能面板。
+                    ClosePanel();
+                    if (relatedPanelRect == null) CacheRelatedPanel();
+                    sourceSkillIconView = source;
+                    _constellationDetail = ConstellationDetailView.Show(canvas, unit, choices, OpenLink, ClosePanel);
+                    return;
                 }
-                if (skillType != null) skillType.gameObject.SetActive(false);
-                if (skillIconView != null) skillIconView.gameObject.SetActive(false);
-                if (skillName != null) skillName.gameObject.SetActive(false);
-                if (content != null) content.SetActive(false);
-                _constellationDetail.Init(unitData, ConstellationChoicesProvider?.Invoke());
-                this.sourceSkillIconView = sourceSkillIconView;
-                RefreshLayout();
-                return;
             }
 
-            if (_constellationDetail != null) _constellationDetail.Hide();
-            if (skillType != null) skillType.gameObject.SetActive(true);
-            if (skillIconView != null) skillIconView.gameObject.SetActive(true);
-            if (skillName != null) skillName.gameObject.SetActive(true);
-            if (content != null) content.SetActive(true);
+            if (_constellationDetail != null) ClosePanel();
+            skillDetailPanel.SetActive(true);
+            InitWithData(skill, unit, source);
+            if (NavigateToBackpackCard != null && skillDescription.GetComponent<TextMeshProUGUI>() is { } text)
+                SkillLinkClick.Bind(text, OnLinkClicked);
+            positionSkillPanel?.Invoke();
+            OpenPanel();
+        }
+
+        private void CacheRelatedPanel()
+        {
+            if (relatedPanel == null) return;
+            relatedPanelRect = relatedPanel.GetComponent<RectTransform>();
+            if (relatedPanelRect != null) relatedPanelTargetPosition = relatedPanelRect.anchoredPosition;
+            relatedBackdrop = relatedPanel.GetComponent<Image>();
+        }
+
+        private void InitWithData(SkillConfig.SkillData skillData, UnitConfig.UnitData unitData, SkillIconView sourceSkillIconView)
+        {
+            this.skillData = skillData;
+            CloseRelatedPanel();
 
             // 技能类型
             skillType.ClearAllEntries();
@@ -451,6 +480,7 @@ namespace GIC.UI
                 }
             }
 
+            if (skillData.customParams == null) return;
             foreach (var param in skillData.customParams)
             {
                 GameObject paramView = Instantiate(paramPrefab, content.transform);
@@ -460,11 +490,6 @@ namespace GIC.UI
 
         private void RefreshLayout()
         {
-            if (_constellationMode && _constellationDetail != null)
-            {
-                _constellationDetail.RefreshLayout();
-                return;
-            }
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(content.GetComponent<RectTransform>());
             if (relatedPanel != null)

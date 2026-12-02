@@ -87,19 +87,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
-    m_Localized: "·Обзор при исследовании навсегда увеличивается на {C1Vision} см\n·Враги в радиусе {EffectRadius} см получают эффект обнаружения на {VisionDuration} с"
+    m_Localized: "·Обзор при исследовании навсегда увеличивается на {C1Vision} см\n·Враги в радиусе {EffectRadius} см получают <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">эффект обнаружения</link></u></color> на {VisionDuration} с"
     m_Metadata:
       m_Items: []
   - m_Id: 3001009
-    m_Localized: "·Взрыв может рассеивать туман\n·Поражённые взрывом враги получают эффект обнаружения на {VisionDuration} с"
+    m_Localized: "·Взрыв может рассеивать туман\n·Поражённые взрывом враги получают <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">эффект обнаружения</link></u></color> на {VisionDuration} с"
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·Получить Кролика Банни (в первую очередь экипируется напрямую; при заполненных слотах аксессуаров добавляется в руку)"
+    m_Localized: "·Получить <color=#FFD700><u><link=\"Item:BaronBunny\">Кролика Банни</link></u></color> (в первую очередь экипируется напрямую; при заполненных слотах аксессуаров добавляется в руку)"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·Союзные юниты наносят врагам с эффектом обнаружения на {C3DamageBonus} больше урона"
+    m_Localized: "·Союзные юниты наносят врагам с <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">эффектом обнаружения</link></u></color> на {C3DamageBonus} больше урона"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012

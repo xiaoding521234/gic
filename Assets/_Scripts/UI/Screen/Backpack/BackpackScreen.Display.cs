@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 using GIC.Framework;
 using GIC.Battle;
 using GIC.Data;
@@ -57,7 +58,29 @@ namespace GIC.UI
             return false;
         }
 
-        public void RefreshCardList()
+        private void JumpToCard(CardId id)
+        {
+            if (isClosing || !isActiveAndEnabled || cardDetailView == null) return;
+            var config = CardConfigResolver.Instance?.Resolve(id);
+            if (config == null) return;
+
+            skillDetailView.ClosePanel();
+            var tab = config.GetBackpackTab();
+            if (tab == currentTab)
+            {
+                var card = spawnedCards.Find(c => c != null && c.saveCardData?.id == id);
+                if (card != null)
+                {
+                    SelectCard(card, reveal: true);
+                    return;
+                }
+            }
+            SetCategory(tab, isInit: false, target: id);
+        }
+
+        public void RefreshCardList() => RefreshCardList(null);
+
+        private void RefreshCardList(CardId? target)
         {
             RefreshCurrentDeckCache();
             ReleaseSpawnedCards();
@@ -65,27 +88,32 @@ namespace GIC.UI
             // 池化复用下同实例再当第一张会命中 Select 的 Current==item no-op，初始选中彻底失效；释放列表后清 Current
             if (cardSelectionGroup != null) cardSelectionGroup.ClearSelection(false);
             if (_spawnCoroutine != null) StopCoroutine(_spawnCoroutine);
-            _spawnCoroutine = StartCoroutine(SpawnCardsWithDelay(BuildDisplayList()));
+            _spawnCoroutine = StartCoroutine(SpawnCardsWithDelay(BuildDisplayList(), target));
         }
 
-        private IEnumerator SpawnCardsWithDelay(List<SaveCardData> cardDataList)
+        private IEnumerator SpawnCardsWithDelay(List<SaveCardData> cardDataList, CardId? target)
         {
-            bool isFirst = true;
-            float interval = 0.012f;
-            float elapsed = 0f;
+            var linked = target.HasValue ? cardDataList.Find(data => data.id == target.Value) : null;
+            if (target.HasValue && linked == null)
+            {
+                // 未拥有的卡也能在原详情位置查看，但不加进背包列表或修改存档。
+                cardDetailView.gameObject.SetActive(true);
+                cardDetailView.Init(new SaveCardData { id = target.Value, count = 1 });
+            }
+
+            bool selected = false;
+            const float interval = 0.012f;
             foreach (var data in cardDataList)
             {
-                SpawnCard(data);
-                if (isFirst && spawnedCards.Count > 0 && spawnedCards[0]?.selectButton != null)
+                var card = SpawnCard(data);
+                if (!selected && card != null && (data == linked || (!target.HasValue && card.selectButton != null)))
                 {
-                    // 初始选中第一张卡（2026-09-27 返修：旧 Toggle 语义=选中+详情面板自动开——
-                    // 开详情已迁 onClick 边沿，此处显式补调恢复等价行为）
-                    spawnedCards[0].selectButton.SetSelected(true);
-                    spawnedCards[0].OpenDetailView();
-                    isFirst = false;
+                    SelectCard(card, reveal: target.HasValue);
+                    selected = true;
                 }
-                // 帧率无关的间隔等待
-                elapsed = 0f;
+                // 跳转时保持原排列，但不等目标前面的卡逐张入场。
+                if (linked != null && !selected) continue;
+                float elapsed = 0f;
                 while (elapsed < interval)
                 {
                     elapsed += Time.deltaTime;
@@ -98,6 +126,29 @@ namespace GIC.UI
                 foreach (var card in spawnedCards)
                     if (card != null) card.EnterEditMode();
             }
+        }
+
+        private void SelectCard(Card card, bool reveal)
+        {
+            card.selectButton?.SetSelected(true);
+            card.OpenDetailView();
+            if (!reveal) return;
+
+            var scroll = cardContent.GetComponentInParent<ScrollRect>();
+            if (scroll == null || !scroll.vertical || scroll.content == null) return;
+            scroll.StopMovement();
+            Canvas.ForceUpdateCanvases();
+            var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            float range = scroll.content.rect.height - viewport.rect.height;
+            if (range <= 0f)
+            {
+                scroll.verticalNormalizedPosition = 1f;
+                return;
+            }
+            var cardRect = (RectTransform)card.transform;
+            float cardY = viewport.InverseTransformPoint(cardRect.TransformPoint(cardRect.rect.center)).y;
+            float delta = viewport.rect.center.y - cardY;
+            scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition - delta / range);
         }
 
         /// <summary>背包点卡查看详情时的「选中语音」（2026-11-10 用户要求）：优先 choose_high_hp，
@@ -121,11 +172,11 @@ namespace GIC.UI
                 AudioManager.Instance?.PlayVoiceExclusive(clip);
         }
 
-        private void SpawnCard(SaveCardData data)
+        private Card SpawnCard(SaveCardData data)
         {
             Card card = _cardPool.Get(data, cardDetailView);
 
-            if (card == null) return;
+            if (card == null) return null;
 
             // 点卡查看详情时播该角色的「选中语音」（只挂在背包浏览卡上；战斗手牌与卡组面板不挂）
             card.onCardClickedDetail = PlayUnitSelectVoice;
@@ -138,6 +189,7 @@ namespace GIC.UI
             }
             card.SetViewType(ViewType.Display);
             spawnedCards.Add(card);
+            return card;
         }
 
         private void ReleaseSpawnedCards()

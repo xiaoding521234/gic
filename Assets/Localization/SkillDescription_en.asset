@@ -66,19 +66,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
-    m_Localized: "·Permanently increases exploration vision by {C1Vision} cm\n·Enemies within a {EffectRadius} cm radius gain Vision Exposure for {VisionDuration} sec"
+    m_Localized: "·Permanently increases exploration vision by {C1Vision} cm\n·Enemies within a {EffectRadius} cm radius gain <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">Vision Exposure</link></u></color> for {VisionDuration} sec"
     m_Metadata:
       m_Items: []
   - m_Id: 3001009
-    m_Localized: "·Bursts can dispel fog\n·Enemies hit by a Burst gain Vision Exposure for {VisionDuration} sec"
+    m_Localized: "·Bursts can dispel fog\n·Enemies hit by a Burst gain <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">Vision Exposure</link></u></color> for {VisionDuration} sec"
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·Gain Baron Bunny (equip it directly when possible; if all accessory slots are full, add it to your hand instead)"
+    m_Localized: "·Gain <color=#FFD700><u><link=\"Item:BaronBunny\">Baron Bunny</link></u></color> (equip it directly when possible; if all accessory slots are full, add it to your hand instead)"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·Allied units deal {C3DamageBonus} more DMG to enemies with Vision Exposure"
+    m_Localized: "·Allied units deal {C3DamageBonus} more DMG to enemies with <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">Vision Exposure</link></u></color>"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012

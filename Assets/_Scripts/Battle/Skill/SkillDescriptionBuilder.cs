@@ -25,6 +25,18 @@ namespace GIC.Battle
         /// </summary>
         public static string BuildRelated(string template, SkillParam[] skillParams, GIC.Data.BuffConfig buffConfig)
         {
+            // 分支命座施加视野暴露时，实际持续时间取该分支参数，而非通用 Buff 预设。
+            if (buffConfig is VisionExposureBuffConfig && skillParams != null && !string.IsNullOrEmpty(template))
+            {
+                foreach (var param in skillParams)
+                {
+                    if (param.key != SkillParamKey.VisionDuration) continue;
+                    template = template.Replace("{" + GIC.Data.BuffConfig.KeyStatDurationSeconds + "}",
+                        "{" + SkillParamKey.VisionDuration + "}");
+                    break;
+                }
+            }
+
             var text = Build(template, skillParams);
             if (string.IsNullOrEmpty(text) || buffConfig == null) return text;
 

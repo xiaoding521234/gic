@@ -164,10 +164,10 @@ namespace GIC.Battle
             if (unitData == null) return;
 
             _passivePopupSource = icon;
-            _skillDetailView.skillDetailPanel.SetActive(true);
-            _skillDetailView.InitWithData(icon.data, unitData, null);
-            PositionSkillPopupBesideKey(icon.rt);
-            _skillDetailView.OpenPanel();
+            var unit = _session?.Player?.LatestSnapshot?.units?.FirstOrDefault(x => x?.unitId == _selectedUnitId);
+            IReadOnlyList<int> choices = unit?.constellationChoices;
+            _skillDetailView.ShowDetails(icon.data, unitData, null, () => PositionSkillPopupBesideKey(icon.rt),
+                choices ?? System.Array.Empty<int>());
         }
 
         // ==================== 布局编辑模式占位（preview 槽 ShowLayoutPlaceholder 同款先例） ====================

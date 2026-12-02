@@ -90,6 +90,8 @@ namespace GIC.UI
             closeButton.onClick.AddListener(OnClose);
             if (deckSwitchButton != null)
                 deckSwitchButton.onClick.AddListener(OpenDeckPanel);
+            if (skillDetailView != null)
+                skillDetailView.NavigateToBackpackCard = JumpToCard;
 
             _categoryChangedHandler = new BackpackCategoryChangedHandler(this);
             EventBusHub.Instance.Subscribe(_categoryChangedHandler, this);
@@ -146,6 +148,8 @@ namespace GIC.UI
             closeButton.onClick.RemoveListener(OnClose);
             if (deckSwitchButton != null)
                 deckSwitchButton.onClick.RemoveListener(OpenDeckPanel);
+            if (skillDetailView != null)
+                skillDetailView.NavigateToBackpackCard = null;
 
             _cardPool?.Clear();
             _deckCardPool?.Clear();

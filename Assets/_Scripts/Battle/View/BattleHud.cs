@@ -412,10 +412,9 @@ namespace GIC.Battle
         private bool CanConfirmUpgrade => PlayerCanParticipate && !_layoutEditing && UpgradeConfirmationOpen
             && (!_upgradeHasBranch || _constellationChoice != 0);
 
-        /// <summary>详情面板当前是否开着（以现有面板 activeSelf 为准——关闭只走 BattleHud 显式路径，
-        /// 自带点外关闭已在 BuildSkillPopup 关闭，docs/14 §64b）</summary>
-        private bool PopupOpen => _skillDetailView != null && _skillDetailView.skillDetailPanel != null
-            && _skillDetailView.skillDetailPanel.activeSelf;
+        /// <summary>技能侧栏或独立命座层打开期间，延续浏览态输入门控。</summary>
+        private bool PopupOpen => _skillDetailView != null && _skillDetailView.IsOpen;
+        private bool ConstellationOpen => _skillDetailView != null && _skillDetailView.IsConstellationOpen;
 
         // ==================== N0 单人局浏览 UI 自动暂停（2026-10-13 决策六十七，docs/active/43 §10）====================
 
@@ -432,7 +431,7 @@ namespace GIC.Battle
         private bool BrowseUiOpen => _layoutEditing || PopupOpen || BuildingShopOpen || BattleBrowseOverlayOpen;
 
         // 技能详情、建筑商店随换人关闭；其余浏览层不应被速览切人打断。
-        private bool BattleBrowseOverlayOpen => HandCardDetailOpen
+        private bool BattleBrowseOverlayOpen => HandCardDetailOpen || ConstellationOpen
             || (_handStatsPanel != null && _handStatsPanel.gameObject.activeInHierarchy)
             || (UIManager.Instance != null && UIManager.Instance.IsOpen(Screens.Settings))
             || (_externalBrowseOpen != null && _externalBrowseOpen());
@@ -3089,10 +3088,7 @@ namespace GIC.Battle
             var unitData = GetSelectedUnitData();
             if (skillData == null || unitData == null) return;
 
-            _skillDetailView.skillDetailPanel.SetActive(true);
-            _skillDetailView.InitWithData(skillData, unitData, null);
-            PositionSkillPopupBesideButton(def);
-            _skillDetailView.OpenPanel();
+            _skillDetailView.ShowDetails(skillData, unitData, null, () => PositionSkillPopupBesideButton(def));
         }
 
         /// <summary>详情面板自适应摆位（技能键入口——键矩形版核心 PositionSkillPopupBesideKey 共用，

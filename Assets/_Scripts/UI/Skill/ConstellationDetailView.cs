@@ -1,239 +1,385 @@
+using System;
 using System.Collections.Generic;
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
 using GIC.Battle;
 using GIC.Data;
+using GIC.Framework;
 using GIC.Tool;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace GIC.UI
 {
-    /// <summary>分支命座专属卡片墙：三级两列，主标题只写技能名，层级与 A/B 降为角标。</summary>
-    public class ConstellationDetailView : MonoBehaviour
+    /// <summary>独立的居中命座层；借用关联面板的内容，不借用技能详情的底板和摆位。</summary>
+    public sealed class ConstellationDetailView : MonoBehaviour, IClosable
     {
-        private RectTransform _root;
-        private RectTransform _content;
+        private static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
+        private static readonly Color Gold = new Color32(244, 213, 141, 255);
+        private static readonly Color Ink = new Color32(240, 243, 248, 255);
+        private static readonly Color Muted = new Color32(192, 204, 217, 255);
+        private static readonly Color CardBlue = new Color32(37, 56, 72, 224);
+        private static readonly Color LockedBlue = new Color32(29, 43, 57, 224);
+        private const float MaxWidth = 1740f;
+        private const float HeaderHeight = 70f;
+        private const float Margin = 64f;
 
-        public void Init(UnitConfig.UnitData unitData, IReadOnlyList<int> selectedChoices = null)
+        private RectTransform _screen;
+        private RectTransform _panel;
+        private RectTransform _rows;
+        private RectTransform _relatedLayer;
+        private RectTransform _relatedFrame;
+        private RectTransform _related;
+        private RectHome _relatedHome;
+        private InputManager _inputManager;
+        private Action _onClose;
+
+        internal bool HasRelated => _related != null;
+
+        internal static ConstellationDetailView Show(Canvas canvas, UnitConfig.UnitData unit,
+            IReadOnlyList<int> choices, Action<string, SkillConfig.SkillData> openLink, Action onClose)
         {
-            EnsureRoot();
-            for (int i = _content.childCount - 1; i >= 0; i--)
-                Destroy(_content.GetChild(i).gameObject);
-            if (unitData == null || !unitData.HasBranchConstellation)
-            {
-                _root.gameObject.SetActive(false);
-                return;
-            }
-
-            _root.gameObject.SetActive(true);
-            int tiers = Mathf.Min(3, unitData.constellationTiers.Count);
-            for (int level = 1; level <= tiers; level++)
-            {
-                var options = unitData.constellationTiers[level - 1].options;
-                if (options == null || options.Length < 2) continue;
-                var row = NewRow(level);
-                BuildCard(row, options[0]?.skill?.data, level, 0, selectedChoices);
-                BuildCard(row, options[1]?.skill?.data, level, 1, selectedChoices);
-            }
-            RefreshLayout();
+            var root = NewRect(canvas.transform, "ConstellationDetail");
+            Stretch(root);
+            var view = root.gameObject.AddComponent<ConstellationDetailView>();
+            view._screen = root;
+            view._onClose = onClose;
+            view.Build(unit, choices, openLink);
+            EventSystem.current?.SetSelectedGameObject(null);
+            return view;
         }
 
-        public void Hide() => _root?.gameObject.SetActive(false);
-
-        private void EnsureRoot()
+        private void OnEnable()
         {
-            if (_root != null) return;
-            var go = new GameObject("ConstellationDetail", typeof(RectTransform), typeof(ScrollRect));
-            go.transform.SetParent(transform, false);
-            _root = (RectTransform)go.transform;
-            _root.anchorMin = Vector2.zero;
-            _root.anchorMax = Vector2.one;
-            _root.offsetMin = new Vector2(10f, 10f);
-            _root.offsetMax = new Vector2(-10f, -10f);
+            _inputManager = Wargame.Instance?.Context?.Get<InputManager>();
+            _inputManager?.RegisterClosable(this);
+        }
 
-            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(Image), typeof(Mask));
-            viewport.transform.SetParent(_root, false);
-            var viewportRect = (RectTransform)viewport.transform;
-            viewportRect.anchorMin = Vector2.zero;
-            viewportRect.anchorMax = Vector2.one;
-            viewportRect.offsetMin = viewportRect.offsetMax = Vector2.zero;
-            viewport.GetComponent<Image>().color = Color.white; // Mask 模板写入要求 alpha=1；showMaskGraphic=false 隐去底板
-            viewport.GetComponent<Mask>().showMaskGraphic = false;
+        private void OnDisable()
+        {
+            _inputManager?.UnregisterClosable(this);
+        }
 
-            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup),
-                typeof(ContentSizeFitter));
-            content.transform.SetParent(viewportRect, false);
-            _content = (RectTransform)content.transform;
-            _content.anchorMin = new Vector2(0f, 1f);
-            _content.anchorMax = new Vector2(1f, 1f);
-            _content.pivot = new Vector2(0.5f, 1f);
-            _content.anchoredPosition = Vector2.zero;
-            var layout = content.GetComponent<VerticalLayoutGroup>();
-            layout.spacing = 12f;
-            layout.padding = new RectOffset(4, 4, 4, 4);
-            layout.childAlignment = TextAnchor.UpperCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            content.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        /// <summary>关闭最上层；查看引用时不退出命座，也不改变滚动位置。</summary>
+        public void Close()
+        {
+            if (HasRelated) CloseRelated();
+            else _onClose?.Invoke();
+        }
 
-            var scroll = go.GetComponent<ScrollRect>();
-            scroll.viewport = viewportRect;
-            scroll.content = _content;
+        internal void Dismiss(bool restoreRelated = true)
+        {
+            if (restoreRelated) CloseRelated();
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        internal void MountRelated(RectTransform related)
+        {
+            if (related == null || HasRelated) return;
+            _relatedHome = new RectHome(related);
+            var size = related.rect.size;
+            _relatedLayer = NewRect(_screen, "RelatedLayer");
+            Stretch(_relatedLayer);
+            MakeBackdrop(_relatedLayer, "Dim", 0.25f, CloseRelated);
+            _relatedFrame = NewRect(_relatedLayer, "RelatedFrame");
+            CenterRect(_relatedFrame, new Vector2(Mathf.Max(480f, size.x), Mathf.Max(480f, size.y)));
+            _related = related;
+            _related.SetParent(_relatedFrame, false);
+            Stretch(_related);
+            _related.localScale = Vector3.one;
+            _related.localRotation = Quaternion.identity;
+            // 只读卡牌自带背景，关联面板的 Image 在卡片模式不接收点击。
+            BlockRaycasts(_relatedFrame);
+            Fit();
+        }
+
+        private void CloseRelated()
+        {
+            if (_related != null)
+            {
+                _related.gameObject.SetActive(false);
+                _relatedHome.Restore(_related);
+                _related = null;
+            }
+            if (_relatedLayer != null)
+            {
+                _relatedLayer.gameObject.SetActive(false);
+                Destroy(_relatedLayer.gameObject);
+            }
+            _relatedLayer = _relatedFrame = null;
+        }
+
+        private void Build(UnitConfig.UnitData unit, IReadOnlyList<int> choices,
+            Action<string, SkillConfig.SkillData> openLink)
+        {
+            MakeBackdrop(_screen, "Dim", 0.52f, Close);
+            _panel = NewRect(_screen, "CenteredContent");
+            CenterRect(_panel, new Vector2(ContentWidth(_screen.rect.width), 840f));
+            BlockRaycasts(_panel);
+
+            var header = NewRect(_panel, "Header");
+            Stretch(header);
+            header.anchorMin = new Vector2(0f, 1f);
+            header.pivot = new Vector2(0.5f, 1f);
+            header.anchoredPosition = Vector2.zero;
+            header.sizeDelta = new Vector2(0, HeaderHeight);
+            var title = Label(header, "Title", 42f, Ink, TextAlignmentOptions.MidlineLeft, true);
+            Stretch(title.rectTransform);
+            var titleBinding = title.gameObject.AddComponent<TextCombiner>();
+            titleBinding.AddEntry(unit.GetNameEntry());
+            titleBinding.AddStaticEntry(" · ");
+            titleBinding.AddEntry(SkillTag.Constellation.GetEntry());
+
+            var viewport = NewRect(_panel, "TierViewport");
+            Stretch(viewport);
+            viewport.offsetMax = new Vector2(0f, -HeaderHeight);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll = _panel.gameObject.AddComponent<ScrollRect>();
+            _rows = NewRect(viewport, "Tiers");
+            _rows.anchorMin = new Vector2(0f, 1f);
+            _rows.anchorMax = Vector2.one;
+            _rows.pivot = new Vector2(0.5f, 1f);
+            _rows.anchoredPosition = Vector2.zero;
+            _rows.sizeDelta = Vector2.zero;
+            Vertical(_rows, 18f);
+            _rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content = _rows;
+            scroll.viewport = viewport;
             scroll.horizontal = false;
-            scroll.vertical = true;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 28f;
+            scroll.scrollSensitivity = 36f;
+
+            for (int i = 0; i < unit.constellationTiers.Count; i++)
+            {
+                var options = unit.constellationTiers[i]?.options;
+                if (options == null || options.Length < 2) continue;
+                int selected = choices != null && i < choices.Count ? choices[i] : 0;
+                bool locked = choices != null && selected == 0;
+                var row = NewRect(_rows, $"Tier{i + 1}");
+                Vertical(row, 7f);
+                var heading = NewRect(row, "TierHeading");
+                Horizontal(heading, 10f).childForceExpandWidth = false;
+                Label(heading, "Level", 25f, Muted, TextAlignmentOptions.MidlineLeft, true).text = $"C{i + 1}";
+                if (locked) AddLock(heading);
+                var pair = NewRect(row, "Branches");
+                Horizontal(pair, 16f);
+                for (int n = 0; n < 2; n++)
+                {
+                    var data = options[n]?.skill?.data;
+                    if (data == null) continue;
+                    BuildCard(pair, data, n, locked, selected == (int)data.skillID, openLink);
+                }
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_rows);
+            Fit();
         }
 
-        private RectTransform NewRow(int level)
+        private static void BuildCard(RectTransform parent, SkillConfig.SkillData data, int branch,
+            bool locked, bool active, Action<string, SkillConfig.SkillData> openLink)
         {
-            var go = new GameObject($"Tier{level}", typeof(RectTransform), typeof(HorizontalLayoutGroup),
-                typeof(LayoutElement));
-            go.transform.SetParent(_content, false);
-            var layout = go.GetComponent<HorizontalLayoutGroup>();
-            layout.spacing = 12f;
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-            go.GetComponent<LayoutElement>().preferredHeight = 208f;
-            return (RectTransform)go.transform;
-        }
+            var card = NewRect(parent, data.skillID.ToString());
+            var layout = card.gameObject.AddComponent<LayoutElement>();
+            layout.minWidth = layout.preferredWidth = 0f;
+            layout.flexibleWidth = 1f;
+            var face = Paint(card, locked ? LockedBlue : CardBlue);
+            face.raycastTarget = true; // 无链接处仍可在卡片上拖动滚动区
+            if (active)
+            {
+                var outline = face.gameObject.AddComponent<Outline>();
+                outline.effectColor = Gold;
+                outline.effectDistance = Vector2.one;
+            }
+            Vertical(card, 9f).padding = new RectOffset(24, 24, 16, 20);
 
-        private void BuildCard(Transform parent, SkillConfig.SkillData data, int level, int branch,
-            IReadOnlyList<int> selectedChoices)
-        {
-            if (data == null) return;
-            int choiceId = (int)data.skillID;
-            bool hasRuntimeChoices = selectedChoices != null;
-            bool locked = hasRuntimeChoices && selectedChoices.Count < level;
-            bool selected = hasRuntimeChoices && selectedChoices.Count >= level
-                            && selectedChoices[level - 1] == choiceId;
-            bool siblingSelected = hasRuntimeChoices && selectedChoices.Count >= level && !selected;
-
-            var go = new GameObject(data.skillID.ToString(), typeof(RectTransform), typeof(Image),
-                typeof(CanvasGroup), typeof(LayoutElement), typeof(Outline));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(250f, 208f);
-            go.GetComponent<LayoutElement>().preferredHeight = 208f;
-            go.GetComponent<LayoutElement>().flexibleWidth = 1f;
-            var background = go.GetComponent<Image>();
-            background.color = locked ? new Color(0.035f, 0.045f, 0.06f, 0.98f)
-                : selected ? new Color(0.24f, 0.20f, 0.10f, 0.98f)
-                : new Color(0.075f, 0.10f, 0.14f, 0.98f);
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = locked ? new Color(0.18f, 0.21f, 0.24f, 0.35f)
-                : selected ? new Color(0.95f, 0.76f, 0.30f, 0.95f)
-                : new Color(0.40f, 0.46f, 0.52f, 0.45f);
-            outline.effectDistance = new Vector2(2f, 2f);
-            go.GetComponent<CanvasGroup>().alpha = locked ? 0.42f
-                : selected ? 1f : siblingSelected ? 0.52f : 0.78f;
-
-            NewText(rect, "Tier", new Vector2(-94f, 86f), new Vector2(58f, 24f), 15f,
-                $"{level}命", new Color(0.66f, 0.72f, 0.78f, 1f), null, null, TextAlignmentOptions.Left);
-            NewBadge(rect, branch == 0 ? "A" : "B", selected);
-            if (locked) NewLockIcon(rect);
-
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-            iconGo.transform.SetParent(rect, false);
-            var iconRect = (RectTransform)iconGo.transform;
-            iconRect.anchoredPosition = new Vector2(0f, 53f);
-            iconRect.sizeDelta = new Vector2(50f, 50f);
-            var icon = iconGo.GetComponent<Image>();
+            var head = NewRect(card, "CardHeading");
+            var headLayout = Horizontal(head, 15f);
+            headLayout.childForceExpandWidth = false;
+            var icon = Paint(NewRect(head, "Icon"), Color.white);
             icon.preserveAspect = true;
             MissingImageGuard.Assign(icon, data.icon);
-            icon.raycastTarget = false;
+            var iconLayout = icon.gameObject.AddComponent<LayoutElement>();
+            iconLayout.preferredWidth = iconLayout.preferredHeight = 56f;
 
-            NewText(rect, "Name", new Vector2(0f, 3f), new Vector2(230f, 34f), 22f,
-                null, Color.white, data.GetNameEntry(), null);
-            NewText(rect, "Tag", new Vector2(0f, -28f), new Vector2(120f, 24f), 15f,
-                null, new Color(0.95f, 0.76f, 0.30f, 1f), data.GetTagEntry(), null);
-            NewText(rect, "Description", new Vector2(0f, -82f), new Vector2(220f, 76f), 16f,
-                null, new Color(0.86f, 0.88f, 0.90f, 1f), data.GetDescriptionEntry(), data);
+            var words = NewRect(head, "Titles");
+            words.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            Vertical(words, 1f);
+            Label(words, "Name", 34f, Ink, TextAlignmentOptions.MidlineLeft, true)
+                .gameObject.AddComponent<TextCombiner>().SetSingleEntry(data.GetNameEntry());
+            if (data.技能标签 != SkillTag.None)
+                Label(words, "Tag", 22f, Muted, TextAlignmentOptions.MidlineLeft)
+                    .gameObject.AddComponent<TextCombiner>().SetSingleEntry(data.GetTagEntry());
+            var badge = Label(head, "Branch", 25f, active ? Gold : Muted, TextAlignmentOptions.TopRight, true);
+            badge.text = branch == 0 ? "A" : "B";
+            badge.gameObject.AddComponent<LayoutElement>().preferredWidth = 32f;
+
+            var description = Label(card, "Description", 27f, Ink, TextAlignmentOptions.TopLeft);
+            var binding = description.gameObject.AddComponent<TextCombiner>();
+            binding.textProcessor = text => SkillDescriptionBuilder.Build(text, data.customParams);
+            binding.SetSingleEntry(data.GetDescriptionEntry());
+            SkillLinkClick.Bind(description, id => openLink(id, data));
         }
 
-        private void NewLockIcon(Transform parent)
-        {
-            var go = new GameObject("Lock", typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = new Vector2(98f, -86f);
-            rect.sizeDelta = new Vector2(24f, 24f);
-            var color = new Color(0.66f, 0.72f, 0.78f, 0.9f);
-            NewLockBar(rect, "ShackleTop", new Vector2(0f, 7f), new Vector2(12f, 2f), color);
-            NewLockBar(rect, "ShackleLeft", new Vector2(-5f, 3f), new Vector2(2f, 8f), color);
-            NewLockBar(rect, "ShackleRight", new Vector2(5f, 3f), new Vector2(2f, 8f), color);
-            NewLockBar(rect, "Body", new Vector2(0f, -5f), new Vector2(18f, 13f), color);
-        }
+        private void LateUpdate() => Fit();
 
-        private static void NewLockBar(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        private void Fit()
         {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            var image = go.GetComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-        }
-
-        private void NewBadge(Transform parent, string text, bool selected)
-        {
-            var go = new GameObject("Branch", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchoredPosition = new Vector2(98f, 86f);
-            rect.sizeDelta = new Vector2(32f, 24f);
-            var image = go.GetComponent<Image>();
-            image.color = selected ? new Color(0.95f, 0.76f, 0.30f, 0.95f)
-                : new Color(0.28f, 0.34f, 0.40f, 0.8f);
-            NewText(rect, "Text", Vector2.zero, new Vector2(30f, 24f), 15f, text,
-                selected ? new Color(0.10f, 0.08f, 0.03f, 1f) : Color.white, null, null);
-        }
-
-        private TextMeshProUGUI NewText(Transform parent, string name, Vector2 position, Vector2 size,
-            float fontSize, string literal, Color color, TextEntry entry, SkillConfig.SkillData data,
-            TextAlignmentOptions? alignment = null)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            var rect = (RectTransform)go.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            var text = go.AddComponent<TextMeshProUGUI>();
-            text.font = BattleViewFactory.WorldTextFont;
-            text.fontSize = fontSize;
-            text.alignment = alignment ?? TextAlignmentOptions.Center;
-            text.color = color;
-            text.raycastTarget = false;
-            text.overflowMode = TextOverflowModes.Overflow;
-            if (literal != null) text.text = literal;
-            if (entry != null)
+            if (_panel == null || _rows == null) return;
+            var size = _screen.rect.size;
+            float height = Mathf.Min(Mathf.Max(120f, size.y - Margin), HeaderHeight + Mathf.Max(0f, _rows.rect.height));
+            var target = new Vector2(ContentWidth(size.x), height);
+            if (_panel.sizeDelta != target) _panel.sizeDelta = target;
+            if (_relatedFrame != null)
             {
-                var combiner = go.AddComponent<TextCombiner>();
-                combiner.最大宽度 = size.x;
-                combiner.最小字号倍率 = 0.65f;
-                if (data != null)
-                    combiner.textProcessor = template => SkillDescriptionBuilder.Build(template, data.customParams);
-                combiner.AddEntry(entry);
+                var native = _relatedFrame.sizeDelta;
+                float scale = Mathf.Clamp(Mathf.Min((size.x - Margin) / native.x, (size.y - Margin) / native.y), 0.1f, 1f);
+                _relatedFrame.localScale = Vector3.one * scale;
             }
+        }
+
+        private static float ContentWidth(float width) => Mathf.Min(MaxWidth, width * 0.9f);
+
+        private static void AddLock(RectTransform parent)
+        {
+            var icon = NewRect(parent, "Lock");
+            var layout = icon.gameObject.AddComponent<LayoutElement>();
+            layout.preferredWidth = layout.preferredHeight = 24f;
+
+            void Bar(string name, Vector2 position, Vector2 size)
+            {
+                var rect = NewRect(icon, name);
+                CenterRect(rect, size);
+                rect.anchoredPosition = position;
+                Paint(rect, Muted);
+            }
+
+            Bar("Top", new Vector2(0f, 7f), new Vector2(12f, 2f));
+            Bar("Left", new Vector2(-5f, 3f), new Vector2(2f, 7f));
+            Bar("Right", new Vector2(5f, 3f), new Vector2(2f, 7f));
+            Bar("Body", new Vector2(0f, -5f), new Vector2(18f, 12f));
+        }
+
+        private static RectTransform MakeBackdrop(Transform parent, string name, float alpha, Action close)
+        {
+            var rect = NewRect(parent, name);
+            Stretch(rect);
+            var image = Paint(rect, new Color(0f, 0f, 0f, alpha));
+            AddButton(image, close);
+            return rect;
+        }
+
+        private static void AddButton(Image image, Action click)
+        {
+            image.raycastTarget = true;
+            var button = image.gameObject.AddComponent<Button>();
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.transition = Selectable.Transition.None;
+            button.targetGraphic = image;
+            button.onClick.AddListener(() => click());
+        }
+
+        private static VerticalLayoutGroup Vertical(RectTransform rect, float spacing)
+        {
+            var layout = rect.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandHeight = false;
+            return layout;
+        }
+
+        private static HorizontalLayoutGroup Horizontal(RectTransform rect, float spacing)
+        {
+            var layout = rect.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = spacing;
+            layout.childControlWidth = layout.childControlHeight = true;
+            return layout;
+        }
+
+        private static TextMeshProUGUI Label(Transform parent, string name, float size, Color color,
+            TextAlignmentOptions align, bool bold = false)
+        {
+            var text = NewRect(parent, name).gameObject.AddComponent<TextMeshProUGUI>();
+            text.font = BattleViewFactory.WorldTextFont;
+            text.fontSize = size;
+            text.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+            text.alignment = align;
+            text.color = color;
+            text.enableWordWrapping = true;
+            text.raycastTarget = false;
             return text;
         }
 
-        public void RefreshLayout()
+        private static Image Paint(RectTransform rect, Color color)
         {
-            if (_content == null) return;
-            Canvas.ForceUpdateCanvases();
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_root);
+            var image = rect.gameObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static void BlockRaycasts(RectTransform rect)
+        {
+            var image = Paint(rect, Color.clear);
+            image.canvasRenderer.cullTransparentMesh = false;
+            image.raycastTarget = true;
+        }
+
+        private static RectTransform NewRect(Transform parent, string name)
+        {
+            var obj = new GameObject(name, typeof(RectTransform)) { layer = parent.gameObject.layer };
+            obj.transform.SetParent(parent, false);
+            return (RectTransform)obj.transform;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+        }
+
+        private static void CenterRect(RectTransform rect, Vector2 size)
+        {
+            rect.anchorMin = rect.anchorMax = rect.pivot = Center;
+            rect.anchoredPosition = Vector2.zero;
+            rect.sizeDelta = size;
+        }
+
+        // 临时借用同一份预设；关闭后原样还给技能侧栏。
+        private readonly struct RectHome
+        {
+            private readonly Transform _parent;
+            private readonly int _index;
+            private readonly Vector2 _min, _max, _pivot, _size;
+            private readonly Vector3 _position, _scale;
+            private readonly Quaternion _rotation;
+
+            public RectHome(RectTransform rect)
+            {
+                _parent = rect.parent;
+                _index = rect.GetSiblingIndex();
+                _min = rect.anchorMin;
+                _max = rect.anchorMax;
+                _pivot = rect.pivot;
+                _size = rect.sizeDelta;
+                _position = rect.anchoredPosition3D;
+                _scale = rect.localScale;
+                _rotation = rect.localRotation;
+            }
+
+            public void Restore(RectTransform rect)
+            {
+                if (_parent == null) return;
+                rect.SetParent(_parent, false);
+                rect.SetSiblingIndex(_index);
+                rect.anchorMin = _min;
+                rect.anchorMax = _max;
+                rect.pivot = _pivot;
+                rect.sizeDelta = _size;
+                rect.anchoredPosition3D = _position;
+                rect.localScale = _scale;
+                rect.localRotation = _rotation;
+            }
         }
     }
 }

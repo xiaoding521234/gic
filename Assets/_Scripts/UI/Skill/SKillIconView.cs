@@ -262,8 +262,7 @@ namespace GIC.UI
 
             if (isSelected && viewType == ViewType.Display)
             {
-                skillDetailView.OpenPanel();
-                skillDetailView.InitWithData(skillData, unitData,this);
+                skillDetailView.ShowDetails(skillData, unitData, this);
             }
         }
 

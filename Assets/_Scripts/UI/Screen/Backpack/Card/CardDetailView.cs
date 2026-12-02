@@ -43,7 +43,7 @@ namespace GIC.UI
         private ScrollRect _scroll;
 
         /// <summary>
-        /// 只读模式：隐藏所有可交互按钮（皮肤切换、使用按钮等），用于关联面板
+        /// 只读模式：隐藏皮肤切换、使用按钮等，用于无实体卡的详情浏览
         /// </summary>
         public bool IsReadOnly { get; private set; }
 
@@ -60,6 +60,8 @@ namespace GIC.UI
 
         public void Init(Card c)
         {
+            if (IsReadOnly && skinButton != null) skinButton.gameObject.SetActive(true);
+            IsReadOnly = false;
             card = c;
             _saveData = null;
             _strategy = CardViewStrategyFactory.Get(cardType);
@@ -74,7 +76,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 不依赖 Card 组件的初始化（用于关联面板等无 Card 实例的场景）
+        /// 不依赖 Card 组件的只读详情（战斗手牌、未拥有的关联卡等）
         /// </summary>
         public void Init(SaveCardData data)
         {

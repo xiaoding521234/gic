@@ -26,7 +26,7 @@ namespace GIC.Battle
 
         private bool _dragAiming => _aimPointer.PointerId.HasValue;
         private bool CombatInputBlocked => !isActiveAndEnabled || _applicationPaused || !Application.isFocused || InputLocks.IsLocked
-            || _layoutEditing || !PlayerCanParticipate || TextEntryFocused();
+            || _layoutEditing || !PlayerCanParticipate || ConstellationOpen || TextEntryFocused();
         private int? BufferedSkillSlot => _skillConfirmationSent
             ? _session?.Sim?.SkillInputs.SlotFor(_myPlayerId, _selectedUnitId) : null;
 

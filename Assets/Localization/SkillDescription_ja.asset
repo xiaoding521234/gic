@@ -59,19 +59,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
-    m_Localized: "·探索視野が永続的に{C1Vision}cm増加\n·半径{EffectRadius}cm以内の敵に{VisionDuration}秒間の視野暴露を付与"
+    m_Localized: "·探索視野が永続的に{C1Vision}cm増加\n·半径{EffectRadius}cm以内の敵に{VisionDuration}秒間の<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">視野暴露</link></u></color>を付与"
     m_Metadata:
       m_Items: []
   - m_Id: 3001009
-    m_Localized: "·爆発で霧を晴らせる\n·爆発が命中した敵に{VisionDuration}秒間の視野暴露を付与"
+    m_Localized: "·爆発で霧を晴らせる\n·爆発が命中した敵に{VisionDuration}秒間の<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">視野暴露</link></u></color>を付与"
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·ウサギ伯爵を獲得（優先して直接装備し、アクセサリースロットが埋まっている場合は手札に加える）"
+    m_Localized: "·<color=#FFD700><u><link=\"Item:BaronBunny\">ウサギ伯爵</link></u></color>を獲得（優先して直接装備し、アクセサリースロットが埋まっている場合は手札に加える）"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·味方ユニットが視野暴露状態の敵に与えるダメージが{C3DamageBonus}増加"
+    m_Localized: "·味方ユニットが<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">視野暴露</link></u></color>状態の敵に与えるダメージが{C3DamageBonus}増加"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012
