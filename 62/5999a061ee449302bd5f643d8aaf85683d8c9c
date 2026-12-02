@@ -1,0 +1,69 @@
+Assets/_Scripts/UI/Skill/SkillLinkClick.cs
+  s_c9c594b8f99f93::t_14ccc93191cc12 14,25-34
+  s_c9c594b8f99f93::t_edcf0e45efaf89 8
+  s_c9c594b8f99f93::t_d2c14ca6ee5585 1-7,9-13,15-24,35-37
+Assets/_Scripts/UI/Screen/Backpack/Card/CardDetailView.cs
+  s_c9c594b8f99f93::t_60ccee805f91b7 63
+  s_c9c594b8f99f93::t_74a34eb3b054f0 46,64,79
+Assets/_Scripts/UI/Skill/SkillLinkClick.cs.meta
+  s_c9c594b8f99f93::t_d2c14ca6ee5585 1-11
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_c9c594b8f99f93::t_65f74f090d7e90 62,66,70,74
+Assets/_Scripts/UI/Skill/SkillDetailView.cs
+  s_c9c594b8f99f93::t_edcf0e45efaf89 35,189,198
+  s_c9c594b8f99f93::t_14ccc93191cc12 30,73,85,96,98-100,102,105-114,135,137-138,152,156,165-172,174-177,179-180,182,185,194,196-197,230-239,431-432,442
+  s_c9c594b8f99f93::t_90a2b5fb710a11 68,84,92,273,275-276,278,290,292-293,375-376,421,435-441
+  s_c9c594b8f99f93::t_1a32c19efab1c1 46-48,141-143,146,151,155,160,191,193,213-214,223-229,265-271,280-284,298,326,372-374,377-378,409-411,413-414,416-417,419-420,422-424,428-430,433-434,443-448,483
+  s_c9c594b8f99f93::t_b6e9270786d132 240
+Assets/_Scripts/UI/Skill/SKillIconView.cs
+  s_c9c594b8f99f93::t_9797b355238fe7 265
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_c9c594b8f99f93::t_9797b355238fe7 334
+Assets/_Scripts/Battle/View/BattleHud.PassivePanel.cs
+  s_c9c594b8f99f93::t_9797b355238fe7 167-170
+Assets/_Scripts/UI/Skill/ConstellationDetailView.cs
+  s_c9c594b8f99f93::t_1a32c19efab1c1 70,72
+  s_c9c594b8f99f93::t_5c0e05ce330aaa 1,5,7-8,10,14-15,17-20,24-35,37-47,49-52,54-69,71,73-81,85-91,94-99,101-103,105,107-108,110-117,120-132,134-148,151-156,159-160,165-170,172-173,175,178-179,181,187-198,201-220,223-225,227-229,231-237,262-301,303-305,307,312,314-317,325-382
+  s_c9c594b8f99f93::t_d2c14ca6ee5585 82-84,182-184,186
+  s_c9c594b8f99f93::t_14ccc93191cc12 92-93
+  s_c9c594b8f99f93::t_90a2b5fb710a11 9,21-23,48,118-119,157-158,161-164,171,174,185,230,240-242,244-261,318-324
+Assets/Localization/SkillDescription_ru.asset
+  s_c9c594b8f99f93::t_65f74f090d7e90 90,94,98,102
+Assets/_Scripts/Battle/Skill/SkillDescriptionBuilder.cs
+  s_c9c594b8f99f93::t_90a2b5fb710a11 28-39
+Assets/Localization/SkillDescription_en.asset
+  s_c9c594b8f99f93::t_65f74f090d7e90 69,73,77,81
+Assets/_Scripts/Battle/View/BattleHud.Constellation.cs
+  s_c9c594b8f99f93::t_90a2b5fb710a11 144,146
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_c9c594b8f99f93::t_9797b355238fe7 415-417,434,3091
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_c9c594b8f99f93::t_90a2b5fb710a11 29
+Assets/Localization/SkillDescription_ja.asset
+  s_c9c594b8f99f93::t_65f74f090d7e90 62,66,70,74
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_c9c594b8f99f93::t_65f74f090d7e90 62,66,70,74
+Assets/_Scripts/UI/Screen/Backpack/BackpackScreen.cs
+  s_c9c594b8f99f93::t_74a34eb3b054f0 93,151
+  s_c9c594b8f99f93::t_14ccc93191cc12 94,152
+Assets/_Scripts/UI/Screen/Backpack/BackpackScreen.Category.cs
+  s_c9c594b8f99f93::t_74a34eb3b054f0 53,55-59,73,156
+Assets/_Scripts/UI/Screen/Backpack/BackpackScreen.Display.cs
+  s_c9c594b8f99f93::t_74a34eb3b054f0 5,61-83,91,94,96-105,108-109,111-112,114-116,131-153,175,179,192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "625999a061ee449302bd5f643d8aaf85683d8c9c",
+  "prompts": {},
+  "sessions": {
+    "s_c9c594b8f99f93": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23571-da7c-71d3-ae3b-3801dae12f39",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
