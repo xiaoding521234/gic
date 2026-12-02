@@ -8,7 +8,7 @@ namespace GIC.UI
 {
     /// <summary>
     /// 悬停灵动视效（2026-10-21 卡片手感批；调研与参数锚点=.codely-cli/webrefs/card-hover-feel/NOTES.md）：
-    /// 悬停时本物体轻微朝向鼠标 3D 倾斜（Marvel Snap/MTG Arena 家族手感）+ 提起缩放 + 暖金光泽跟随 + 微呼吸。
+    /// 悬停时本物体轻微朝向鼠标 3D 倾斜（Marvel Snap/MTG Arena 家族手感）+ 提起缩放 + 双轴跟随的覆膜反光。
     /// 倾斜语义=光标侧压下（朝向鼠标，返修六翻向定案）；
     /// 指针位置=Update 逐帧轮询单源（返修五——事件 move 派发有失效窗口勿依赖）。
     /// （厚度边条=返修六/七实验性朝向载体，2026-10-22 用户拍板「去掉这个厚度，不再采用」全量移除——
@@ -27,7 +27,7 @@ namespace GIC.UI
     /// 战斗手牌的卡内 raycast 全关、命中层在 wrapper——由 BattleHud 在 wrapper 上挂本组件（卡内组件收不到事件）。
     ///
     /// 让位协议（拖拽系统占用 transform 时）：
-    /// - Suspend()=立即还原基准并停更——拖拽系统随后捕获的 baseScale 即 authored 基准，无悬停态叠加污染；
+    /// - Suspend()=还原基准并让出姿态；拖拽可保留反光，用 SetCarriedSheen 更新光位；
     /// - Resume()=恢复驱动，并按「组件内最后指针位置」重臂悬停（拖拽结束指针未离开时无 enter 事件重发，不丢悬停态）。
     ///
     /// OnlyDisplay 卡（祈愿轨道/详情展示）由 Card.SetViewType 关停本组件（祈愿流程自己写卡根 scale/rotation——
@@ -52,13 +52,13 @@ namespace GIC.UI
         [SerializeField] private float 按压缩放 = 0.97f;
 
         [Header("光泽跟随")]
-        [Tooltip("悬停时对角光泽带跟随光标（复用 UI/CardLightBand shader，与祈愿光带同源）")]
+        [Tooltip("跟随指针两个轴的覆膜反光；不影响祈愿的扫光演出")]
         [SerializeField] private bool 启用光泽 = true;
         [Tooltip("光泽峰值强度（0-1）")]
         [SerializeField, Range(0f, 1f)] private float 光泽强度 = 0.28f;
         [Tooltip("光泽颜色（默认暖金白，贴原神 UI 材质语言）")]
         [SerializeField] private Color 光泽颜色 = new Color(1f, 0.97f, 0.82f, 1f);
-        [Tooltip("光泽带宽度（对角投影比例）")]
+        [Tooltip("柔反光宽度（相对卡面高度）")]
         [SerializeField, Range(0.03f, 0.5f)] private float 光泽宽度 = 0.18f;
 
         [Header("微呼吸")]
@@ -88,16 +88,19 @@ namespace GIC.UI
         private RectTransform _rt;
         private Vector3 _baseScale = Vector3.one;
         private Quaternion _baseRotation = Quaternion.identity;
-        private bool _hasBase;
+        private bool _poseApplied;
 
         private bool _hovered;
+        private bool _pointerInside;
         private bool _pressed;
         private bool _suspended;
 
-        // 指针记录（rect 归一化 [0,1]；持续记录——Resume 重臂悬停的依据）
-        private Vector2 _pointerNorm = new Vector2(0.5f, 0.5f);
+        private static readonly Vector2 SurfaceCenter = new Vector2(0.5f, 0.5f);
+        private Vector2 _pointerNorm = SurfaceCenter;
+        private Vector2 _sheenPoint = SurfaceCenter;
         private Vector2 _lastPointerScreen;
         private Camera _lastPointerCamera;
+        private int _lastPointerId;
         private bool _pointerSeen;
 
         // 当前平滑值
@@ -112,10 +115,11 @@ namespace GIC.UI
         private bool _ownedTopRaycaster; // 返修四：借用已有画布时发现缺射线器、由本组件补建的标记（还原时移除）
         private bool _enabledBorrowedCanvas; // 返修四：借用时发现禁用态孤儿画布、由本组件启用的标记（还原时复原禁用态）
 
-        private static Shader _bandShader;
-        private static Shader BandShader => _bandShader != null ? _bandShader : (_bandShader = Shader.Find("UI/CardLightBand"));
+        private static Shader _sheenShader;
+        private static bool _sheenShaderUnavailable;
 
-        private HoverSheenGraphic _sheen;
+        private RectTransform _sheenArtwork;
+        private SurfaceSheenGraphic _sheen;
         private Material _sheenMaterial;
 
         private RectTransform Rt => _rt != null ? _rt : (_rt = (RectTransform)transform);
@@ -130,6 +134,9 @@ namespace GIC.UI
         public bool RaiseOnHover { get => 悬停置顶; set => 悬停置顶 = value; }
         public bool PerspectiveEnabled { get => 启用透视; set => 启用透视 = value; }
         public float PerspectiveDistanceScale { get => 透视距离倍率; set => 透视距离倍率 = Mathf.Max(1f, value); }
+
+        /// <summary>接在立绘之上、角标与状态遮罩之下，并沿用立绘所在的卡面模板遮罩。</summary>
+        public void SetSheenArtwork(RectTransform artwork) => _sheenArtwork = artwork;
 
         // Warp 消费口（透视参数单源在本组件——子树所有 Warp 共读，勿给 Warp 单独配参；
         // public=桥脚本/探针同可访问，桥 Roslyn 脚本是独立程序集读不到 internal）
@@ -170,12 +177,14 @@ namespace GIC.UI
             CaptureBase();
             _suspended = false;
             _hovered = false;
+            _pointerInside = false;
             _pressed = false;
         }
 
         private void OnDisable()
         {
             RestoreImmediate();
+            _pointerSeen = false;
         }
 
         private void OnDestroy()
@@ -189,7 +198,6 @@ namespace GIC.UI
             _rt = (RectTransform)transform;
             _baseScale = _rt.localScale;
             _baseRotation = _rt.localRotation;
-            _hasBase = true;
         }
 
         // ==================== 指针事件 ====================
@@ -197,10 +205,13 @@ namespace GIC.UI
         public void OnPointerEnter(PointerEventData eventData)
         {
             TrackPointer(eventData);
+            _pointerInside = true;
             if (_suspended) return;
+            if (!_poseApplied) CaptureBase(); // 卡组复用时，宿主可能在 OnEnable 后才设置尺寸。
             // enter 即刻定位指针归一（2026-10-21 报障修复：原实现只在 OnPointerMove 更新归一——
             // 鼠标放上去不动=无 move 事件=倾斜恒 0=「无反应」；enter 哪侧哪侧先斜，一动就有效果）
-            UpdatePointerNorm(eventData.position);
+            if (TryGetPointerNorm(eventData.position, out var norm)) _pointerNorm = norm;
+            if (_sheenAlpha <= 0.003f) _sheenPoint = ClampSurfacePoint(_pointerNorm);
             _hovered = true;
             Raise();
         }
@@ -208,18 +219,18 @@ namespace GIC.UI
         public void OnPointerMove(PointerEventData eventData)
         {
             TrackPointer(eventData);
-            if (!_hovered || _suspended) return;
-            UpdatePointerNorm(eventData.position);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             // 悬停解除后由 Update 平滑回正；这里不立刻还原（硬切=廉价感）
             _hovered = false;
+            _pointerInside = false;
         }
 
         public void OnPointerDown(PointerEventData eventData)
         {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
             TrackPointer(eventData);
             if (_suspended) return;
             _pressed = true;
@@ -227,49 +238,65 @@ namespace GIC.UI
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            _pressed = false;
+            if (eventData.button == PointerEventData.InputButton.Left) _pressed = false;
         }
 
         private void TrackPointer(PointerEventData eventData)
         {
             _lastPointerScreen = eventData.position;
             _lastPointerCamera = eventData.enterEventCamera;
+            _lastPointerId = eventData.pointerId;
             _pointerSeen = true;
-            if (_hovered) UpdatePointerNorm(eventData.position);
         }
 
-        /// <summary>屏幕点换算本 rect 归一化 [0,1]（倾斜/光泽的目标值单源）</summary>
-        private void UpdatePointerNorm(Vector2 screenPos)
+        /// <summary>从未加悬停动画的基准平面取指针坐标，避免缩放/倾斜反过来改变光位。</summary>
+        private bool TryGetPointerNorm(Vector2 screenPos, out Vector2 norm)
         {
             var rt = Rt;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPos, _lastPointerCamera, out var local))
-                return;
             Rect rect = rt.rect;
-            if (rect.width <= 0f || rect.height <= 0f) return;
-            _pointerNorm = new Vector2(
-                Mathf.Clamp01((local.x - rect.xMin) / rect.width),
-                Mathf.Clamp01((local.y - rect.yMin) / rect.height));
+            norm = SurfaceCenter;
+            if (rect.width <= 0f || rect.height <= 0f) return false;
+            var basis = Matrix4x4.TRS(rt.localPosition, _baseRotation, 启用缩放 ? _baseScale : rt.localScale);
+            if (rt.parent != null) basis = rt.parent.localToWorldMatrix * basis;
+            var inverse = basis.inverse;
+            var ray = RectTransformUtility.ScreenPointToRay(_lastPointerCamera, screenPos);
+            var direction = inverse.MultiplyVector(ray.direction);
+            if (Mathf.Abs(direction.z) < 0.00001f) return false;
+            var origin = inverse.MultiplyPoint3x4(ray.origin);
+            var point = origin - direction * (origin.z / direction.z);
+            norm = new Vector2((point.x - rect.xMin) / rect.width, (point.y - rect.yMin) / rect.height);
+            return true;
         }
 
         // ==================== 让位协议（拖拽系统调用） ====================
 
         /// <summary>立即还原基准并停更（拖拽系统占用 transform 前 MUST 先调本方法再捕获 baseScale）</summary>
-        public void Suspend()
+        public void Suspend(bool keepSheen = false)
         {
             _suspended = true;
-            RestoreImmediate();
+            RestoreImmediate(keepSheen);
+        }
+
+        /// <summary>拖拽时只更新卡面反光；位置、缩放和旋转仍由拖拽拥有。</summary>
+        public void SetCarriedSheen(Vector2 lightPoint, float strength, float deltaTime)
+        {
+            if (!_suspended || !isActiveAndEnabled) return;
+            float blend = 1f - Mathf.Exp(-Mathf.Max(0f, deltaTime) * 26f);
+            _sheenPoint = Vector2.Lerp(_sheenPoint, ClampSurfacePoint(lightPoint), blend);
+            _sheenAlpha = Mathf.Lerp(_sheenAlpha, 启用光泽 ? 光泽强度 * Mathf.Clamp01(strength) : 0f, blend);
+            UpdateSheen();
         }
 
         /// <summary>恢复驱动；按组件内最后指针位置重臂悬停（无参版本——拖拽结束指针仍在卡上时不丢悬停态）</summary>
         public void Resume()
         {
             _suspended = false;
-            if (!_pointerSeen) return;
-            var rt = Rt;
-            if (rt == null) return;
-            if (RectTransformUtility.RectangleContainsScreenPoint(rt, _lastPointerScreen, _lastPointerCamera))
+            if (!_pointerSeen || !_pointerInside || _lastPointerId >= 0 || !isActiveAndEnabled) return;
+            if (Input.mousePresent) _lastPointerScreen = Input.mousePosition;
+            if (RectTransformUtility.RectangleContainsScreenPoint(Rt, _lastPointerScreen, _lastPointerCamera))
             {
-                UpdatePointerNorm(_lastPointerScreen);
+                if (!_poseApplied) CaptureBase();
+                if (TryGetPointerNorm(_lastPointerScreen, out var norm)) _pointerNorm = norm;
                 _hovered = true;
                 Raise();
             }
@@ -311,22 +338,15 @@ namespace GIC.UI
 
         // ==================== 每帧驱动 ====================
 
-        private void Update()
+        private void LateUpdate()
         {
             if (_suspended) return;
 
-            // 返修五：悬停期逐帧轮询活体指针位置重算归一——事件驱动的 OnPointerMove 存在不派发窗口
-            // （Tuanjie BaseInputModule 魔改版 move 派发=同悬停目标+IsPointerMoving 双门槛，用户实测
-            // 倾斜冻结在 enter 位置/按钮进中心恒零倾角）——轮询把指针位置变成 Update 单源：静止/移动/
-            // 进入位置全部恒跟手（vanilla-tilt.js 同哲学；mousePresent 门控=移动端零扰动走事件）
-            if (_hovered && Input.mousePresent)
+            if (_hovered)
             {
-                Vector2 live = Input.mousePosition;
-                if ((live - _lastPointerScreen).sqrMagnitude > 0.0001f)
-                {
-                    _lastPointerScreen = live;
-                    UpdatePointerNorm(live);
-                }
+                // 团结的 move 事件并非每帧派发；触摸仍使用自己的事件位置。
+                if (_lastPointerId < 0 && Input.mousePresent) _lastPointerScreen = Input.mousePosition;
+                if (TryGetPointerNorm(_lastPointerScreen, out var norm)) _pointerNorm = norm;
             }
 
             bool scaleActive = 启用缩放;
@@ -339,6 +359,8 @@ namespace GIC.UI
             float dt = Time.unscaledDeltaTime;
             if (dt <= 0f) return;
             float blend = 1f - Mathf.Exp(-dt * Mathf.Max(1f, _hovered ? 平滑速率 : 回正速率));
+            if (_hovered)
+                _sheenPoint = Vector2.Lerp(_sheenPoint, ClampSurfacePoint(_pointerNorm), 1f - Mathf.Exp(-dt * 28f));
 
             // 倾斜目标（返修六翻向）：Ry·Rx 手算实证 Euler(+tx,+ty) 把 (−sign(ty),+sign(tx)) 角压向屏内
             // （观看者在 −Z，正面朝 −Z）——原 (mx−0.5)/(0.5−my) 符号组合实际压光标**对角**=朝向背离鼠标；
@@ -347,8 +369,9 @@ namespace GIC.UI
             float tx = 0f, ty = 0f;
             if (_hovered)
             {
-                ty = (0.5f - _pointerNorm.x) * 2f * 最大倾角;
-                tx = (_pointerNorm.y - 0.5f) * 2f * 最大倾角;
+                var pointer = ClampSurfacePoint(_pointerNorm);
+                ty = (0.5f - pointer.x) * 2f * 最大倾角;
+                tx = (pointer.y - 0.5f) * 2f * 最大倾角;
                 if (启用微呼吸 && 微呼吸幅度 > 0f)
                 {
                     float t = Time.unscaledTime;
@@ -364,14 +387,14 @@ namespace GIC.UI
             if (scaleActive)
             {
                 float scaleTarget = _hovered ? (_pressed ? 按压缩放 : 提起缩放) : 1f;
-                _scaleMul = Mathf.Lerp(_scaleMul, scaleTarget, blend);
+                _scaleMul = Mathf.Lerp(_scaleMul, scaleTarget, _pressed ? 1f - Mathf.Exp(-dt * 38f) : blend);
             }
 
-            // 光泽目标（按压时减淡；通道同受悬停强度平滑）
+            // 光位与淡入分开；离开时原位淡出，不把光斑拽回中心。
             float sheenTarget = (_hovered && 启用光泽 && 光泽强度 > 0f)
-                ? 光泽强度 * (_pressed ? 0.55f : 1f)
+                ? 光泽强度 * (_pressed ? 0.82f : 1f)
                 : 0f;
-            _sheenAlpha = Mathf.Lerp(_sheenAlpha, sheenTarget, blend);
+            _sheenAlpha = Mathf.Lerp(_sheenAlpha, sheenTarget, 1f - Mathf.Exp(-dt * (_hovered ? 26f : 22f)));
             UpdateSheen();
 
             // 未悬停且全通道落定 → 精确还原 + 停写
@@ -388,26 +411,32 @@ namespace GIC.UI
             if (rt2 == null) return;
             rt2.localRotation = _baseRotation * Quaternion.Euler(_tiltX, _tiltY, 0f);
             if (scaleActive) rt2.localScale = _baseScale * _scaleMul;
+            _poseApplied = true;
             MarkWarpsDirty(); // 旋转写入后 Warp 必重施（透视位移场随姿态变）
         }
 
         /// <summary>立即精确还原基准（OnDisable/让位/落定三路共用）；缩放通道关闭的宿主不碰 localScale</summary>
-        private void RestoreImmediate()
+        private void RestoreImmediate(bool keepSheen = false)
         {
             _hovered = false;
             _pressed = false;
             _tiltX = 0f;
             _tiltY = 0f;
             _scaleMul = 1f;
-            _sheenAlpha = 0f;
-            if (!_hasBase) return;
-            var rt = Rt;
-            if (rt == null) return;
-            rt.localRotation = _baseRotation;
-            if (启用缩放) rt.localScale = _baseScale;
+            if (!keepSheen)
+            {
+                _sheenAlpha = 0f;
+                _sheenPoint = SurfaceCenter;
+            }
+            if (_poseApplied && Rt != null)
+            {
+                Rt.localRotation = _baseRotation;
+                if (启用缩放) Rt.localScale = _baseScale;
+                _poseApplied = false;
+                MarkWarpsDirty();
+            }
             UpdateSheen();
             RestoreTopCanvas();
-            MarkWarpsDirty(); // 还原基准后 Warp 按原始回写（池化/让位/落定三路共用本方法）
         }
 
         // ==================== 渲染置顶（嵌套 Canvas overrideSorting） ====================
@@ -486,7 +515,9 @@ namespace GIC.UI
             _enabledBorrowedCanvas = false;
         }
 
-        // ==================== 光泽跟随（UI/CardLightBand shader 复用） ====================
+        // ==================== 覆膜反光 ====================
+
+        private static Vector2 ClampSurfacePoint(Vector2 uv) => new Vector2(Mathf.Clamp01(uv.x), Mathf.Clamp01(uv.y));
 
         private void UpdateSheen()
         {
@@ -498,35 +529,38 @@ namespace GIC.UI
             }
             if (_sheen == null && !CreateSheen()) return;
             if (!_sheen.gameObject.activeSelf) _sheen.gameObject.SetActive(true);
-            // 对角投影（shader 内 proj=(uv.x+uv.y)*0.5）——光泽带中心钉在光标处
-            _sheenMaterial.SetFloat("_Progress", (_pointerNorm.x + _pointerNorm.y) * 0.5f);
-            _sheen.color = new Color(1f, 1f, 1f, _sheenAlpha);
+            var rect = _sheen.rectTransform.rect;
+            var point = Vector2.Lerp(SurfaceCenter, _sheenPoint, 0.89f);
+            var surface = new Vector4(point.x, point.y, Mathf.Clamp(rect.width / Mathf.Max(1f, rect.height), 0.15f, 4f),
+                Mathf.Clamp(光泽宽度, 0.03f, 0.5f));
+            var tint = 光泽颜色;
+            tint.a *= _sheenAlpha;
+            _sheen.SetLighting(surface, tint);
         }
 
         private bool CreateSheen()
         {
-            if (BandShader == null)
+            if (_sheenShaderUnavailable) return false;
+            if (_sheenShader == null) _sheenShader = Shader.Find("UI/CardSurfaceSheen");
+            if (_sheenShader == null || !_sheenShader.isSupported)
             {
-                GICLog.Warn("[HoverTiltEffect] 找不到 Shader: UI/CardLightBand——光泽跟随不可用（倾斜/缩放不受影响）");
+                _sheenShaderUnavailable = true;
+                GICLog.Warn("[HoverTiltEffect] Shader UI/CardSurfaceSheen 不可用，保留倾斜与缩放");
                 return false;
             }
-            var go = new GameObject("HoverSheen", typeof(RectTransform), typeof(CanvasRenderer));
-            go.layer = gameObject.layer;
-            go.transform.SetParent(transform, false);
+            var surface = _sheenArtwork != null ? _sheenArtwork.parent : transform;
+            var go = new GameObject("CardSurfaceSheen", typeof(RectTransform), typeof(CanvasRenderer));
+            go.layer = surface.gameObject.layer;
+            go.transform.SetParent(surface, false);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = Vector2.zero;
             rt.anchorMax = Vector2.one;
             rt.offsetMin = rt.offsetMax = Vector2.zero;
-            rt.SetAsLastSibling(); // 恒在卡面内容之上
-            _sheen = go.AddComponent<HoverSheenGraphic>();
-            _sheen.color = Color.white;
+            if (_sheenArtwork != null) rt.SetSiblingIndex(_sheenArtwork.GetSiblingIndex() + 1);
+            _sheen = go.AddComponent<SurfaceSheenGraphic>();
             _sheen.raycastTarget = false;
-            _sheenMaterial = new Material(BandShader);
-            _sheenMaterial.SetColor("_GlowColor", 光泽颜色);
-            _sheenMaterial.SetFloat("_BandWidth", 光泽宽度);
-            _sheenMaterial.SetFloat("_Progress", 0.5f);
+            _sheenMaterial = new Material(_sheenShader);
             _sheen.material = _sheenMaterial;
-            _sheen.SetAllDirty();
             // 返修九：光泽层同步 Warp（与卡面同场形变，光泽恒贴卡面）
             var sheenWarp = go.AddComponent<HoverTiltWarp>();
             sheenWarp.Driver = this;
@@ -548,10 +582,43 @@ namespace GIC.UI
             }
         }
 
-        /// <summary>全幅 quad 光泽载体（不依赖 Sprite；CardLightBandEffect.LightBandGraphic 同款 mesh 形态，
-        /// 独立私有拷贝避免 GIC.UI → GIC.Battle 的反向依赖）</summary>
-        private class HoverSheenGraphic : Graphic
+        /// <summary>无贴图光泽层；可跟随卡面 stencil 和滚动视口裁切。</summary>
+        private class SurfaceSheenGraphic : MaskableGraphic
         {
+            private static readonly int SurfaceId = Shader.PropertyToID("_Surface");
+            private static readonly int SheenColorId = Shader.PropertyToID("_SheenColor");
+            private Material _renderMaterial;
+            private Vector4 _surface = new Vector4(0.5f, 0.5f, 0.667f, 0.18f);
+            private Color _tint;
+
+            public void SetLighting(Vector4 surface, Color tint)
+            {
+                if (surface == _surface && tint == _tint) return;
+                _surface = surface;
+                _tint = tint;
+                ApplyLighting(_renderMaterial); // stencil 创建的是副本，不能只改原材质。
+            }
+
+            public override Material GetModifiedMaterial(Material baseMaterial)
+            {
+                _renderMaterial = base.GetModifiedMaterial(baseMaterial);
+                ApplyLighting(_renderMaterial);
+                return _renderMaterial;
+            }
+
+            protected override void OnDisable()
+            {
+                _renderMaterial = null;
+                base.OnDisable();
+            }
+
+            private void ApplyLighting(Material target)
+            {
+                if (target == null) return;
+                target.SetVector(SurfaceId, _surface);
+                target.SetColor(SheenColorId, _tint);
+            }
+
             protected override void OnPopulateMesh(VertexHelper vh)
             {
                 vh.Clear();

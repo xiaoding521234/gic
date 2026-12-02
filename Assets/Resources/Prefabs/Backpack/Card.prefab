@@ -244,16 +244,16 @@ MonoBehaviour:
   "\u63D0\u8D77\u7F29\u653E": 1.05
   "\u6309\u538B\u7F29\u653E": 0.97
   "\u542F\u7528\u5149\u6CFD": 1
-  "\u5149\u6CFD\u5F3A\u5EA6": 0.28
+  "\u5149\u6CFD\u5F3A\u5EA6": 0.32
   "\u5149\u6CFD\u989C\u8272": {r: 1, g: 0.97, b: 0.82, a: 1}
   "\u5149\u6CFD\u5BBD\u5EA6": 0.18
   "\u542F\u7528\u5FAE\u547C\u5438": 1
-  "\u5FAE\u547C\u5438\u5E45\u5EA6": 0.35
+  "\u5FAE\u547C\u5438\u5E45\u5EA6": 0.18
   "\u5FAE\u547C\u5438\u9891\u7387": 1.1
   "\u60AC\u505C\u7F6E\u9876": 0
   "\u60AC\u505C\u7F6E\u9876\u5C42\u7EA7": 1
-  "\u5E73\u6ED1\u901F\u7387": 16
-  "\u56DE\u6B63\u901F\u7387": 12
+  "\u5E73\u6ED1\u901F\u7387": 22
+  "\u56DE\u6B63\u901F\u7387": 17
 --- !u!1 &975661148738078700
 GameObject:
   m_ObjectHideFlags: 0

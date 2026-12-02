@@ -766,7 +766,6 @@ namespace GIC.Battle
                 UpdateAimPreviewFx();
             UpdateGridEmphasis(); // 2026-11-10 画面增强批：格线常态极弱、操作期提亮
             UpdateAimFxAnimation(); // 瞄准增强动画推进（2026-10-15：箭头 chevron 滚动+光柱呼吸）
-            UpdateHandCardDrag(); // 手牌拖拽手感主循环（决策五十四：跟随/抖动/让位/出牌区蒙层）
             UpdateSelectMarkerFog(); // 迷雾批 2026-10-17：选中的敌方单位走进迷雾——选中弧光随隐
 
             // P4 即时制（决策九十五蓝图 §2.4）：会话级收尾驱动——完成选择按钮显隐收窄=升命待确认态
@@ -781,6 +780,7 @@ namespace GIC.Battle
 
         private void LateUpdate()
         {
+            UpdateHandCardDrag(); // 在 EventSystem 采样后更新拖拽姿态与光泽
             if (_skillPaymentDirty) RefreshSkillPayments();
             RefreshBufferedSkillFeedback();
             if (_camera == null) return;
@@ -1118,61 +1118,22 @@ namespace GIC.Battle
                 var capturedKey = HandEntryKey(handEntry); // 装备条目键含实例耐久（决策八十一）
                 btn.onClick.AddListener(() => OnHandCardClicked(capturedKey));
                 _handCardButtons.Add(btn);
-                AttachHandCardInteraction(wrapperGo, capturedKey, isUnit, handEntry.value, handEntry.durability);
+                AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value, handEntry.durability);
                 builtIndex++;
             }
             WriteBackHandDisplayOrder(); // 显示序缓存=本次实铺序（剪除已不存在的键；拖拽重排经此跨重建保持）
             RefreshHandCardPlayStates(); // 打出条件变暗初刷（后续随资源链/快照刷新，2026-10-23）
         }
 
-        /// <summary>出战/升命路由（B8 命座批，docs/05 §5.2+docs/09）：3★+ 同名已在场（含尸体）→
-        /// 重复出战=提升命座——直接上交免落点瞄准（不生成新单位）；否则走部署瞄准（1~2★ 重复出战=
-        /// 加单位、首战=选格落地，均不变）。满命上交被 Host 拒绝，本端先行轻提示省一次落空。
-        /// 决策五十五起唯一入口=拖拽打出（slot=打出卡上下文）：满命拦截=弹回手牌槽、
-        /// 升命卡=EnterUpgradePending 待确认态（2026-10-07 返拍「拖入出牌区，不应该直接上交」——
-        /// 卡悬浮待「完成选择」确认上交，拖回/点空白/取消钮=反悔弹回）、部署=登记打出态进瞄准。
-        /// 建筑拦截（决策八十六批C，2026-10-23 追记二改星级链，docs/45 §2）：星级链前置/上限
-        /// 不满足=toast+弹回手牌槽（Host PassesBuildingStarGate/PassesBuildingLimit 权威兜底）</summary>
+        /// <summary>通过手牌预检后，升命等待确认，其他角色和建筑进入部署瞄准。</summary>
         private void TryDeployOrUpgrade(int unitNameValue, HandCardSlot slot)
         {
-            var deployData = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)unitNameValue) : null;
-            if (deployData != null && deployData.unitType == UnitType.Building)
-            {
-                var snapshot = _session?.Player?.LatestSnapshot;
-                if (!PassesBuildingStarPreview(deployData, snapshot))
-                {
-                    ShowBattleToast("Battle_TechRequired"); // 键名 Tech=内部标识符沿用（Rule 键先例），文案已改星级链口径
-                    GICLog.Info($"[BattleHud] 建筑部署拦截（星级链）：{(UnitName)unitNameValue}");
-                    if (slot != null)
-                        FlyHandCardToSlot(slot, slot.baseScale,
-                            HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
-                    return;
-                }
-                if (!PassesBuildingLimitPreview(deployData, snapshot))
-                {
-                    ShowBattleToast("Battle_BuildingLimit");
-                    GICLog.Info($"[BattleHud] 建筑部署拦截（上限）：{(UnitName)unitNameValue}");
-                    if (slot != null)
-                        FlyHandCardToSlot(slot, slot.baseScale,
-                            HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
-                    return;
-                }
-            }
             if (IsConstellationUpgrade(unitNameValue))
             {
-                if (UpgradeTargetAtMax(unitNameValue))
-                {
-                    ShowBattleToast("Battle_ConstellationMax");
-                    GICLog.Info($"[BattleHud] {(UnitName)unitNameValue} 已满命，升命拦截");
-                    if (slot != null)
-                        FlyHandCardToSlot(slot, slot.baseScale,
-                            HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
-                    return;
-                }
                 EnterUpgradePending(unitNameValue, slot); // 返拍：不直接上交——待确认态（完成选择=确认）
                 return;
             }
-            if (slot != null) SetPlayedHandCard(slot); // 打出态：卡留在松手位悬浮（部署瞄准期随取随拖）
+            SetPlayedHandCard(slot); // 打出态：卡留在松手位悬浮（部署瞄准期随取随拖）
             EnterDeployAim(unitNameValue);
         }
 
@@ -2045,14 +2006,7 @@ namespace GIC.Battle
                 RefreshOutlines(); // 目标描边随会话收口（2026-10-05；部署路径无选中=全灭）
                 // 打出卡飞回手牌槽（2026-10-07 返拍「不应该把我的卡销毁」：卡不消耗可重复出战——
                 // 提交成功/拖回反悔/取消钮/超时/阶段切换全部同一收口飞回，无消耗销毁路径）
-                if (_playedHandCard != null)
-                {
-                    var played = _playedHandCard;
-                    int playedIdx = _handCardSlots.IndexOf(played);
-                    if (playedIdx >= 0)
-                        FlyHandCardToSlot(played, played.baseScale, HandSlotX(playedIdx, _handCardSlots.Count));
-                    else _playedHandCard = null;
-                }
+                if (_playedHandCard != null) FlyHandCardToSlot(_playedHandCard);
                 SetTip("Battle_TipSelect");
                 return;
             }

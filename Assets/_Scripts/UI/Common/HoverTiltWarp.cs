@@ -98,7 +98,7 @@ namespace GIC.UI
 
         public override void ModifyMesh(VertexHelper vh)
         {
-            if (!IsActive() || Driver == null) return;
+            if (!IsActive() || Driver == null || !Driver.透视生效) return;
             var root = Driver.transform;
             if (root == null) return;
             float d = Driver.透视距离世界;

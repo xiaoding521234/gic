@@ -70,6 +70,8 @@ namespace GIC.Battle
         public void Awake()
         {
             Wargame.Instance?.Context?.Inject(this);
+            _hoverTilt = GetComponent<HoverTiltEffect>();
+            BindSurfaceSheen(_hoverTilt);
             if (selectButton != null)
             {
                 selectButton.onClick.AddListener(OnClicked);
@@ -136,6 +138,12 @@ namespace GIC.Battle
             viewType = type;
             if (type == ViewType.OnlyDisplay)
             {
+                if (!skipFadeIn)
+                {
+                    StopAllCoroutines(); // 活动预制体实例化时，OnEnable 可能已启动淡入。
+                    ResetContentPosition();
+                    if (canvasGroup != null) canvasGroup.alpha = 1f;
+                }
                 skipFadeIn = true;
                 if (selectButton != null) selectButton.enabled = false;
             }
@@ -146,6 +154,12 @@ namespace GIC.Battle
         }
 
         private HoverTiltEffect _hoverTilt;
+
+        /// <summary>独立命中层（手牌、商店）也沿用卡面已有的裁切与图层顺序。</summary>
+        internal void BindSurfaceSheen(HoverTiltEffect hover)
+        {
+            if (hover != null && unitImage != null) hover.SetSheenArtwork(unitImage.rectTransform);
+        }
 
         /// <summary>灵动悬停组件开关（组件挂卡根 prefab，池化复用随 SetViewType 翻转；enabled=false 触发 OnDisable 即刻还原基准）</summary>
         private void SetHoverTiltEnabled(bool on)

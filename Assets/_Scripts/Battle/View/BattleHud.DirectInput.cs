@@ -270,12 +270,14 @@ namespace GIC.Battle
         private void OnDisable()
         {
             InterruptCombatInput(releaseControl: true);
+            StopHandReturn();
             if (_camera != null) _camera.SetFramingTarget(null);
         }
 
         private void InterruptCombatInput(bool releaseControl)
         {
             CancelBufferedSkill();
+            CancelHandCardDrag();
             SuspendMovement(releaseControl);
             if (_dragAiming || _aimDef?.IsMove == false) ExitAiming();
         }

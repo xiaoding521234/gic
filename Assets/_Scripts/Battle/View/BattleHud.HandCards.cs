@@ -3,63 +3,43 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using GIC.Data;
 using GIC.Framework;
+using GIC.UI;
 
 namespace GIC.Battle
 {
     /// <summary>
-    /// 手牌拖拽分件（决策五十五：小丑牌式手牌打出，2026-10-07 用户拍板「当前只是点一下就算打出，非常low
-    /// /手牌可以拖拽，拖拽时卡有轻微抖动，移动时卡也会有表现/可以放回到手牌堆任意位置（智能让位，
-    /// 参考 DeckSwitchPanel）/拖拽时屏幕上方 75% 区域变为白色，拖入该区域松手=打出，牌留在松手位置不动
-    /// /打出手牌并不意味着马上完成选择，仍可把那张手牌拖回手牌区反悔/一次只能打出一张」）。
-    ///
-    /// 交互总览：
-    /// · 起拖仲裁——卡上拖拽不直接接管（手牌滚动壳 ScrollRect 仍要横向滑）：竖直上移越过「手牌拖拽上提阈值」
-    ///   且竖向占优=提起卡（脱离滚动壳挂拖拽层）；横向越过且横移占优=转发给 ScrollRect（原滑动行为零回归）。
-    /// · 提起表现——跟随指针微带平滑（快而跟手）、速度倾斜（移动方向反馈）+ 持续轻微抖动（正弦叠加）+
-    ///   缩放抬起；拖入出牌区（顶部 75%，运行时白蒙层）卡再放大一档=「此处松手即打出」预告。
-    /// · 手牌区（底部 25%）内拖动=实时智能让位（其他卡按插入位指数趋近让出/回填，基准槽位判定防振荡，
-    ///   同 DeckSwitchPanel 纪律）；松手落位=插到该位置（显示序本地缓存，纯显示层不动协议）。
-    /// · 出牌区松手=打出：卡留在松手位置悬浮→部署卡进部署瞄准（EnterDeployAim 复用既有链）/升命卡进
-    ///   待确认态（EnterUpgradePending——返拍「拖入出牌区，不应该直接上交」：「完成选择」=确认上交）；
-    ///   瞄准/待确认期卡仍悬浮，可再抓住拖回手牌区=反悔取消；提交成功（上交出战/升命确认）=卡同样飞回
-    ///   手牌槽——**卡不消耗**（2026-10-07 返拍「不应该把我的卡销毁」，docs/01 卡可重复出战，无销毁路径）。
-    /// · 一次只能拖/打一张（多点触控守卫）；物品/货币卡拖入出牌区=沿用「后续版本接入」提示并弹回手牌。
+    /// 手牌交互：上提抓牌、横移滚动；低位换序，高位进入瞄准或待确认。表现不参与战斗结算。
     /// </summary>
     public partial class BattleHud
     {
         // ==================== 参数（Inspector 中文段） ====================
 
         [Header("手牌拖拽（小丑牌式打出）")]
-        [Tooltip("竖直上移多少屏幕像素判定为「提起卡」（横移占优则仍交手牌滚动）")]
-        [SerializeField] private float 手牌拖拽上提阈值 = 14f;
-        [Tooltip("卡提起后的缩放（相对原尺寸；手牌壳 0.7 继续成立——相对量勿写绝对值）")]
-        [SerializeField] private float 手牌拖拽缩放 = 1.06f;
+        [Tooltip("从按下位置起算的提牌阈值（画布单位，横移占优则交手牌滚动）")]
+        [SerializeField] private float 手牌拖拽上提阈值 = 12f;
+        [Tooltip("卡提起后的缩放（相对原尺寸）")]
+        [SerializeField] private float 手牌拖拽缩放 = 1.045f;
         [Tooltip("拖入出牌区时卡的追加缩放（相对原尺寸）")]
-        [SerializeField] private float 出牌区命中缩放 = 1.08f;
+        [SerializeField] private float 出牌区命中缩放 = 1.075f;
         [Tooltip("出牌区下界（屏幕高度比例；上侧为出牌区=拍板「上方 75%」）")]
         [SerializeField] private float 出牌区下界比例 = 0.25f;
-        [Tooltip("拖拽时出牌区白色蒙层不透明度")]
-        [SerializeField] private float 出牌区不透明度 = 0.16f;
-        [Tooltip("卡拖入出牌区时蒙层不透明度")]
-        [SerializeField] private float 出牌区命中不透明度 = 0.3f;
-        [Tooltip("出牌区拦截色（拖动不可打出的卡时蒙层由白变红——2026-10-23 打出条件反馈批）")]
-        [SerializeField] private Color 出牌区拦截色 = new Color(1f, 0.32f, 0.26f, 1f);
+        [Tooltip("拖拽时出牌边界的亮度")]
+        [SerializeField, Range(0f, 1f)] private float 出牌区不透明度 = 0.32f;
+        [Tooltip("进入出牌区后边界的亮度")]
+        [SerializeField, Range(0f, 1f)] private float 出牌区命中不透明度 = 0.76f;
+        [Tooltip("出牌条件不满足时的边界色")]
+        [SerializeField] private Color 出牌区拦截色 = new Color(0.97f, 0.44f, 0.36f, 1f);
         [Tooltip("不满足打出条件的手牌卡暗度（对齐技能键资源不足变暗系数 0.6 惯例）")]
         [SerializeField, Range(0.1f, 1f)] private float 出牌不可用卡暗度 = 0.6f;
         [Tooltip("移动倾斜：每（画布单位/秒）速度产生的度数")]
-        [SerializeField] private float 拖拽倾斜系数 = 0.006f;
+        [SerializeField] private float 拖拽倾斜系数 = 0.0045f;
         [Tooltip("移动倾斜上限（度）")]
-        [SerializeField] private float 拖拽最大倾斜角 = 10f;
-        [Tooltip("拖拽中持续轻微抖动的幅度（度）")]
-        [SerializeField] private float 拖拽抖动幅度 = 1.3f;
-        [Tooltip("拖拽中抖动频率")]
-        [SerializeField] private float 拖拽抖动频率 = 7f;
-        [Tooltip("卡跟随指针的平滑速率（大=更跟手）")]
-        [SerializeField] private float 拖拽跟随平滑 = 30f;
+        [SerializeField] private float 拖拽最大倾斜角 = 7f;
         [Tooltip("其他卡智能让位/回填的指数趋近速率")]
-        [SerializeField] private float 手牌让位速度 = 14f;
+        [SerializeField] private float 手牌让位速度 = 22f;
         [Tooltip("松手后卡飞回手牌槽的时长")]
         [SerializeField] private float 手牌回槽时长 = 0.22f;
         [Tooltip("拖拽中指针接近手牌视口左右缘的自动滚动速度")]
@@ -70,8 +50,8 @@ namespace GIC.Battle
         [Header("手牌悬停（灵动视效 2026-10-21）")]
         [Tooltip("手牌卡悬停倾斜最大角（度）——卡内 raycast 全关收不到事件，悬停动效挂在 wrapper 命中层")]
         [SerializeField] private float 手牌悬停倾角 = 8f;
-        [Tooltip("手牌卡悬停光泽强度（0-1；暖金光泽带随光标；0=关光泽）")]
-        [SerializeField, Range(0f, 1f)] private float 手牌悬停光泽 = 0.22f;
+        [Tooltip("手牌卡覆膜反光强度（0=关光泽）")]
+        [SerializeField, Range(0f, 1f)] private float 手牌悬停光泽 = 0.31f;
 
         [Header("手牌卡详情弹窗（2026-10-10 决策六十+架构收口批：直接实例化源 CardDetailPanel.prefab，宿主持摆位）")]
         [Tooltip("卡牌详情面板中心位（画布坐标，相对画布中心）")]
@@ -86,8 +66,8 @@ namespace GIC.Battle
         {
             public string key;        // 条目键（cardType:value[+装备 :耐久]，与手牌签名同形）
             public RectTransform rt;  // wrapper（点击/拖拽接收层）
-            public UnityEngine.UI.Button btn;
             public GIC.UI.HoverTiltEffect hover; // 灵动悬停（wrapper 层——拖拽让位协议见 HoverTiltEffect.Suspend/Resume）
+            public CanvasGroup group;
             public bool isUnit;
             public int unitValue;     // 卡枚举值：isUnit=UnitName；物品卡=ItemName（2026-10-16 可打出物品批——打出路由消费）
             public int durability;    // 装备实例耐久（决策八十一——装备条目按耐久分实例，打出路由/提交载荷消费；非装备 0）
@@ -102,16 +82,18 @@ namespace GIC.Battle
             public bool regrab;              // 打出态再拖（部署瞄准中抓回=反悔/挪位）
             public bool lifted;              // 已提起（挂拖拽层）
             public bool forwardedToScroll;  // 横移仲裁=转交 ScrollRect 滑动
-            public Vector2 liftPointer;      // 提起时刻指针（屏幕 px）
-            public Vector2 followAnchored;   // 提起时刻卡的 anchoredPosition（拖拽层局部）
-            public Vector2 followTarget;     // 指针换算的目标位
-            public Vector2 lastTarget;       // 上帧目标（速度倾斜用）
+            public PointerEventData eventData;
+            public int pointerId;
+            public Camera camera;
+            public Vector2 pointer;
+            public Vector2 lastPointer;
+            public Vector2 grabLocal;
+            public Vector2 grabUv;
             public bool inPlayZone;          // 指针在出牌区（顶部）
+            public HandPlayBlockReason block;
             public int fromIndex;             // 提起时的显示位
-            public int insertIndex;           // 当前提入位（手牌区内）
             public Vector3 baseScale;
             public float tilt;                // 当前平滑倾斜（度）
-            public float liftTime;            // 提起时刻（抖动相位）
         }
 
         /// <summary>手牌拖拽事件转发件（wrapper 上承载——Button 为 Selectable 非 IDragHandler 宿主，
@@ -140,13 +122,12 @@ namespace GIC.Battle
         private HandCardDragState _handDrag;          // 进行中的拖拽（一次至多一张）
         private HandCardSlot _playedHandCard;         // 已打出悬浮中的手牌（部署瞄准/升命待确认期；上交成功/取消统一飞回手牌槽）
         private bool _upgradePending;                 // 升命卡打出待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」——完成选择=确认、拖回/点空白/取消钮=反悔）
-        private float _handSuppressClickUntil;        // 拖拽尾巴点击抑制（松手同帧 Button 补发 onClick）
         private RectTransform _handDragLayer;         // 拖拽浮层（画布最顶，运行时懒建）
-        private RectTransform _handPlayZone;          // 出牌区白蒙层（画布最底之上，运行时懒建）
-        private UnityEngine.UI.Image _handPlayZoneImage;
-        private UnityEngine.UI.Image _handPlayZoneLineImage; // 下界线
-        private float _handPlayZoneAlpha;             // 当前蒙层 alpha（平滑趋近）
-        private bool _handPlayZoneBlocked;            // 拖动不可打出卡（蒙层红色；淡出期保持、隐藏归位清零）
+        private HandPlayBoundary _handPlayBoundary;
+        private Image _handInsertMarker;
+        private Color _handBoundaryTint;
+        private float _handPlayZoneAlpha;
+        private bool _handSlotsNeedSettle;
         private GIC.UI.CardDetailView _handCardDetailView; // 手牌卡详情面板（懒加载实例，2026-10-10 点击手牌开详情）
         private HandCardSlot _handCardDetailSource;   // 详情面板当前展示的手牌槽（同卡再点=收起）
         private GIC.UI.UnitStatsPanel _handStatsPanel;  // 手牌卡详情的统计面板快照实例（懒加载，2026-10-10 追拍点小数据面板可开）
@@ -223,34 +204,33 @@ namespace GIC.Battle
 
         /// <summary>卡条目接线（RebuildHandCards 每张建好的 wrapper 调）：登记槽位+挂拖拽转发件+CanvasGroup。
         /// durability=装备实例耐久（决策八十一——打出路由/提交载荷消费；非装备 0）</summary>
-        private void AttachHandCardInteraction(GameObject wrapperGo, string key, bool isUnit, int unitValue,
+        private void AttachHandCardInteraction(GameObject wrapperGo, Card card, string key, bool isUnit, int unitValue,
             int durability = 0)
         {
             var slot = new HandCardSlot
             {
                 key = key,
                 rt = (RectTransform)wrapperGo.transform,
-                btn = wrapperGo.GetComponent<UnityEngine.UI.Button>(),
+                group = wrapperGo.AddComponent<CanvasGroup>(),
                 isUnit = isUnit,
                 unitValue = unitValue,
                 durability = durability,
                 baseScale = wrapperGo.transform.localScale,
             };
             _handCardSlots.Add(slot);
-            // 灵动悬停（2026-10-21）：卡内 raycast 全关，悬停动效挂 wrapper 命中层；缩放通道关闭——
-            // 手牌缩放所有权归拖拽系统（提起 1.06/命中 1.08），本组件零接触；拖拽期间经 Suspend/Resume 让位
+            // 卡内 raycast 全关；wrapper 管悬停，立绘遮罩内仍使用统一反光材质。
             var hover = wrapperGo.AddComponent<GIC.UI.HoverTiltEffect>();
             hover.TiltMax = 手牌悬停倾角;
             hover.ScaleEnabled = false;
             hover.SheenEnabled = 手牌悬停光泽 > 0f;
             hover.SheenIntensity = 手牌悬停光泽;
             hover.RaiseOnHover = false; // sibling 序归槽位显示序（飞回 SetSiblingIndex 收口），勿上浮
+            card?.BindSurfaceSheen(hover);
             slot.hover = hover;
             var fwd = wrapperGo.AddComponent<HandCardDragForwarder>();
             fwd.onBeginDrag = e => OnHandCardBeginDrag(slot, e);
             fwd.onDrag = e => OnHandCardDrag(slot, e);
             fwd.onEndDrag = e => OnHandCardEndDrag(slot, e);
-            if (wrapperGo.GetComponent<CanvasGroup>() == null) wrapperGo.AddComponent<CanvasGroup>();
         }
 
         /// <summary>点击卡（2026-10-10 拍板「点击手牌时，应当弹出卡牌详情面板」——原点击弹跳反馈随
@@ -258,17 +238,13 @@ namespace GIC.Battle
         private void OnHandCardClicked(string key)
         {
             if (CombatInputBlocked) return;
-            // 拖拽会话仍在=本手势的松手尾巴点击，吞掉。UGUI pointer up 先派发 click 后派发 endDrag
-            // （StandaloneInputModule.ProcessPointerUp 源码实证），click 跑在 OnEndDrag 设时间戳之前、
-            // _handDrag 尚未被清空——会话旗是唯一可靠防线（同 §103 技能键 _dragAiming 修法）；
-            // 漏吞实测症状：打出区再拖悬浮卡（regrab 挪位）/拖回反悔/手牌区内换位，松手全被误判单点弹详情
             if (_handDrag != null) return;
-            if (Time.unscaledTime < _handSuppressClickUntil) return; // 历史手势尾巴/会话中断的兜底防线
             if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情随换卡/收卡收口（手牌态弹窗只可能来自该路径）
             HandCardSlot slot = null;
             foreach (var s in _handCardSlots)
                 if (s.key == key) { slot = s; break; }
             if (slot == null || slot.rt == null) return;
+            UiSfx.Play(UiSfxKind.CardFlip, 0.46f);
             if (HandCardDetailOpen && _handCardDetailSource == slot) { CloseHandCardDetail(); return; }
             OpenHandCardDetail(slot);
         }
@@ -378,76 +354,87 @@ namespace GIC.Battle
             return rt;
         }
 
-        /// <summary>出牌区白蒙层（拍板「拖拽时屏幕上方 75% 区域变为白色」）：锚 (0,下界)~(1,1)；
-        /// SetSiblingIndex(0)=画布最底——只罩棋盘观感，HUD 控件（快捷面板/完成选择钮等）全在其上</summary>
-        private RectTransform EnsureHandPlayZone()
+        /// <summary>出牌区用薄光提示原有边界，不覆盖棋盘。渐隐顶点共用一张网格。</summary>
+        private class HandPlayBoundary : Graphic
         {
-            if (_handPlayZone != null) return _handPlayZone;
-            var canvasRt = (RectTransform)_canvas.transform;
-            var go = new GameObject("HandPlayZone", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            go.transform.SetParent(canvasRt, false);
+            protected override void OnPopulateMesh(VertexHelper vh)
+            {
+                vh.Clear();
+                var bounds = rectTransform.rect;
+                for (int x = 0; x < 4; x++)
+                {
+                    float px = Mathf.Lerp(bounds.xMin, bounds.xMax, x == 0 ? 0f : x == 1 ? 0.22f : x == 2 ? 0.78f : 1f);
+                    float strength = x == 1 || x == 2 ? color.a : 0f;
+                    Vertex(px, 0f, strength);
+                    Vertex(px, 1.6f, strength * 0.88f);
+                    Vertex(px, 4f, strength * 0.2f);
+                    Vertex(px, bounds.yMax, 0f);
+                    if (x == 0) continue;
+                    int current = x * 4;
+                    for (int y = 0; y < 3; y++)
+                    {
+                        int a = current - 4 + y, b = current + y;
+                        vh.AddTriangle(a, a + 1, b + 1);
+                        vh.AddTriangle(a, b + 1, b);
+                    }
+                }
+
+                void Vertex(float x, float y, float alpha)
+                {
+                    var tint = color;
+                    tint.a = alpha;
+                    vh.AddVert(new Vector3(x, y), tint, Vector2.zero);
+                }
+            }
+        }
+
+        private void ShowHandPlayZone()
+        {
+            if (_handPlayBoundary != null) return;
+            var go = new GameObject("HandPlayBoundary", typeof(RectTransform), typeof(HandPlayBoundary));
             var rt = (RectTransform)go.transform;
-            rt.anchorMin = new Vector2(0f, 出牌区下界比例);
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            var img = go.GetComponent<UnityEngine.UI.Image>();
-            img.color = new Color(1f, 1f, 1f, 0f);
-            img.raycastTarget = false; // 纯视觉蒙层，勿拦射线
-            _handPlayZoneImage = img;
-            // 下界线（3px，蒙层淡入时同步浮现——「松手即打出」的空间边界）
-            var lineGo = new GameObject("Boundary", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            lineGo.transform.SetParent(rt, false);
-            var lineRt = (RectTransform)lineGo.transform;
-            lineRt.anchorMin = new Vector2(0f, 0f);
-            lineRt.anchorMax = new Vector2(1f, 0f);
-            lineRt.pivot = new Vector2(0.5f, 0.5f);
-            lineRt.anchoredPosition = new Vector2(0f, 2f);
-            lineRt.sizeDelta = new Vector2(0f, 3f);
-            var lineImg = lineGo.GetComponent<UnityEngine.UI.Image>();
-            lineImg.color = new Color(1f, 1f, 1f, 0f);
-            lineImg.raycastTarget = false;
-            _handPlayZoneLineImage = lineImg;
+            rt.SetParent(CanvasRect, false);
+            rt.anchorMin = new Vector2(0.02f, 出牌区下界比例);
+            rt.anchorMax = new Vector2(0.98f, 出牌区下界比例);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(0f, 36f);
             rt.SetSiblingIndex(0);
-            go.SetActive(false);
-            _handPlayZone = rt;
-            return rt;
+            _handPlayBoundary = go.GetComponent<HandPlayBoundary>();
+            _handPlayBoundary.raycastTarget = false;
+            _handPlayBoundary.color = Color.clear;
         }
 
         /// <summary>指针是否在出牌区（顶部；Overlay 画布局部 y 越过下界线）</summary>
         private bool PointerInPlayZone(Vector2 screenPos)
         {
-            var canvasRt = _canvas != null ? _canvas.transform as RectTransform : null;
+            var canvasRt = CanvasRect;
             if (canvasRt == null || canvasRt.rect.height <= 0f) return false;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screenPos, null, out var local))
                 return false;
-            return local.y > canvasRt.rect.height * (出牌区下界比例 - 0.5f);
+            return local.y > Mathf.Lerp(canvasRt.rect.yMin, canvasRt.rect.yMax, 出牌区下界比例);
         }
 
-        /// <summary>蒙层 alpha 平滑（拖拽中=按命中/未命中两档；结束=淡出归零并隐藏）——Update 常驻调用。
-        /// 拖动不可打出的卡时蒙层由白变红（2026-10-23 打出条件反馈——判定单源逐帧重估）</summary>
         private void UpdateHandPlayZoneAlpha()
         {
-            if (_handPlayZoneImage == null) return;
-            bool dragging = _handDrag != null && _handDrag.lifted && !_handDrag.forwardedToScroll;
-            float target = dragging ? (_handDrag.inPlayZone ? 出牌区命中不透明度 : 出牌区不透明度) : 0f;
-            if (!dragging && _handPlayZoneAlpha < 0.005f && target <= 0f)
-            {
-                if (_handPlayZone.gameObject.activeSelf)
-                {
-                    _handPlayZone.gameObject.SetActive(false);
-                    _handPlayZoneBlocked = false; // 隐藏归位清零（下张卡重新评估）
-                }
-                return;
-            }
+            if (_handPlayBoundary == null) return;
+            var st = _handDrag;
+            bool dragging = st != null && st.lifted;
+            float target = dragging ? (st.inPlayZone ? 出牌区命中不透明度 : 出牌区不透明度) : 0f;
+            float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 28f);
             if (dragging)
-                _handPlayZoneBlocked = GetHandPlayBlockReason(_handDrag.slot) != HandPlayBlockReason.None;
-            _handPlayZoneAlpha = Mathf.Lerp(_handPlayZoneAlpha, target,
-                1f - Mathf.Exp(-Time.unscaledDeltaTime * 12f));
-            Color zoneCol = _handPlayZoneBlocked ? 出牌区拦截色 : Color.white;
-            _handPlayZoneImage.color = new Color(zoneCol.r, zoneCol.g, zoneCol.b, _handPlayZoneAlpha);
-            if (_handPlayZoneLineImage != null)
-                _handPlayZoneLineImage.color = new Color(zoneCol.r, zoneCol.g, zoneCol.b,
-                    Mathf.Clamp01(_handPlayZoneAlpha * 2.6f) * 0.45f);
+            {
+                Color tint = st.block != HandPlayBlockReason.None && st.inPlayZone ? 出牌区拦截色
+                    : st.inPlayZone ? Palette.暖金 : Palette.文字米白;
+                _handBoundaryTint = _handPlayZoneAlpha < 0.005f ? tint : Color.Lerp(_handBoundaryTint, tint, blend);
+            }
+            _handPlayZoneAlpha = Mathf.Lerp(_handPlayZoneAlpha, target, blend);
+            bool visible = dragging || _handPlayZoneAlpha >= 0.005f;
+            if (_handPlayBoundary.enabled != visible) _handPlayBoundary.enabled = visible;
+            if (!visible) { _handPlayZoneAlpha = 0f; return; }
+            var lit = _handBoundaryTint;
+            lit.a = _handPlayZoneAlpha;
+            _handPlayBoundary.color = lit;
         }
 
         // ==================== 拖拽生命周期 ====================
@@ -456,8 +443,12 @@ namespace GIC.Battle
         /// 手牌仅 Idle 态可见可拖；打出态再拖（regrab）=瞄准中抓回反悔/挪位，仅打出的那张可抓</summary>
         private void OnHandCardBeginDrag(HandCardSlot slot, PointerEventData e)
         {
-            if (CombatInputBlocked) return;
-            if (_handDrag != null) return; // 一次只能拖一张（多点触控守卫，拍板「一次只能打出一张」）
+            if (e.button != PointerEventData.InputButton.Left || CombatInputBlocked || _canvas == null) return;
+            if (_handDrag != null)
+            {
+                e.eligibleForClick = false;
+                return; // 一次只能拖一张。
+            }
             bool regrab = _state == HudState.Aiming && _playedHandCard == slot;
             if (!regrab && _state != HudState.Idle) return; // 手牌仅手牌态可拖
 
@@ -467,33 +458,21 @@ namespace GIC.Battle
                 rt = slot.rt,
                 regrab = regrab,
                 fromIndex = _handCardSlots.IndexOf(slot),
+                pointerId = e.pointerId,
+                camera = e.pressEventCamera,
+                eventData = e,
             };
             if (st.fromIndex < 0) return;
-            st.liftPointer = e.position; // 仲裁起点（竖直上移/横移位移从这里起算）
             _handDrag = st;
-
-            if (regrab)
-            {
-                // 打出态再拖：卡本就悬浮在拖拽层——直接进入跟随（无需上提仲裁）
-                slot.hover?.Suspend(); // 灵动悬停让位：悬浮卡可能正被悬停倾斜着，抓回拖拽前还原基准
-                st.lifted = true;
-                st.baseScale = slot.baseScale;
-                st.followAnchored = st.rt.anchoredPosition;
-                st.liftPointer = e.position;
-                st.followTarget = st.followAnchored;
-                st.lastTarget = st.followTarget;
-                st.liftTime = Time.unscaledTime;
-                ShowHandPlayZone(true);
-                CloseHandCardDetail(); // 抓起悬浮卡=收详情（同 LiftHandCard「拖起即收」——先点了悬浮卡开详情再抓起拖动的组合）
-                if (PopupOpen) ClosePopup(); // 卡详情内开的技能详情一并收口，让位瞄准视线
-            }
+            if (regrab) LiftHandCard(st, e);
         }
 
         /// <summary>拖拽中：未提起=方向仲裁（上移=提起/横移=转交滚动）；已提起=喂跟随目标+区判定+让位序</summary>
         private void OnHandCardDrag(HandCardSlot slot, PointerEventData e)
         {
             var st = _handDrag;
-            if (st == null || st.slot != slot) return;
+            if (st == null || st.slot != slot || st.pointerId != e.pointerId) return;
+            if (CombatInputBlocked) { CancelHandCardDrag(); return; }
 
             if (st.forwardedToScroll)
             {
@@ -502,57 +481,67 @@ namespace GIC.Battle
             }
             if (!st.lifted)
             {
-                Vector2 d = e.position - st.liftPointer;
+                Vector2 d = e.position - e.pressPosition;
+                float threshold = Mathf.Clamp(手牌拖拽上提阈值 * _canvas.scaleFactor, st.pointerId < 0 ? 6f : 10f, 24f);
                 // 横移占优且越阈值=手牌滑动意图——整段手势转交 ScrollRect（原滚动行为零回归）
-                if (Mathf.Abs(d.x) >= 手牌拖拽上提阈值 && Mathf.Abs(d.x) > Mathf.Abs(d.y))
+                if (Mathf.Abs(d.x) >= threshold && Mathf.Abs(d.x) > Mathf.Abs(d.y))
                 {
                     st.forwardedToScroll = true;
+                    e.eligibleForClick = false;
                     if (_handScroll != null)
                     {
-                        _handScroll.OnBeginDrag(e);
+                        _handScroll.OnInitializePotentialDrag(e);
+                        var current = e.position;
+                        e.position = e.pressPosition;
+                        try { _handScroll.OnBeginDrag(e); }
+                        finally { e.position = current; }
                         _handScroll.OnDrag(e);
                     }
                     return;
                 }
                 // 竖直上移越阈值且竖向占优=提起（向上=朝出牌区，与打出手势同向）
-                if (d.y >= 手牌拖拽上提阈值 && Mathf.Abs(d.y) >= Mathf.Abs(d.x) * 0.7f)
-                    LiftHandCard(st, e.position);
+                if (d.y >= threshold && d.y >= Mathf.Abs(d.x)) LiftHandCard(st, e);
                 return;
             }
 
-            // 已提起：指针位移换算成拖拽层局部目标（抓取点保持——卡不跳到指针中心）
-            float sf = _canvas != null ? _canvas.scaleFactor : 1f;
-            if (sf <= 0f) sf = 1f;
-            st.followTarget = st.followAnchored + (e.position - st.liftPointer) / sf;
-            st.inPlayZone = PointerInPlayZone(e.position);
-            if (!st.regrab && !st.inPlayZone)
-            {
-                st.insertIndex = ComputeHandInsertIndex(e.position, st.fromIndex);
-                AutoScrollHandWhileDrag(e.position);
-            }
+            st.pointer = e.position;
+            PlaceHandCardAtPointer(st);
         }
 
-        /// <summary>提起卡：脱离滚动壳挂拖拽层（世界位保持）+出牌区蒙层浮现+弹出缩放起步</summary>
-        private void LiftHandCard(HandCardDragState st, Vector2 pointer)
+        /// <summary>提牌后保留按下时抓到的卡面位置，而非以跨过阈值的那一帧重新抓取。</summary>
+        private void LiftHandCard(HandCardDragState st, PointerEventData e)
         {
             var rt = st.rt;
             if (rt == null) { _handDrag = null; return; }
-            st.slot.hover?.Suspend(); // 灵动悬停让位：先还原基准再捕获——baseScale 不带悬停缩放态
+            var rect = rt.rect;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, e.pressPosition, st.camera, out var grab))
+                grab = rect.center;
+            st.grabLocal = new Vector2(Mathf.Clamp(grab.x, rect.xMin, rect.xMax), Mathf.Clamp(grab.y, rect.yMin, rect.yMax));
+            st.grabUv = Rect.PointToNormalized(rect, st.grabLocal);
+            st.slot.hover?.Suspend(keepSheen: true);
+            e.eligibleForClick = false;
             st.lifted = true;
-            st.baseScale = rt.localScale; // 壳 0.7×槽缩放的世界量（layer 无缩放，localScale 原样成立）
-            EnsureHandDragLayer();
-            rt.SetParent(_handDragLayer, true); // 世界位保持——提起瞬间零跳变
-            st.followAnchored = rt.anchoredPosition;
-            st.liftPointer = pointer;
-            st.followTarget = st.followAnchored;
-            st.lastTarget = st.followTarget;
-            st.liftTime = Time.unscaledTime;
-            st.insertIndex = st.fromIndex;
-            st.inPlayZone = PointerInPlayZone(pointer);
+            var layer = EnsureHandDragLayer();
+            layer.SetAsLastSibling();
+            if (rt.parent != layer) rt.SetParent(layer, true);
+            rt.SetAsLastSibling();
+            st.baseScale = HandScaleInParent(st.slot, layer);
+            st.pointer = st.lastPointer = e.position;
+            st.inPlayZone = PointerInPlayZone(st.pointer);
+            st.block = st.regrab ? HandPlayBlockReason.None : GetHandPlayBlockReason(st.slot);
+            PlaceHandCardAtPointer(st);
             CloseHandCardDetail(); // 拖起即收详情（详情悬浮在棋盘上方，让位打出流程视线）
             if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情一并收口（悬浮面板让位拖拽视线）
-            ShowHandPlayZone(true);
+            ShowHandPlayZone();
+            UiSfx.Play(UiSfxKind.Pickup, 0.46f);
             if (_handScroll != null) _handScroll.StopMovement(); // 提起即断惯性（滚动壳不再处理本手势）
+        }
+
+        private void PlaceHandCardAtPointer(HandCardDragState st)
+        {
+            if (_handDragLayer == null || st.rt == null) return;
+            if (RectTransformUtility.ScreenPointToWorldPointInRectangle(_handDragLayer, st.pointer, st.camera, out var world))
+                st.rt.position = world - st.rt.TransformVector(st.grabLocal);
         }
 
         /// <summary>松手：滚动转交=收滚动；未提起=无操作（点击开详情走 onClick）；提起=按区分派
@@ -560,7 +549,8 @@ namespace GIC.Battle
         private void OnHandCardEndDrag(HandCardSlot slot, PointerEventData e)
         {
             var st = _handDrag;
-            if (st == null || st.slot != slot) return;
+            if (st == null || st.slot != slot || st.pointerId != e.pointerId) return;
+            if (CombatInputBlocked || PointerLost(st.pointerId)) { CancelHandCardDrag(); return; }
             _handDrag = null;
             if (st.forwardedToScroll)
             {
@@ -568,16 +558,19 @@ namespace GIC.Battle
                 return;
             }
             if (!st.lifted) return;
-            _handSuppressClickUntil = Time.unscaledTime + 0.3f; // 吞松手尾巴 onClick
+            UpdateHandInsertMarker(-1);
+            st.pointer = e.position;
+            st.inPlayZone = PointerInPlayZone(st.pointer);
+            if (st.inPlayZone) st.rt.localRotation = Quaternion.identity;
+            PlaceHandCardAtPointer(st);
 
             if (st.regrab)
             {
-                if (!PointerInPlayZone(e.position)) ExitAiming(); // 拖回手牌区=反悔（ExitAiming→卡飞回手牌槽）
-                // else：卡留在新松手位（仍为打出态，部署瞄准继续）
+                if (!st.inPlayZone) ExitAiming();
+                else slot.hover?.Resume();
                 return;
             }
 
-            st.inPlayZone = PointerInPlayZone(e.position);
             if (st.inPlayZone) HandleHandCardPlayed(slot);
             else DropHandCardIntoHand(st, e.position);
         }
@@ -600,70 +593,91 @@ namespace GIC.Battle
         }
 
         /// <summary>拖拽中指针接近手牌视口左右缘自动滚动（把远处槽位拖进来；DeckSwitchPanel 同款）</summary>
-        private void AutoScrollHandWhileDrag(Vector2 screenPos)
+        private void AutoScrollHandWhileDrag(Vector2 screenPos, float dt)
         {
-            if (_handScroll == null || _handScroll.viewport == null) return;
-            var vp = (RectTransform)_handScroll.viewport;
-            var corners = new Vector3[4];
-            vp.GetWorldCorners(corners);
-            float left = float.MaxValue, right = float.MinValue;
-            for (int i = 0; i < 4; i++)
+            if (_handScroll == null || _handScroll.viewport == null || _handContent == null) return;
+            var vp = _handScroll.viewport;
+            float range = _handContent.rect.width - vp.rect.width;
+            if (range < 0.01f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(vp, screenPos, null, out var local))
+                return;
+            float margin = Mathf.Min(vp.rect.width * 0.25f,
+                手牌拖拽滚动余量 / Mathf.Max(0.01f, Mathf.Abs(vp.lossyScale.x)));
+            if (margin <= 0f) return;
+            float left = Mathf.Clamp01(1f - (local.x - vp.rect.xMin) / margin);
+            float right = Mathf.Clamp01(1f - (vp.rect.xMax - local.x) / margin);
+            float scroll = right * right - left * left;
+            if (scroll != 0f)
+                _handScroll.horizontalNormalizedPosition = Mathf.Clamp01(_handScroll.horizontalNormalizedPosition
+                    + scroll * 手牌拖拽滚动速度 * dt / range);
+        }
+
+        private void UpdateHandInsertMarker(int index)
+        {
+            if (index < 0)
             {
-                float x = RectTransformUtility.WorldToScreenPoint(null, corners[i]).x;
-                if (x < left) left = x;
-                if (x > right) right = x;
+                if (_handInsertMarker != null) _handInsertMarker.enabled = false;
+                return;
             }
-            if (screenPos.x < left + 手牌拖拽滚动余量)
-                _handScroll.velocity = new Vector2(手牌拖拽滚动速度, 0f);   // 左缘 → 看更靠前的卡
-            else if (screenPos.x > right - 手牌拖拽滚动余量)
-                _handScroll.velocity = new Vector2(-手牌拖拽滚动速度, 0f);   // 右缘 → 看更靠后的卡
+            if (_handInsertMarker == null)
+            {
+                var go = new GameObject("HandInsertMarker", typeof(RectTransform), typeof(Image));
+                _handInsertMarker = go.GetComponent<Image>();
+                _handInsertMarker.raycastTarget = false;
+                _handInsertMarker.color = Palette.暖金;
+                var rt = _handInsertMarker.rectTransform;
+                rt.SetParent(_handContent, false);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+                rt.sizeDelta = new Vector2(9f, 9f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+            }
+            _handInsertMarker.rectTransform.anchoredPosition = new Vector2(HandSlotX(index, _handCardSlots.Count), -手牌行顶距 + 17f);
+            _handInsertMarker.enabled = true;
         }
 
-        /// <summary>拖拽会话显示（拖起/regrab 时调；隐藏由 UpdateHandPlayZoneAlpha 淡出自理）</summary>
-        private void ShowHandPlayZone(bool show)
-        {
-            if (!show) return;
-            var rt = EnsureHandPlayZone();
-            if (!rt.gameObject.activeSelf) rt.gameObject.SetActive(true);
-        }
+        // ==================== 每帧驱动（LateUpdate 调） ====================
 
-        // ==================== 每帧驱动（Update 调） ====================
-
-        /// <summary>拖拽手感主循环：跟随平滑+速度倾斜+轻微抖动+命中缩放+其他卡智能让位/回填。
-        /// 手感类动画走 unscaled 时间（战斗暂停变速不影响拖拽观感）</summary>
+        /// <summary>抓点直接跟随；只给倾角、缩放和反光做缓动。</summary>
         private void UpdateHandCardDrag()
         {
-            UpdateHandPlayZoneAlpha();
             var st = _handDrag;
-            if (st == null || !st.lifted || st.forwardedToScroll) return;
+            bool wrongMode = st != null && (st.regrab ? _playedHandCard != st.slot || _state != HudState.Aiming : _state != HudState.Idle);
+            if (st != null && (wrongMode || CombatInputBlocked || PointerLost(st.pointerId) || st.rt == null))
+            {
+                CancelHandCardDrag();
+                st = null;
+            }
             float dt = Time.unscaledDeltaTime;
             if (dt <= 0f) return;
+            int insertIndex = -1;
+            if (st != null && st.lifted)
+            {
+                st.inPlayZone = PointerInPlayZone(st.pointer);
+                st.block = st.regrab ? HandPlayBlockReason.None : GetHandPlayBlockReason(st.slot);
+                if (!st.regrab && !st.inPlayZone)
+                {
+                    AutoScrollHandWhileDrag(st.pointer, dt);
+                    insertIndex = ComputeHandInsertIndex(st.pointer, st.fromIndex);
+                }
 
-            // 跟随平滑（快而跟手的微滞后）
-            float follow = 1f - Mathf.Exp(-dt * Mathf.Max(1f, 拖拽跟随平滑));
-            st.rt.anchoredPosition = Vector2.Lerp(st.rt.anchoredPosition, st.followTarget, follow);
+                Vector2 velocity = (st.pointer - st.lastPointer) / (dt * Mathf.Max(0.01f, _canvas.scaleFactor));
+                st.lastPointer = st.pointer;
+                float tiltTarget = Mathf.Clamp(-velocity.x * 拖拽倾斜系数, -拖拽最大倾斜角, 拖拽最大倾斜角);
+                st.tilt = Mathf.Lerp(st.tilt, tiltTarget, 1f - Mathf.Exp(-dt * 20f));
+                st.rt.localRotation = Quaternion.Euler(0f, 0f, st.tilt);
+                bool ready = st.inPlayZone && st.block == HandPlayBlockReason.None;
+                float scale = ready ? 出牌区命中缩放 : 手牌拖拽缩放;
+                st.rt.localScale = Vector3.Lerp(st.rt.localScale, st.baseScale * scale, 1f - Mathf.Exp(-dt * 26f));
+                PlaceHandCardAtPointer(st);
 
-            // 速度倾斜（移动方向反馈）：横向速度→左右倾，指数趋近+回正
-            Vector2 vel = (st.followTarget - st.lastTarget) / dt;
-            st.lastTarget = st.followTarget;
-            float tiltTarget = Mathf.Clamp(-vel.x * 拖拽倾斜系数, -拖拽最大倾斜角, 拖拽最大倾斜角);
-            st.tilt = Mathf.Lerp(st.tilt, tiltTarget, 1f - Mathf.Exp(-dt * 12f));
-
-            // 持续轻微抖动（双正弦叠加=有机感；幅度小=「轻微」拍板口径）
-            float t = Time.unscaledTime - st.liftTime;
-            float wobble = Mathf.Sin(t * 拖拽抖动频率) * 拖拽抖动幅度
-                         + Mathf.Sin(t * 拖拽抖动频率 * 0.63f + 2.1f) * 拖拽抖动幅度 * 0.5f;
-            st.rt.localEulerAngles = new Vector3(0f, 0f, st.tilt + wobble);
-
-            // 命中缩放（出牌区里再放大一档=「此处松手即打出」预告）
-            float scaleTarget = st.inPlayZone ? 出牌区命中缩放 : 手牌拖拽缩放;
-            st.rt.localScale = Vector3.Lerp(st.rt.localScale, st.baseScale * scaleTarget,
-                1f - Mathf.Exp(-dt * 10f));
-
-            // 其他卡智能让位：手牌区内=按当前插入位让出（拖动行插到目标位后自己所在槽的基准位）；
-            // 出牌区/regrab=回基准位（打出未提交期间手牌隐藏，序不变，回槽位恒等）
-            if (!st.regrab && !st.inPlayZone) ApplyHandYield(st, st.insertIndex);
-            else ApplyHandYield(st, -1); // -1=基准位回填
+                var reflection = Vector2.Lerp(new Vector2(0.50f, 0.64f), st.grabUv, 0.55f);
+                reflection.x += st.tilt * 0.023f;
+                reflection.y += Mathf.Clamp(-velocity.y * 0.0001f, -0.14f, 0.14f);
+                st.slot.hover?.SetCarriedSheen(reflection, ready ? 0.94f : 0.57f, dt);
+                _handSlotsNeedSettle = true;
+            }
+            if (_handSlotsNeedSettle) ApplyHandYield(st, insertIndex);
+            UpdateHandPlayZoneAlpha();
+            UpdateHandInsertMarker(insertIndex);
         }
 
         /// <summary>其他卡让位/回填：insertIndex<0=各回基准槽；否则=按「拖动行插到该位后」重排的槽位趋近。
@@ -672,10 +686,11 @@ namespace GIC.Battle
         {
             int count = _handCardSlots.Count;
             float rate = 1f - Mathf.Exp(-Time.unscaledDeltaTime * Mathf.Max(1f, 手牌让位速度));
+            _handSlotsNeedSettle = false;
             for (int j = 0; j < count; j++)
             {
                 var s = _handCardSlots[j];
-                if (s == st.slot || s.rt == null) continue;
+                if (s.rt == null || s.rt.parent != _handContent) continue;
                 int slotIdx = j;
                 if (insertIndex >= 0)
                 {
@@ -683,7 +698,12 @@ namespace GIC.Battle
                     slotIdx = after + (after >= insertIndex ? 1 : 0); // 再在插入位插回后的序
                 }
                 var target = new Vector2(HandSlotX(slotIdx, count), -手牌行顶距);
-                s.rt.anchoredPosition = Vector2.Lerp(s.rt.anchoredPosition, target, rate);
+                if ((s.rt.anchoredPosition - target).sqrMagnitude > 0.04f)
+                {
+                    s.rt.anchoredPosition = Vector2.Lerp(s.rt.anchoredPosition, target, rate);
+                    _handSlotsNeedSettle = true;
+                }
+                else if (s.rt.anchoredPosition != target) s.rt.anchoredPosition = target;
             }
         }
 
@@ -697,18 +717,18 @@ namespace GIC.Battle
             BuildingLimit,     // 每种建筑上限 3 已满
             ConstellationMax,  // 3★+ 同名在场且已满命
             Mora,              // 摩拉不足（部署价/升命价）
+            UnsupportedItem,   // 货币、素材等只能查看或作为资源消耗
         }
 
-        /// <summary>手牌卡打出条件判定单源（角色/建筑卡消费；物品卡各有专属路由无打出条件恒 None）：
-        /// 建筑=星级链（PassesBuildingStarPreview）→每种上限（PassesBuildingLimitPreview）；
-        /// 3★+同名在场（含尸体）=满命（IsConstellationUpgrade+UpgradeTargetAtMax）；
-        /// 角色与建筑通吃=摩拉不足（_myMora 资源缓存 vs GetEffectiveDeployCost——升命扣等同出战摩拉同判）。
-        /// 评估序=Host 拦截链同序（星级链/上限→满命→摩拉）；摩拉为提示性预检非权威（Host TryResolve
-        /// 落点校验后扣费兜底）。三个消费方同源：手牌变暗（RefreshHandCardPlayStates）、拖动红出牌区
-        /// （UpdateHandPlayZoneAlpha）、松手报原因弹回（HandleHandCardPlayed）</summary>
+        /// <summary>拖动提示、手牌暗态与松手预检共用；最终合法性仍由战斗结算校验。</summary>
         private HandPlayBlockReason GetHandPlayBlockReason(HandCardSlot slot)
         {
-            if (slot == null || !slot.isUnit) return HandPlayBlockReason.None;
+            if (!slot.isUnit)
+            {
+                var item = _itemConfig?.GetItemData((ItemName)slot.unitValue);
+                return IsHandEquipment(item) || item?.HasEffects == true
+                    ? HandPlayBlockReason.None : HandPlayBlockReason.UnsupportedItem;
+            }
             var data = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)slot.unitValue) : null;
             if (data == null) return HandPlayBlockReason.None;
             var snapshot = _session?.Player?.LatestSnapshot;
@@ -722,6 +742,9 @@ namespace GIC.Battle
             if (_myMora < data.GetEffectiveDeployCost()) return HandPlayBlockReason.Mora;
             return HandPlayBlockReason.None;
         }
+
+        private static bool IsHandEquipment(ItemConfig.ItemData item) => item != null
+            && (item.subType == ItemSubType.Weapon || item.subType == ItemSubType.Accessory);
 
         /// <summary>打出拦截原因→toast 键（Battle_PurchaseNoMora「摩拉不足」=通用文案复用购买键，
         /// 键名内部 Rule 先例；其余三键既有）</summary>
@@ -744,9 +767,7 @@ namespace GIC.Battle
             foreach (var s in _handCardSlots)
             {
                 if (s == null || s.rt == null) continue;
-                var group = s.rt.GetComponent<CanvasGroup>();
-                if (group == null) continue;
-                group.alpha = GetHandPlayBlockReason(s) != HandPlayBlockReason.None ? 出牌不可用卡暗度 : 1f;
+                s.group.alpha = s.isUnit && GetHandPlayBlockReason(s) != HandPlayBlockReason.None ? 出牌不可用卡暗度 : 1f;
             }
         }
 
@@ -756,120 +777,122 @@ namespace GIC.Battle
         private void DropHandCardIntoHand(HandCardDragState st, Vector2 screenPos)
         {
             int k = ComputeHandInsertIndex(screenPos, st.fromIndex);
-            int count = _handCardSlots.Count;
-            // 显示序变更：槽列表重排 + 键缓存同步（其他卡已在让位动画中各就各位，零跳变）
-            _handCardSlots.RemoveAt(st.fromIndex);
-            _handCardSlots.Insert(k, st.slot);
-            WriteBackHandDisplayOrder();
-            int newIndex = _handCardSlots.IndexOf(st.slot);
-            FlyHandCardToSlot(st.slot, st.baseScale, HandSlotX(newIndex, count));
+            if (k != st.fromIndex)
+            {
+                _handCardSlots.RemoveAt(st.fromIndex);
+                _handCardSlots.Insert(k, st.slot);
+                WriteBackHandDisplayOrder();
+                UiSfx.Play(UiSfxKind.ClickSoft, 0.32f);
+            }
+            _handSlotsNeedSettle = true;
+            FlyHandCardToSlot(st.slot);
         }
 
-        /// <summary>打出路由（出牌区松手）：未参战→弹回；**打出条件预检**（2026-10-23：不满足=toast
-        /// 报原因+弹回——变暗/红出牌区同源判定 GetHandPlayBlockReason）；物品/货币→提示+弹回；
-        /// 角色卡→TryDeployOrUpgrade（升命=EnterUpgradePending 待确认态——完成选择才上交；
-        /// 否则=进部署瞄准，卡留在松手位悬浮；TryDeployOrUpgrade 既有建筑/满命拦截保留为第二防线）</summary>
+        /// <summary>放手先重验可用性，再进入原有部署、升命、物品或装备流程。</summary>
         private void HandleHandCardPlayed(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null) return;
-            if (CombatInputBlocked)
+            if (CombatInputBlocked || _state != HudState.Idle)
             {
-                FlyHandCardToSlot(slot, slot.baseScale, HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
+                FlyHandCardToSlot(slot);
+                return;
+            }
+            var block = GetHandPlayBlockReason(slot);
+            if (block != HandPlayBlockReason.None)
+            {
+                if (block == HandPlayBlockReason.UnsupportedItem) SetTip("Battle_TipItemCardPending");
+                else ShowBattleToast(HandPlayBlockToastKey(block));
+                UiSfx.Play(UiSfxKind.ClickHeavy, 0.34f);
+                FlyHandCardToSlot(slot);
                 return;
             }
             if (slot.isUnit)
             {
-                var block = GetHandPlayBlockReason(slot);
-                if (block != HandPlayBlockReason.None)
-                {
-                    ShowBattleToast(HandPlayBlockToastKey(block));
-                    GICLog.Info($"[BattleHud] 打出拦截（{block}）：{(UnitName)slot.unitValue}");
-                    FlyHandCardToSlot(slot, slot.baseScale,
-                        HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
-                    return;
-                }
-            }
-            if (!slot.isUnit)
-            {
-                // 装备物品（装备批 2026-10-18；决策八十一补充耐久）：武器/配件 subType → 进装备瞄准
-                //（可装备=有空槽∨持有该物品且计数器未满——精确指定，打出食物同款交互）；装备即消耗 docs/01。
-                // **拖入不做预检**（决策八十一追拍「满提示应当在选择单位时才提示，否则怎么知道装给谁」
-                //——域外满持有者=点选时 toast，见 HandleAimTap 装备分支）
-                var equipData = _itemConfig?.GetItemData((ItemName)slot.unitValue);
-                if (equipData != null
-                    && (equipData.subType == ItemSubType.Weapon || equipData.subType == ItemSubType.Accessory))
-                {
-                    SetPlayedHandCard(slot); // 打出态：卡悬浮松手位（装备瞄准期随取随拖）
-                    EnterEquipAim(slot.unitValue, slot.durability); // 实例耐久随卡（决策八十一）
-                    return;
-                }
-                // 可打出物品（2026-10-16 首个可打出物品批）：配了使用效果（ItemData.HasEffects 单源）
-                // → 进饮用瞄准（选我方存活单位——部署瞄准同构交互）；无效果物品（货币/素材）弹回提示
-                var itemData = _itemConfig?.GetItemData((ItemName)slot.unitValue);
-                if (itemData != null && itemData.HasEffects)
-                {
-                    SetPlayedHandCard(slot); // 打出态：卡悬浮松手位（饮用瞄准期随取随拖）
-                    EnterItemUseAim(slot.unitValue);
-                    return;
-                }
-                SetTip("Battle_TipItemCardPending"); // 无使用效果物品不可打出（原占位键沿用）
-                FlyHandCardToSlot(slot, slot.baseScale, HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
+                TryDeployOrUpgrade(slot.unitValue, slot);
                 return;
             }
-            TryDeployOrUpgrade(slot.unitValue, slot);
+            SetPlayedHandCard(slot);
+            if (IsHandEquipment(_itemConfig?.GetItemData((ItemName)slot.unitValue)))
+                EnterEquipAim(slot.unitValue, slot.durability);
+            else EnterItemUseAim(slot.unitValue);
         }
 
-        /// <summary>卡飞回手牌槽（上交成功/反悔取消/物品弹回共用——**卡不消耗**，2026-10-07
-        /// 返拍「不应该把我的卡销毁」：提交与取消同一收口飞回，无销毁路径）：飞行期间保持拖拽层
-        /// 置顶，到位回容器精确落槽零跳变；_playedHandCard 若为本卡一并清（打出态解除）</summary>
-        private void FlyHandCardToSlot(HandCardSlot slot, Vector3 baseScale, float slotX)
+        /// <summary>返回正在移动的槽位；在途卡不拦截棋盘或下一张牌的点击。</summary>
+        private void FlyHandCardToSlot(HandCardSlot slot)
         {
-            if (slot == null || slot.rt == null) return;
+            if (slot == null || slot.rt == null || _handContent == null) return;
+            if (_handDrag?.slot == slot) CancelHandCardDrag();
             if (_playedHandCard == slot) _playedHandCard = null;
-            if (_handFlyRoutine != null) StopCoroutine(_handFlyRoutine);
+            StopHandReturn();
+            if (!isActiveAndEnabled) { SnapHandCardToSlot(slot); return; }
+            slot.hover?.Suspend(keepSheen: true);
+            slot.group.blocksRaycasts = false;
             _handFlySlot = slot;
-            _handFlyRoutine = StartCoroutine(FlyHandCardRoutine(slot, baseScale, slotX));
+            _handFlyRoutine = StartCoroutine(FlyHandCardRoutine(slot));
         }
 
-        /// <summary>飞行协程（回槽）：到位回 HandContent 精确落槽（与飞行终点零跳变）、缩放/旋转还原</summary>
-        private IEnumerator FlyHandCardRoutine(HandCardSlot slot, Vector3 baseScale, float slotX)
+        private IEnumerator FlyHandCardRoutine(HandCardSlot slot)
         {
             var rt = slot.rt;
-            if (rt == null) { _handFlyRoutine = null; _handFlySlot = null; yield break; }
             Vector3 fromPos = rt.position;
             Vector3 fromScale = rt.localScale;
             Quaternion fromRot = rt.localRotation;
-            // 槽位世界位=HandContent 局部（anchorRef+anchoredPosition）换算（DeckSwitchPanel 同法；
-            // anchorRef 必须按 wrapper 实际 anchor 算——运行时与 prefab 可能不一致的错位教训）
-            Vector3 endPos = _handContent.TransformPoint((Vector3)(CalcHandCardAnchorRefLocal(rt) + new Vector2(slotX, -手牌行顶距)));
-
-            float t = 0f;
-            while (t < 手牌回槽时长 && rt != null)
+            var startDestination = HandSlotWorld(rt, _handCardSlots.IndexOf(slot));
+            float canvasScale = Mathf.Max(0.01f, _canvas.scaleFactor);
+            float travel = Vector3.Distance(fromPos, startDestination) / canvasScale;
+            float duration = Mathf.Max(0.05f, 手牌回槽时长 * Mathf.Lerp(0.64f, 1.22f, Mathf.Clamp01(travel / 520f)));
+            float arc = Mathf.Min(travel * 0.08f, 28f) * canvasScale;
+            for (float t = 0f; t < duration && rt != null && _handContent != null;)
             {
-                t += Time.unscaledDeltaTime;
-                float x = Mathf.Clamp01(t / 手牌回槽时长);
-                float ease = 1f - (1f - x) * (1f - x) * (1f - x); // EaseOutCubic 快出慢收
-                rt.position = Vector3.LerpUnclamped(fromPos, endPos, ease);
-                rt.localScale = Vector3.LerpUnclamped(fromScale, baseScale, ease);
+                float x = Mathf.Clamp01(t / duration);
+                float ease = 1f - (1f - x) * (1f - x) * (1f - x);
+                rt.position = Vector3.Lerp(fromPos, HandSlotWorld(rt, _handCardSlots.IndexOf(slot)), ease)
+                    + Vector3.up * (arc * Mathf.Sin(ease * Mathf.PI));
+                rt.localScale = Vector3.Lerp(fromScale, HandScaleInParent(slot, rt.parent), ease);
                 rt.localRotation = Quaternion.Slerp(fromRot, Quaternion.identity, ease);
+                slot.hover?.SetCarriedSheen(new Vector2(0.5f, 0.62f), (1f - ease) * 0.40f, Time.unscaledDeltaTime);
                 yield return null;
+                t += Time.unscaledDeltaTime;
             }
 
             _handFlyRoutine = null;
             _handFlySlot = null;
-            if (rt == null) yield break;
-            // 回槽收口：回容器+精确落槽+缩放旋转还原+显示位对齐 sibling
-            rt.SetParent(_handContent, false);
-            rt.anchoredPosition = new Vector2(slotX, -手牌行顶距);
-            rt.localScale = baseScale;
-            rt.localRotation = Quaternion.identity;
-            var group = rt.GetComponent<CanvasGroup>();
-            if (group != null)
-                group.alpha = GetHandPlayBlockReason(slot) != HandPlayBlockReason.None
-                    ? 出牌不可用卡暗度 : 1f; // 弹回落槽保持打出条件暗度（判定单源重估，2026-10-23）
+            SnapHandCardToSlot(slot);
+        }
+
+        private Vector3 HandSlotWorld(RectTransform rt, int index)
+            => _handContent.TransformPoint(CalcHandCardAnchorRefLocal(rt) + new Vector2(HandSlotX(index, _handCardSlots.Count), -手牌行顶距));
+
+        private Vector3 HandScaleInParent(HandCardSlot slot, Transform parent)
+        {
+            var scale = Vector3.Scale(_handContent.lossyScale, slot.baseScale);
+            var parentScale = parent.lossyScale;
+            return new Vector3(scale.x / parentScale.x, scale.y / parentScale.y, scale.z / parentScale.z);
+        }
+
+        private void SnapHandCardToSlot(HandCardSlot slot)
+        {
+            if (slot == null || slot.rt == null || _handContent == null) return;
             int idx = _handCardSlots.IndexOf(slot);
-            if (idx >= 0) rt.SetSiblingIndex(idx);
-            slot.hover?.Resume(); // 灵动悬停恢复驱动（Resume 按最后指针位重臂——指针仍在卡上时不丢悬停态）
+            if (idx < 0) return;
+            slot.rt.SetParent(_handContent, false);
+            slot.rt.anchoredPosition3D = new Vector3(HandSlotX(idx, _handCardSlots.Count), -手牌行顶距, 0f);
+            slot.rt.localScale = slot.baseScale;
+            slot.rt.localRotation = Quaternion.identity;
+            slot.rt.SetSiblingIndex(idx);
+            slot.group.blocksRaycasts = true;
+            slot.group.alpha = slot.isUnit && GetHandPlayBlockReason(slot) != HandPlayBlockReason.None ? 出牌不可用卡暗度 : 1f;
+            slot.hover?.Resume();
+        }
+
+        private void StopHandReturn()
+        {
+            if (_handFlyRoutine == null) return;
+            StopCoroutine(_handFlyRoutine);
+            var interrupted = _handFlySlot;
+            _handFlyRoutine = null;
+            _handFlySlot = null;
+            SnapHandCardToSlot(interrupted);
         }
 
         /// <summary>wrapper anchor 参考点在 HandContent 局部空间的位置（局部空间以 pivot 为原点，
@@ -893,6 +916,7 @@ namespace GIC.Battle
         {
             _playedHandCard = slot;
             slot.hover?.Resume(); // 灵动悬停恢复驱动——悬浮卡在瞄准期仍可悬停倾斜+光泽（指针多半仍在卡上）
+            UiSfx.Play(UiSfxKind.ClickDing, 0.42f);
         }
 
         /// <summary>升命卡打出=待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」）：
@@ -943,20 +967,27 @@ namespace GIC.Battle
             SetTip("Battle_TipSubmitted");
         }
 
-        /// <summary>拖拽中断收口（相位流转/进布局编辑/rebuild 前）：普通拖拽瞬回原槽（序不变）；
-        /// regrab 中断交给 ExitAiming 的回槽飞行；飞行中的消耗段须自理销毁（已脱离按钮列表）</summary>
+        /// <summary>中断不会打出卡；重新抓取被中断时保留原来的瞄准会话。</summary>
         private void CancelHandCardDrag()
         {
             var st = _handDrag;
+            if (st == null) return;
             _handDrag = null;
-            if (st != null && st.lifted && !st.forwardedToScroll && !st.regrab && st.rt != null)
+            st.eventData.eligibleForClick = false;
+            if (st.forwardedToScroll && _handScroll != null)
             {
-                var rt = st.rt;
-                rt.SetParent(_handContent, false);
-                rt.anchoredPosition = new Vector2(HandSlotX(st.fromIndex, _handCardSlots.Count), -手牌行顶距);
-                rt.localScale = st.baseScale;
-                rt.localRotation = Quaternion.identity;
-                st.slot.hover?.Resume(); // 灵动悬停恢复驱动（瞬回原槽路径）
+                _handScroll.OnEndDrag(st.eventData);
+                _handScroll.StopMovement();
+            }
+            if (!st.lifted || st.rt == null) return;
+            UpdateHandInsertMarker(-1);
+            _handSlotsNeedSettle = true;
+            if (!st.regrab) SnapHandCardToSlot(st.slot);
+            else
+            {
+                st.rt.localRotation = Quaternion.identity;
+                PlaceHandCardAtPointer(st);
+                st.slot.hover?.Resume();
             }
         }
 
@@ -966,12 +997,9 @@ namespace GIC.Battle
         private void SettleHandCardsOnRebuild()
         {
             CancelHandCardDrag();
-            if (_handFlyRoutine != null)
-            {
-                StopCoroutine(_handFlyRoutine);
-                _handFlyRoutine = null;
-                _handFlySlot = null;
-            }
+            StopHandReturn();
+            UpdateHandInsertMarker(-1);
+            _handSlotsNeedSettle = false;
             CloseHandCardDetail();
             _playedHandCard = null; // 打出悬浮卡随重建销毁（仅相位流转语境会出现，销毁即视觉收场）
         }
