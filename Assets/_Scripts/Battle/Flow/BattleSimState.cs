@@ -304,20 +304,35 @@ namespace GIC.Battle
         /// IsPlayerDefeated/TeamHasLivingCore/HasAnyRegisteredCore 的 anyCore 种子改读此账本
         /// （尸体在场的旧行为不受影响：账本覆盖已含在场核心）</summary>
         private readonly Dictionary<string, TeamType> _playerCoreTeam = new Dictionary<string, TeamType>();
+        private readonly HashSet<string> _pendingCoreLosses = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _eliminatedPlayers = new(StringComparer.Ordinal);
 
-        /// <summary>对局实例号（静态计数器自增——每局新 BattleSimState 恒新值；进程级静态 AI 注册表
-        /// （AIStrategist/OpponentProfiler）的新战斗自清判据（2026-10-15 审查修正）：比「T1 重入」回合
-        /// 判据可靠——上局仅观察到回合 1 的秒弃调试局会让回合判据失效（T1==T1 不触发）泄漏跨局陈旧态；
-        /// 实例号恒新局必变、同局恒同，两种调用形态全覆盖。域重载随全部 static 一并归零=无跨重载歧义</summary>
+        internal bool IsPlayerEliminated(string playerId) => _eliminatedPlayers.Contains(playerId);
+
+        internal bool CommitPlayerDefeats()
+        {
+            if (_pendingCoreLosses.Count == 0) return false;
+            bool changed = false;
+            foreach (string playerId in _playerIds)
+            {
+                if (!_pendingCoreLosses.Contains(playerId) || !IsPlayerDefeated(playerId)
+                    || !_eliminatedPlayers.Add(playerId)) continue;
+                SkillInputs.Cancel(playerId);
+                changed = true;
+            }
+            _pendingCoreLosses.Clear();
+            return changed;
+        }
+
+        internal AIStrategist Strategist { get; }
+        internal OpponentProfiler OpponentProfiles { get; }
+        internal readonly OpponentThreatModel.DecisionCache ThreatMaps = new();
+
+        /// <summary>对局实例号；仅用于隔离可丢弃的静态计算缓存，不用于持久决策状态。</summary>
         public readonly int InstanceId = ++_instanceCounter;
         private static int _instanceCounter;
 
-        /// <summary>当前逻辑秒（决策八十六批D 原回合数真源——2026-11-09 残留清理批随语义改名
-        /// BattleSecond：BattleResolver 秒拍（ResolveSecondBeat）写入；周期类效果（骑士团每 5 秒
-        /// 召唤）与 Unit.DeployedSecond 相对计数消费；0=首拍前（开局 RegisterUnit 的单位部署秒计 0）。
-        /// 即时制语义（决策九十五，docs/active/48 §2.3）：字段语义随回合机退役改为**逻辑秒**——
-        /// 周期类相对计数零改动兼容（每 1 秒走 1 拍=旧「每回合走 1」等价节拍，周期字段值按秒生效，
-        /// P6 调参批集中校）</summary>
+        /// <summary>最近一次整秒结算编号，由 ResolveSecondBeat 写入；开局为 0。</summary>
         public int BattleSecond { get; set; }
 
         /// <summary>即时制 tick 真源（决策九十五，docs/active/48 §2）——RTSFlowController 每 tick 写入；
@@ -433,6 +448,8 @@ namespace GIC.Battle
             Map = map;
             Seed = seed;
             _rng = new DeterministicRng(seed);
+            Strategist = new AIStrategist(this);
+            OpponentProfiles = new OpponentProfiler(this);
             // 资源点开局态复制（docs/47：Map=开局协议快照恒静态；本注册表=运行时可变真值）
             var nodes = map != null ? map.resourceNodes : null;
             if (nodes != null)
@@ -931,9 +948,9 @@ namespace GIC.Battle
             // 改读此账本（批次登记时记 team，供队伍判负口径）；同一玩家多核心=幂等覆写同 team
             if (BattleHeuristics.IsCore(unit))
                 _playerCoreTeam[playerId] = team;
-            // 部署秒计数（决策八十六批D：周期类建筑效果以部署秒为 0 相对计数——骑士团
-            // 「部署后每过 5 回合」（拍板原文照录，现按效果拍计数）；开局单位（RegisterUnit 于秒 0 前）计 0）
             unit.DeployedSecond = BattleSecond;
+            if (unit.RawData?.建筑效果 == BuildingEffectKind.PeriodicSummon)
+                unit.PeriodicSummonAnchorTick = CurrentTick;
             // 命座登场 Buff 授予（B8 批：0命固有被动的 Buff 形态——芭芭拉「获得歌声之环」，
             // OnDeploy[ApplyBuff] 原子；随后的 BuildUnitState 携带 buffs，客户端零额外命令）
             ConstellationApplier.ApplyDeployBuffs(this, unit);
@@ -941,10 +958,9 @@ namespace GIC.Battle
         }
 
         /// <summary>移除逻辑单位（决策八十六批B 消散专用，docs/45 §4）：_units 移除+GameObject
-        /// 销毁——死亡后不留尸体（建筑+眷属）；Buff 注销由调用方（BattleResolver 死亡分支）先行完成，
+        /// 销毁（建筑/眷属死亡、尸体消散或玩家战败）；Buff 注销由调用方先行完成，
         /// 附着/组件状态随 GO 销毁同殁。格子占用/碰撞/升命同名查找/鞭尸 tick 全随之天然消失。
-        /// **勿用于其它场景**（现役单位移除无消费者——复活/驱逐等未来需求须另立语义；
-        /// 灵魂/非主维度单位移除走 RemoveSoul/RemoveLinkedSoul）</summary>
+        /// 灵魂/非主维度单位移除走 RemoveSoul/RemoveLinkedSoul。</summary>
         public void RemoveUnit(Unit unit)
         {
             if (unit == null) return;
@@ -954,6 +970,9 @@ namespace GIC.Battle
                 ClearUnitControl(unit, unitId);
                 _units.Remove(unitId);
                 _movementTraces.Remove(unitId);
+                _harvestChannels.Remove(unitId);
+                _quickHarvestReadyTicks.Remove(unitId);
+                _resourceDiscoveryTicks.Remove(unitId);
                 if (SweptMovementEnabled) PushPending.Remove(unitId);
                 if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
                 _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
@@ -1146,6 +1165,13 @@ namespace GIC.Battle
             if (_playerCoreTeam.Count > 0) return true;
             foreach (var kv in SortedUnits())
                 if (BattleHeuristics.IsCore(kv.Value)) return true;
+            return false;
+        }
+
+        internal bool HadRegisteredCoreOutside(ISet<TeamType> teams)
+        {
+            foreach (var team in _playerCoreTeam.Values)
+                if (!teams.Contains(team)) return true;
             return false;
         }
 
@@ -1568,7 +1594,10 @@ namespace GIC.Battle
                 {
                     unit.GetUnitComponent<UnitStatus>()?.SetStatus(StatusType.Dead, true);
                     Navigation.InvalidateBodies();
-                    ClearUnitControl(unit, unit.GetUnitComponent<UnitIdentity>()?.UnitID);
+                    var identity = unit.GetUnitComponent<UnitIdentity>();
+                    ClearUnitControl(unit, identity?.UnitID);
+                    if (!unit.IsSoul && BattleHeuristics.IsCore(unit) && identity != null)
+                        _pendingCoreLosses.Add(identity.OwnerPlayerID);
                     dead.Add(unit);
                 }
             }

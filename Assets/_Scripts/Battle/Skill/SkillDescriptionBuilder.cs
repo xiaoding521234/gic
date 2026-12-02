@@ -128,7 +128,7 @@ namespace GIC.Battle
         /// <summary>建筑效果描述构建（2026-10-24 建筑描述参数化批——审查维度 J 收口，docs/45 §194/§209、
         /// docs/11 挂账③销案）：建筑无技能描述表，效果模板存 BuildingEffectDescription 表按 unitName 键，
         /// 占位符从 UnitData 建筑段字段单源取值（改 Inspector 数值描述自动跟随——BuildItem 同构闭环）：
-        /// {Radius}=效果半径、{Value}=效果数值、{Period}=效果周期、{Threshold}=效果阈值、
+        /// {Radius}=效果半径、{Value}=效果数值、{Period}=独立配置的效果/召唤间隔秒、{Threshold}=效果阈值、
         /// {InitEnergy}=初始元能（2026-10-24 追记四·元能引擎）、
         /// {SummonUnit}=召唤单位本地化名（UnitName 表同步读）。数值统一金色高亮。
         /// 调用方=UnitDetailPanel（背包+战斗卡详情共链 CardDetailView）。</summary>
@@ -138,7 +138,9 @@ namespace GIC.Battle
             var sb = new StringBuilder(template);
             sb.Replace("{Radius}", $"<color={ValueColor}>{raw.效果半径}</color>");
             sb.Replace("{Value}", $"<color={ValueColor}>{raw.效果数值}</color>");
-            sb.Replace("{Period}", $"<color={ValueColor}>{raw.效果周期}</color>");
+            int period = raw.建筑效果 == BuildingEffectKind.PeriodicSummon
+                ? raw.summonIntervalSeconds : raw.effectIntervalSeconds;
+            sb.Replace("{Period}", $"<color={ValueColor}>{period}</color>");
             sb.Replace("{Threshold}", $"<color={ValueColor}>{raw.效果阈值}</color>");
             sb.Replace("{InitEnergy}", $"<color={ValueColor}>{raw.初始元能}</color>");
             if (template.Contains("{SummonUnit}"))

@@ -399,15 +399,18 @@ namespace GIC.Battle
         /// <summary>HUD 画布 RectTransform（盘位换算用；Overlay 画布世界坐标=屏幕像素）</summary>
         private RectTransform CanvasRect => _canvas != null ? (RectTransform)_canvas.transform : null;
 
-        /// <summary>本秒拍完成选择已定死（2026-09-26 拍板「确认行动后就应当定死了」）：
-        /// 点过完成选择并成功上交后为 true——按钮置灰、再按
-        /// 均为无操作（完全统一：按已定死的按钮=无事发生）；新秒拍复位。
-        /// 旧「后交覆盖先交、可再瞄准再确认改行动」语义随之废除，Host 侧同拒绝双保险</summary>
-        private bool _actionConfirmed;
         /// <summary>P6 残留审计（docs/active/49 A1）：即时制下 RTSFlowController 每 0.5 秒广播
         /// OnPhaseChanged(Selecting, second) 作 AI 节拍兼容事件——HUD 只在相位**真变化**时执行
-        /// 「进入新阶段」副作用（复位定死/提示/手牌显隐），避免每 0.5 秒重置一次。</summary>
+        /// 提示与手牌显隐更新。</summary>
         private BattlePhase _lastHudPhase = BattlePhase.Idle;
+        private bool _eliminationShown;
+        private BattleOverMessage _battleResult;
+        private bool SeatEliminated => _session?.IsLocalPlayerEliminated == true;
+        private BattlePhase CurrentHudPhase => _session?.Phase ?? BattlePhase.Idle;
+        private bool PlayerCanParticipate => BattleHudStatus.CanParticipate(CurrentHudPhase, SeatEliminated, _battleResult);
+        private bool UpgradeConfirmationOpen => _state == HudState.Aiming && _upgradePending;
+        private bool CanConfirmUpgrade => PlayerCanParticipate && !_layoutEditing && UpgradeConfirmationOpen
+            && (!_upgradeHasBranch || _constellationChoice != 0);
 
         /// <summary>详情面板当前是否开着（以现有面板 activeSelf 为准——关闭只走 BattleHud 显式路径，
         /// 自带点外关闭已在 BuildSkillPopup 关闭，docs/14 §64b）</summary>
@@ -681,9 +684,8 @@ namespace GIC.Battle
         /// 正式胜负演出/结算画面=B8（协议 BattleOverMessage.winnerTeam 已按队伍下发，B7 多人分端复用）</summary>
         private void OnBattleOverHandler(BattleOverMessage message)
         {
-            if (_layoutEditing) return; // 编辑期提示条保持编辑提示不抢写
-            bool victory = (TeamType)message.winnerTeam == MyTeam;
-            SetTip(message.IsDraw ? "Battle_Draw" : victory ? "Battle_Victory" : "Battle_Defeat");
+            _battleResult = message; // 编辑布局期间不显示，但退出编辑仍须恢复真实队伍战果。
+            SetTip("Battle_Finished");
         }
 
         private void OnPhaseChanged(BattlePhase phase, int turn)
@@ -702,34 +704,28 @@ namespace GIC.Battle
                 CloseBuildingShop(); // 购买面板随阶段收口（选择阶段专属交互，docs/45 §7.4）
                 CancelHandCardDrag(); // 手牌拖拽中断收口（决策五十四：卡瞬回原槽防悬空在拖拽层）
                 CloseHandCardDetail(); // 手牌卡详情随阶段收口（原执行阶段棋盘视线让位给预览；统计面板随卡详情联动收）
-                if (!_layoutEditing) SetTip("Battle_Finished"); // 原 Battle_TipResolving 随执行相位退役改指终局（2026-11-09 残留清理批）；编辑期提示条保持编辑提示不抢写
-                // 2026-09-29 执行预览拍板「隐藏掉玩家之前打开的技能或手牌」：技能盘已随 DeselectUnit
-                // 收起，手牌随相位隐藏让位中下方预览（CanvasGroup 渐隐勿 SetActive——滚动壳/热区
-                // 探测逻辑常驻零中断）；回选择阶段恢复
-                SetHandVisible(false);
+                SetTip("Battle_Finished");
             }
             else
             {
-                _actionConfirmed = false; // 新秒拍开：完成选择定死复位（编辑期也要复位——编辑不挡节拍推进）
-                if (!_layoutEditing)
-                    SetTip("Battle_TipSelect");
-                SetHandVisible(true);
+                SetTip("Battle_TipSelect");
             }
+            RefreshHandPhaseVisibility();
             RefreshFromSnapshot(_session.Player.LatestSnapshot);
         }
 
-        /// <summary>手牌区相位显隐（2026-09-29 执行预览批）：执行/结束阶段隐藏、选择阶段恢复。
-        /// CanvasGroup 渐隐（0.2s）+ 射线关闭——手牌滚动壳与 UpdateHandHover 常驻逻辑零中断</summary>
-        private void SetHandVisible(bool visible)
+        /// <summary>参战时才可操作手牌；布局编辑只预览，不开放交互。</summary>
+        private void RefreshHandPhaseVisibility()
         {
             if (_handZone == null) return;
             var group = _handZone.GetComponent<CanvasGroup>();
             if (group == null) group = _handZone.gameObject.AddComponent<CanvasGroup>();
-            group.interactable = visible;
-            group.blocksRaycasts = visible;
+            bool canUseHand = PlayerCanParticipate && !_layoutEditing;
+            group.interactable = canUseHand;
+            group.blocksRaycasts = canUseHand;
             if (_handFadeRoutine != null) StopCoroutine(_handFadeRoutine);
             var from = group.alpha;
-            var target = visible ? 1f : 0f;
+            var target = canUseHand || _layoutEditing ? 1f : 0f;
             _handFadeRoutine = StartCoroutine(BattleViewTween.Over(0.2f, t =>
             {
                 if (group != null) group.alpha = Mathf.Lerp(from, target, t);
@@ -747,6 +743,14 @@ namespace GIC.Battle
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null && !TextEntryFocused())
                 EventSystem.current.SetSelectedGameObject(null);
 
+            if (!_eliminationShown && CurrentHudPhase == BattlePhase.Selecting && SeatEliminated)
+            {
+                _eliminationShown = true;
+                CancelHandCardDrag();
+                CloseHandCardDetail();
+                DeselectUnit();
+                RefreshHandPhaseVisibility();
+            }
             UpdateQuickSelectionInput();
             UpdateCombatInput();
             // N0 单人局浏览 UI 自动暂停（决策六十七）：每帧重估写入（浏览源开着即保持；单人局门控在
@@ -769,11 +773,9 @@ namespace GIC.Battle
             //（EnterUpgradePending 专用确认载体——选择阶段常显/瞄准待定确认语义已随即放退役）；
             // 技能键 CD 转圈+剩余秒数（P4-D，选中单位战技/爆发键逐帧驱动）
             if (_session == null) return;
-            bool confirmShow = _state == HudState.Aiming && _upgradePending;
-            SetLayoutWidgetActive("confirm", confirmShow);
+            SetLayoutWidgetActive("confirm", UpgradeConfirmationOpen);
             if (_confirmButton != null)
-                _confirmButton.interactable = !_actionConfirmed
-                    && (!_upgradeHasBranch || _constellationChoice != 0); // 分支命座未选卡不可确认
+                _confirmButton.interactable = CanConfirmUpgrade;
             UpdateSkillCooldowns(); // P4-D：技能键 CD 转圈+秒数（转圈数据源=SkillCasted 事件+快照校准）
         }
 
@@ -1529,7 +1531,7 @@ namespace GIC.Battle
                         HandleAimTap(targetCell, precise, snapshot);
                         // 落格轻提示（2026-09-29 追拍）：不可操作技能（敌方/眷属）、已定死或资源
                         // 不足时立即提示「不会执行」，防玩家选了却不知为何没被执行；金格照常显示
-                        NotifySelectionBlockedOrConfirmed();
+                        NotifySelectionBlocked();
                         return;
                     }
                     // 瞄准态点非可选格 = 退回选中态，镜头回到角色当前位置。
@@ -2538,7 +2540,7 @@ namespace GIC.Battle
 
         /// <summary>待定瞄准统一提交出口（P4 即放，决策九十五蓝图 §4.1）：拖拽松手/点击可选格两路共用——
         /// 提交成功由 SubmitAim 内 ExitAiming 收口。防线/资源拦截=false 保持瞄准态可再拖/再点
-        ///（轻提示已由 NotifySelectionBlockedOrConfirmed 先行）。无待定=无操作</summary>
+        ///（轻提示已由 NotifySelectionBlocked 先行）。无待定=无操作</summary>
         private bool TrySubmitPendingAim()
         {
             if (!_pendingAimCell.HasValue) return false;
@@ -2581,20 +2583,15 @@ namespace GIC.Battle
             return null;
         }
 
-        /// <summary>点格时提示行动归属和确认状态。技能就绪条件由正式提交出口检查。</summary>
-        private void NotifySelectionBlockedOrConfirmed()
+        /// <summary>点格时提示行动归属。技能就绪条件由正式提交出口检查。</summary>
+        private void NotifySelectionBlocked()
         {
-            if (_deployAimUnit != 0)
-            {
-                if (_actionConfirmed) ShowBattleToast("Battle_ActionConfirmed");
-                return;
-            }
+            if (_deployAimUnit != 0) return;
             var snapshot = _session.Player.LatestSnapshot;
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null) return;
             var blockKey = GetSelectionBlockToastKey(sel);
-            if (blockKey != null) { ShowBattleToast(blockKey); return; }
-            if (_actionConfirmed) ShowBattleToast("Battle_ActionConfirmed");
+            if (blockKey != null) ShowBattleToast(blockKey);
         }
 
         /// <summary>格差归一到十字方向（|dx|≥|dy| 取横轴，否则取纵轴；0,0 防御回 Right）</summary>
@@ -3339,29 +3336,10 @@ namespace GIC.Battle
             ExitAiming();
         }
 
-        /// <summary>顶部「完成选择」按钮（2026-09-26 拍板；同日追加拍板「确认行动后就应当定死了」；
-        /// 2026-11-04 决策九十五 P4 即时制收窄，蓝图 §2.4「Pass 按钮、完成选择按钮退役」——下述旧
-        /// ①②/定死/提前开演语义已随之退役）：现役职责=升命待确认（EnterUpgradePending）专用
-        /// 确认载体；非升命待确认态=无操作（详见方法体 P4 收窄注记）</summary>
+        /// <summary>只确认当前升命会话；不会锁住之后的出牌。</summary>
         private void OnConfirmButtonClicked()
         {
-            if (_layoutEditing) return;
-            if (_session == null) return;
-            if (_session.Phase != BattlePhase.Selecting) return;
-            if (_actionConfirmed) return; // 已定死守卫（按钮置灰幂等直返——旧超时自动按下链路已随回合机退役）
-
-            // 升命待确认（决策五十五返拍「拖入出牌区，不应该直接上交」）：升命卡打出=卡悬浮待确认态，
-            // 「完成选择」=确认上交（超时自动按下同链路=自动确认升命，与部署金格待定同语义）
-            if (_state == HudState.Aiming && _upgradePending)
-            {
-                SubmitPlayedUpgrade();
-                return;
-            }
-
-            // P4 即时制收窄（决策九十五，蓝图 §2.4「Pass 按钮、完成选择按钮退役；升命保留手动确认/取消」）：
-            // 瞄准待定已随「点击/拖拽即放」退役（无待定可确认）；Pass=回合配额制语义即时制无效。
-            // 本按钮自此=**升命待确认（EnterUpgradePending）专用确认载体**；非升命待确认态=无操作
-            //（按钮显隐收窄挂 P4 视觉批）。提交链（含相机终结）由 TrySubmitPendingAim 统一承载
+            if (CanConfirmUpgrade && !CombatInputBlocked) SubmitPlayedUpgrade();
         }
 
         // ==================== 可选格高亮 + 选中标记（世界层） ====================
@@ -4280,7 +4258,7 @@ namespace GIC.Battle
         }
 
         /// <summary>该技能键是否受层级门控（D-5，docs/32 §8；2026-10-12 拍板伙伴技能解锁）：
-        /// 眷属的 移动/战技/爆发 键=AI 域（置灰）；**伙伴不再置灰**（玩家可直接操控，体力减免 5）；
+        /// 眷属的 移动/战技/爆发 键=AI 域（置灰）；**伙伴不再置灰**（玩家可直接操控，AI 与手操同价）；
         /// 势力技能键（延奏/契约）豁免=号令入口对伙伴开放；魔神选中恒不门控（全亮）</summary>
         private bool IsTierGatedButton(SkillButtonDef def)
         {
@@ -4342,7 +4320,7 @@ namespace GIC.Battle
         {
             if (skill == null || view == null) return;
             var (canPay, fill) = actor != null && actor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == _myPlayerId
-                ? ResourceGate.PreviewSkillPayment(sim, actor, _myPlayerId, skill.costs, BattleHeuristics.IsCompanion(actor))
+                ? ResourceGate.PreviewSkillPayment(sim, actor, _myPlayerId, skill.costs)
                 : (true, 1f);
             view.SetConditionDimmed(!canPay, 资源不足变暗系数);
             view.SetResourceProgress(fill);
@@ -4399,6 +4377,7 @@ namespace GIC.Battle
         private void SetTip(string key)
         {
             if (_tipCombiner == null) return;
+            key = BattleHudStatus.TipKey(key, _layoutEditing, CurrentHudPhase, SeatEliminated, _battleResult, MyTeam);
             if (string.IsNullOrEmpty(key))
             {
                 _tipCombiner.SetSingleEntry(string.Empty);

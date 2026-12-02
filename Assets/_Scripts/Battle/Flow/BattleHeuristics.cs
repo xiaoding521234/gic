@@ -644,43 +644,13 @@ namespace GIC.Battle
 
         // ==================== AI 施放节流（决策九十五 P5-D——tick 时代无 CD 技能刷屏防线） ====================
 
-        /// <summary>最近实际施放 tick 记账（key=unitId|skillIndex）。**写=SkillExecutor 全 gate
-        /// 通过后**（RecordSkillCast）——决策侧只读不写：预测器（OpponentThreatModel.DecideOne 直跑）
-        /// 与观察局旁听同权威决策幂等（一步收敛不动点契约保持）。静态生命周期=进程——
-        /// sim 实例号自清（2026-10-15 四定案②：新静态 AI 注册表一律 InstanceId）</summary>
-        private static readonly Dictionary<string, int> _lastAiCastTick = new Dictionary<string, int>();
-        private static int _lastThrottleSim = -1;
-
-        /// <summary>AI 候选施放节流查询（纯读）：距该单位该技能最近一次实际施放不足
-        /// AITuning「AI 重施最短间隔 tick」=节流中（不产候选）。三脑候选域统一消费——tick 制无 CD
-        /// 技能（延奏/变奏/治疗族）在 0.5s 决策节拍下会每拍施放：自我延奏刷分+治疗刷屏把伤害完全
-        /// 抵消=无人死亡的死水僵局（P5-D 双 AI 观察局实锤：U177 承伤 160/30s 但被奶回、全场零死亡）。
-        /// 攻击技能不受影响（战技 CD 60/爆发 CD 100 tick 恒大于缺省 40）；0=关闭节流</summary>
-        public static bool AiCastThrottled(BattleSimState sim, string unitId, int skillIndex)
+        /// <summary>只读该单位、该技能槽最近一次实际施放（含手操）。AI 重施节流独立于技能冷却，0 秒关闭。</summary>
+        public static bool AiCastThrottled(BattleSimState sim, Unit unit, int skillIndex)
         {
-            if (sim == null || string.IsNullOrEmpty(unitId)) return false;
-            int interval = AITuningConfig.Instance.AI重施最短间隔tick;
-            if (interval <= 0) return false;
-            if (sim.InstanceId != _lastThrottleSim)
-            {
-                _lastAiCastTick.Clear();
-                _lastThrottleSim = sim.InstanceId;
-            }
-            return _lastAiCastTick.TryGetValue(unitId + "|" + skillIndex, out int last)
-                && sim.CurrentTick - last < interval;
-        }
-
-        /// <summary>记录一次实际施放（SkillExecutor 全 gate 通过后调——真人施放同记账：
-        /// 语义=「该单位该技能最近一次实际出招」，真人占用同样构成 AI 侧节流窗）</summary>
-        public static void RecordSkillCast(BattleSimState sim, string unitId, int skillIndex)
-        {
-            if (sim == null || string.IsNullOrEmpty(unitId)) return;
-            if (sim.InstanceId != _lastThrottleSim)
-            {
-                _lastAiCastTick.Clear();
-                _lastThrottleSim = sim.InstanceId;
-            }
-            _lastAiCastTick[unitId + "|" + skillIndex] = sim.CurrentTick;
+            if (sim == null || unit == null) return false;
+            int seconds = AITuningConfig.Instance.aiRecastIntervalSeconds;
+            return seconds > 0 && unit.TryGetLastSkillCastTick(skillIndex, out int last)
+                && (long)sim.CurrentTick - last < (long)seconds * BattleMetrics.TicksPerSecond;
         }
     }
 }

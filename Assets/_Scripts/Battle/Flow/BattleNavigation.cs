@@ -20,7 +20,13 @@ namespace GIC.Battle
         private int _scannedTick = -1;
         private int _terrainRevision = -1;
 
-        internal void InvalidateBodies() => _scannedTick = -1;
+        internal int BodiesRevision { get; private set; }
+
+        internal void InvalidateBodies()
+        {
+            _scannedTick = -1;
+            BodiesRevision++;
+        }
 
         internal Graph For(BattleSimState sim, ForceType force, int radius)
         {

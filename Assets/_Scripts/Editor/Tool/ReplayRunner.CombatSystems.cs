@@ -31,6 +31,239 @@ namespace GIC.Editor
             run("v9 and v10 preserve their own cooldown and elemental command rules", VerifyCombatSystemsVersionIsolation);
             run("Same-tick fire and ice read the terrain left by the preceding contact", VerifyTickTerrainContacts);
             run("Silence blocks direct and buffered combat skills without taking movement away", VerifySilence);
+            run("Buff effect periods use their own second-based configuration", VerifyIndependentBuffPeriod);
+            run("AI recast windows are isolated by battle and expire on the configured tick", VerifyAiRecastIsolation);
+            run("AI stances and opponent histories survive interleaved battles", VerifyAiBattleMemory);
+            run("Only core HP affects core threat and endgame strategy", VerifyStrategistCoreHealth);
+            run("Last rival team opens endgame in a three-team match, not a normal duel", VerifyStrategistLastRival);
+            run("Forecasts do not claim a chase target and another battle cannot erase it", VerifyCompanionChaseMemory);
+            run("Threat maps refresh within a second and ignore a caster still locked in recovery", VerifyThreatWindow);
+            run("Periodic summons wait the full interval and retry a blocked spawn", VerifyPeriodicSummonTiming);
+            run("Independent building intervals keep their own world-second cadence", VerifyIndependentBuildingPeriods);
+            run("Leaving layout edit restores spectating or the actual team result", VerifySpectatorHudStatus);
+        }
+
+        private static void VerifyAiRecastIsolation()
+        {
+            using var a = new AmberTickFixture(replay: true);
+            using var b = new AmberTickFixture(replay: true);
+            int slot = DoubleShotFor(a.Caster).skillIndex;
+            var tuning = AITuningConfig.Instance;
+            int originalInterval = tuning.aiRecastIntervalSeconds;
+            try
+            {
+                tuning.aiRecastIntervalSeconds = 3;
+                a.Cast(SkillName.Amber_DoubleShot);
+                bool Throttled(AmberTickFixture f, int index) => BattleHeuristics.AiCastThrottled(f.Sim, f.Caster, index);
+                Expect(a.CasterId == b.CasterId && Throttled(a, slot) && !Throttled(a, slot + 1),
+                    "Only the slot that actually cast should be throttled");
+                b.StepTo(20);
+                Expect(!Throttled(b, slot), "Another battle inherited a cast");
+                b.Cast(SkillName.Amber_DoubleShot);
+                a.StepTo(59);
+                Expect(Throttled(a, slot), "The second battle erased the first battle's recast window");
+                a.StepTo(60);
+                Expect(!Throttled(a, slot) && Throttled(b, slot), "The first expiry incorrectly affected the second battle");
+                b.StepTo(79);
+                Expect(Throttled(b, slot), "The second window expired a tick early");
+                b.StepTo(80);
+                Expect(!Throttled(b, slot), "The second window did not expire at three seconds");
+            }
+            finally { tuning.aiRecastIntervalSeconds = originalInterval; }
+        }
+
+        private static void VerifyAiBattleMemory()
+        {
+            using var a = new AmberTickFixture(replay: true);
+            using var b = new AmberTickFixture(replay: true);
+            var enemyCore = a.Sim.GetLivingCore(AmberTickFixture.P2);
+            a.Sim.ApplyDamage(enemyCore, enemyCore.GetUnitComponent<UnitStats>().HP - 1);
+            var first = Strategy(a, 1);
+            Expect(first.Stance == AIStrategist.AIStance.Endgame, "Fixture did not enter endgame");
+            Expect(Strategy(b, 1).Stance != AIStrategist.AIStance.Endgame, "The second match inherited the first stance");
+            a.Sim.ApplyHeal(enemyCore, enemyCore.GetUnitComponent<UnitStats>().GetStatStruct(StatType.HP).Max);
+            Expect(Strategy(a, 2) == first && first.Stance == AIStrategist.AIStance.Endgame,
+                "The first match lost its latched endgame stance while the second advanced");
+
+            var attack = new List<ActionData> { DoubleShotFor(a.Caster) };
+            var pass = new List<ActionData> { new ActionData { playerId = AmberTickFixture.P1, actionType = ActionType.Pass } };
+            a.Sim.OpponentProfiles.ObserveSecondActions(attack, 1);
+            b.Sim.OpponentProfiles.ObserveSecondActions(pass, 1);
+            a.Sim.OpponentProfiles.ObserveSecondActions(attack, 2);
+            var samples = a.Sim.OpponentProfiles.AllProfiles[AmberTickFixture.P1].Assertiveness;
+            Expect(samples.Count == 2 && samples.WeightedValue(2) == 1f, "The first match lost a sample or mixed in the second match's pass");
+            Expect(b.Sim.OpponentProfiles.AllProfiles[AmberTickFixture.P1].Assertiveness.Count == 1
+                && b.Sim.OpponentProfiles.AllProfiles[AmberTickFixture.P1].Assertiveness.Latest == 0f,
+                "The second match lost its non-attack sample");
+        }
+
+        private static AIStrategist.StrategistState Strategy(AmberTickFixture f, int second)
+            => f.Sim.Strategist.UpdateForSecond(f.Sim.TakeSnapshot(second), AmberTickFixture.P1, TeamType.A, second);
+
+        private static void VerifyStrategistCoreHealth()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            foreach (int player in new[] { 0, 1 })
+            {
+                var shop = f.Spawn(player, UnitName.FavoniusBanner, 650, player == 0 ? 150 : 550);
+                shop.TierOverrideStars = 3;
+                f.Sim.ApplyDamage(shop, shop.GetUnitComponent<UnitStats>().HP - 1);
+            }
+            var state = Strategy(f, 2);
+            Expect(state.MyCoreHpRatio == 1f && state.EnemyCoreHpRatio == 1f
+                && state.Stance != AIStrategist.AIStance.Endgame, "A damaged support building was treated as a core");
+            Expect(state.StaminaFloor == 0, "Buildings consumed the AI's companion stamina reserve");
+            var enemyCore = f.Sim.GetLivingCore(AmberTickFixture.P2);
+            f.Sim.ApplyDamage(enemyCore, enemyCore.GetUnitComponent<UnitStats>().HP - 1);
+            Expect(Strategy(f, 3).Stance == AIStrategist.AIStance.Endgame, "An actual core at 1 HP did not open endgame");
+        }
+
+        private static void VerifyStrategistLastRival()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            Expect(Strategy(f, 1).Stance != AIStrategist.AIStance.Endgame, "A normal duel opened in endgame");
+            const string third = "C1";
+            f.Sim.RegisterPlayer(third, TeamType.C, AIDifficulty.Grandmaster, 100);
+            var core = SpawnFixture(f.Sim, new ReplayPlayerLine { playerId = third, team = (int)TeamType.C },
+                UnitName.ProtocolCore, new BattleCell(9, 0));
+            Expect(Strategy(f, 2).Stance != AIStrategist.AIStance.Endgame, "Endgame opened before a rival team was eliminated");
+            f.Sim.ApplyDamage(core, core.GetUnitComponent<UnitStats>().HP);
+            f.Sim.ResolveDeaths(new[] { core });
+            f.Sim.RemoveUnit(core);
+            Expect(Strategy(f, 3).Stance == AIStrategist.AIStance.Endgame,
+                "The strategic endgame check forgot that the match started with three teams");
+        }
+
+        private static void VerifyCompanionChaseMemory()
+        {
+            using var f = new AmberTickFixture(targetX: 1450, replay: true);
+            using var other = new AmberTickFixture(replay: true);
+            var chaser = f.Spawn(0, UnitName.Kaeya, 550, 350);
+            chaser.Skills.Clear();
+            f.Spawn(1, UnitName.Kaeya, 250, 350);
+            f.Spawn(1, UnitName.Kaeya, 900, 350);
+            CompanionBrain.DecideAll(f.Sim, 3, null); // Same match, before the chaser is eligible for an actual decision.
+            chaser.TierOverrideStars = 3;
+            ActionData ForecastMove()
+            {
+                var tracker = new CompanionBrain.CandidateTracker();
+                CompanionBrain.ScoreUnitCandidates(f.Sim, f.Sim.TakeSnapshot(3), chaser, AmberTickFixture.P1, TeamType.A,
+                    3, tracker, null, null);
+                return tracker.Best;
+            }
+            ActionData DecideMove() => CompanionBrain.DecideAll(f.Sim, 3, null)
+                .SingleOrDefault(a => a.unitId == AmberTickFixture.Id(chaser));
+
+            Expect(ForecastMove()?.targetX < 550, "The forecast did not predict a leftward chase");
+            f.Sim.SetPosCm(chaser, 650, 350);
+            Expect(DecideMove()?.targetX > 650, "A speculative score pinned the chase to the left target");
+            CompanionBrain.DecideAll(other.Sim, 3, null);
+            f.Sim.SetPosCm(chaser, 550, 350);
+            Expect(DecideMove()?.targetX > 550, "Another battle erased the actual chase lock");
+        }
+
+        private static void VerifyThreatWindow()
+        {
+            using var f = new AmberTickFixture(targetX: 1450, replay: true);
+            var archer = f.Spawn(1, UnitName.Amber, 450, 350);
+            archer.GetUnitComponent<UnitStats>().SetBaseValue(StatType.Attack, 250);
+            string archerId = AmberTickFixture.Id(archer);
+            var before = f.Sim.TakeSnapshot(0);
+            var first = OpponentThreatModel.BuildCached(f.Sim, before, TeamType.A, 0);
+            Expect(first.ExpectedDamageOnAlly.ContainsKey(f.CasterId)
+                && ReferenceEquals(first, OpponentThreatModel.BuildCached(f.Sim, before, TeamType.A, 0)),
+                "A ready caster was missing from the threat map or the same decision rebuilt it");
+            f.StepTo(BattleMetrics.AiBeatTicks);
+            f.Sim.BeginCastLock(archer, archerId, BattleMetrics.AiBeatTicks);
+            var second = OpponentThreatModel.BuildCached(f.Sim, f.Sim.TakeSnapshot(0), TeamType.A, 0);
+            Expect(!ReferenceEquals(first, second) && !second.EnemyThreatScore.ContainsKey(archerId),
+                "The next half-second decision still predicted a cast during recovery");
+            // A new view of the same tick must not reuse a map from before an intervening input.
+            f.Sim.SetPosCm(f.Caster, 150, 150);
+            var after = OpponentThreatModel.BuildCached(f.Sim, f.Sim.TakeSnapshot(0), TeamType.A, 0);
+            Expect(!ReferenceEquals(second, after), "Distinct snapshots shared one speculative map");
+        }
+
+        private static void VerifyPeriodicSummonTiming()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var data = Wargame.Instance.Context.Get<UnitConfig>().GetUnitData(UnitName.FavoniusBanner);
+            var original = (data.建筑效果, data.召唤单位, data.summonIntervalSeconds);
+            try
+            {
+                data.建筑效果 = BuildingEffectKind.PeriodicSummon;
+                data.召唤单位 = UnitName.KnightOfFavonius;
+                data.summonIntervalSeconds = 3;
+                f.StepTo(21); // A deployment one tick after a world-second boundary must not round backward.
+                f.Sim.GainCard(AmberTickFixture.P1, new CardId(ItemName.Mora), 1000);
+                f.Sim.GainCard(AmberTickFixture.P1, new CardId(UnitName.FavoniusBanner), 1);
+                SubmitCombatSystemAction(f, new ActionData { actionType = ActionType.DeployUnit,
+                    deployUnitName = (int)data.unitName, deployX = 345, deployZ = 50 });
+                int[] Summons() => f.Commands(BattleCommandType.Summon)
+                    .Where(c => c.Command.summonUnit.unitName == nameof(UnitName.KnightOfFavonius)).Select(c => c.Tick).ToArray();
+                Expect(Summons().SequenceEqual(new[] { 21 }), "The building did not summon immediately");
+                f.StepTo(99);
+                Expect(Summons().SequenceEqual(new[] { 21 }), "The first periodic summon fired less than three seconds after deployment");
+                var map = f.Sim.Map;
+                for (int x = 0; x < map.width; x++)
+                for (int z = 0; z < map.height; z++) map.SetTile(x, z, TileType.None);
+                f.StepTo(100); // No legal cell at the due beat.
+                Expect(Summons().SequenceEqual(new[] { 21 }), "An obstructed summon spawned without a legal cell");
+                map.SetTile(4, 1, TileType.Plain);
+                f.StepTo(119);
+                Expect(Summons().Length == 1, "A retry happened between whole-second beats");
+                f.StepTo(120);
+                Expect(Summons().SequenceEqual(new[] { 21, 120 }), "A blocked spawn did not retry on the next beat");
+                map.SetTile(5, 1, TileType.Plain);
+                f.StepTo(180);
+                Expect(Summons().SequenceEqual(new[] { 21, 120, 180 }), "The next interval did not start at the successful retry");
+            }
+            finally { (data.建筑效果, data.召唤单位, data.summonIntervalSeconds) = original; }
+        }
+
+        private static void VerifyIndependentBuildingPeriods()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var banner = f.Spawn(0, UnitName.FavoniusBanner, 250, 350).RawData;
+            var restaurant = f.Spawn(0, UnitName.GoodHunter, 350, 250).RawData;
+            var original = (banner.effectIntervalSeconds, restaurant.effectIntervalSeconds);
+            try
+            {
+                banner.effectIntervalSeconds = 2;
+                restaurant.effectIntervalSeconds = 3;
+                f.StepTo(6 * BattleMetrics.TicksPerSecond);
+                var statChanges = f.Commands(BattleCommandType.StatChange).ToList();
+                var energyTicks = statChanges.Where(c => c.Command.targetUnitId == f.CasterId
+                    && c.Command.metadata == BattleCommand.StatKindEnergy && c.Command.value > 0).Select(c => c.Tick);
+                var incomeTicks = statChanges.Where(c => c.Command.targetUnitId == AmberTickFixture.P1
+                    && c.Command.metadata == BattleCommand.StatKindMora && c.Command.value == restaurant.效果数值).ToList();
+                Expect(energyTicks.SequenceEqual(new[] { 40, 80, 120 })
+                    && incomeTicks.Select(c => c.Tick).SequenceEqual(new[] { 60, 120 })
+                    && incomeTicks.All(c => c.Tick == c.Command.tick), "The buildings shared a cadence or lost their command tick");
+            }
+            finally { (banner.effectIntervalSeconds, restaurant.effectIntervalSeconds) = original; }
+        }
+
+        private static void VerifySpectatorHudStatus()
+        {
+            const string select = "Battle_TipSelect";
+            string Tip(bool editing, BattlePhase phase, bool eliminated, BattleOverMessage over = null)
+                => BattleHudStatus.TipKey(select, editing, phase, eliminated, over, TeamType.A);
+            Expect(Tip(false, BattlePhase.Selecting, false) == select
+                && BattleHudStatus.CanParticipate(BattlePhase.Selecting, false, null), "An active seat lost its controls");
+            Expect(Tip(true, BattlePhase.Selecting, true) == "Battle_LayoutHint"
+                && Tip(false, BattlePhase.Selecting, true) == "Battle_EliminatedSpectating"
+                && !BattleHudStatus.CanParticipate(BattlePhase.Selecting, true, null),
+                "Layout exit restored combat controls or showed a team defeat instead of spectating");
+            foreach (var (winner, expected) in new[] { ((int)TeamType.A, "Battle_Victory"),
+                ((int)TeamType.B, "Battle_Defeat"), (BattleOverMessage.Draw, "Battle_Draw") })
+            {
+                var over = new BattleOverMessage { winnerTeam = winner };
+                Expect(Tip(true, BattlePhase.Finished, true, over) == "Battle_LayoutHint"
+                    && Tip(false, BattlePhase.Finished, true, over) == expected
+                    && !BattleHudStatus.CanParticipate(BattlePhase.Finished, false, over),
+                    "A final team result was lost when layout edit closed");
+            }
         }
 
         private static void VerifySameElementLayers()
@@ -121,7 +354,7 @@ namespace GIC.Editor
             using var f = new AmberTickFixture(replay: true);
             f.Sim.AttachElement(f.Target, ElementType.Hydro);
             AddTestBeat(f, AuraHit(f, ElementType.Cryo, 0f), AuraHit(f, ElementType.Pyro, 0.15f, 2));
-            f.StepTo(BattleMetrics.EffectBeatTicks);
+            f.StepTo((2 * BattleMetrics.TicksPerSecond));
             var reactions = f.Commands(BattleCommandType.Reaction).Select(c => c.Command.metadata);
             Expect(reactions.SequenceEqual(new[] { BattleCommand.ReactionKindFreeze, BattleCommand.ReactionKindMelt })
                 && !f.Target.GetUnitComponent<UnitStatus>().IsFrozen
@@ -136,14 +369,14 @@ namespace GIC.Editor
         private static void VerifyFreezeRefreshAtExpiry()
         {
             using var f = new AmberTickFixture(replay: true);
-            f.StepTo(BattleMetrics.EffectBeatTicks - 1);
+            f.StepTo((2 * BattleMetrics.TicksPerSecond) - 1);
             var freeze = BuffFactory.Create(BuffType.Freeze, 1, f.Caster);
             Expect(freeze != null, "Missing freeze asset");
             freeze.RemainingSeconds = 1;
             f.Sim.ApplyBuff(f.Target, freeze, f.Caster);
             f.Sim.AttachElement(f.Target, ElementType.Hydro);
             AddTestBeat(f, AuraHit(f, ElementType.Cryo, 0f));
-            f.StepTo(BattleMetrics.EffectBeatTicks);
+            f.StepTo((2 * BattleMetrics.TicksPerSecond));
             Expect(f.Sim.GetFreezeBuff(AmberTickFixture.Id(f.Target))?.RemainingSeconds > 0
                 && f.Target.GetUnitComponent<UnitStatus>().IsFrozen
                 && !f.Commands(BattleCommandType.RemoveBuff).Any(c => c.Command.buffType == (int)BuffType.Freeze),
@@ -158,10 +391,10 @@ namespace GIC.Editor
                 var cell = f.Sim.GetPosition(f.Target);
                 var after = melt ? TileType.Water : TileType.ThinIce;
                 f.Sim.Map.SetTile(cell.x, cell.y, melt ? TileType.ThinIce : TileType.Water);
-                f.StepTo(BattleMetrics.EffectBeatTicks - 1);
+                f.StepTo((2 * BattleMetrics.TicksPerSecond) - 1);
                 f.Sim.AttachElement(f.Target, ElementType.Physical);
                 AddTestBeat(f, new TerrainChangeEffect(cell, (int)after));
-                f.StepTo(BattleMetrics.EffectBeatTicks);
+                f.StepTo((2 * BattleMetrics.TicksPerSecond));
                 Expect(f.Sim.Map.GetTile(cell.x, cell.y) == after
                     && f.Target.GetUnitComponent<UnitElement>().DyedElement == (melt ? ElementType.Hydro : ElementType.Physical),
                     $"Immersion sampled the wrong tile (melt={melt})");
@@ -181,14 +414,30 @@ namespace GIC.Editor
             fire.Request = new DamageRequest { Attacker = f.Caster, Target = f.Target, Element = (int)ElementType.Pyro,
                 AttackPercent = 5 };
             AddTestBeat(f, new TerrainChangeEffect(cell, (int)TileType.ThinIce), fire);
-            f.StepTo(BattleMetrics.EffectBeatTicks);
+            f.StepTo((2 * BattleMetrics.TicksPerSecond));
             var terrain = f.Commands(BattleCommandType.TerrainChange).Select(c => c.Command).ToArray();
             var immersion = f.Commands(BattleCommandType.ElementAttach).LastOrDefault(c =>
-                c.Tick == BattleMetrics.EffectBeatTicks && c.Command.metadata == (int)ElementType.Hydro).Command;
+                c.Tick == (2 * BattleMetrics.TicksPerSecond) && c.Command.metadata == (int)ElementType.Hydro).Command;
             Expect(terrain.Select(c => (TileType)c.value).SequenceEqual(new[] { TileType.ThinIce, TileType.Water })
                 && terrain[1].launchMs == 150 && immersion?.launchMs == 150
                 && f.Target.GetUnitComponent<UnitElement>().DyedElement == ElementType.Hydro,
                 "The fire hit used stale terrain or immersion played before the melt");
+        }
+
+        private static void VerifyIndependentBuffPeriod()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            var effects = new BattleEffect[]
+            {
+                new EnergyEffect(f.CasterId, 5, EnergyEffect.CategoryBuildingGain),
+            };
+            f.Sim.ApplyBuff(f.Caster, new TestBeatBuff(effects, 3), f.Caster);
+            f.StepTo(59);
+            Expect(f.CasterStats.Energy == 0, "A three-second buff fired on the old two-second beat");
+            f.StepTo(60);
+            Expect(f.CasterStats.Energy == 5, "The configured three-second buff did not fire at second 3");
+            f.StepTo(120);
+            Expect(f.CasterStats.Energy == 10, "The configured three-second buff did not repeat at second 6");
         }
 
         private static void AddTestBeat(AmberTickFixture f, params BattleEffect[] effects)
@@ -197,8 +446,15 @@ namespace GIC.Editor
         private sealed class TestBeatBuff : BaseBuff
         {
             private readonly BattleEffect[] _effects;
-            internal TestBeatBuff(BattleEffect[] effects) { _effects = effects; RemainingSeconds = -1; }
+            private readonly int _interval;
+            internal TestBeatBuff(BattleEffect[] effects, int interval = 2)
+            {
+                _effects = effects;
+                _interval = interval;
+                RemainingSeconds = -1;
+            }
             public override BuffType Type => BuffType.Burn;
+            public override int EffectIntervalSeconds => _interval;
             public override List<BattleEffect> OnEffectBeat() => new List<BattleEffect>(_effects);
         }
 

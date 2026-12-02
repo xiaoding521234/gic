@@ -124,6 +124,25 @@ namespace GIC.Battle
             return false;
         }
 
+        internal static void CancelDefeatedCasts(BattleSimState sim, List<BattleCommand> commands)
+        {
+            var casts = sim.TickSkillCasts;
+            for (int i = casts.Count - 1; i >= 0; i--)
+            {
+                var cast = casts[i];
+                if (!sim.IsPlayerEliminated(cast.Request.Action.playerId)) continue;
+                int canceledWarning = 0;
+                foreach (var pulse in cast.Pulses)
+                {
+                    if (pulse.Done) continue;
+                    if (pulse.IsProjectile ? pulse.DueTick > sim.CurrentTick : pulse.WarningId == canceledWarning) continue;
+                    if (!pulse.IsProjectile) canceledWarning = pulse.WarningId;
+                    commands.Add(Visual(cast, pulse, BattleCommand.EffectKindTickCastCancel, Vector2Int.zero));
+                }
+                casts.RemoveAt(i);
+            }
+        }
+
         internal static Dictionary<string, Vector2Int> CaptureBeforeMove(BattleSimState sim)
         {
             if (sim.CombatRevisionEnabled && sim.SweptMovementEnabled) return null;

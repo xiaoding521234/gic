@@ -42,6 +42,7 @@ namespace GIC.Battle
 
         /// <summary>装配时确定本端座位；纯本地房间开战拆线后仍保留房主座位。</summary>
         public string LocalPlayerId { get; private set; }
+        public bool IsLocalPlayerEliminated => Sim?.IsPlayerEliminated(LocalPlayerId) == true;
 
         private readonly BattleMessageRouter _hostRouter = new BattleMessageRouter();
         private readonly BattleMessageRouter _clientRouter = new BattleMessageRouter();
@@ -103,7 +104,7 @@ namespace GIC.Battle
         {
             set
             {
-                if (Flow != null) Flow.SelectTimerPaused = value && IsSoloHumanGame;
+                if (Flow != null) Flow.SelectTimerPaused = value && IsSoloHumanGame && !IsLocalPlayerEliminated;
                 if (Player != null) Player.ClientPhasePaused = value;
             }
         }

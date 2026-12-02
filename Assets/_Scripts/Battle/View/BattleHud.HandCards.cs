@@ -257,6 +257,7 @@ namespace GIC.Battle
         /// 语义换代退役）：同卡再点=收起、异卡=换内容；打出仍=拖拽专属（决策五十五）</summary>
         private void OnHandCardClicked(string key)
         {
+            if (CombatInputBlocked) return;
             // 拖拽会话仍在=本手势的松手尾巴点击，吞掉。UGUI pointer up 先派发 click 后派发 endDrag
             // （StandaloneInputModule.ProcessPointerUp 源码实证），click 跑在 OnEndDrag 设时间戳之前、
             // _handDrag 尚未被清空——会话旗是唯一可靠防线（同 §103 技能键 _dragAiming 修法）；
@@ -455,8 +456,7 @@ namespace GIC.Battle
         /// 手牌仅 Idle 态可见可拖；打出态再拖（regrab）=瞄准中抓回反悔/挪位，仅打出的那张可抓</summary>
         private void OnHandCardBeginDrag(HandCardSlot slot, PointerEventData e)
         {
-            if (_layoutEditing) return;
-            if (_session == null || _session.Phase != BattlePhase.Selecting) return;
+            if (CombatInputBlocked) return;
             if (_handDrag != null) return; // 一次只能拖一张（多点触控守卫，拍板「一次只能打出一张」）
             bool regrab = _state == HudState.Aiming && _playedHandCard == slot;
             if (!regrab && _state != HudState.Idle) return; // 手牌仅手牌态可拖
@@ -765,16 +765,15 @@ namespace GIC.Battle
             FlyHandCardToSlot(st.slot, st.baseScale, HandSlotX(newIndex, count));
         }
 
-        /// <summary>打出路由（出牌区松手）：定死拦截→弹回；**打出条件预检**（2026-10-23：不满足=toast
+        /// <summary>打出路由（出牌区松手）：未参战→弹回；**打出条件预检**（2026-10-23：不满足=toast
         /// 报原因+弹回——变暗/红出牌区同源判定 GetHandPlayBlockReason）；物品/货币→提示+弹回；
         /// 角色卡→TryDeployOrUpgrade（升命=EnterUpgradePending 待确认态——完成选择才上交；
         /// 否则=进部署瞄准，卡留在松手位悬浮；TryDeployOrUpgrade 既有建筑/满命拦截保留为第二防线）</summary>
         private void HandleHandCardPlayed(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null) return;
-            if (_actionConfirmed)
+            if (CombatInputBlocked)
             {
-                ShowBattleToast("Battle_ActionConfirmed");
                 FlyHandCardToSlot(slot, slot.baseScale, HandSlotX(_handCardSlots.IndexOf(slot), _handCardSlots.Count));
                 return;
             }
@@ -820,7 +819,7 @@ namespace GIC.Battle
             TryDeployOrUpgrade(slot.unitValue, slot);
         }
 
-        /// <summary>卡飞回手牌槽（上交成功/反悔取消/物品弹回/定死弹回共用——**卡不消耗**，2026-10-07
+        /// <summary>卡飞回手牌槽（上交成功/反悔取消/物品弹回共用——**卡不消耗**，2026-10-07
         /// 返拍「不应该把我的卡销毁」：提交与取消同一收口飞回，无销毁路径）：飞行期间保持拖拽层
         /// 置顶，到位回容器精确落槽零跳变；_playedHandCard 若为本卡一并清（打出态解除）</summary>
         private void FlyHandCardToSlot(HandCardSlot slot, Vector3 baseScale, float slotX)
@@ -899,9 +898,8 @@ namespace GIC.Battle
         /// <summary>升命卡打出=待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」）：
         /// 卡留在松手位悬浮、手牌隐藏、取消钮现——与部署瞄准同构的反悔窗，仅无落格可选
         /// （aimCells 空——棋盘点任意格都走「点非可选格=取消」弹回）。「完成选择」=确认上交
-        /// （SubmitPlayedUpgrade）；拖回手牌区/点空白/取消钮/阶段切换=反悔取消（ExitAiming
-        /// wasDeployAim 分支统一收口）；倒计时归零=超时自动按完成选择同链路自动确认升命。
-        /// _deployAimUnit 复用部署瞄准的会话载体（ExitAiming 收口/Notify 定死提示同链）</summary>
+        /// （SubmitPlayedUpgrade）；拖回手牌区/点空白/取消钮/战斗结束=反悔取消（ExitAiming
+        /// wasDeployAim 分支统一收口）。_deployAimUnit 复用部署瞄准的会话载体。</summary>
         private void EnterUpgradePending(int unitNameValue, HandCardSlot slot)
         {
             if (_state != HudState.Idle) return;
@@ -921,11 +919,10 @@ namespace GIC.Battle
             ShowConstellationOptions(unitNameValue);
         }
 
-        /// <summary>升命待确认=确认上交（OnConfirmButtonClicked 升命分支调）：上交+定死+ExitAiming
+        /// <summary>升命待确认=确认上交（OnConfirmButtonClicked 调）：消费当前确认并 ExitAiming
         /// 统一收口态机——打出卡随收口飞回手牌槽（**卡不消耗**，2026-10-07 返拍「不应该把我的卡销毁」）</summary>
         private void SubmitPlayedUpgrade()
         {
-            if (_upgradeHasBranch && _constellationChoice == 0) return; // 双卡必须先选其一
             int unitValue = _deployAimUnit;
             int constellationChoice = _constellationChoice;
             _upgradePending = false;
@@ -936,9 +933,12 @@ namespace GIC.Battle
                 deployUnitName = unitValue,
                 constellationChoice = constellationChoice,
             };
-            _session.SubmitAction(action);
+            if (!_session.SubmitAction(action))
+            {
+                _upgradePending = PlayerCanParticipate && _state == HudState.Aiming && _deployAimUnit == unitValue;
+                return;
+            }
             GICLog.Info($"[BattleHud] {_myPlayerId} 上交：升命 {(UnitName)unitValue}");
-            _actionConfirmed = true; // 确认即定死（与 SubmitAim 部署同款——Host 已交忽略双保险）
             ExitAiming(); // 打出卡飞回手牌槽（卡不消耗）
             SetTip("Battle_TipSubmitted");
         }

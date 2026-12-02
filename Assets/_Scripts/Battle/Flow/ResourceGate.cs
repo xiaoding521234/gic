@@ -13,7 +13,7 @@ namespace GIC.Battle
     /// 资源路由（docs/18 决策十五）：
     /// - Energy（单位级）：Has=HasEnoughEnergy（门槛=消耗值非上限，B6a）；Charge=EnergyEffect(-, CategoryCost)
     /// - Stamina（玩家账户）：**实际扣值按施法者层级强制换算**（D 批次操控分层 docs/32 §5.2——
-    ///   眷属 0/伙伴 5/魔神 10，UnitTierHelper.StaminaCostOf 唯一真源；技能资产声明值=基准/校验值，
+    ///   眷属 0/伙伴 10/魔神 10，UnitTierHelper.StaminaCostOf 唯一真源；AI 与手操同价，技能资产声明值=基准/校验值，
     ///   实际扣值=层级函数——同一技能资产被多层级单位共享，技能级 costs 无法表达 per-tier 价格。
     ///   眷属 0=门槛恒过、登记跳过——决策十「眷属豁免」语义并入层级表自然表达，豁免特判退役）；
     ///   Has=sim.HasEnoughStamina（或调用方传入的决策期虚拟池——CompanionBrain 体力预留用）
@@ -35,10 +35,8 @@ namespace GIC.Battle
         /// <param name="staminaPoolOverride">决策期虚拟体力池（可选；null=读 sim 实池）——
         /// CompanionBrain 预留口径：伙伴决策时按「实池−己方已提交行动消耗−先前已定伙伴消耗」判定，
         /// 防多伙伴对同一池超额承诺致后手落空（docs/32 §5.2「不出现选了落空」）</param>
-        /// <param name="isPlayerDirectControl">玩家直接操控标记（2026-10-12 拍板：伙伴技能解锁——
-        /// 玩家通过配额直接操控伙伴时体力减免 5，可减免为负数=获得体力；AI 自主/号令=false 不减免）</param>
         public static bool Has(BattleSimState sim, Unit actor, string playerId, SkillCostEntry cost,
-            int? staminaPoolOverride = null, bool isPlayerDirectControl = false)
+            int? staminaPoolOverride = null)
         {
             if (cost == null || cost.amount <= 0) return true;
             switch (cost.kind)
@@ -47,8 +45,8 @@ namespace GIC.Battle
                     return BattleSimState.HasEnoughEnergy(actor, cost.amount);
                 case CostKind.Stamina:
                 {
-                    int amount = StaminaAmountOf(actor, cost.amount, isPlayerDirectControl);
-                    if (amount <= 0) return true; // 眷属 0=门槛恒过；玩家操控伙伴减免后 ≤0=门槛恒过
+                    int amount = StaminaAmountOf(actor, cost.amount);
+                    if (amount <= 0) return true; // 眷属 0=门槛恒过；AI 与手操同价
                     if (staminaPoolOverride.HasValue) return staminaPoolOverride.Value >= amount;
                     return sim.HasEnoughStamina(playerId, amount);
                 }
@@ -77,12 +75,10 @@ namespace GIC.Battle
 
         /// <summary>
         /// 消耗登记（门槛已过）：向 effects 追加对应消耗效应（随片统一应用→命令产出→对账）。
-        /// Stamina 按层级换算后的实际值登记（眷属 0=跳过；玩家操控伙伴减免后 ≤0=跳过/负值=获得体力）。
+        /// Stamina 按层级换算后的实际值登记（眷属 0=跳过；伙伴/魔神无论 AI 或手操均扣 10）。
         /// </summary>
-        /// <param name="isPlayerDirectControl">玩家直接操控标记（2026-10-12 拍板：伙伴技能解锁——
-        /// 玩家通过配额直接操控伙伴时体力减免 5，可减免为负数=获得体力；AI 自主/号令=false 不减免）</param>
         public static void Charge(BattleSimState sim, Unit actor, string playerId, SkillCostEntry cost,
-            List<BattleEffect> effects, bool isPlayerDirectControl = false)
+            List<BattleEffect> effects)
         {
             if (cost == null || cost.amount <= 0) return;
             switch (cost.kind)
@@ -93,11 +89,8 @@ namespace GIC.Battle
                     break;
                 case CostKind.Stamina:
                 {
-                    int amount = StaminaAmountOf(actor, cost.amount, isPlayerDirectControl);
-                    if (amount > 0)
-                        effects.Add(new StaminaEffect(playerId, -amount));
-                    else if (amount < 0)
-                        effects.Add(new StaminaEffect(playerId, -amount)); // 负值=获得体力（2026-10-12 玩家操控伙伴减免）
+                    int amount = StaminaAmountOf(actor, cost.amount);
+                    if (amount > 0) effects.Add(new StaminaEffect(playerId, -amount));
                     break;
                 }
                 case CostKind.Mora:
@@ -120,17 +113,17 @@ namespace GIC.Battle
         /// </summary>
         public static bool HasAll(BattleSimState sim, Unit actor, string playerId,
             List<SkillCostEntry> costs, out SkillCostEntry missing,
-            int? staminaPoolOverride = null, bool isPlayerDirectControl = false)
+            int? staminaPoolOverride = null)
         {
             missing = null;
             if (costs == null || costs.Count == 0) return true;
             if (sim.CombatRevisionEnabled && (costs.Count > 1
                 || costs[0]?.kind is not (null or CostKind.Energy or CostKind.Stamina or CostKind.Mora)))
                 return new Reservations().TryReserve(sim, actor, playerId, costs, out missing,
-                    staminaPoolOverride, isPlayerDirectControl);
+                    staminaPoolOverride);
             foreach (var cost in costs)
             {
-                if (Has(sim, actor, playerId, cost, staminaPoolOverride, isPlayerDirectControl)) continue;
+                if (Has(sim, actor, playerId, cost, staminaPoolOverride)) continue;
                 missing = cost;
                 return false;
             }
@@ -139,9 +132,9 @@ namespace GIC.Battle
 
         /// <summary>只读支付预览：底色以最紧的资源池为准，体力只置暗、不参与水位。</summary>
         internal static (bool CanPay, float Fill) PreviewSkillPayment(BattleSimState sim, Unit actor,
-            string playerId, List<SkillCostEntry> costs, bool direct)
+            string playerId, List<SkillCostEntry> costs)
         {
-            if (HasAll(sim, actor, playerId, costs, out _, isPlayerDirectControl: direct)) return (true, 1f);
+            if (HasAll(sim, actor, playerId, costs, out _)) return (true, 1f);
             bool familiar = BattleHeuristics.IsFamiliar(actor);
             float fill = 1f;
             var hand = sim.GetHand(playerId);
@@ -190,19 +183,19 @@ namespace GIC.Battle
             private readonly List<(CostKind Kind, string Owner, int Amount, ItemName Item, int Durability)> _entries = new();
 
             internal bool TryReserve(BattleSimState sim, Unit actor, string playerId, List<SkillCostEntry> costs,
-                out SkillCostEntry missing, int? staminaOverride = null, bool direct = false)
+                out SkillCostEntry missing, int? staminaOverride = null)
             {
                 missing = null;
                 if (costs == null || costs.Count == 0) return true;
                 var unitId = actor?.GetUnitComponent<UnitIdentity>()?.UnitID;
                 var stats = actor?.GetUnitComponent<UnitStats>();
                 UnitTier? tier = actor != null ? BattleHeuristics.TierOf(actor) : (UnitTier?)null;
-                return TryReserve(costs, unitId, playerId, tier, direct, stats?.Energy ?? 0,
+                return TryReserve(costs, unitId, playerId, tier, stats?.Energy ?? 0,
                     staminaOverride ?? sim.GetStamina(playerId), sim.GetMora(playerId), sim.GetHand(playerId),
                     Wargame.Instance?.Context?.Get<ItemConfig>(), out missing);
             }
 
-            internal bool TryReserve(List<SkillCostEntry> costs, string unitId, string playerId, UnitTier? tier, bool direct,
+            internal bool TryReserve(List<SkillCostEntry> costs, string unitId, string playerId, UnitTier? tier,
                 int energy, int stamina, int mora, IReadOnlyList<HandCard> hand, ItemConfig items, out SkillCostEntry missing)
             {
                 missing = null;
@@ -222,7 +215,7 @@ namespace GIC.Battle
                                 if (paid) energyCost += cost.amount;
                                 break;
                             case CostKind.Stamina:
-                                paid = ReservePool(CostKind.Stamina, playerId, StaminaAmountOf(tier, cost.amount, direct), stamina);
+                                paid = ReservePool(CostKind.Stamina, playerId, StaminaAmountOf(tier, cost.amount), stamina);
                                 break;
                             case CostKind.Mora:
                                 paid = tier == UnitTier.Familiar || ReservePool(CostKind.Mora, playerId, cost.amount, mora);
@@ -316,32 +309,24 @@ namespace GIC.Battle
 
         /// <summary>costs 全条目消耗登记（第二段：门槛全过后调用）</summary>
         public static void ChargeAll(BattleSimState sim, Unit actor, string playerId,
-            System.Collections.Generic.List<SkillCostEntry> costs, List<BattleEffect> effects,
-            bool isPlayerDirectControl = false)
+            System.Collections.Generic.List<SkillCostEntry> costs, List<BattleEffect> effects)
         {
             if (costs == null) return;
             foreach (var cost in costs)
-                Charge(sim, actor, playerId, cost, effects, isPlayerDirectControl);
+                Charge(sim, actor, playerId, cost, effects);
         }
 
-        /// <summary>Stamina 条目实际扣值（层级换算唯一出口，docs/32 §5.2）：声明值=基准/校验值
-        /// （全技能资产按魔神基准 10 声明，编辑器校验行防漂移），实际扣值=施法者层级表
-        /// （眷属 0/伙伴 5/魔神 10）。**玩家直接操控伙伴时减免 5（2026-10-12 拍板）**——可减免为负数
-        /// （负值=获得体力）；AI 伙伴自主不减免。伙伴势力技能号令同带旗标（AI-1 批）——延奏/契约
-        /// 资产无体力条目=本函数恒不触，其「0→−5 获得体力」由 SkillExecutor 号令津贴实现。
-        /// HUD 支付预览与 AI 脑门槛同读此口径。</summary>
-        private static int StaminaAmountOf(Unit actor, int declaredAmount, bool isPlayerDirectControl = false)
+        /// <summary>Stamina 条目实际扣值（层级换算唯一出口）：声明值=基准/校验值，
+        /// 实际扣值=施法者层级表（眷属 0/伙伴 10/魔神 10）。AI 自主与玩家手操完全同价；
+        /// 延奏/契约没有体力条目，且不再因手操产生体力津贴。HUD 与 AI 脑门槛同读此口径。</summary>
+        private static int StaminaAmountOf(Unit actor, int declaredAmount)
             => StaminaAmountOf(actor != null ? BattleHeuristics.TierOf(actor) : (UnitTier?)null,
-                declaredAmount, isPlayerDirectControl);
+                declaredAmount);
 
-        internal static int StaminaAmountOf(UnitTier? tier, int declaredAmount, bool isPlayerDirectControl)
+        internal static int StaminaAmountOf(UnitTier? tier, int declaredAmount)
         {
             if (!tier.HasValue) return declaredAmount;
-            int tierCost = UnitTierHelper.StaminaCostOf(tier.Value);
-            // 玩家直接操控伙伴=体力减免 5（2026-10-12 拍板，可减免为负数=获得体力）
-            if (isPlayerDirectControl && tier == UnitTier.Companion)
-                return tierCost - 5;
-            return tierCost;
+            return UnitTierHelper.StaminaCostOf(tier.Value);
         }
 
         // ==================== AnyItem 匹配原语（Host 判定与效应应用共用） ====================

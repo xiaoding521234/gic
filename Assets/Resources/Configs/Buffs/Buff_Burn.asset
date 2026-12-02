@@ -15,5 +15,6 @@ MonoBehaviour:
   buffType: 1
   "\u4E13\u5C5E\u56FE\u6807": {fileID: 0}
   "\u5173\u8054\u540D": 
+  effectIntervalSeconds: 2
   "\u6BCF\u62CD\u4F24\u5BB3": 10
   "\u6BCF\u7EA7\u6301\u7EED\u79D2\u6570": 3

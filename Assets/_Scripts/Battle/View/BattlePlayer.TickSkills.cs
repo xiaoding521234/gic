@@ -77,6 +77,12 @@ namespace GIC.Battle
                 case BattleCommand.EffectKindTickLineWarning:
                     BeginLineWarning(command);
                     break;
+                case BattleCommand.EffectKindTickCastCancel:
+                    if (_liveArrows.Remove(command.tickEffectId, out var canceledArrow))
+                        ReleaseProjectileVisual(canceledArrow.Visual);
+                    if (_lineWarnings.Remove(command.tickEffectId, out var canceledWarning))
+                        canceledWarning.Dispose();
+                    break;
                 case BattleCommand.EffectKindTickLineImpact:
                     _lineWarnings.TryGetValue(command.tickEffectId, out var warning);
                     PlayTickRainImpact(command, TickLineSpans(command), IsAlliedTickEffect((TeamType)command.visibilityScope));

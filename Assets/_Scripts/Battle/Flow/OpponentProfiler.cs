@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using GIC.Data;
 using GIC.Framework;
 namespace GIC.Battle
@@ -15,10 +14,9 @@ namespace GIC.Battle
     /// I-B 拍板「阶段三本就感知」同口径，DecideAll 传入）；②命令流（Segment 全量=对全体客户端
     /// 广播的公开态）。不读敌方未交选择/手牌/内部决策中间产物。
     /// 确定性：全链纯确定性采集（提交与命令流均按结算序），零随机。
-    /// 生命周期：进程级 static＋新战斗自清（sim 实例号判据——2026-10-15 审查修正；StartBattle
-    /// 恒新 BattleSimState，无需 BattleSession 接线）。
+    /// 生命周期：每场模拟独立持有自己的档案与衰减游标。
     /// </summary>
-    public static class OpponentProfiler
+    public sealed class OpponentProfiler
     {
         /// <summary>习惯计数每秒衰减系数（§4 遗忘策略「指数滑动平均」族——半衰期≈7 秒，
         /// 与样本环「近 8 秒加倍」同节奏：允许对手变招但需持续证据）——#4 审查批资产化：
@@ -119,17 +117,19 @@ namespace GIC.Battle
             public int Count => _samples.Count;
         }
 
-        // ==================== 状态（进程级＋新战斗自清） ====================
+        // ==================== 对局状态 ====================
 
-        private static readonly Dictionary<string, OpponentProfile> _profiles = new();
-        private static int _lastObservedSecond = -1; // 秒推进衰减游标（同秒多次观察只衰减一次）
-        private static int _lastSimInstance;       // 新战斗自清判据=对局实例号（2026-10-15 审查修正）
+        private readonly BattleSimState _sim;
+        private readonly Dictionary<string, OpponentProfile> _profiles = new(StringComparer.Ordinal);
+        private int _lastObservedSecond = -1;
+
+        internal OpponentProfiler(BattleSimState sim) => _sim = sim;
 
         /// <summary>全量档案只读视图（harness/调试 dump 用）</summary>
-        public static IReadOnlyDictionary<string, OpponentProfile> AllProfiles => _profiles;
+        public IReadOnlyDictionary<string, OpponentProfile> AllProfiles => _profiles;
 
         /// <summary>玩家档案（get-or-create；观察点与消费点共用）</summary>
-        public static OpponentProfile ProfileOf(string playerId)
+        private OpponentProfile ProfileOf(string playerId)
         {
             if (string.IsNullOrEmpty(playerId)) return null;
             if (!_profiles.TryGetValue(playerId, out var profile))
@@ -141,7 +141,7 @@ namespace GIC.Battle
         }
 
         /// <summary>事件账本查询（§6.1 态度账「记仇」消费）：该玩家是否摧毁过指定队伍的核心</summary>
-        public static bool HasDestroyedCoreOf(string playerId, TeamType victimTeam)
+        public bool HasDestroyedCoreOf(string playerId, TeamType victimTeam)
             => _profiles.TryGetValue(playerId, out var p) && p.DestroyedCoresOf.Contains(victimTeam);
 
         // ==================== 观察点 1：配额行动（CompanionBrain.DecideAll 调） ====================
@@ -151,14 +151,14 @@ namespace GIC.Battle
         /// （战技/爆发=战斗行动）；Henka/Enso/Contract/Move/DeployUnit/Pass=非攻击（部署/走位/
         /// 号令/空过=经营与支援）。
         /// </summary>
-        public static void ObserveSecondActions(BattleSimState sim, List<ActionData> playerActions, int turnNumber)
+        public void ObserveSecondActions(List<ActionData> playerActions, int turnNumber)
         {
             if (playerActions == null || playerActions.Count == 0) return;
             // 采集侧防御（2026-10-12 观察局实锤返修）：本观察点在 DecideAll 主链上——任何异常都会
             // 死锁回合流（TryBeginResolve 无兜底）——档案为辅助数据，绝不具备杀死对局的能力
             try
             {
-                EnsureFresh(sim, turnNumber);
+                AdvanceSecond(turnNumber);
 
                 var attackCount = new Dictionary<string, int>();
                 var totalCount = new Dictionary<string, int>();
@@ -167,7 +167,7 @@ namespace GIC.Battle
                     if (pa == null || string.IsNullOrEmpty(pa.playerId)) continue;
                     totalCount[pa.playerId] = (totalCount.TryGetValue(pa.playerId, out var t) ? t : 0) + 1;
                     if (pa.actionType != ActionType.Skill) continue;
-                    var actor = sim != null ? sim.GetUnit(pa.unitId) : null;
+                    var actor = _sim.GetUnit(pa.unitId);
                     var skill = actor != null && pa.skillIndex >= 0 && pa.skillIndex < actor.Skills.Count
                         ? actor.Skills[pa.skillIndex]
                         : null;
@@ -193,13 +193,13 @@ namespace GIC.Battle
         /// 段命令流观察（Host 侧、Segment 完整构建后、广播前）：
         /// Damage→元素习惯/最爱目标/交战距离；旧版仍尝试从 Death 命令回查核心归属。
         /// </summary>
-        public static void ObserveCommands(BattleSimState sim, List<BattleCommand> commands, int turnNumber)
+        public void ObserveCommands(List<BattleCommand> commands, int turnNumber)
         {
-            if (sim == null || commands == null || commands.Count == 0) return;
+            if (commands == null || commands.Count == 0) return;
             // 采集侧防御（同 ObserveSecondActions）：段广播主链上的观察点——异常绝不阻塞推段
             try
             {
-                EnsureFresh(sim, turnNumber);
+                AdvanceSecond(turnNumber);
 
                 for (int i = 0; i < commands.Count; i++)
                 {
@@ -208,7 +208,7 @@ namespace GIC.Battle
                     {
                         case BattleCommandType.Damage:
                         {
-                            var attackerOwner = OwnerOf(sim, cmd.actorUnitId);
+                            var attackerOwner = OwnerOf(cmd.actorUnitId);
                             if (attackerOwner == null) break; // 无主伤害（环境类）不计画像
                             var profile = ProfileOf(attackerOwner);
                             profile.ElementHabit[cmd.metadata] =
@@ -221,16 +221,16 @@ namespace GIC.Battle
                             profile.EngageDistance.AddSample(turnNumber, dist);
                             break;
                         }
-                        case BattleCommandType.Death when !sim.CombatRevisionEnabled:
+                        case BattleCommandType.Death when !_sim.CombatRevisionEnabled:
                         {
                             // 事件账本：核心摧毁=永久标记不衰减（§4「记仇是可依赖的长期行为」；
                             // 归因=同段最近攻击者——核心单位（Core tag，2026-10-13 tag 化：
                             // 协议核心/未来世界树同记账）死亡即记账）
-                            var victim = sim.GetUnit(cmd.targetUnitId);
+                            var victim = _sim.GetUnit(cmd.targetUnitId);
                             if (victim == null || !BattleHeuristics.IsCore(victim)) break;
                             var killerId = KillCredit.LastDamagerBefore(commands, i, cmd.targetUnitId);
                             if (killerId == null) break;
-                            ObserveDestroyedCore(sim, turnNumber, OwnerOf(sim, killerId), victim.GetUnitComponent<UnitIdentity>());
+                            ObserveDestroyedCore(turnNumber, OwnerOf(killerId), victim.GetUnitComponent<UnitIdentity>());
                             break;
                         }
                     }
@@ -243,48 +243,30 @@ namespace GIC.Battle
         }
 
         /// <summary>在核心注销前入账；归属与掠夺使用同一条致死伤害事实。</summary>
-        internal static void ObserveDestroyedCore(BattleSimState sim, int turnNumber, string killer, UnitIdentity victim)
+        internal void ObserveDestroyedCore(int turnNumber, string killer, UnitIdentity victim)
         {
             if (string.IsNullOrEmpty(killer) || victim == null || killer == victim.OwnerPlayerID) return;
-            EnsureFresh(sim, turnNumber);
+            AdvanceSecond(turnNumber);
             if (ProfileOf(killer).DestroyedCoresOf.Add(victim.Team))
                 GICLog.Info($"[对手档案] {killer} 摧毁 {victim.Team} 方协议核心——事件账本永久标记");
         }
 
         // ==================== 内部 ====================
 
-        private static string OwnerOf(BattleSimState sim, string unitId)
+        private string OwnerOf(string unitId)
         {
             if (string.IsNullOrEmpty(unitId)) return null;
-            var unit = sim.GetUnit(unitId);
+            var unit = _sim.GetUnit(unitId);
             return unit?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
         }
 
-        /// <summary>新战斗自清＋秒推进衰减（双观察点共用；同秒多次观察只衰减一次）。
-        /// 自清判据=sim 实例号（2026-10-15 审查修正——每局新 BattleSimState 恒新值；旧「T1 重入」
-        /// 判据对「上局仅观测到回合 1」的秒弃调试局失效〔T1==T1 不触发〕→陈旧画像跨局泄漏；
-        /// sim 为 null 的防御观察点回落旧回合判据）</summary>
-        private static void EnsureFresh(BattleSimState sim, int turnNumber)
+        /// <summary>同一秒内多个观察点不重复衰减。</summary>
+        private void AdvanceSecond(int turnNumber)
         {
-            if (sim != null && sim.InstanceId != _lastSimInstance)
-            {
-                _profiles.Clear();
-                _lastSimInstance = sim.InstanceId;
-                _lastObservedSecond = turnNumber;
-                return;
-            }
-            if (sim == null && turnNumber <= 1 && _lastObservedSecond != 1)
-            {
-                _profiles.Clear();
-                _lastObservedSecond = 1;
-                return;
-            }
-            if (turnNumber > _lastObservedSecond)
-            {
-                foreach (var profile in _profiles.Values)
-                    profile.DecayHabits();
-                _lastObservedSecond = turnNumber;
-            }
+            if (turnNumber <= _lastObservedSecond) return;
+            foreach (var profile in _profiles.Values)
+                profile.DecayHabits();
+            _lastObservedSecond = turnNumber;
         }
     }
 }

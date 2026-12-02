@@ -44,6 +44,7 @@ namespace GIC.Editor
             RunCase("Pending and sealed input do not change after submission or playback", VerifyFrozenInputs);
             RunCase("Terrain desync is visible to the state hash", VerifyTerrainHash);
             RunCase("Same-impact core trades end in a synchronized draw", VerifyCoreDraw);
+            RunCase("2v2 eliminates only the seat that loses its last core", VerifySeatDefeat);
             RunCombatSystemsCases(RunCase);
             report.Append(failures == 0 ? $"\nPASS: {count}/{count}" : $"\nFAIL: {failures}/{count}");
             return report.ToString();
@@ -181,6 +182,20 @@ namespace GIC.Editor
                         "An unpaid cast still started a cooldown");
             }
 
+            foreach (bool direct in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                f.Caster.TierOverrideStars = 3;
+                f.Sim.ApplyStaminaDelta(AmberTickFixture.P1, 10 - f.Sim.GetStamina(AmberTickFixture.P1));
+                var action = DoubleShotFor(f.Caster);
+                action.isPlayerDirectControl = direct;
+                f.ReplayAiActions.Add(1, new List<ActionData> { action });
+                f.StepTo(1);
+                Expect(f.Sim.GetStamina(AmberTickFixture.P1) == 0
+                    && f.Commands(BattleCommandType.SkillCast).Count() == 1,
+                    $"AI and direct control must pay the same 10 stamina (direct={direct})");
+            }
+
             using var duplicate = new AmberTickFixture(replay: true);
             var move = new ActionData { actionType = ActionType.Move, playerId = AmberTickFixture.P1,
                 unitId = duplicate.CasterId, targetX = 250, targetZ = 350 };
@@ -227,8 +242,8 @@ namespace GIC.Editor
             finally { data.costs = original; }
         }
 
-        private static (bool, float) Preview(AmberTickFixture f, List<SkillCostEntry> costs, bool direct = false)
-            => ResourceGate.PreviewSkillPayment(f.Sim, f.Caster, AmberTickFixture.P1, costs, direct);
+        private static (bool, float) Preview(AmberTickFixture f, List<SkillCostEntry> costs)
+            => ResourceGate.PreviewSkillPayment(f.Sim, f.Caster, AmberTickFixture.P1, costs);
 
         private static void VerifyPaymentPreview()
         {
@@ -239,13 +254,15 @@ namespace GIC.Editor
             f.Sim.ApplyStaminaDelta(owner, -f.Sim.GetStamina(owner));
             Expect(Preview(f, costs) == (false, 1f), "Insufficient stamina should dim but not drain the fill");
             f.Caster.TierOverrideStars = 3;
-            Expect(Preview(f, costs) == (false, 1f) && Preview(f, costs, direct: true) == (true, 1f),
-                "The player's stamina discount was not reflected in the preview");
+            f.Sim.ApplyStaminaDelta(owner, 9);
+            Expect(Preview(f, costs) == (false, 1f), "A companion cast should cost 10 stamina");
+            f.Sim.ApplyStaminaDelta(owner, 1);
+            Expect(Preview(f, costs) == (true, 1f), "Ten stamina should pay for AI and direct control alike");
 
             costs.Add(new SkillCostEntry { kind = CostKind.Mora, amount = 10 });
             costs.Add(new SkillCostEntry { kind = CostKind.Item, item = ItemName.Mora, amount = 10 });
             f.Sim.ApplyMoraDelta(owner, 10 - f.Sim.GetMora(owner));
-            Expect(Preview(f, costs, direct: true) == (false, 0.5f) && f.Sim.GetMora(owner) == 10,
+            Expect(Preview(f, costs) == (false, 0.5f) && f.Sim.GetMora(owner) == 10,
                 "The preview did not group both currency costs, or mutated the balance");
             f.Caster.TierOverrideStars = 1;
             Expect(Preview(f, costs) == (true, 1f), "The familiar's exemption was not reflected in the preview");
@@ -447,10 +464,13 @@ namespace GIC.Editor
             using var client = new AmberTickFixture(targetZ: 150, networked: true, host: false);
             using var replay = new AmberTickFixture(targetZ: 150, networked: true, replay: true);
             Unit enemy = null;
+            var coreIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var f in new[] { host, client, replay })
             {
                 var coreA = f.Sim.GetLivingCore(AmberTickFixture.P1);
                 var coreB = f.Sim.GetLivingCore(AmberTickFixture.P2);
+                coreIds.Add(AmberTickFixture.Id(coreA));
+                coreIds.Add(AmberTickFixture.Id(coreB));
                 f.Sim.SetPosCm(coreA, 150, 550);
                 f.Sim.SetPosCm(coreB, 750, 350);
                 foreach (var core in new[] { coreA, coreB }) f.Sim.ApplyDamage(core, core.GetUnitComponent<UnitStats>().HP - 1);
@@ -480,15 +500,124 @@ namespace GIC.Editor
             {
                 Expect(f.Wire.LastBattleOver?.IsDraw == true && f.Wire.LastBattleOver.finalTick == finalTick
                     && f.Flow.Phase == BattlePhase.Finished, "Core trade did not publish a draw");
-                Expect(f.Commands(BattleCommandType.Death).Count(c => c.Tick == finalTick) == 2,
+                Expect(f.Commands(BattleCommandType.Death).Count(c => c.Tick == finalTick && coreIds.Contains(c.Command.actorUnitId)) == 2,
                     "Both cores must fall on the terminal tick");
                 Expect(DiffSegments(host.Wire.Segments, f.Wire.Segments).StartsWith("PASS", StringComparison.Ordinal),
                     "Terminal commands diverged");
+                Expect(f.Sim.OpponentProfiles.HasDestroyedCoreOf(AmberTickFixture.P1, TeamType.B)
+                    && f.Sim.OpponentProfiles.HasDestroyedCoreOf(AmberTickFixture.P2, TeamType.A),
+                    "Core removal erased the destruction's owner and team");
             }
-            Expect(OpponentProfiler.HasDestroyedCoreOf(AmberTickFixture.P1, TeamType.B)
-                && OpponentProfiler.HasDestroyedCoreOf(AmberTickFixture.P2, TeamType.A),
-                "Core removal erased the destruction's owner and team");
             Expect(host.Wire.FindBatch(finalTick + 1) == null && !Tick(host.Flow), "Host advanced after the draw");
+        }
+
+        private static void VerifySeatDefeat()
+        {
+            const string defeated = AmberTickFixture.P2, ally = "B2", rivalAlly = "A2";
+            using var host = new AmberTickFixture(targetZ: 650, networked: true);
+            using var client = new AmberTickFixture(targetZ: 650, networked: true, host: false);
+            using var replay = new AmberTickFixture(targetZ: 650, networked: true, replay: true);
+            string allyId = null, firstCore = null, lastCore = null, archerId = null;
+            var othersToRemove = new List<string>();
+            Unit archer = null;
+            foreach (var f in new[] { host, client, replay })
+            {
+                f.Sim.RegisterPlayer(ally, TeamType.B, AIDifficulty.Grandmaster, 100);
+                f.Sim.RegisterPlayer(rivalAlly, TeamType.A, AIDifficulty.Grandmaster, 100);
+                var allySetup = new ReplayPlayerLine { playerId = ally, team = (int)TeamType.B };
+                SpawnFixture(f.Sim, allySetup, UnitName.ProtocolCore, new BattleCell(13, 6));
+                var allyUnit = SpawnFixture(f.Sim, allySetup, UnitName.Kaeya, new BattleCell(10, 6));
+                allyUnit.TierOverrideStars = 5;
+                f.Sim.ApplyDamage(allyUnit, 100);
+                SpawnFixture(f.Sim, new ReplayPlayerLine { playerId = rivalAlly, team = (int)TeamType.A },
+                    UnitName.ProtocolCore, new BattleCell(4, 0));
+                var near = f.Sim.GetLivingCore(defeated);
+                f.Sim.SetPosCm(near, 350, 350);
+                var far = f.Spawn(1, UnitName.ProtocolCore, 750, 350);
+                foreach (var core in new[] { near, far }) f.Sim.ApplyDamage(core, core.GetUnitComponent<UnitStats>().HP - 1);
+
+                var fallenArcher = f.Spawn(1, UnitName.Amber, 650, 550);
+                fallenArcher.GetUnitComponent<UnitStats>().SetBaseValue(StatType.AttackSpeed, 0);
+                f.Sim.ApplyEnergy(fallenArcher, 1000);
+                f.Sim.ApplyBuff(f.Target, new MoveSpeedBuff(1, 5, 1, 5));
+                var building = f.Spawn(1, UnitName.FavoniusBanner, 550, 650);
+                var corpse = f.Spawn(1, UnitName.Kaeya, 1150, 550);
+                f.Sim.ApplyDamage(corpse, corpse.GetUnitComponent<UnitStats>().HP);
+                f.Sim.ResolveDeaths(new[] { corpse });
+                var soul = UnitFactory.CreateUnitWithData(corpse.RawData);
+                soul.transform.SetParent(f.Sim.LogicRoot, false);
+                var soulId = f.Sim.RegisterSoul(soul, defeated, TeamType.B, f.Sim.GetPosition(corpse), AmberTickFixture.Id(corpse));
+                f.Sim.GainCard(defeated, new CardId(ItemName.DandelionWine), 2);
+                if (f != host) continue;
+                allyId = AmberTickFixture.Id(allyUnit);
+                archer = fallenArcher;
+                archerId = AmberTickFixture.Id(archer);
+                firstCore = AmberTickFixture.Id(near);
+                lastCore = AmberTickFixture.Id(far);
+                othersToRemove.AddRange(new[] { AmberTickFixture.Id(f.Target), archerId,
+                    AmberTickFixture.Id(building), AmberTickFixture.Id(corpse), soulId });
+            }
+
+            host.Hold(host.Target, defeated, 1000, 0);
+            host.Cast(SkillName.Amber_DoubleShot);
+            AdvanceTo(15);
+            Expect(host.Sim.GetUnit(firstCore) == null && host.Sim.GetUnit(lastCore) != null
+                && host.Sim.GetUnit(archerId) != null && host.Sim.IsUnitMoving(AmberTickFixture.Id(host.Target)),
+                "The first core wrongly eliminated a seat with a second core");
+            AdvanceTo(27);
+            host.Cast(SkillName.Amber_ArrowRain, caster: archer, playerId: defeated);
+            AdvanceTo(34);
+            ActionData Drink() => new ActionData { playerId = defeated, actionType = ActionType.UseItem,
+                targetUnitId = allyId, useItemId = (int)ItemName.DandelionWine };
+            Expect(host.Effects(BattleCommand.EffectKindTickLineWarning).Length == 1
+                && host.Sim.GetUnit(lastCore) != null && host.Flow.OnSubmitAction(Drink()),
+                "The last core fell before the in-flight cast and queued item were set up");
+            int allyHp = host.Sim.GetUnit(allyId).GetUnitComponent<UnitStats>().HP;
+            int defeatedMora = host.Sim.GetMora(defeated);
+            int warningId = host.Commands(BattleCommandType.Effect)
+                .Single(c => c.Command.metadata == BattleCommand.EffectKindTickLineWarning).Command.tickEffectId;
+            AdvanceTo(50);
+            foreach (var f in new[] { host, client, replay })
+            {
+                Expect(f.Flow.Phase == BattlePhase.Selecting && f.Wire.LastBattleOver == null
+                    && f.Sim.GetUnit(lastCore) == null && f.Sim.GetLivingCore(ally) != null,
+                    "Losing one seat ended the team match");
+                Expect(othersToRemove.All(id => f.Sim.GetUnit(id) == null)
+                    && othersToRemove.All(id => f.Commands(BattleCommandType.Death).Count(c => c.Command.actorUnitId == id
+                        && c.Command.metadata == 1) == 1), "Live troops, buildings, corpses or souls from the defeated seat survived");
+                Expect(f.Sim.ActiveBuffs.All(buff => !(buff is MoveSpeedBuff))
+                    && f.Sim.DirectMovement.Drivers.All(d => !othersToRemove.Contains(d.UnitId)),
+                    "An eliminated unit left a buff or driver registered");
+                Expect(f.Commands(BattleCommandType.Effect).All(c => c.Command.actorUnitId != archerId
+                        || c.Command.metadata != BattleCommand.EffectKindTickLineImpact)
+                    && f.Commands(BattleCommandType.Effect).Count(c => c.Command.metadata == BattleCommand.EffectKindTickCastCancel
+                        && c.Command.tickEffectId == warningId) == 1
+                    && f.Sim.GetUnit(allyId).GetUnitComponent<UnitStats>().HP == allyHp
+                    && f.Sim.GetHand(defeated).Single(h => h.AsCardId() == new CardId(ItemName.DandelionWine)).count == 2
+                    && f.Sim.GetMora(defeated) == defeatedMora,
+                    "Elimination did not stop the warning, queued item or income");
+                Expect(DiffSegments(host.Wire.Segments, f.Wire.Segments).StartsWith("PASS", StringComparison.Ordinal),
+                    "Elimination generated different commands");
+            }
+            Expect(!host.Flow.OnSubmitAction(Drink()) && !client.Flow.OnSubmitAction(Drink()),
+                "An eliminated seat could submit a new item action");
+            var allyUnitBefore = host.Sim.GetUnit(allyId);
+            var allyPos = host.Sim.GetPosCm(allyUnitBefore);
+            Expect(host.Flow.OnSubmitAction(new ActionData { actionType = ActionType.Move, playerId = ally,
+                unitId = allyId, moveAtPoint = true, targetX = allyPos.x, targetZ = allyPos.y - 100 }),
+                "The surviving teammate could not submit an order");
+            AdvanceTo(54);
+            Expect(host.Sim.GetPosCm(allyUnitBefore).y < allyPos.y, "The surviving teammate's unit did not move");
+
+            void AdvanceTo(int until)
+            {
+                for (int tick = host.Flow.CurrentTick + 1; tick <= until; tick++)
+                {
+                    var batch = host.Wire.FindBatch(tick);
+                    Expect(StepBothTo(host.Flow, host.Wire, client.Flow, tick) && replay.Flow.StepReplay(batch)
+                        && SameState(host.Sim, client.Sim) && SameState(host.Sim, replay.Sim), $"Elimination diverged at tick {tick}");
+                }
+            }
         }
     }
 }

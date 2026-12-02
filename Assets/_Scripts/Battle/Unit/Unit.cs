@@ -17,6 +17,20 @@ namespace GIC.Battle
 
         // 只由权威眷属脑更新；预测可读，不进帧同步状态。
         internal string FamiliarCoreTargetId;
+        internal string CompanionMoveAnchorId;
+        internal (string UnitId, BattleCell Cell, int Tick) CompanionVanguardSample;
+
+        // 只用于 AI 生成输入；随单位回收，同编号的其它对局不会共享。
+        private Dictionary<int, int> _lastSkillCastTicks;
+
+        internal void RecordSkillCast(int slot, int tick)
+            => (_lastSkillCastTicks ??= new Dictionary<int, int>())[slot] = tick;
+
+        internal bool TryGetLastSkillCastTick(int slot, out int tick)
+        {
+            tick = 0;
+            return _lastSkillCastTicks != null && _lastSkillCastTicks.TryGetValue(slot, out tick);
+        }
 
         // ==================== 命座（B8 批 2026-09-30，docs/09：0命=固有被动、1-3命=重复出战升命） ====================
 
@@ -45,17 +59,11 @@ namespace GIC.Battle
         /// 零资产污染、随战斗销毁自然回收，无需还原。2026-10-05 时轮编辑器「开一把试招」）</summary>
         [NonSerialized] public int TierOverrideStars = -1;
 
-        /// <summary>部署秒（决策八十六批D 原部署回合——2026-11-09 残留清理批改名 DeployedSecond：
-        /// RegisterUnit 写入〔真源=sim.BattleSecond〕；周期类建筑效果以「当前秒−部署秒」相对计数：
-        /// 骑士团部署即召 1 个+每过 效果周期 秒再召——部署当秒拍末不再重复触发（相对差 0 跳过）。
-        /// 开局单位=0；随消散销毁无残留。
-        /// 灵魂复用为衰减首秒豁免判据（RegisterSoul 写入=死亡当秒——秒拍末不衰减=完整 10 秒驻留）</summary>
+        /// <summary>部署时最近一个已结算的逻辑秒；灵魂用它判定首个衰减秒拍。</summary>
         [NonSerialized] public int DeployedSecond;
 
-        /// <summary>上次周期召唤成功的逻辑秒（P6 残留审计 C3，docs/active/49）：效果结算只在效果拍
-        /// （每 2 秒）发生，旧「当前秒 − 部署秒 % 周期」在奇数周期下对不齐（5 秒变 10 秒）——
-        /// 改单调判定「距上次成功召唤 ≥ 效果周期」；0=尚未召唤过（首次基准=DeployedSecond）。</summary>
-        [NonSerialized] public int LastPeriodicSummonSecond;
+        /// <summary>周期召唤从部署 tick 起计时，以最近一次成功召唤 tick 重置。</summary>
+        internal int PeriodicSummonAnchorTick;
 
         // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
 

@@ -218,29 +218,6 @@ namespace GIC.Battle
         /// <summary>中性档案（无配置/魔神档兜底：全 1 权重=评分制 v2 原口径）</summary>
         private static readonly UnitConfig.CompanionProfile NeutralProfile = new UnitConfig.CompanionProfile();
 
-        /// <summary>移动锚延续槽（E-3 意图延续槽，docs/archive/33 §4）：unitId → 上拍移动锚 unitId。
-        /// static 生命周期=进程——DecideAll 里 turn≤1 自清（每次 StartBattle 恒从秒 1 起=新战斗
-        /// 自动清零，Flow 零接线）；记录=评分期锚循环现场（RememberMoveAnchor 只记敌方锚）；
-        /// 消费=ScoreMoveCandidate 锚序锁定插队（CR 式 target lock，治多锚贪心抖动）</summary>
-        private static readonly Dictionary<string, string> _lastMoveAnchors = new Dictionary<string, string>();
-
-        /// <summary>追随外推槽（H-4，docs/archive/36 §7——2026-10-04 拍板「不在先锋 1 格内就立刻跟上，
-        /// 治同速追逐恒滞后」）：跟随者 unitId → (先锋 unitId, 上拍先锋位置, 秒号)。static 生命
-        /// 周期=进程——DecideAll 里 turn≤1 自清（与 _lastMoveAnchors 同款零接线）；消费=伴随分支
-        /// 按先锋上拍位移向量外推本拍追逐目标=当前位置+位移（迎头追逐——同速追逐〔双方皆
-        /// 2 格/拍〕物理上永不收敛，先锋驻位她才贴上=「凯亚走了四格远才跟」的根因）；先锋换人
-        /// （死亡换先锋）=记录失配按真实位置追逐（位移向量不可信）</summary>
-        private static readonly Dictionary<string, (string vanguardId, BattleCell pos, int turn)> _vanguardTrack =
-            new Dictionary<string, (string, BattleCell, int)>();
-
-        /// <summary>申报段标志（I-A 两遍法，docs/archive/37 §2.2）：DecideAll 申报遍置 true——评分器
-        /// 内全部副作用（槽写入/板声明）统一抑制（「没承诺不记槽」：未获名额伙伴零槽脏写）；执行遍
-        /// 复位 false。单线程同步决策链=static 安全；try/finally 保证复位</summary>
-        private static bool _bidPhase;
-
-        /// <summary>静态槽跨局自清判据（sim 实例号——2026-10-25 复审批修复，OpponentProfiler.EnsureFresh 同款）</summary>
-        private static int _lastSimInstance = -1;
-
         // ==================== 决策主入口（伙伴决策阶段） ====================
 
         /// <summary>
@@ -251,14 +228,6 @@ namespace GIC.Battle
         {
             var actions = new List<ActionData>();
             var snapshot = sim.TakeSnapshot(turnNumber);
-            // 新战斗自清（2026-10-25 复审批修复：改 sim 实例号判据——旧 turn<=1 对秒弃调试局/回放/
-            // 中途入局失效；docs/18 2026-10-15 四定案②：新静态 AI 注册表一律 InstanceId）
-            if (sim.InstanceId != _lastSimInstance)
-            {
-                _lastMoveAnchors.Clear();
-                _vanguardTrack.Clear();
-                _lastSimInstance = sim.InstanceId;
-            }
 
             // 玩家选择足迹：号令占用集 + 各玩家体力预留（己方已提交单位级行动的层级消耗）
             var commanded = new HashSet<string>();
@@ -326,7 +295,7 @@ namespace GIC.Battle
 
             // 对手档案采集（AI-2 批，docs/active/42 §4/§11）：各玩家已提交配额行动 → 攻击性占比
             // 样本（已交选择=非隐私，信息红线①合规；消费侧随 AI-3 外交层激活）
-            OpponentProfiler.ObserveSecondActions(sim, playerActions, turnNumber);
+            sim.OpponentProfiles.ObserveSecondActions(playerActions, turnNumber);
 
             // 威胁图接伙伴脑（AI-2 批消费点扩展，docs/active/42 §11）：**全伙伴**（输出型+支援型）
             // 走位避险接线——移动落点避火线 −12（ThreatPenaltyAt 既有原语）+攻击反威胁分
@@ -353,13 +322,12 @@ namespace GIC.Battle
                 if (!BattleHeuristics.IsCompanion(u0) || BattleSimState.IsDead(u0)) continue;
                 var id0 = u0.GetUnitComponent<UnitIdentity>();
                 if (id0 == null || threatByTeam.ContainsKey(id0.Team) || !feedTeams.Contains(id0.Team)) continue;
-                threatByTeam[id0.Team] = OpponentThreatModel.BuildCached(sim, snapshot, id0.Team, turnNumber); // #2 审查批：秒级缓存
+                threatByTeam[id0.Team] = OpponentThreatModel.BuildCached(sim, snapshot, id0.Team, turnNumber);
             }
 
             // I-A 申报遍（docs/archive/37 §2.1，2026-10-04 拍板「伙伴们会讨论分配」）：全员裸分
             //（「假如只有我」的独立视角——排序公平；满池=实池−玩家预留，不扣同队申报）产出
-            // (bestScore, bestAction, cost) 申报表。_bidPhase=true 抑制全部副作用（槽写入/板
-            // 声明——「没承诺不记槽」，未获名额伙伴零脏写）。
+            // (bestScore, bestAction, cost) 申报表。评分默认只读，未获名额伙伴不写决策记忆。
             // I 返修 2（2026-10-04 实测「凯亚走了 3 格芭芭拉没立刻跟上」）：申报遍拆两轮——
             // **输出型先申报**（纯独立视角 board=null），**支援型后申报且消费「申报落点板」**
             //（bidBoard=输出型申报中的移动落点预广播——跟随者的追逐锚当拍即读到先锋申报
@@ -367,70 +335,62 @@ namespace GIC.Battle
             // 名额→结算后凯亚冲出 3 格她原地不动。支援型=天然响应者，独立视角原则对跟随者
             // 修正为「消费先锋申报」）。执行序同构修复见 grants 重排（先锋先正式声明）
             var bids = new List<CompanionBid>();
-            _bidPhase = true;
-            try
+            for (int pass = 0; pass < 2; pass++)
             {
-                for (int pass = 0; pass < 2; pass++)
+                bool supportPass = pass == 1;
+                var bidBoard = supportPass ? new TeamIntentBoard() : null;
+                if (supportPass)
                 {
-                    bool supportPass = pass == 1;
-                    var bidBoard = supportPass ? new TeamIntentBoard() : null;
-                    if (supportPass)
+                    // 输出型申报中的移动落点预广播（申报表=意图的第一次广播——讨论的起点）
+                    foreach (var b in bids)
                     {
-                        // 输出型申报中的移动落点预广播（申报表=意图的第一次广播——讨论的起点）
-                        foreach (var b in bids)
-                        {
-                            if (b.bid.actionType != ActionType.Move) continue;
-                            bidBoard.DeclareMovement(b.unitId, DeclaredLandingCell(sim, b.bid, b.unit)); // P5：targetX 直读
-                        }
-                    }
-                    foreach (var kv in sim.SortedUnits())
-                    {
-                        var unit = kv.Value;
-                        if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（协议核心批单一判据）
-                        if (!BattleHeuristics.IsCompanion(unit)) continue;
-                        if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
-                        if (sim.IsCastLocked(kv.Key) || sim.DirectMovement.For(unit) != null) continue;
-                        var identity = unit.GetUnitComponent<UnitIdentity>();
-                        if (identity == null) continue;
-                        if (commanded.Contains(kv.Key)) continue; // 已被号令：行动=号令技能，不占自主名额
-                        var profile = unit.RawData?.行为档案;
-                        bool isSupport = profile != null
-                            && profile.候选类别 == UnitConfig.CompanionRole.Support;
-                        if (isSupport != supportPass) continue; // 两轮分拣：输出型→支援型
-
-                        int? pool = staminaReserve.TryGetValue(identity.OwnerPlayerID, out var r2) && r2 > 0
-                            ? Math.Max(0, sim.GetStamina(identity.OwnerPlayerID) - r2)
-                            : (int?)null;
-                        var tracker = new CandidateTracker();
-                        // AI-4 难度门（§9.2）：按归属玩家——学徒=关威胁图/意图板/反应预期分；
-                        // 真人不注册=门恒全开（其自主军团全件质量），棋圣=AI-2 全件基线。
-                        // AI-5 军团软系数：按归属玩家的军团倾向（回防=斩杀加成下调）
-                        var gates = AIPlayerConfig.GatesFor(sim.GetAiDifficulty(identity.OwnerPlayerID));
-                        var unitThreat = gates.ThreatFeed && threatByTeam.TryGetValue(identity.Team, out var tMap)
-                            ? tMap
-                            : null;
-                        ScoreUnitCandidates(sim, snapshot, unit, identity.OwnerPlayerID, identity.Team,
-                            turnNumber, tracker, pool, profile, unitThreat,
-                            gates.IntentBoard ? bidBoard : null, false, gates.ReactionPreview,
-                            AIStrategist.LegionAggressionOf(identity.OwnerPlayerID));
-                        if (tracker.Best == null) continue; // 无候选=不占名额
-                        bids.Add(new CompanionBid
-                        {
-                            unit = unit,
-                            unitId = kv.Key,
-                            owner = identity.OwnerPlayerID,
-                            team = identity.Team,
-                            score = tracker.BestScore,
-                            bid = tracker.Best,
-                            cost = ActionStaminaCost(tracker.Best, unit),
-                            isSupport = isSupport,
-                        });
+                        if (b.bid.actionType != ActionType.Move) continue;
+                        bidBoard.DeclareMovement(b.unitId, DeclaredLandingCell(sim, b.bid, b.unit)); // P5：targetX 直读
                     }
                 }
-            }
-            finally
-            {
-                _bidPhase = false; // 执行遍副作用恢复
+                foreach (var kv in sim.SortedUnits())
+                {
+                    var unit = kv.Value;
+                    if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（协议核心批单一判据）
+                    if (!BattleHeuristics.IsCompanion(unit)) continue;
+                    if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
+                    if (sim.IsCastLocked(kv.Key) || sim.DirectMovement.For(unit) != null) continue;
+                    var identity = unit.GetUnitComponent<UnitIdentity>();
+                    if (identity == null) continue;
+                    if (commanded.Contains(kv.Key)) continue; // 已被号令：行动=号令技能，不占自主名额
+                    var profile = unit.RawData?.行为档案;
+                    bool isSupport = profile != null
+                        && profile.候选类别 == UnitConfig.CompanionRole.Support;
+                    if (isSupport != supportPass) continue; // 两轮分拣：输出型→支援型
+
+                    int? pool = staminaReserve.TryGetValue(identity.OwnerPlayerID, out var r2) && r2 > 0
+                        ? Math.Max(0, sim.GetStamina(identity.OwnerPlayerID) - r2)
+                        : (int?)null;
+                    var tracker = new CandidateTracker();
+                    // AI-4 难度门（§9.2）：按归属玩家——学徒=关威胁图/意图板/反应预期分；
+                    // 真人不注册=门恒全开（其自主军团全件质量），棋圣=AI-2 全件基线。
+                    // AI-5 军团软系数：按归属玩家的军团倾向（回防=斩杀加成下调）
+                    var gates = AIPlayerConfig.GatesFor(sim.GetAiDifficulty(identity.OwnerPlayerID));
+                    var unitThreat = gates.ThreatFeed && threatByTeam.TryGetValue(identity.Team, out var tMap)
+                        ? tMap
+                        : null;
+                    ScoreUnitCandidates(sim, snapshot, unit, identity.OwnerPlayerID, identity.Team,
+                        turnNumber, tracker, pool, profile, unitThreat,
+                        gates.IntentBoard ? bidBoard : null, gates.ReactionPreview,
+                        sim.Strategist.LegionAggressionOf(identity.OwnerPlayerID));
+                    if (tracker.Best == null) continue; // 无候选=不占名额
+                    bids.Add(new CompanionBid
+                    {
+                        unit = unit,
+                        unitId = kv.Key,
+                        owner = identity.OwnerPlayerID,
+                        team = identity.Team,
+                        score = tracker.BestScore,
+                        bid = tracker.Best,
+                        cost = ActionStaminaCost(tracker.Best, unit),
+                        isSupport = isSupport,
+                    });
+                }
             }
 
             // 议题⑤申报附着广播（凌晨批）：全部 bid 的 OnHit 元素附着意图预声明进意图板——
@@ -492,7 +452,7 @@ namespace GIC.Battle
                     : null;
                 ScoreUnitCandidates(sim, snapshot, g.unit, g.owner, g.team, turnNumber,
                     tracker, pool, profile, unitThreat, gates2.IntentBoard ? board : null,
-                    false, gates2.ReactionPreview, AIStrategist.LegionAggressionOf(g.owner));
+                    gates2.ReactionPreview, sim.Strategist.LegionAggressionOf(g.owner), commitMemory: true);
                 if (tracker.Best == null) continue;
                 DeclareIntent(sim, snapshot, g.unit, g.team, tracker.Best, board); // E-2：意图入板
                 actions.Add(tracker.Best);
@@ -615,20 +575,19 @@ namespace GIC.Battle
         /// 支援型骨架多一个候选类别：技能携带治疗原子时估有效治疗并入评分（估「奶谁」而非只「打谁」）。
         /// E-1 对手建模（docs/archive/33 §2.3）：threat=威胁图（配额脑操魔神档传——攻击候选吃反威胁分、
         /// 移动候选落点吃避险扣分；伙伴脑不传=null 零行为变化——拍板 #4 威胁图暂只接配额脑）。
-        /// isPlayerDirectControl（AI-1 批，2026-10-12 拍板「AI 玩家操控严格对齐真人」）：玩家配额直接
-        /// 操控的候选门槛镜像——true 时体力减免 5 与真人 HUD 同口径（StaminaAmountOf 层级门=仅
-        /// Companion 生效，魔神档传 true 计价不变）；伙伴脑自主路径=false 维持不减免。
+        /// AI 自主与玩家手操使用同一层级体力价格，不再传手操控价标记。
         /// reactionPreview（AI-4 批难度门，docs/active/42 §9.2）：E-3 反应预期分（增伤反应预判）——
         /// 学徒档关闭件；默认 true=全件。
         /// legionAggression（AI-5 批军团软系数，docs/active/42 §3 协作机制 2）：回防态=
         /// AIStrategist.RegroupAggressionMul（0.7——斩杀加成下调=「激进度下调」的伙伴侧软注入）；
         /// 推进/默认=1；权重注入不直接指定行动。
+        /// commitMemory 仅用于自主决策定稿；申报、敌情预测与玩家 AI 的候选比较只读。
         /// </summary>
         public static void ScoreUnitCandidates(BattleSimState sim, BattleSnapshot snapshot, Unit unit,
             string playerId, TeamType team, int turn, CandidateTracker tracker,
             int? staminaPoolOverride, UnitConfig.CompanionProfile profile,
             OpponentThreatModel.ThreatMap threat = null, TeamIntentBoard board = null,
-            bool isPlayerDirectControl = false, bool reactionPreview = true, float legionAggression = 1f)
+            bool reactionPreview = true, float legionAggression = 1f, bool commitMemory = false)
         {
             if (unit == null || tracker == null) return;
             profile ??= NeutralProfile;
@@ -642,12 +601,11 @@ namespace GIC.Battle
             // 配额站桩即其采集上限；途经采集型〔安柏〕同日追拍「站住采集的收益远不如用移动来回走」
             // 改收获档持续移动采集，不让位——采集 Offer 分值自稳压移动档）
             bool hasActionCandidate = ScoreAttackCandidates(sim, snapshot, unit, playerId, team, turn,
-                tracker, staminaPoolOverride, profile, threat, board, isPlayerDirectControl, reactionPreview,
-                legionAggression);
+                tracker, staminaPoolOverride, profile, threat, board, reactionPreview, legionAggression);
             bool standingOnLiveNode = ScoreCollectCandidate(sim, unit, playerId, team, turn, tracker);
             if (!standingOnLiveNode)
                 ScoreMoveCandidate(sim, snapshot, unit, playerId, team, turn, tracker,
-                    profile, hasActionCandidate, threat, board);
+                    profile, hasActionCandidate, threat, board, commitMemory);
         }
 
         /// <summary>该格存活资源点的单步可采次数=min(移动配额, 堆余量)（无堆=0）——收获档路径
@@ -679,7 +637,7 @@ namespace GIC.Battle
             string playerId, TeamType team, int turn, CandidateTracker tracker,
             int? staminaPoolOverride, UnitConfig.CompanionProfile profile,
             OpponentThreatModel.ThreatMap threat, TeamIntentBoard board,
-            bool isPlayerDirectControl, bool reactionPreview, float legionAggression)
+            bool reactionPreview, float legionAggression)
         {
             if (!SkillExecutor.CanUseSkills(unit)) return false;
             var skills = unit.Skills;
@@ -705,12 +663,10 @@ namespace GIC.Battle
 
                 // AI 施放节流（P5-D）：无 CD 技能（变奏/治疗族）按 AITuning「AI 重施最短间隔 tick」
                 // 节流——0.5s 节拍下治疗每拍施放会把伤害完全抵消（死水僵局观察局实锤）；CD 攻击族不受影响
-                if (BattleHeuristics.AiCastThrottled(sim, selfBoardId, i)) continue;
+                if (BattleHeuristics.AiCastThrottled(sim, unit, i)) continue;
 
-                // 消耗门槛（统一消耗模型 C-2）：costs 全条目镜像 Host 判定（体力按施法者层级换算；
-                // 决策期虚拟池透传——伙伴决策不超额承诺；isPlayerDirectControl=配额直接操控减免口径）
-                if (!ResourceGate.HasAll(sim, unit, playerId, data.costs, out _, staminaPoolOverride,
-                        isPlayerDirectControl)) continue;
+                // 消耗门槛：AI 与手操同价；决策期虚拟池防止多伙伴超额承诺公共体力。
+                if (!ResourceGate.HasAll(sim, unit, playerId, data.costs, out _, staminaPoolOverride)) continue;
 
                 // 单位指向型爆发（B-3 ② 首个=芭芭拉闪耀奇迹）：无方向域——目标估值档（复苏优先/增益次之）
                 if (data.IsUnitTargeted())
@@ -1093,7 +1049,7 @@ namespace GIC.Battle
         private static void ScoreMoveCandidate(BattleSimState sim, BattleSnapshot snapshot, Unit unit,
             string playerId, TeamType team, int turn, CandidateTracker tracker,
             UnitConfig.CompanionProfile profile, bool hasActionCandidate,
-            OpponentThreatModel.ThreatMap threat, TeamIntentBoard board = null)
+            OpponentThreatModel.ThreatMap threat, TeamIntentBoard board, bool commitMemory)
         {
             var fromCmRaw = sim.GetPosCm(unit);
             var from = new Vector2IntCm(fromCmRaw.x, fromCmRaw.y); // P5：GetPosCm=Vector2Int(x,y=z)→点位域载体包一层
@@ -1149,23 +1105,22 @@ namespace GIC.Battle
                     : (vanguard != null
                         ? BattleCell.FromCm(sim.GetPosCm(vanguard).x, sim.GetPosCm(vanguard).y)
                         : BattleCell.FromCm(from.x, from.z));
-                string unitIdH4 = unit.GetUnitComponent<UnitIdentity>()?.UnitID;
+                var track = unit.CompanionVanguardSample;
                 if (!vanguardDeclared
                     && vanguard != null
-                    && _vanguardTrack.TryGetValue(unitIdH4, out var trackH4)
-                    && trackH4.vanguardId == vanguardId)
+                    && track.UnitId == vanguardId
+                    && sim.CurrentTick - track.Tick == BattleMetrics.AiBeatTicks)
                 {
-                    int dx = vanguardPosCell.x - trackH4.pos.x;
-                    int dy = vanguardPosCell.y - trackH4.pos.y;
+                    int dx = vanguardPosCell.x - track.Cell.x;
+                    int dy = vanguardPosCell.y - track.Cell.y;
                     if (dx != 0 || dy != 0)
                         vanguardPosCell = new BattleCell(vanguardPosCell.x + dx, vanguardPosCell.y + dy);
                 }
                 if (vanguard != null)
                 {
-                    if (!_bidPhase) // I-A 申报遍槽写入抑制
+                    if (commitMemory)
                     {
-                        var vNow = sim.GetPosCm(vanguard);
-                        _vanguardTrack[unitIdH4] = (vanguardId, BattleCell.FromCm(vNow.x, vNow.y), turn);
+                        unit.CompanionVanguardSample = (vanguardId, sim.GetPosition(vanguard), sim.CurrentTick);
                         board?.DeclareFollow(vanguardId); // I-C：跟随名额声明（执行遍）
                     }
                     var vPosCm = new Vector2IntCm(vanguardPosCell.CenterXCm, vanguardPosCell.CenterYCm);
@@ -1198,8 +1153,7 @@ namespace GIC.Battle
             // 锚序：支援型先试最缺血我方（奶谁/去哪护），全军敌迭代殿后——E-3 滞回锁+J-4 推核心+
             // 无敌环境推进分三段语义保留，距离域全 cm
             var enemyAnchors = BattleHeuristics.FindEnemiesByDistance(sim, unit);
-            if (_lastMoveAnchors.TryGetValue(UnitIdOf(sim, unit), out var lockedAnchorId)
-                && !string.IsNullOrEmpty(lockedAnchorId))
+            if (unit.CompanionMoveAnchorId is string lockedAnchorId)
             {
                 var locked = sim.GetUnit(lockedAnchorId);
                 if (locked != null && !BattleSimState.IsDead(locked) && enemyAnchors.Contains(locked))
@@ -1220,14 +1174,15 @@ namespace GIC.Battle
                         enemyAnchors.Remove(locked);
                         enemyAnchors.Insert(0, locked); // 锁定延续（滞回门槛内）：插队敌序首
                     }
-                    else if (!_bidPhase)
+                    else if (commitMemory)
                     {
-                        _lastMoveAnchors.Remove(UnitIdOf(sim, unit)); // 显著更优新锚：释放锁（申报遍槽写入抑制）
+                        unit.CompanionMoveAnchorId = null; // 出现显著更优的新锚，放开旧锁
                     }
                 }
+                else if (commitMemory) unit.CompanionMoveAnchorId = null;
             }
             // J-4 伙伴推核心：自身攻击视野内（cm 单源）无普通敌单位（建筑不算「其它敌人」）→ 敌方
-            // 核心插队锚序首直奔推进；核心永不入 E-3 锁（RememberMoveAnchor 排除）
+            // 核心插队锚序首直奔推进；核心永不入 E-3 追击锁
             int attackVisionJ4 = BattleHeuristics.TacticalSightOf(unit);
             bool anyVisionEnemyJ4 = false;
             foreach (var e in enemyAnchors)
@@ -1326,8 +1281,10 @@ namespace GIC.Battle
                 score = Mathf.RoundToInt(score * profile.移动优先权重);
                 if (auraTighten)
                     score = Math.Max(score, SupportAuraTakePositionScore); // J-3：收紧就位托底（压攻击档先就位，斩杀恒赢）
-                tracker.Offer(score, Move(playerId, unit, dest, turn));
-                RememberMoveAnchor(sim, unit, anchor, team); // E-3：逼近承诺=延续该锚（首个可达成锚即选）
+                var action = Move(playerId, unit, dest, turn);
+                tracker.Offer(score, action);
+                if (commitMemory && tracker.Best == action && !isAllyAnchor && !BattleHeuristics.IsCore(anchor))
+                    unit.CompanionMoveAnchorId = UnitIdOf(sim, anchor);
                 return; // 首个可达成锚即选（勿迭代全锚取最高分——保持最近可达优先的确定性）
             }
             // 真无解兜底退役（P5）：连续制下「对齐失败/换线失败」不存在——全部锚不可达或已驻位
@@ -1497,7 +1454,6 @@ namespace GIC.Battle
                 && BattleHeuristics.DistCm(from.x, from.z, woundedPos.x, woundedPos.z) > supportRadius)
                 offerScore = VanguardChaseFloorScore;
             tracker.Offer(offerScore, Move(playerId, unit, bestDest, turn));
-            RememberMoveAnchor(sim, unit, wounded, team); // 敌方锚才记录（wounded=我方→内部跳过）——E-3 槽不污染
             return true;
         }
 
@@ -1699,24 +1655,6 @@ namespace GIC.Battle
                 ? 100f / (100f + targetDefense)
                 : 1f - targetDefense / 100f;
             return Mathf.Max(0, Mathf.RoundToInt(rawDamage * Mathf.Max(0f, mitigation)));
-        }
-
-        /// <summary>移动锚延续记录（E-3）：只记**敌方非核心**锚（支援伤员锚动态变化频繁——奶满即失效，
-        /// 锁定反而滞后；敌方锚=火力目标，锁定语义成立）。我方锚/核心/取不到 id=不记录。
-        /// **核心不锁（2026-10-23 实战报障修复）**：核心=J-4 每回合按「自身攻击视野内无普通敌」
-        /// 重插锚序首的战略目标，非追击对象——锁核心会让单位在视野内出现更近敌后仍永久直奔核心
-        /// （2026-10-23 观察局 S2 实锤：账本可见 d=3 敌+锁核心 → 仍奔核心；与 J-4 注释
-        /// 「视野内有普通敌=原最近敌锚序零变化」自相矛盾）。J-4 插队已提供核心推进的每回合续位
-        /// （无视野敌时恒重插，无需锁）；E-3 防多锚振荡语义仅保留给非核心敌锚——与眷属 v7
-        /// （每回合纯核心锚定、无锁）对齐</summary>
-        private static void RememberMoveAnchor(BattleSimState sim, Unit unit, Unit anchor, TeamType team)
-        {
-            if (_bidPhase) return; // I-A 申报遍：纯读申报，槽写入抑制（未获名额伙伴零脏写）
-            var anchorIdentity = anchor?.GetUnitComponent<UnitIdentity>();
-            if (anchorIdentity == null || anchorIdentity.Team == team) return;
-            if (BattleHeuristics.IsCore(anchor)) return; // 核心不锁（2026-10-23）：J-4 按回合重插，锁它=新出现的近敌被永久无视
-            if (sim.TryGetUnitId(unit, out var unitId) && sim.TryGetUnitId(anchor, out var anchorId))
-                _lastMoveAnchors[unitId] = anchorId;
         }
 
         /// <summary>单位 id 轻取（E-3 锚延续槽键；取不到=null）</summary>
@@ -1952,7 +1890,7 @@ namespace GIC.Battle
             {
                 if (cost == null || cost.amount <= 0) continue;
                 if (cost.kind == CostKind.Stamina)
-                    total += Math.Max(0, ResourceGate.StaminaAmountOf(tier, cost.amount, action.isPlayerDirectControl));
+                    total += Math.Max(0, ResourceGate.StaminaAmountOf(tier, cost.amount));
                 else if (cost.kind == CostKind.Item && cost.item == ItemName.Stamina && tier != UnitTier.Familiar)
                     total += cost.amount;
             }

@@ -16,7 +16,7 @@ namespace GIC.Battle
     /// ②操魔神（5 星单位行动=CompanionBrain 共享评分骨架复用为候选打分器）③部署（2026-10-12
     /// AI 固定卡组批接线：手牌角色卡出战=TryBuildDeploy 部署优先）④**直接操控伙伴（AI-1 批，
     /// docs/active/42 §11：CompanionBrain 共享骨架对己方 3-4★ 伙伴产候选——严格对齐真人，
-    /// 门槛镜像 isPlayerDirectControl=true 减免 5）**⑤**升命候选（AI-1 批：同名存活+命座未满+
+    /// AI 与手操使用相同体力价格）**⑤**升命候选（AI-1 批：同名存活+命座未满+
     /// 摩拉够→DeployUnit 同名路径升命，评分入池竞争）**⑥无候选=Pass 空过放权自主军团。
     /// 与真人玩家对等：配额同样可用于号令/魔神/部署/直接操控伙伴。
     /// AI 决策由 Host 生成（docs/18 决策一）——直接读 BattleSimState/BattleSnapshot，不走传输通道；
@@ -24,7 +24,7 @@ namespace GIC.Battle
     /// AI-4 批（docs/active/42 §9）：人格原型乘子（军备桶=操魔神/激进度=操控边际/契约桶=号令/
     /// 升命桶=投资——PersonaPack 资产零代码换人格）＋难度档（学徒=失误注入轮转法+对手预测器关闭件）。
     /// 体力感知：配额行动 costs 门槛镜像（ResourceGate.HasAll 同源——体力按施法者层级换算，
-    /// 直接操控伙伴传 isPlayerDirectControl=true 与真人同口径）；
+    /// AI 自主与直接操控同价，isPlayerDirectControl 不再参与计价）；
     /// 决策时不足的候选不生成（上交也会落空浪费配额，先攒体力）。
     /// 确定性：unitId 升序/skillIndex 升序/十字向枚举序遍历，严格大于替换（同分先到先得）。
     /// </summary>
@@ -112,7 +112,7 @@ namespace GIC.Battle
 
         private void OnPhaseChanged(BattlePhase phase, int turn)
         {
-            if (phase != BattlePhase.Selecting) return;
+            if (phase != BattlePhase.Selecting || _session?.Sim?.IsPlayerEliminated(_playerId) == true) return;
             if (_submitRoutine != null) return; // 上一拍仍在思考：本拍跳过（P5 串行守卫）
             _submitRoutine = StartCoroutine(SubmitActionRoutine(turn));
         }
@@ -126,7 +126,7 @@ namespace GIC.Battle
             // 「Phase!=Selecting || CurrentSecond!=turn」双校验在 0.8s 延迟跨秒界时会 20% 丢拍——
             // 改 Phase 单校验+当前秒取值（思考延迟可能跨秒界，决策用当下拍）
             if (_session == null || _session.Flow == null) yield break;
-            if (_session.Flow.Phase != BattlePhase.Selecting) yield break;
+            if (_session.Flow.Phase != BattlePhase.Selecting || _session.Sim.IsPlayerEliminated(_playerId)) yield break;
             int now = _session.Flow.CurrentSecond;
             if (now == _lastSubmittedSecond) yield break; // 同拍防重复提交（幂等）
 
@@ -156,13 +156,12 @@ namespace GIC.Battle
 
             // 决策快照（纯读，与选择阶段广播同源状态）——预判/目标评估的唯一状态源；
             // 战略层与评分流共用（战略层逐拍更新=Decide 头部，docs/active/42 §5 报告链〔原「每回合」措辞〕：
-            // 部署早退拍也更新——新战斗自清依赖 T1 重入观测，跳过部署拍会让跨局陈旧态漏清
-            // 〔观察局 Match A 实证 T1-3 无 [战略层] 行=UpdateForSecond 未跑〕；T1-3 态势可见性同得）
+            // 部署早退拍也更新，保证下一次决策有连续的战略态势。）
             var snapshot = sim.TakeSnapshot(turn);
 
             // 战略层逐拍更新（AI-5 批，docs/active/42 §5）：报告链→态势机（滞回+驻留）→军团倾向→
             // 黑板乘子→红线；配额脑消费=乘子合成（人格基线×态势乘子，乘法于消费点）+体力保底门
-            var strat = AIStrategist.UpdateForSecond(sim, snapshot, _playerId, MyTeam, turn);
+            var strat = sim.Strategist.UpdateForSecond(snapshot, _playerId, MyTeam, turn);
             GICLog.Info($"[战略层] {_playerId} T{turn} 态势={strat.Stance} 军团={strat.Legion}" +
                 $" 比值={strat.PowerRatio:F2} 乘子[军{strat.armyMul:F2}/契{strat.contractMul:F2}/升{strat.upgradeMul:F2}]" +
                 $" 意图=[{string.Join("，", strat.Intents)}]");
@@ -186,45 +185,38 @@ namespace GIC.Battle
             //    AI-5：人格×态势军备乘子合成+体力保底门（§5.3——保自主军团 2 秒拍运转量）
             var difficulty = sim.GetAiDifficulty(_playerId);
             var threat = AIPlayerConfig.QuotaThreatEnabled(difficulty)
-                ? OpponentThreatModel.BuildCached(sim, snapshot, MyTeam, turn) // #2 审查批：秒级缓存
+                ? OpponentThreatModel.BuildCached(sim, snapshot, MyTeam, turn)
                 : null;
             float armMul = 军备桶 * strat.armyMul;
             foreach (var entry in CollectArchons(sim))
             {
                 var unitTracker = new CompanionBrain.CandidateTracker();
                 CompanionBrain.ScoreUnitCandidates(sim, snapshot, entry.Value, _playerId, MyTeam,
-                    turn, unitTracker, null, null, threat, null, true, true,
-                    AIStrategist.LegionAggressionOf(_playerId));
+                    turn, unitTracker, null, null, threat, null, true,
+                    sim.Strategist.LegionAggressionOf(_playerId));
                 if (unitTracker.Best == null) continue;
                 int cost = UnitTierHelper.StaminaCostOf(BattleHeuristics.TierOf(entry.Value));
                 if (cost > 0 && strat.Stamina - cost < strat.StaminaFloor) continue; // 体力保底门（§5.3）
                 tracker.Offer(Mathf.RoundToInt(unitTracker.BestScore * armMul), unitTracker.Best);
             }
 
-            // ①b 直接操控伙伴（AI-1 批，2026-10-12 拍板「AI 玩家操控严格对齐真人玩家」）：
-            //    己方 3-4★ 伙伴候选与操魔神同池竞争——门槛镜像 isPlayerDirectControl=true（体力减免 5
-            //    与真人同口径）；档案=单位自身行为档案（评分保真：伙伴擅长维度权重照常生效）。
-            //    **机会成本口径（2026-10-12 观察局诊断后落地，docs/active/42 §7「伙伴自主本来就会
-            //    做的事操控分低」）**：被操控伙伴不操控也会自主行动——操控的边际价值＝威胁感知候选分
-            //    −自主期望分（基线 pass：同骨架 threat=null=伙伴脑现行感知口径）。原始分直接入池会以
-            //    35~284 的伤害分常态饿死升命（25）与号令（~30-45）——观察局 T4~T12 实锤（升命 30 回合
-            //    仅赢 4 回合）。边际≤0=放权更好不入池；被操控伙伴跳过自主决策（commanded 集）。
-            //    基线成本口径=isPlayerDirectControl=false（自主付费 5；体力枯竭时自主无线、操控有
-            //    线→操控解锁行动=真实边际，docs/05 §5.1「体力吃紧时直接操控本身是账本收益」）
+            // ①b 直接操控伙伴：己方 3-4★ 伙伴候选与操魔神同池竞争，AI 与真人手操同价。
+            //    机会成本=威胁感知候选分−自主期望分；边际≤0 时放权更好，不进入候选池。
+            //    被操控伙伴跳过本拍自主决策（commanded 集），isPlayerDirectControl 只记录来源。
             foreach (var entry in CollectCompanions(sim))
             {
                 var unit = entry.Value;
                 var profile = unit.RawData?.行为档案;
-                float legion = AIStrategist.LegionAggressionOf(_playerId); // AI-5：军团软系数（回防=斩杀下调）
-                // 基线 pass：自主近似（无威胁图、成本不减免；同带军团系数=边际尺度一致）
+                float legion = sim.Strategist.LegionAggressionOf(_playerId); // AI-5：军团软系数（回防=斩杀下调）
+                // 基线 pass：自主近似（无威胁图；自主与手操同价，同带军团系数保持边际尺度一致）
                 var baselineTracker = new CompanionBrain.CandidateTracker();
                 CompanionBrain.ScoreUnitCandidates(sim, snapshot, unit, _playerId, MyTeam,
-                    turn, baselineTracker, null, profile, null, null, false, true, legion);
+                    turn, baselineTracker, null, profile, null, null, true, legion);
                 int baseline = baselineTracker.BestScore;
                 // 候选 pass：威胁感知（与操魔神档同感知）
                 var unitTracker = new CompanionBrain.CandidateTracker();
                 CompanionBrain.ScoreUnitCandidates(sim, snapshot, unit, _playerId, MyTeam,
-                    turn, unitTracker, null, profile, threat, null, true, true, legion);
+                    turn, unitTracker, null, profile, threat, null, true, legion);
                 if (unitTracker.Best == null) continue;
                 // AI-4：人格激进度乘子（狂战士更爱操控攻击/守城者更放权）；AI-5：态势军备乘子
                 int marginal = Mathf.RoundToInt((unitTracker.BestScore - baseline) * 激进度乘子 * strat.armyMul);
@@ -391,7 +383,7 @@ namespace GIC.Battle
             characters.Sort((a, b) => a.unitName.CompareTo(b.unitName));
 
             // —— 桶序决定（议题④开局原型 × 议题⑦态势预算）——
-            var stance = AIStrategist.StanceOf(_playerId);
+            var stance = sim.Strategist.StanceOf(_playerId);
             DeployBucket[] order;
             bool openingWindow = turn <= AITuningConfig.Instance.开局策略窗口秒数;
             if (openingWindow)
@@ -815,7 +807,7 @@ namespace GIC.Battle
                 if (!ResourceGate.HasAll(sim, caster, _playerId, data.costs, out _)) continue; // 消耗门槛（C-2 costs 单源）
                 // AI 施放节流（P5-D）：延奏无 CD——0.5s 节拍下自我延奏每拍刷分（分恒 38 压一切候选）；
                 // 按 AITuning「AI 重施最短间隔 tick」节流后回到战术节拍
-                if (BattleHeuristics.AiCastThrottled(sim, caster.GetUnitComponent<UnitIdentity>()?.UnitID, i)) continue;
+                if (BattleHeuristics.AiCastThrottled(sim, caster, i)) continue;
 
                 // 候选目标：我军存活**角色**（含自身）unitId 升序——延奏目标域=阵营口径
                 // （2026-09-25 三轮审查 C2：2v2 可协奏队友单位）；行动者归属=playerId 保留。

@@ -991,6 +991,10 @@ MonoBehaviour:
     m_Key: Battle_Draw
     m_Metadata:
       m_Items: []
+  - m_Id: 12046
+    m_Key: Battle_EliminatedSpectating
+    m_Metadata:
+      m_Items: []
   - m_Id: 12033
     m_Key: Battle_ConfirmSelect
     m_Metadata:

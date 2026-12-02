@@ -72,7 +72,7 @@ namespace GIC.Battle
         /// turn/preview 已退役（2026-11-04 决策九十五 P4：回合数显示退役=战斗时钟为主显示；
         /// 执行预览随回合机/攻速分桶退役——存量方案旧键自然跳过，prefab 槽同批删除）；
         /// quick=快捷面板（2026-10-06 拍板：左侧竖条，己方魔神/伙伴每行=头像+爆发+势力技能，
-        /// 点击行/数字键=选中并跟随该角色；常驻战斗全程不走 ApplyStateVisibility——存量方案缺条目自然回落默认位）；
+        /// 点击行/数字键=选中并跟随该角色；失去参战资格后隐藏）；
         /// passive=被动技能盘（2026-10-07 拍板：选中单位的变奏/天赋等被动图标列——尺寸=主动键 70%
         /// 基准 154 随槽缩放；显隐随选中态同技能盘成组；编辑模式无选中单位时由
         /// ShowPassiveLayoutPlaceholder 建占位显形，可拖可缩同其它件）；
@@ -209,6 +209,7 @@ namespace GIC.Battle
             SetLayoutWidgetActive("move", acting);
             SetLayoutWidgetActive("passive", acting); // 被动技能盘（2026-10-07）：随技能盘成组显隐
             SetLayoutWidgetActive("hand", !acting || BuildingShopOpen); // 购买面板开=手牌保持显示（拖入目标可见+热区几何有效，2026-10-22 用户报障②）
+            SetLayoutWidgetActive("quick", !SeatEliminated);
             SetLayoutWidgetActive("cancel", _state == HudState.Aiming || BufferedSkillSlot.HasValue);
         }
 
@@ -233,7 +234,8 @@ namespace GIC.Battle
             // （N0 自动暂停通道，决策六十七——单人局真停/多人局不冻全场的门控在 BattleSession 侧）
 
             foreach (var def in _layoutWidgets)
-                def.plate.SetActive(true);
+                def.plate?.SetActive(true);
+            RefreshHandPhaseVisibility();
             ShowPassiveLayoutPlaceholder();             // 被动技能盘占位（无选中单位时空盘不可见无从拖，2026-10-07）
             if (_editToolbar != null) _editToolbar.gameObject.SetActive(true); // prefab 烘焙工具栏，编辑态激活
             SelectWidget(null);
@@ -248,11 +250,12 @@ namespace GIC.Battle
             HidePassiveLayoutPlaceholder();              // 清被动盘占位（真图标/占位互斥，2026-10-07）
             foreach (var def in _layoutWidgets)
             {
-                def.plate.SetActive(false);
-                def.frame.SetActive(false);
+                def.plate?.SetActive(false);
+                def.frame?.SetActive(false);
             }
             SelectWidget(null);
             ApplyStateVisibility();
+            RefreshHandPhaseVisibility();
             SetTip("Battle_TipSelect");
         }
 

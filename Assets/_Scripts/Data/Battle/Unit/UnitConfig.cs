@@ -2,6 +2,7 @@
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Video;
+using UnityEngine.Serialization;
 using GIC.Framework;
 using GIC.Tool;
 namespace GIC.Data
@@ -221,7 +222,7 @@ namespace GIC.Data
 
             [Header("建筑效果（2026-10-21 决策八十六，docs/45 §6——建筑无技能无命座，效果=字段直白承载，效果拍（每 2 秒）由 BuildingEffectsSystem 统一结算）")]
             /// <summary>建筑效果类型：None=无效果；EnergyAura=半径内我方非建筑单位各+元能（含倒下角色，
-            /// 拍板 #8）；MoraIncome=己方玩家+摩拉；PeriodicSummon=部署即召 1 个+每过效果周期秒再召 1 个
+            /// 拍板 #8）；MoraIncome=己方玩家+摩拉；PeriodicSummon=部署即召 1 个+每过 summonIntervalSeconds 再召 1 个
             ///（落点=最近可部署格顺延）；HealWounded=治疗生命值低于效果阈值%的我方存活单位（含建筑，拍板 #9），
             /// 治疗量=效果数值%×本建筑攻击（末点截断）；**EnergySummon=元能引擎召唤（2026-10-24 决策八十六
             /// 追记四，骑士团总部）**：初始自带 初始元能，每 2 秒自获 效果数值 元能，**能量不低于
@@ -236,9 +237,13 @@ namespace GIC.Data
             /// HealWounded=攻击力百分比（教堂 10）/ EnergySummon=每效果拍自获元能数（骑士团总部 20）</summary>
             public int 效果数值 = 0;
 
-            /// <summary>效果周期（拍——2026-11-04 追拍：建筑效果按效果拍〔每 2 秒〕计数，周期时长较回合制自然翻倍）——
-            /// PeriodicSummon 消费（骑士团=5）：以部署秒为 0，逢周期倍数拍再召唤（秒数真源=BattleSimState.BattleSecond）</summary>
-            public int 效果周期 = 0;
+            /// <summary>常规周期效果的触发间隔秒。EnergyAura/MoraIncome/HealWounded/EnergySummon 各自按此值结算；
+            /// 默认 2 仅是该建筑的独立配置，不再由全局效果拍决定。</summary>
+            public int effectIntervalSeconds = 2;
+
+            /// <summary>周期召唤间隔秒——PeriodicSummon 消费；0=禁用周期召唤，部署即召不受影响。</summary>
+            [FormerlySerializedAs("效果周期")]
+            public int summonIntervalSeconds = 0;
 
             /// <summary>效果阈值（%）——HealWounded 消费（教堂=50）：生命值低于该百分比的我方存活单位才被治疗；
             /// EnergySummon 消费（骑士团总部=100）：**能量达到该值即召唤并消耗同值**（触发线=消耗额单字段）</summary>

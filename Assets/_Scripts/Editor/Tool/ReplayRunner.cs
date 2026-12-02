@@ -884,7 +884,7 @@ namespace GIC.Editor
                 }
 
                 var commands = new List<BattleCommand>();
-                new BuildingEffectsSystem(sim).CollectEffectBeatEffects(2, new List<BattleEffect>(), commands);
+                new BuildingEffectsSystem(sim).CollectSecondBeatEffects(2, new List<BattleEffect>(), commands);
                 foreach (var p in players)
                 {
                     int gain = expected[p.playerId];

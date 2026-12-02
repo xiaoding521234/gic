@@ -32,8 +32,11 @@ namespace GIC.Editor
             RunCase("连续顶推不压进建筑，既有重叠按重量分离", VerifyPushNearCore);
             RunCase("点水面钳到岸边，同拍化冰更新可达性", VerifyWaterClamp);
             RunCase("途中结冰恢复原落点，不必重复点地", VerifyClampedRouteReopens);
+            RunCase("在途固定障碍消散，恢复原落点；停稳后不重启", VerifyClampedBodyDisappears);
             RunCase("完全不可达的新落点不会吞掉原路径", VerifyClampedNoOpKeepsRoute);
             RunCase("点走对向和摇杆对向均侧让，不交换穿透", VerifyHeadOnMovement);
+            RunCase("右侧贴建筑，点走和摇杆改走左侧", VerifyOpenShoulder);
+            RunCase("右侧只能迈一厘米时，不在死角抖动或顶走友军", () => VerifyOpenShoulder(coreZ: 84));
             RunCase("地面绕建筑；在途新障碍可重新规划", VerifyStaticDetour);
             RunCase("尸体按原有空地层挡，飞越地面建筑", VerifyCorpsePlanes);
             RunCase("同拍转角播放经过真路点，不补间穿水", VerifyTraceCorner);
@@ -122,6 +125,56 @@ namespace GIC.Editor
             var state = f.Sim.TakeSnapshot(f.Sim.CurrentSecond).units.Single(u => u.unitId == AmberTickFixture.Id(walker));
             Expect(f.Sim.GetPosCm(walker) == new Vector2Int(0, 150) && state.PosXCm() == 0 && state.PosZCm() == 150,
                 "地图边缘发生越界，或合法的 0cm 被误当作缺省值");
+        }
+
+        private static void VerifyClampedBodyDisappears()
+        {
+            const int goalX = 450, goalZ = 150;
+            foreach (bool enRoute in new[] { true, false })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var walker = f.Spawn(0, UnitName.Kaeya, 150, goalZ);
+                var wall = f.Spawn(1, UnitName.ProtocolCore, goalX, goalZ);
+                f.MoveTo(walker, AmberTickFixture.P1, goalX, goalZ);
+                f.StepTo(enRoute ? 5 : 60);
+                var clamped = f.Sim.GetPosCm(walker);
+                Expect(clamped.x > 150 && clamped.x < goalX
+                    && f.Sim.IsUnitMoving(AmberTickFixture.Id(walker)) == enRoute, "未形成预期的在途或停止状态");
+                f.Sim.RemoveUnit(wall);
+                f.StepTo(130);
+                Expect(f.Sim.GetPosCm(walker) == (enRoute ? new Vector2Int(goalX, goalZ) : clamped),
+                    enRoute ? "拆除障碍后仍停在钳制点" : "已停稳的单位自动走动");
+            }
+        }
+
+        private static void VerifyOpenShoulder() => VerifyOpenShoulder(coreZ: 85);
+
+        private static void VerifyOpenShoulder(int coreZ)
+        {
+            foreach (bool useStick in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true);
+                var walker = f.Spawn(0, UnitName.Kaeya, 125, 150);
+                var ally = f.Spawn(0, UnitName.Kaeya, 175, 150);
+                var core = f.Spawn(0, UnitName.ProtocolCore, 125, coreZ);
+                int allyTouch = CollisionRadius(walker) + CollisionRadius(ally);
+                int coreTouch = CollisionRadius(walker) + CollisionRadius(core);
+                if (useStick) f.Hold(walker, AmberTickFixture.P1, 1000, 0);
+                else f.MoveTo(walker, AmberTickFixture.P1, 325, 150);
+                bool choseLeft = false;
+                for (int tick = 1; tick <= 55; tick++)
+                {
+                    f.StepTo(tick);
+                    var pos = f.Sim.GetPosCm(walker);
+                    choseLeft |= pos.y > 150;
+                    Expect(MovementDistanceSq(pos, f.Sim.GetPosCm(core)) >= (long)coreTouch * coreTouch
+                        && MovementDistanceSq(pos, f.Sim.GetPosCm(ally)) >= (long)allyTouch * allyTouch,
+                        $"第 {tick} 拍侧让时穿过单位");
+                }
+                Expect(choseLeft && f.Sim.GetPosCm(ally) == new Vector2Int(175, 150)
+                    && f.Sim.GetPosCm(walker).x > 175, $"{(useStick ? "摇杆" : "点走")}未从左侧绕过；"
+                    + $"移动者 {f.Sim.GetPosCm(walker)}，友军 {f.Sim.GetPosCm(ally)}");
+            }
         }
 
         private static void VerifyHeadOnMovement()

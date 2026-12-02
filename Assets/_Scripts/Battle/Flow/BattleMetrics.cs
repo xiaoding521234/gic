@@ -268,13 +268,8 @@ namespace GIC.Battle
         /// <summary>客户端 hash 上报节拍（tick）——每 20 tick=1 秒，与 Host 比对。</summary>
         public const int HashReportIntervalTicks = 1 * TicksPerSecond;
 
-        /// <summary>效果拍节拍（tick 数——2026-11-04 拍板「效果触发时间翻倍，现在太频繁」：Buff tick
-        /// 效果〔歌声之环/冰棱/燃烧等 OnEffectBeat 产出〕+建筑效果〔教堂治疗/旗帜元能/餐馆摩拉/骑士团
-        /// 引擎〕自每秒整拍改**每 2 秒一拍**——单次数值不动（DPS/产出随之减半，属拍板预期，嫌伤害低
-        /// 再单独调数值）；**战技/爆发 CD 不受效果拍影响**（数值由技能资产覆盖值或类型默认值决定）；Buff 持续计时仍按秒（Duration
-        /// 语义不变）；资源发放/泡湿保持每秒整拍，普通读条与移动快速采集改由逐 tick 采集系统推进；
-        /// P6 调参旋钮=本常量）</summary>
-        public const int EffectBeatTicks = 2 * TicksPerSecond;
+        /// <summary>秒配置转模拟 tick 的唯一入口。资产只声明现实秒，不在策划数据中直接配置 tick。</summary>
+        public static int SecondsToTicks(int seconds) => seconds * TicksPerSecond;
 
         // ==================== 攻击冷却与释放速度（决策九十五 P3，蓝图 §4.3——战技=MOBA 普攻地位） ====================
 
@@ -296,7 +291,7 @@ namespace GIC.Battle
         {
             if (skillType != SkillType.Normal && skillType != SkillType.Burst) return 0;
             if (skill != null && skill.cooldownSeconds > 0)
-                return skill.cooldownSeconds * TicksPerSecond;
+                return SecondsToTicks(skill.cooldownSeconds);
             return skillType == SkillType.Burst ? BurstCooldownTicks : CasterCooldownTicks;
         }
 

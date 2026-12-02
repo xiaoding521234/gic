@@ -17,21 +17,21 @@ namespace GIC.Battle
         /// <summary>骑士团总部元能引擎过阈待召队列（2026-10-24 决策八十六追记四）：(建筑 unitId, 过阈
         /// 获能命中时刻)——ApplyEffects 加能落地同拍入队（状态层已扣消耗额），DrainPendingSummons
         /// 统一发射消费命令+召唤命令（RegisterUnit 只在发射拍执行，防应用循环内枚举突变——
-        /// CollectEffectBeatEffects「先快照再处理」同族纪律）</summary>
+        /// CollectSecondBeatEffects「先快照再处理」同族纪律）</summary>
         private readonly List<(string buildingId, float hitSeconds)> _pendingSummons
             = new List<(string buildingId, float hitSeconds)>();
 
         public BuildingEffectsSystem(BattleSimState sim) { _sim = sim; }
 
-        /// <summary>建筑效果拍效果收集（决策八十六批D，docs/45 §1.1/§6）：只结算存活建筑
+        /// <summary>每秒扫描存活建筑，按各自配置产生周期效果（docs/45 §1.1/§6）。
         /// （消散即移除天然；多座同种独立结算——两座餐馆=+10）。旗帜=半径内我方非建筑单位（含倒下
         /// 角色，拍板 #8）各+元能（EnergyEffect 建筑类别，合并键含来源建筑——两座旗帜对同一目标各
-        /// +1 不互吞）；餐馆=己方玩家+摩拉（StatChange 直产）；骑士团=以部署秒为 0、每过 效果周期
-        /// 拍再召 1 名（最近可部署格顺延；部署当效果拍 diff=0 跳过——部署段已即召）；教堂=我方存活
+        /// +1 不互吞）；餐馆=己方玩家+摩拉（StatChange 直产）；周期召唤=距上次成功召唤达到
+        /// summonIntervalSeconds 再召 1 名（部署段已即召）；教堂=我方存活
         /// HP&lt;效果阈值% 单位（含建筑，拍板 #9）治疗 效果数值%×本建筑攻击（末点截断通则）；
         /// 总部=效果拍自充 效果数值 元能（过阈即召由加能落地拍判定）。
         /// **先快照再处理**：周期召唤会 RegisterUnit 突变 _units，快照后枚举安全</summary>
-        public void CollectEffectBeatEffects(int turnNumber, List<BattleEffect> effects, List<BattleCommand> extraCommands)
+        public void CollectSecondBeatEffects(int second, List<BattleEffect> effects, List<BattleCommand> extraCommands)
         {
             var buildings = new List<(string id, Unit unit, UnitConfig.UnitData data, UnitIdentity identity)>();
             foreach (var kv in _sim.SortedUnits())
@@ -48,6 +48,9 @@ namespace GIC.Battle
             foreach (var building in buildings)
             {
                 var data = building.data;
+                // 普通建筑效果按各自配置的间隔秒结算；周期召唤使用独立的 summonIntervalSeconds。
+                if (data.建筑效果 != BuildingEffectKind.PeriodicSummon
+                    && (data.effectIntervalSeconds <= 0 || second % data.effectIntervalSeconds != 0)) continue;
                 switch (data.建筑效果)
                 {
                     case BuildingEffectKind.EnergyAura:
@@ -83,18 +86,14 @@ namespace GIC.Battle
                     }
                     case BuildingEffectKind.PeriodicSummon:
                     {
-                        if (data.效果周期 <= 0) break;
-                        // P6 残留审计 C3（docs/active/49）：效果结算只在效果拍（每 2 秒）发生，旧
-                        // 「diff % 效果周期 == 0」在周期为奇数时永远对不齐（5 秒周期实际变 10 秒）——
-                        // 改为「距上次成功召唤 ≥ 周期」的单调判定（首次=部署时刻），周期语义恢复为秒。
-                        int lastSummonSecond = building.unit.LastPeriodicSummonSecond > 0
-                            ? building.unit.LastPeriodicSummonSecond
-                            : building.unit.DeployedSecond;
-                        if (turnNumber - lastSummonSecond < data.效果周期) break;
+                        if (data.summonIntervalSeconds <= 0 || data.召唤单位 == UnitName.Amber) break;
+                        // 只在整秒轮询，但部署可能在两次轮询之间；不能把起点向下取整。
+                        long elapsed = (long)_sim.CurrentTick - building.unit.PeriodicSummonAnchorTick;
+                        if (elapsed < (long)data.summonIntervalSeconds * BattleMetrics.TicksPerSecond) break;
                         if (DeployUnitExecutor.TrySummonAtNearestCell(_sim, building.identity.OwnerPlayerID,
                                 data.召唤单位, _sim.GetPosition(building.unit), out var summonCommand))
                         {
-                            building.unit.LastPeriodicSummonSecond = turnNumber;
+                            building.unit.PeriodicSummonAnchorTick = _sim.CurrentTick;
                             extraCommands.Add(summonCommand);
                         }
                         break;
@@ -162,7 +161,7 @@ namespace GIC.Battle
         ///（TrySummonAtNearestCell 锚=建筑自身格，最近可部署格顺延）；同段死亡的建筑=召唤取消；
         /// 落点无合法格（棋盘占满）=召唤落空、能量已耗（边缘自担，与「立刻」语义一致）。
         /// RegisterUnit 只在此发射拍执行——应用循环内不突变 _units（枚举安全，
-        /// CollectEffectBeatEffects「先快照再处理」同族纪律）。返回过阈事实供对账（2026-10-25 复审批：
+        /// CollectSecondBeatEffects「先快照再处理」同族纪律）。返回过阈事实供对账（2026-10-25 复审批：
         /// 原排 audit 后=审计失明，现先于对账执行+事实凭据回传）</summary>
         public List<BattleEffect> DrainPendingSummons(Segment segment, int sliceIndex)
         {

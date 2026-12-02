@@ -54,7 +54,10 @@ namespace GIC.Battle
         /// <summary>剩余秒数（秒拍末减一，含上 buff 当秒拍）</summary>
         public int RemainingSeconds = 1;
 
-        /// <summary>全局注册序（效果拍结算顺序）</summary>
+        /// <summary>周期效果间隔秒；0=不产出周期效果。资产配置真源=BuffConfig.effectIntervalSeconds。</summary>
+        public virtual int EffectIntervalSeconds => Config != null ? Config.effectIntervalSeconds : 0;
+
+        /// <summary>全局注册序（周期效果结算顺序）</summary>
         public int ApplicationIndex;
 
         /// <summary>

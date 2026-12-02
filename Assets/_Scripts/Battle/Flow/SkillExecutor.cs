@@ -30,9 +30,8 @@ namespace GIC.Battle
                 return Readiness.Unavailable;
             if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
             bool payable = payments != null
-                ? payments.TryReserve(sim, caster, action.playerId, skill.RawData.costs, out missing, direct: action.isPlayerDirectControl)
-                : ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing,
-                    isPlayerDirectControl: action.isPlayerDirectControl);
+                ? payments.TryReserve(sim, caster, action.playerId, skill.RawData.costs, out missing)
+                : ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing);
             return payable ? Readiness.Ready : Readiness.MissingResources;
         }
 
@@ -89,8 +88,7 @@ namespace GIC.Battle
                 return effects;
             }
             if (payments == null)
-                ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData.costs, effects,
-                    isPlayerDirectControl: action.isPlayerDirectControl);
+                ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData.costs, effects);
             else if (sim.CompilePayments == null)
                 payments.PrependTo(effects);
             sim.CancelHarvestChannel(action.unitId); // 全部门槛通过的真实主动施放才中断读条
@@ -107,19 +105,7 @@ namespace GIC.Battle
             // CD 消耗（门槛全过后与资源扣减同拍——按技能资产写就绪 tick）
             sim.ConsumeSkillCooldown(action.unitId, skill.RawData.skillType, skill.RawData);
             // AI 施放节流记账（P5-D）：全 gate 通过=实际出招——三脑候选域按「单位×技能槽」判节流
-            BattleHeuristics.RecordSkillCast(sim, action.unitId, action.skillIndex);
-
-            // 号令体力津贴（AI-1 批接线，2026-10-12 拍板口径「玩家操控伙伴势力技能＝0→−5 获得体力」）：
-            // 势力技能基 0 体力（docs/07-00「号令不消耗体力」）＋玩家直接操控伙伴减免 5（负值=获得）
-            // → 伙伴施法者的延奏/契约号令＝玩家净得 5 体力（StaminaEffect 正值=获得，与减免负值同构）。
-            // 旗标由提交路径统一打（RTSFlowController 对 Companion 层级整体标记——真人/AI 共享同一路径
-            // 自动对齐）；魔神施法者无伙伴减免（StaminaAmountOf 层级门）＝无津贴。
-            // 延奏/契约资产无体力条目＝ChargeAll 恒空转，津贴为唯一体力效果（无双扣）。
-            if (action.isPlayerDirectControl
-                && BattleHeuristics.TierOf(attacker) == UnitTier.Companion
-                && skill.RawData != null
-                && (skill.RawData.skillType == SkillType.Enso || skill.RawData.skillType == SkillType.Contract))
-                effects.Add(new StaminaEffect(action.playerId, 5));
+            attacker.RecordSkillCast(action.skillIndex, sim.CurrentTick);
 
             effects.AddRange(skill.ResolveEffects(sim, action, sliceSnapshot));
 

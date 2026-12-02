@@ -211,6 +211,7 @@ namespace GIC.Data
         public const int EffectKindTickProjectileEnd = 3;
         public const int EffectKindTickLineWarning = 4;
         public const int EffectKindTickLineImpact = 5;
+        public const int EffectKindTickCastCancel = 6;
 
         /// <summary>逐拍特效关联号：发射↔结束 / 预警↔各波落地。0=旧命令。</summary>
         public int tickEffectId;

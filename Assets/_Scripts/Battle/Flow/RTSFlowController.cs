@@ -209,7 +209,8 @@ namespace GIC.Battle
                 RunFamiliarBrainWave();
             }
 
-            // —— 每秒整拍（发放/Buff 计时/泡湿/灵魂/采集/建筑效果 + 快照 + 时钟 + hash）——
+            // —— 每秒整拍（发放/Buff 计时/泡湿/灵魂/采集 + 快照 + 时钟 + hash）——
+            // Buff 与建筑各自按资产配置的间隔秒决定是否产出周期效果。
             if (CurrentTick % BattleMetrics.TicksPerSecond == 0)
                 RunSecondBeat();
 
@@ -308,10 +309,8 @@ namespace GIC.Battle
             if (Phase != BattlePhase.Selecting) return;
             int second = CurrentSecond;
 
-            // 效果拍（2026-11-04 拍板「时间翻倍」）：Buff tick 效果+建筑效果每 2 秒一拍
-            //（EffectBeatTicks=40）——秒拍族（发放/计时递减/泡湿/采集/快照/时钟）仍每秒
-            bool effectBeat = CurrentTick % BattleMetrics.EffectBeatTicks == 0;
-            _resolver.ResolveSecondBeat(second, effectBeat);
+            // 秒拍只负责公共每秒规则；周期效果由 Buff/建筑资产自己的间隔秒字段门控。
+            _resolver.ResolveSecondBeat(second);
 
             if (CheckBattleEnded()) return; // 秒拍内终局不再广播快照
 
@@ -398,6 +397,7 @@ namespace GIC.Battle
                 GICLog.Warn($"[RTSFlow] 未知玩家 {action?.playerId}，忽略");
                 return false;
             }
+            if (_sim.IsPlayerEliminated(action.playerId)) return false;
 
             // 玩家级行动无行动单位；其执行器根据结算时的状态判定是否成功。
             if (action.actionType == ActionType.DeployUnit || action.actionType == ActionType.UseItem
@@ -440,8 +440,8 @@ namespace GIC.Battle
                 return false;
             }
 
-            // 单位级行动域校验（操控分层，docs/32 §1/§4；伙伴技能解锁 2026-10-12）：
-            // 眷属=AI 域；伙伴=玩家可直接操控（标记 isPlayerDirectControl——体力减免 5+号令津贴）
+            // 单位级行动域校验：眷属=AI 域；伙伴=玩家可直接操控。
+            // isPlayerDirectControl 只记录决策来源，不再影响体力价格或津贴。
             var tier = BattleHeuristics.TierOf(unit);
             if (tier == UnitTier.Familiar)
             {
@@ -479,6 +479,8 @@ namespace GIC.Battle
         private bool CheckBattleEnded()
         {
             if (Phase != BattlePhase.Selecting || _localBattleOver != null) return true;
+            // Finish the entire resolution group before eliminating seats; simultaneous core trades still count.
+            _resolver.ResolvePlayerDefeats();
             var overWinner = CheckBattleOver(_sim, out bool allCoresLost);
             if (!overWinner.HasValue && !(_sim.CombatRevisionEnabled && allCoresLost)) return false;
 
@@ -577,6 +579,7 @@ namespace GIC.Battle
 
         private void ApplyPlayerInput(ActionData action)
         {
+            if (_sim.IsPlayerEliminated(action.playerId)) return; // May already have been sealed before the core fell.
             if (_sim.SkillBufferEnabled)
             {
                 if (action.actionType == ActionType.CancelSkillBuffer)
@@ -822,7 +825,7 @@ namespace GIC.Battle
                 hash = hash * 31 + posCm.y;
                 hash = hash * 31 + (int)unit.Dimension;
                 hash = hash * 31 + unit.DeployedSecond;
-                hash = hash * 31 + unit.LastPeriodicSummonSecond;
+                hash = hash * 31 + unit.PeriodicSummonAnchorTick;
                 hash = hash * 31 + unit.ConstellationLevel;
                 foreach (int choice in unit.ConstellationChoices) hash = hash * 31 + choice;
 
@@ -871,6 +874,7 @@ namespace GIC.Battle
 
             foreach (var pid in sim.PlayerIds) // PlayerIds=注册序（List，稳定）
             {
+                hash = hash * 31 + (sim.IsPlayerEliminated(pid) ? 1 : 0);
                 hash = hash * 31 + sim.GetMora(pid);
                 hash = hash * 31 + sim.GetStamina(pid);
                 var hand = sim.GetHand(pid);

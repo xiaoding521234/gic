@@ -178,15 +178,36 @@ namespace GIC.Battle
             long forward = Dot(heading, tangent);
             // Pick the shoulder already being approached; a head-on tie passes on the right of travel.
             if (forward < 0 || (forward == 0 && Dot(right, tangent) < 0)) tangent = -tangent;
-            // Don't start around the outside shoulder of a unit blocking the edge of a bridge.
             int radiusSum = radius + RTSMovementSystem.RadiusCmOf(other) + 1;
             int length = RTSMovementSystem.SqrtI(Dot(right, right) * 1_000_000);
             int side = Dot(right, tangent) >= 0 ? 1 : -1;
             var shoulder = new Vector2Int((int)((long)right.x * side * radiusSum * 1000 / length),
                 (int)((long)right.y * side * radiusSum * 1000 / length));
-            if (!CanStandOnTerrain(sim.Map, force, center + shoulder)
-                && CanStandOnTerrain(sim.Map, force, center - shoulder)) tangent = -tangent;
+            // 接近正面接触时先看能否走完整个肩位，不能因墙前还能挪一厘米就扎进死角。
+            bool checkClearance = Math.Abs(forward) * 1000 <= (long)length * Math.Max(1, radiusSum / 8);
+            if (!ShoulderOpen(shoulder) && ShoulderOpen(-shoulder)) tangent = -tangent;
 
+            if (TryTangentStep(sim, unit, force, radius, from, stride, heading, tangent, false, out pos))
+                return true;
+            // A blocked shoulder is not a roadblock. Once off-center, do not undo a sidestep
+            // unless the alternative makes forward progress; otherwise a narrow gap can cause oscillation.
+            return TryTangentStep(sim, unit, force, radius, from, stride, heading, -tangent, forward != 0, out pos);
+
+            bool ShoulderOpen(Vector2Int offset)
+            {
+                var beyond = center + offset;
+                if (!CanStandOnTerrain(sim.Map, force, beyond)) return false;
+                if (!checkClearance) return true;
+                var alongside = from + offset;
+                // 当前接触的友军不参与前瞻；真正执行的每一步仍检查所有碰撞体。
+                return FindContact(sim, unit, force, radius, from, alongside, out _, other) == Obstacle.None
+                    && FindContact(sim, unit, force, radius, alongside, beyond, out _, other) == Obstacle.None;
+            }
+        }
+
+        private static bool TryTangentStep(BattleSimState sim, Unit unit, ForceType force, int radius, Vector2Int from,
+            Vector2Int stride, Vector2Int heading, Vector2Int tangent, bool requireForward, out Vector2Int pos)
+        {
             pos = from;
             long best = 0, bestForward = long.MinValue;
             foreach (var (dx, dz, cost) in BattleNavigation.Neighbors)
@@ -196,6 +217,7 @@ namespace GIC.Battle
                 var step = new Vector2Int(dx, dz);
                 int scale = diagonal ? 707 : 1000;
                 long alignment = Dot(tangent, step) * scale, progress = Dot(heading, step) * scale;
+                if (requireForward && progress <= 0) continue;
                 if (alignment <= 0 || alignment < best || (alignment == best && progress <= bestForward)) continue;
                 var to = from + step;
                 if (FindContact(sim, unit, force, radius, from, to, out _) != Obstacle.None) continue;

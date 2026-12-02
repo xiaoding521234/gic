@@ -233,7 +233,7 @@ namespace GIC.Battle
             if (sim.IsSkillOnCooldown(unitId, skill.RawData.skillType)) return null;
             // AI 施放节流（P5-D）：无 CD 技能按 AITuning「AI 重施最短间隔 tick」节流（眷属现役全为
             // CD 攻击族=零影响，防线与伙伴脑/配额脑统一）
-            if (BattleHeuristics.AiCastThrottled(sim, unitId, skillIndex)) return null;
+            if (BattleHeuristics.AiCastThrottled(sim, unit, skillIndex)) return null;
             if (!ResourceGate.HasAll(sim, unit, identity.OwnerPlayerID, skill.RawData?.costs, out _)) return null;
             // 可见敌集惰性一次（CD/资源门先过——多数单位在此零代价）
             enemiesCache ??= BattleHeuristics.FindEnemiesByDistance(sim, unit);

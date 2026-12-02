@@ -20,7 +20,7 @@ namespace GIC.Data
     /// <summary>
     /// 层级换算与层级表唯一真源（docs/32 §2/§5.2）：
     /// - FromStars：星级→层级单一出口（1-2→眷属、3-4→伙伴、5→魔神；越界拍平到最近档）；
-    /// - StaminaCostOf：体力成本层级表（眷属 0 / 伙伴 5 / 魔神 10）——体力成本由**施法者层级**决定、
+    /// - StaminaCostOf：体力成本层级表（眷属 0 / 伙伴 10 / 魔神 10）——体力成本由**施法者层级**决定、
     ///   非技能属性（同一技能资产被多层级单位共享：Common_Walk 全员共享、凯亚霜袭被丘丘人引用，
     ///   技能级 costs 天然无法表达 per-tier 价格）；眷属 0=门槛恒过的自然表达，豁免特判代码退役。
     /// </summary>
@@ -34,15 +34,16 @@ namespace GIC.Data
             return UnitTier.Archon;
         }
 
-        /// <summary>体力成本层级表（docs/32 §5.1，真源=此一处）：眷属 0 / 伙伴 5 / 魔神 10。
+        /// <summary>体力成本层级表（docs/32 §5.1，真源=此一处）：眷属 0 / 伙伴 10 / 魔神 10。
         /// 消费方=ResourceGate（Stamina 条目按施法者层级强制换算——技能资产声明值=基准/校验值，
-        /// 实际扣值=此函数）+ HUD 置灰镜像（HasSkillResources 同口径）+ 编辑器校验行。</summary>
+        /// 实际扣值=此函数）+ HUD 置灰镜像（HasSkillResources 同口径）+ 编辑器校验行。
+        /// AI 自主与玩家手操同价，不再存在手操减免或负消耗。</summary>
         public static int StaminaCostOf(UnitTier tier)
         {
             switch (tier)
             {
                 case UnitTier.Familiar: return 0;
-                case UnitTier.Companion: return 5;
+                case UnitTier.Companion: return 10;
                 case UnitTier.Archon: return 10;
                 default: return 0;
             }

@@ -105,6 +105,37 @@ namespace GIC.Battle
                 sliceIndex = slice, commands = commands });
         }
 
+        internal void ResolvePlayerDefeats()
+        {
+            if (!_sim.CommitPlayerDefeats()) return;
+
+            var segment = new Segment { startTick = _sim.CurrentTick, turnNumber = _sim.CurrentSecond,
+                sliceIndex = _sliceCounter, tickImpact = true };
+            TickSkillResolver.CancelDefeatedCasts(_sim, segment.commands);
+            foreach (var pair in _sim.SortedUnits())
+            {
+                var unit = pair.Value;
+                if (unit == null || !_sim.IsPlayerEliminated(unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID)) continue;
+                for (int i = unit.Buffs.Count - 1; i >= 0; i--)
+                    if (unit.Buffs[i] is BaseBuff buff) _sim.RemoveBuff(unit, buff);
+                var soulId = _sim.RemoveLinkedSoul(pair.Key);
+                if (soulId != null) segment.commands.Add(BattleCommand.Death(soulId, 0, 0, 1));
+                _sim.RemoveUnit(unit);
+                segment.commands.Add(BattleCommand.Death(pair.Key, 0, 0, 1));
+            }
+
+            if (segment.commands.Count == 0) return;
+            _sliceCounter++;
+            for (int i = 0; i < segment.commands.Count; i++)
+            {
+                var command = segment.commands[i];
+                command.tick = segment.startTick;
+                command.sliceIndex = segment.sliceIndex;
+                command.indexInSlice = i;
+            }
+            PushSegment(segment);
+        }
+
         /// <summary>
         /// 眷属+伙伴脑批演算（RTSFlow 每 0.5 秒 AI 节拍调）：整批同段结算（同拍=同片=同片前快照，
         /// 沿用旧同片语义）——即时制无攻速排序，行动受攻击 CD/元能/体力自然节流（蓝图 §6）。
@@ -791,19 +822,15 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 每秒整拍结算段（决策九十五「每秒整拍」拍板 4——原回合结束段秒化，docs/active/48 §2.3/§9；
-        /// **2026-11-04 追拍「效果触发时间翻倍」**：拆秒拍/效果拍两档——秒拍=发放 1摩拉+1体力/Buff 计时
-        /// 递减/泡湿/资源点站立采集/快照；**效果拍（每 EffectBeatTicks=2 秒）=Buff tick 效果〔OnEffectBeat
-        /// 产出——歌声之环/冰棱/燃烧〕+建筑效果〔教堂/旗帜/餐馆/骑士引擎〕**，单次数值不动=触发频率
-        /// 减半；战技/爆发 CD 不受效果拍影响）：
-        /// ①每玩家发放 → ②Buff 整拍效果按注册序结算（docs/22 §2——Buff 计时随 RemainingSeconds 语义改秒）
-        /// → ③计时减一（上 buff 当拍结束即减）→ 到期移除 → 产出 turnEnd 段（发放恒非空，段必推）。
+        /// 每秒公共结算段：发放/持续秒数/泡湿/灵魂等每秒执行；Buff 与建筑分别读取资产的
+        /// effectIntervalSeconds 决定周期产出，不再由全局效果拍或「1 回合=1 秒」换算。
+        /// ①每玩家发放 → ②到期 Buff 周期效果按注册序结算 → ③持续秒数减一并移除到期项。
+        /// 周期效果相位仍按整秒对齐，默认间隔 2 的资产保持原有偶数秒触发行为。
         /// 由 RTSFlowController 每秒整拍（tick%20==0）调用；胜负检查归调用方。
         /// </summary>
-        public void ResolveSecondBeat(int second, bool effectBeat)
+        public void ResolveSecondBeat(int second)
         {
-            // 逻辑秒真源写入（即时制：BattleSecond 语义=逻辑秒——周期类建筑效果/灵魂 DeployedSecond
-            // 相对计数零改动兼容：每 1 秒走 1 拍=旧「每回合走 1」等价节拍）
+            // 逻辑秒真源写入。各系统读取自己的秒配置，BattleSecond 不再承担回合计数语义。
             _sim.BattleSecond = second;
             int sliceIndex = _sliceCounter++;
             var segment = new Segment
@@ -821,6 +848,7 @@ namespace GIC.Battle
             int grantIndex = 0;
             foreach (var pid in _sim.PlayerIds)
             {
+                if (_sim.IsPlayerEliminated(pid)) continue;
                 int moraGain = _sim.ScaleMoraIncome(pid, BattleMetrics.MoraGainPerSecond);
                 _sim.ApplyMoraDelta(pid, moraGain);
                 segment.commands.Add(BattleCommand.StatChange(pid, sliceIndex, grantIndex++,
@@ -832,15 +860,17 @@ namespace GIC.Battle
 
             var effects = new List<BattleEffect>();
 
-            // 按注册序结算效果拍效果，随后计时减一（到期收集；永久 Buff（RemainingSeconds<0）不计时——歌声之环类）
-            // **效果拍末=同时结算（决策二十四终版「逐拍交错」）**：buff 的 OnEffectBeat 只产出声明（元素
-            // 伤害走 PendingAuraHit），循环后统一按 (拍时刻, 施法者, 目标) 排序逐个过共享编译视图结算
-            // ——双异元素光环同拍交错、每层附着、每拍可触发反应（对齐原神双光环同开互融）
-            // **2026-11-04 追拍**：OnEffectBeat 产出只在效果拍（每 2 秒）执行——「太频繁」节奏翻倍；
-            // 计时递减仍每秒（Duration 秒语义不变：冻结 2 秒仍 2 秒，只少一次无产出的空转调用）
+            // Buff 按各自 effectIntervalSeconds 产出周期效果，随后统一递减持续秒数。
+            // 到期收集与永久 Buff 规则不变；同秒产出的光环仍走共享交错编译视图。
+            bool anyAuraBeat = false;
             foreach (var buff in _sim.ActiveBuffs) // DETERMINISM-ALLOW: ActiveBuffs 是 List（注册序确定，非字典）
             {
-                if (effectBeat) effects.AddRange(buff.OnEffectBeat());
+                int interval = buff.EffectIntervalSeconds;
+                if (interval > 0 && second % interval == 0)
+                {
+                    effects.AddRange(buff.OnEffectBeat());
+                    anyAuraBeat = true;
+                }
                 if (!buff.IsPermanent) buff.RemainingSeconds--;
             }
             Dictionary<BattleCell, TerrainChangeEffect> terrainThisBeat = null;
@@ -848,7 +878,7 @@ namespace GIC.Battle
                 foreach (var effect in effects)
                     if (effect is TerrainChangeEffect terrain)
                         (terrainThisBeat ??= new Dictionary<BattleCell, TerrainChangeEffect>())[terrain.Cell] = terrain;
-            if (effectBeat) ResolveAuraHits(effects, ref terrainThisBeat);
+            if (anyAuraBeat) ResolveAuraHits(effects, ref terrainThisBeat);
             var expired = _sim.CollectExpiredBuffs();
 
             Dictionary<string, float> lastElementHit = null;
@@ -894,14 +924,10 @@ namespace GIC.Battle
             CollectLeyLineEffectBeatEffects(effects);
 
             var shatters = new List<(string holderId, string sourceId, BaseBuff buff)>();
-            // 建筑效果拍段（决策八十六批D，docs/45 §6：泡湿之后、命令发射之前——秒拍末
-            // 收尾位）：旗帜元能/教堂治疗并入 effects（命令发射+死亡收集复用既有管道）；餐馆摩拉/
-            // 骑士团周期召唤直产命令（秒拍发放/部署段先例——资源/召唤不是单位效应）。
-            // **2026-11-04 追拍**：建筑效果只在效果拍（每 2 秒）结算——教堂治疗/旗帜/餐馆/骑士引擎
-            // 触发频率翻倍拍板；周期类字段（效果周期）按拍计数=时长自然翻倍
+            // 建筑在每秒入口内按自己的 effectIntervalSeconds 结算；周期召唤另读 summonIntervalSeconds。
+            // 旗帜元能/教堂治疗复用单位效应管道，餐馆摩拉/召唤直产命令的顺序保持不变。
             var buildingExtras = new List<BattleCommand>();
-            if (effectBeat)
-                _buildingEffects.CollectEffectBeatEffects(_sim.BattleSecond, effects, buildingExtras);
+            _buildingEffects.CollectSecondBeatEffects(second, effects, buildingExtras);
             var appliedBuffs = ApplyEffects(effects, shatters);
             var newlyDead = _sim.ResolveDeaths(CollectDamagedTargets(effects));
 
@@ -912,6 +938,7 @@ namespace GIC.Battle
             // 建筑效果直产命令（餐馆摩拉/骑士团召唤）段尾发射——indexInSlice 接续既有条数
             foreach (var extra in buildingExtras)
             {
+                extra.tick = segment.startTick;
                 extra.sliceIndex = sliceIndex;
                 extra.indexInSlice = segment.commands.Count;
                 segment.commands.Add(extra);
@@ -1262,7 +1289,7 @@ namespace GIC.Battle
                     string killer = null;
                     killingPlayers?.TryGetValue(deadId, out killer);
                     if (BattleHeuristics.IsCore(dead) && dead.GetUnitComponent<UnitIdentity>() is UnitIdentity identity)
-                        OpponentProfiler.ObserveDestroyedCore(_sim, segment.turnNumber, killer, identity);
+                        _sim.OpponentProfiles.ObserveDestroyedCore(segment.turnNumber, killer, identity);
                     LootDeadEquipment(dead, deadId, killer, segment, sliceIndex, ref indexInSlice);
                 }
                 // 消散分支（建筑+眷属，拍板 #5）：装备掠夺先行（上方已跑）→ 全部 Buff 注销（注册表
@@ -2281,7 +2308,7 @@ namespace GIC.Battle
             if (RecordSegments) BattleRecorder.CaptureSegment(segment);
             // 对手档案采集（AI-2 批，docs/active/42 §4）：段命令流观察——Damage→元素习惯/最爱
             // 目标/交战距离，Death(建筑)→核心摧毁事件账本（公开信息=全体客户端广播态，红线①合规）
-            OpponentProfiler.ObserveCommands(_sim, segment.commands, segment.turnNumber);
+            _sim.OpponentProfiles.ObserveCommands(segment.commands, segment.turnNumber);
             _transport.HostSend(BattleMessageType.Segment, new SegmentMessage { segment = segment });
         }
     }

@@ -1011,6 +1011,10 @@ MonoBehaviour:
     m_Localized: "Draw"
     m_Metadata:
       m_Items: []
+  - m_Id: 12046
+    m_Localized: "Eliminated \u2014 spectating"
+    m_Metadata:
+      m_Items: []
   - m_Id: 12033
     m_Localized: Confirm
     m_Metadata:

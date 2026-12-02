@@ -27,6 +27,9 @@ namespace GIC.Data
         [Header("关联名（RelatedName 表键=link id——每个具名 buff 必填〔百发百中/隐藏的实力/冰棱减防〕：关联描述占位符反查+关联面板显示名；决策五十七：具名 buff 一律填，旧「StatBuff 族留空」口径作废）")]
         public string 关联名;
 
+        [Header("周期效果间隔秒（0=无周期效果；每个 Buff 独立配置，不再共用全局效果拍）")]
+        public int effectIntervalSeconds = 0;
+
         // ==================== 关联描述占位符（2026-10-07 决策五十六：Buff 描述 {Key} 数值=BuffConfig 单源金色高亮） ====================
 
         /// <summary>每拍伤害百分比（行为族光环通用——效果拍每 2 秒）</summary>

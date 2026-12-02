@@ -23,7 +23,7 @@ namespace GIC.Battle
         public Direction2D BlockedDirection;   // P4-E 被挡方向（被挡校正命令 direction 载荷——客户端弹回表现）
         internal int CrowdWaitTicks;
         internal Vector2Int RequestedCm;
-        internal int RouteTerrainRevision = -1;
+        internal int RouteTerrainRevision = -1, RouteBodiesRevision;
         internal Vector2Int LegStart, LegPosition;
         internal int LegLengthCm, LegProgressCm;
     }
@@ -70,6 +70,7 @@ namespace GIC.Battle
                 SpeedCmPerSecond = speedCm,
                 RequestedCm = new Vector2Int(action.targetX, action.targetZ),
                 RouteTerrainRevision = sim.Map.TerrainRevision,
+                RouteBodiesRevision = sim.Navigation.BodiesRevision,
             };
 
             // 启动 Move 命令（旧协议格式：格路径+方向——客户端按实际移速逐段补间〔P4-E：speedCm 载荷，
@@ -208,16 +209,25 @@ namespace GIC.Battle
         {
             var last = mover.WaypointsCm[mover.WaypointsCm.Count - 1];
             var goal = new Vector2Int(last.x, last.z);
-            if (mover.RouteTerrainRevision < 0 || mover.RouteTerrainRevision == sim.Map.TerrainRevision
-                || goal == mover.RequestedCm) return goal;
+            if (goal == mover.RequestedCm || !RouteObstaclesChanged(sim, mover)) return goal;
 
-            // 只重试还在途且曾被钳过的指令；无关地形变化不能替换仍然有效的岸边路线。
-            mover.RouteTerrainRevision = sim.Map.TerrainRevision;
+            // 已钳制的在途指令可趁冰冻或建筑/尸体消散恢复；无关变化不替换仍有效的路线。
+            RememberRouteObstacles(sim, mover);
             var path = RTSPathfinder.FindExactPath(sim, pos, mover.RequestedCm,
                 MovementCollision.MoveTypeOf(mover.Unit), RadiusCmOf(mover.Unit));
             if (path == null) return goal;
             ReplaceRoute(sim, mover, pos, path);
             return mover.RequestedCm;
+        }
+
+        private static bool RouteObstaclesChanged(BattleSimState sim, RTSMoveState mover)
+            => mover.RouteTerrainRevision >= 0 && (mover.RouteTerrainRevision != sim.Map.TerrainRevision
+                || mover.RouteBodiesRevision != sim.Navigation.BodiesRevision);
+
+        private static void RememberRouteObstacles(BattleSimState sim, RTSMoveState mover)
+        {
+            mover.RouteTerrainRevision = sim.Map.TerrainRevision;
+            mover.RouteBodiesRevision = sim.Navigation.BodiesRevision;
         }
 
         private static bool RecoverStaticRoute(BattleSimState sim, RTSMoveState mover, Vector2Int pos, Vector2Int waypoint,
@@ -259,7 +269,7 @@ namespace GIC.Battle
             mover.WaypointIndex = 0;
             mover.CrowdWaitTicks = 0;
             mover.LegLengthCm = 0;
-            if (mover.RouteTerrainRevision >= 0) mover.RouteTerrainRevision = sim.Map.TerrainRevision;
+            if (mover.RouteTerrainRevision >= 0) RememberRouteObstacles(sim, mover);
         }
 
         private static long DistanceSq(Vector2Int a, Vector2Int b)
@@ -281,6 +291,11 @@ namespace GIC.Battle
                 {
                     hash = hash * 31 + mover.RequestedCm.x;
                     hash = hash * 31 + mover.RequestedCm.y;
+                    // The pending retry matters, not the number of invalidations that led to it.
+                    var last = mover.WaypointsCm[mover.WaypointsCm.Count - 1];
+                    bool retry = (last.x != mover.RequestedCm.x || last.z != mover.RequestedCm.y)
+                        && RouteObstaclesChanged(sim, mover);
+                    hash = hash * 31 + (retry ? 1 : 0);
                 }
                 hash = hash * 31 + mover.LegLengthCm;
                 if (mover.LegLengthCm > 0)
