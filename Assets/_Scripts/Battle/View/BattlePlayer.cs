@@ -71,11 +71,11 @@ namespace GIC.Battle
         };
 
         [Header("投射物箭矢")]
-        [Tooltip("箭矢屏幕长度（格）——正式素材长轴按 bounds 归一到该长度，高度随素材纵横比；十字四向全长（2026-09-28 拍板方案 A：屏幕平行布告板+屏幕平面内旋转，上下射=屏幕竖直箭；0.7→0.49=同日目检拍板调小 30%）")]
+        [Tooltip("箭矢屏幕长度（格）。正式素材长轴归一到该长度，朝向随飞行方向的屏幕投影。")]
         [SerializeField, Min(0.1f)] private float 箭矢长度 = 0.49f;
 
         [Header("箭雨天降（arrow_rain cue；时轮特效轨→整线迸发技能视觉）")]
-        [Tooltip("每格每段落箭数（「大量箭矢」密度轴）")]
+        [Tooltip("旧瞬时结算回放：每格每段落箭数")]
         [SerializeField, Min(1)] private int 箭雨每格每段箭数 = 2;
         [Tooltip("落箭箭矢缩放（相对「箭矢长度」基准；1=与飞行箭同大）")]
         [SerializeField, Range(0.3f, 2f)] private float 箭雨箭矢缩放 = 1f;
@@ -83,11 +83,11 @@ namespace GIC.Battle
         [SerializeField, Min(0.5f)] private float 箭雨起始高度 = 2.2f;
         [Tooltip("落下倾斜角（度；0=竖直落下；正=沿安柏射向斜落（起点向安柏一侧侧移——东射自西向东落、北射自南向北落，读作安柏射出的箭坠入格内）、负=逆射向；2026-09-28 拍板「斜着落下」+追拍板「方向应当根据安柏的位置来」；侧移=tan(角)×起始高度（世界倾角），落点/落地时刻/节拍不变）")]
         [SerializeField, Range(-60f, 60f)] private float 箭雨落下倾斜角 = 30f;
-        [Tooltip("单箭坠落时长（秒；起飞时刻=段时刻-坠落时长，落地与伤害数字同拍）")]
+        [Tooltip("旧瞬时结算回放：单箭坠落时长（秒）")]
         [SerializeField, Min(0.02f)] private float 箭雨坠落时长 = 0.14f;
-        [Tooltip("落点在格内的随机散布半径（格）")]
+        [Tooltip("旧瞬时结算回放：落点在格内的随机散布半径（格）")]
         [SerializeField, Range(0f, 0.45f)] private float 箭雨格内散布 = 0.3f;
-        [Tooltip("段内每支箭的随机起飞延迟上限（秒；散开成阵雨而非整排齐落）")]
+        [Tooltip("旧瞬时结算回放：单箭的随机起飞延迟上限（秒）")]
         [SerializeField, Range(0f, 0.2f)] private float 箭雨逐箭散布延迟 = 0.06f;
         [Tooltip("落地后沿箭轴向落点内压入的深度（格；尖入土、尾翘起=插在表面观感，入土段被地形深度裁掉；0=不压入）")]
         [SerializeField, Min(0f)] private float 箭雨入土深度 = 0.15f;
@@ -434,6 +434,12 @@ namespace GIC.Battle
             // 地脉滤镜灵雾漂移（决策九十一）：滤镜激活（alpha>0）才驱动——锚点慢正弦漂+透明度呼吸
             if (_leyLineFilterGroup != null && _leyLineFilterGroup.alpha > 0.01f)
                 AnimateLeyLineWisps();
+        }
+
+        private void LateUpdate()
+        {
+            UpdateMovementVisuals();
+            UpdateArrowRain(); // 同拍地形与伤害命令已处理，再播放落箭反馈。
         }
 
         // ==================== 地脉维度视角（决策九十一，2026-10-25）：切换 + 阴间滤镜 ====================
@@ -796,7 +802,7 @@ namespace GIC.Battle
         /// 不等它）、移动行走；结算反馈类（伤害数字飘字/元能跳变/闪色恢复/落箭插土滞留淡出）不计数
         /// （已结算信息属装饰尾巴）。片 ack 门控保证 gate 型演出在下一片到达前必然演完，故计数实际
         /// 只拦 fire-and-forget 段——gate 型行动段同样计数属防线冗余（防未来 fire-and-forget 化回归
-        /// 静默破约）；PlaySkillCastVfxCoroutine 后续新增 fire-and-forget 行动类 cue 必须同步计数。</summary>
+        /// 静默破约）；旧回放新增 fire-and-forget 行动类 cue 必须同步计数。</summary>
         private int _meaningfulActionInFlight;
 
         /// <summary>
@@ -1083,7 +1089,7 @@ namespace GIC.Battle
         private readonly Stack<GameObject> _arrowPool = new Stack<GameObject>();
 
         private GameObject CreateProjectileVisual(Vector3 from, Vector3 to, Color tint, string actorUnitId = null,
-            TeamType? ownerTeam = null, Vector3 fogOffset = default, bool anchorAtTip = false)
+            TeamType? ownerTeam = null, Vector3 fogOffset = default, bool anchorAtTip = false, bool isRain = false)
         {
             var arrowGo = _arrowPool.Count > 0 ? _arrowPool.Pop() : null;
             if (arrowGo == null) arrowGo = new GameObject("Projectile");
@@ -1093,14 +1099,14 @@ namespace GIC.Battle
             arrowGo.transform.position = from;
 
             // 朝向：先取屏幕平行布告板（面正对视线，与立牌后仰同族），再按飞行方向的屏幕投影
-            // 绕视线轴旋转到四向其一（投影走 WorldToScreenPoint，不假设画布/世界轴向映射）
+            // 绕视线轴自由旋转（投影走 WorldToScreenPoint，不假设画布/世界轴向映射）
             // 自转弹射物（水球等，2026-11-09 芭芭拉批）：不做飞行方向对齐（圆形素材无朝向语义），
             // 世界基座=相机朝向布告板，面内角度由 ProjectileSpinner 逐帧叠加
             var cam = _viewCamera != null ? _viewCamera : CameraContext.Resolve();
             // out var 在 actorUnitId==null 的短路分支不会赋值——先给默认值再传 out（元组结构体未赋值即 CS0170）
             var custom = default((Sprite sprite, float scale, float spin));
             bool hasCustom = actorUnitId != null && _customProjectiles.TryGetValue(actorUnitId, out custom);
-            bool spinning = hasCustom && custom.spin != 0f;
+            bool spinning = !isRain && hasCustom && custom.spin != 0f;
             if (spinning)
             {
                 arrowGo.transform.rotation = cam != null ? cam.transform.rotation : _billboardRotation;
@@ -1139,9 +1145,9 @@ namespace GIC.Battle
             }
             else
             {
-                arrowGo.transform.localScale = new Vector3(0.05f, 0.30f, 1f); // 占位兜底：白色光条
+                arrowGo.transform.localScale = isRain ? new Vector3(0.30f, 0.05f, 1f) : new Vector3(0.05f, 0.30f, 1f);
                 renderer.sprite = ProjectileSprite;
-                renderer.color = Palette.箭矢占位色;
+                renderer.color = Palette != null ? Palette.箭矢占位色 : tint;
             }
             if (anchorAtTip && renderer.sprite != null)
             {
@@ -1152,7 +1158,7 @@ namespace GIC.Battle
             // 迷雾批追拍二（2026-10-17 用户报「敌方安柏射出的箭矢我能直接看到」）：全箭矢工厂单点注册
             // 迷雾门控——敌方施放的箭矢（飞行/消散/天降/落地滞留）逐帧按当前位置所在格探索态显隐，
             // 飞到已探索格才显示；我方特效不注册恒显（施法者视图查无=按我方处理防误吞）
-            if (_fog != null && _fog.Active)
+            if (!isRain && _fog != null && _fog.Active) // 逐拍箭雨同时按箭尖投影和落点格自行门控。
             {
                 if (ownerTeam.HasValue) _fog.RegisterProjectileVisual(arrowGo, ownerTeam.Value, fogOffset);
                 else if (actorUnitId != null && _views.TryGetValue(actorUnitId, out var actorView) && actorView != null)
@@ -1180,7 +1186,6 @@ namespace GIC.Battle
         private void ReleaseProjectileVisual(GameObject arrowGo)
         {
             if (arrowGo == null) return;
-            _tickRainArrows.Remove(arrowGo);
             _fog?.UnregisterProjectileVisual(arrowGo);
             arrowGo.SetActive(false);
             _arrowPool.Push(arrowGo);
@@ -1203,10 +1208,8 @@ namespace GIC.Battle
             return config?.data;
         }
 
-        /// <summary>时轮特效轨播放入口：SkillCast 命令→技能配置→时轮资产，cueName→视觉开关台
-        ///（首个 cue=arrow_rain 箭雨天降；动作/音效轨素材落地后同入口扩展）。
-        /// fire-and-forget 不 gate 片 ack（片节拍由 Damage 数字 launchMs 承载，同 S5 装饰尾巴口径）</summary>
-        private IEnumerator PlaySkillCastVfxCoroutine(BattleCommand command)
+        /// <summary>旧即时结算回放的特效入口；逐拍技能由预警和波次确认命令驱动。</summary>
+        private IEnumerator PlayLegacySkillVfxCoroutine(BattleCommand command)
         {
             var timeline = LoadSkillData(command.value)?.timeline;
             if (timeline == null) yield break; // 无时轮技能（移动等）——无表现轨可播，静默
@@ -1214,16 +1217,15 @@ namespace GIC.Battle
             {
                 switch (clip.cueName)
                 {
-                    case "arrow_rain":
-                        if (command.tickJudgment == 0) yield return PlayArrowRainCoroutine(timeline, command);
+                    case ArrowRainVfxPlan.Cue:
+                        yield return PlayArrowRainCoroutine(timeline, command);
                         break;
-                    // 后续特效 cue 随 B-S3 素材落地扩（音效轨 cueName=arrow_rain_release 同期接播放）
                 }
             }
         }
 
         /// <summary>箭雨天降（arrow_rain）：判定轨 LineBurst 为节拍/射程单源——段时刻=startTime+hitInterval×段
-        ///（与 CompileLineBurstSegment 同源）、整线格集=step≥1 虚空截断同口径、段数=参数表 DamageCount
+        ///（与 CompileLineBurstSegment 同源）、整线格集使用结算的虚空截断规则、段数=参数表 DamageCount
         ///（数值归参数表铁律）；每段每格 N 支技能元素色箭自高处**斜落**（复用箭矢素材，起点沿安柏射向
         /// 反方向侧移=落向随安柏射向「箭雨落下倾斜角」——2026-09-28 拍板「斜着落下」+追拍板「方向根据
         /// 安柏的位置」）。
@@ -1235,27 +1237,20 @@ namespace GIC.Battle
             var clip = burstClips[0];
             var skillData = LoadSkillData(command.value);
             int waves = skillData != null ? skillData.GetInt(SkillParamKey.DamageCount, 1) : 1;
-            int maxRange = clip.maxRange > 0 ? clip.maxRange : ProjectileRule.MaxRange;
-            int castRate = command.castRate > 0 ? command.castRate : 1000; // 3B=2000：落箭/破雾与 Host 同步加速
+            int castRate = command.castRate > 0 ? command.castRate : 1000;
 
             if (_board == null || _board.Map == null) yield break;
-            // 与 Host 共用连续起点、千分自由角和 cm 线域采样；旧命令才回落 direction/cell 中心。
+            // 命令中的瞄准向量已经量化，直接与结算共用连续线段。
             var legacyDelta = SkillHitResolver.DirectionToDelta((Direction2D)command.direction);
-            var aim = command.aimX != 0 || command.aimZ != 0
-                ? SkillHitResolver.NormalizePerMille(command.aimX, command.aimZ)
+            bool hasContinuousOrigin = command.aimX != 0 || command.aimZ != 0;
+            var aim = hasContinuousOrigin
+                ? new Vector2Int(command.aimX, command.aimZ)
                 : SkillHitResolver.NormalizePerMille(legacyDelta.x, legacyDelta.y);
-            int fromXCm = command.originX != 0 || command.originZ != 0 ? command.originX : command.cell.CenterXCm;
-            int fromZCm = command.originX != 0 || command.originZ != 0 ? command.originZ : command.cell.CenterYCm;
-            var cells = EffectCompiler.BurstLineCells(_board.Map, fromXCm, fromZCm, aim, maxRange);
+            int fromXCm = hasContinuousOrigin ? command.originX : command.cell.CenterXCm;
+            int fromZCm = hasContinuousOrigin ? command.originZ : command.cell.CenterYCm;
+            var cells = EffectCompiler.BurstLineCells(_board.Map, fromXCm, fromZCm, aim, clip);
             var shotDir = new Vector3(aim.x, 0f, aim.y).normalized; // 落箭斜落方向与实际射向一致
             if (cells.Count == 0) yield break;
-
-            // 安柏 2命「爆发破雾」客户端表现（docs/active/44 §9-②，与 Host CompileBurstFogBreak 同口径
-            // 线域+同首段时刻）：我方/队友施放且快照命座≥2 → 首段命中时刻到点揭雾（WYSIWYG 箭到雾开；
-            // fire-and-forget 不 gate 片 ack——与单箭同口径）
-            if (_fog != null && _fog.ShouldRevealBurstFog(command.actorUnitId))
-                StartCoroutine(RevealFogDelayedCoroutine(cells,
-                    Mathf.Max(0f, clip.startTime * 1000f / castRate) / _playbackSpeed));
 
             var tint = ResolveArrowTint(command.reactionKind);
             float prevSpawn = 0f;
@@ -1277,25 +1272,6 @@ namespace GIC.Battle
             }
         }
 
-        private void PlayTickRainImpact(BattleCommand command, List<TickSkillGeometry.CellSpan> spans, bool allied)
-        {
-            if (command.value != 0 && allied) _fog?.RevealCells(command.path);
-
-            var dir = new Vector3(command.hitX - command.originX * 10, 0f, command.hitY - command.originZ * 10).normalized;
-            var tint = ResolveArrowTint(command.reactionKind);
-            var team = (TeamType)command.visibilityScope;
-            foreach (var span in spans)
-            {
-                if (!ShowTickEffectInCell(span.Cell, allied)) continue;
-                for (int i = 0; i < 箭雨每格每段箭数; i++)
-                {
-                    var mm = TickSkillGeometry.At(span.Start, span.End, 2 * i + 1, 2 * 箭雨每格每段箭数);
-                    StartCoroutine(PlayRainArrowCoroutine(span.Cell, dir, tint, command.actorUnitId, 0f,
-                        TickPointToWorld(mm), team));
-                }
-            }
-        }
-
         /// <summary>延迟揭雾（安柏 2命破雾表现）：等首段命中时刻到点揭——「箭矢还未飞到薄冰就融」
         /// 同款 WYSIWYG 纪律（雾随箭落地揭开，非施放即揭）</summary>
         private IEnumerator RevealFogDelayedCoroutine(List<BattleCell> cells, float delaySeconds)
@@ -1308,12 +1284,12 @@ namespace GIC.Battle
         ///（入土段被地形深度裁掉=尖插表面、尾翘起；水面格落点=波浪表面之上）→原地滞留（2026-09-28
         /// 拍板「插在表面 3 秒」）→淡出销毁</summary>
         private IEnumerator PlayRainArrowCoroutine(BattleCell cell, Vector3 shotDir, Color tint, string actorUnitId,
-            float delaySeconds, Vector3? impactPoint = null, TeamType? ownerTeam = null)
+            float delaySeconds)
         {
             // 在途有意义行动计数（fire-and-forget 单箭=唯一跨片在途源——片 ack 不等它，下一片片头
             // 空等跳过据此探测，2026-09-30 拍板）：散布延迟+斜落段=箭矢飞行；落地即结算，
             // 插土/滞留/淡出=已结算装饰尾巴不计数
-            if (!impactPoint.HasValue) _meaningfulActionInFlight++;
+            _meaningfulActionInFlight++;
             GameObject arrowGo = null;
             Vector3 to = Vector3.zero;
             try
@@ -1321,9 +1297,9 @@ namespace GIC.Battle
                 if (delaySeconds > 0f)
                     yield return new WaitForSeconds(delaySeconds / _playbackSpeed);
 
-                var basePos = impactPoint ?? (_board.CellToWorld(cell) + new Vector3(
+                var basePos = _board.CellToWorld(cell) + new Vector3(
                     UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布), 0f,
-                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布)));
+                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布));
                 var from = basePos + new Vector3(0f, 箭雨起始高度, 0f);
                 to = new Vector3(basePos.x, _board.GetVisualSurfaceHeight(cell) + 0.02f, basePos.z);
                 // 斜落方向=沿安柏射向（2026-09-28 追拍板「斜落的方向应当根据安柏的位置来」）：起点沿射向
@@ -1334,23 +1310,14 @@ namespace GIC.Battle
                 {
                     from -= shotDir * (Mathf.Tan(箭雨落下倾斜角 * Mathf.Deg2Rad) * 箭雨起始高度);
                 }
-                // 逐拍落点命令到达时已命中：直接从触地姿态开始，不在掉血以后再补一段下坠。
-                arrowGo = impactPoint.HasValue ? CreateProjectileVisual(to, to + (to - from), tint, actorUnitId, ownerTeam)
-                    : CreateProjectileVisual(from, to, tint, actorUnitId);
+                arrowGo = CreateProjectileVisual(from, to, tint, actorUnitId);
                 arrowGo.transform.localScale *= 箭雨箭矢缩放;
-
-                if (impactPoint.HasValue)
-                {
-                    _tickRainArrows.Add(arrowGo);
-                    yield return null; // 让同拍 TerrainChange 先落地，再选沉水或插地。
-                }
-                else
-                    yield return BattleViewTween.Over(箭雨坠落时长 / _playbackSpeed,
-                        t => { if (arrowGo != null) arrowGo.transform.position = Vector3.Lerp(from, to, t); });
+                yield return BattleViewTween.Over(箭雨坠落时长 / _playbackSpeed,
+                    t => { if (arrowGo != null) arrowGo.transform.position = Vector3.Lerp(from, to, t); });
             }
             finally
             {
-                if (!impactPoint.HasValue) _meaningfulActionInFlight--;
+                _meaningfulActionInFlight--;
             }
 
             if (arrowGo == null || _board == null) yield break;
@@ -1438,6 +1405,7 @@ namespace GIC.Battle
             }
 
             var playbacks = new List<Coroutine>();
+            Dictionary<string, Queue<ArrowRainVfxPlan.Cadence>> rainCues = null;
             float stagger = 0f;
             _segmentDirectDamage.Clear(); // 段首清空（防跨段污染——吸血自疗只绑本段节拍）
             foreach (var command in segment.commands)
@@ -1936,7 +1904,10 @@ namespace GIC.Battle
                                 caster.PlayPaperdollAttack(castSeconds / releaseRate);
                             }
                         }
-                        StartCoroutine(PlaySkillCastVfxCoroutine(command));
+                        if (command.path?.Count > 0 && IsAlliedTickEffect((TeamType)command.visibilityScope))
+                            StartCoroutine(RevealFogDelayedCoroutine(command.path, command.launchMs / (1000f * _playbackSpeed)));
+                        if (command.tickJudgment != 0) RegisterRainCues(command, segment.startTick, ref rainCues);
+                        else StartCoroutine(PlayLegacySkillVfxCoroutine(command));
                         break;
 
                     case BattleCommandType.Effect:
@@ -1944,7 +1915,7 @@ namespace GIC.Battle
                         if (command.metadata == BattleCommand.EffectKindProjectileVanish)
                             playbacks.Add(StartCoroutine(PlayProjectileVanishCoroutine(command, 0f)));
                         else
-                            PlayTickSkillEffect(command, segment.startTick);
+                            PlayTickSkillEffect(command, segment.startTick, rainCues);
                         break;
 
                     default:

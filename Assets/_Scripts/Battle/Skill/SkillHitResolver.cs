@@ -25,9 +25,10 @@ namespace GIC.Battle
         /// <param name="launchSeconds">发射时刻（秒；时轮 B-S1——Damage 命令带 launchMs 供客户端节拍）</param>
         /// <param name="hitSeconds">命中时刻（秒，相对片播放起点，ProjectileResolver 接触判定得出；0=立即。
         /// 战技获能/命中治疗到点应用——客户端元能/治疗数字随命中时刻跳变，非施放即跳（2026-09-25 拍板「命中时才给」）</param>
+        /// <param name="firstContact">是否为本发的第一个接触目标。溅射目标只触发按目标生效的效果。</param>
         public static List<BattleEffect> Hit(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             string targetUnitId, int attackPercent, int delivery, BattleCell fromCell,
-            float hitPointX = 0f, float hitPointY = 0f, float launchSeconds = 0f, float hitSeconds = 0f)
+            float hitPointX = 0f, float hitPointY = 0f, float launchSeconds = 0f, float hitSeconds = 0f, bool firstContact = true)
         {
             var attacker = sim.GetUnit(action.unitId);
             if (attacker == null) return new List<BattleEffect>();
@@ -38,7 +39,7 @@ namespace GIC.Battle
             if (skillData != null && skillData.HasEffects)
             {
                 return EffectCompiler.CompileOnHit(sim, action, sliceSnapshot, skillData, targetUnitId,
-                    attackPercent, delivery, fromCell, hitPointX, hitPointY, launchSeconds, hitSeconds);
+                    attackPercent, delivery, fromCell, hitPointX, hitPointY, launchSeconds, hitSeconds, firstContact: firstContact);
             }
 
             // 旧技能类兜底（effects 空）：内置三件套以隐式默认原子等价编译——
@@ -85,7 +86,8 @@ namespace GIC.Battle
             if (data?.effects == null) return self;
             foreach (var atom in data.effects)
             {
-                if (atom.trigger == SkillEffectTrigger.OnHit && atom.kind == SkillEffectKind.Damage)
+                if (atom != null && atom.kind == SkillEffectKind.Damage
+                    && (atom.trigger is SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact))
                     return atom.element != ElementType.Physical ? atom.element : self;
             }
             return self;

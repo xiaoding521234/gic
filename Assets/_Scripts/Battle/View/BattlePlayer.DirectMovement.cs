@@ -14,7 +14,7 @@ namespace GIC.Battle
 
         private bool UsesSweptMotion => _tickSkillFlow?.Simulation?.SweptMovementEnabled == true;
 
-        private void LateUpdate()
+        private void UpdateMovementVisuals()
         {
             var flow = _tickSkillFlow;
             var sim = flow?.Simulation;

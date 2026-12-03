@@ -79,8 +79,11 @@ namespace GIC.Data
             [Header("加/改效果=编辑此列表零代码；无注册类且非空→ConfiguredSkill 通用类，docs/18 决策九 D5）")]
             public System.Collections.Generic.List<SkillEffectConfig> effects;
 
+            [Header("命座规则补丁（Talent 专用；属性、登场 Buff 和一次性授予仍配置在效果原子）")]
+            public System.Collections.Generic.List<ConstellationRuleConfig> constellationRules;
+
             [Header("消耗声明（统一消耗模型，docs/30：技能消耗=数据驱动 (资源,数量) 列表——")]
-            [Header("C-2 存量迁移完成：消耗运行时唯一真源=本列表，**空=免费技能**；EnergyCost 参数仅描述渲染")]
+            [Header("消耗的唯一数据源（空=免费）；技能详情由本列表生成元能数值")]
             public System.Collections.Generic.List<SkillCostEntry> costs;
 
             /// <summary>是否声明了消耗条目（非空=走 ResourceGate 统一管道）</summary>
@@ -101,6 +104,16 @@ namespace GIC.Data
                     && timeline.aimMode == SkillAimMode.TargetUnit;
             }
 
+            /// <summary>单位指向域：契约选活敌，协奏选活友，指向爆发也可选友方尸体。</summary>
+            public bool AllowsUnitTarget(TeamType casterTeam, TeamType targetTeam, bool isCorpse, bool inMainWorld)
+                => inMainWorld && IsUnitTargeted()
+                    && (skillType == SkillType.Contract ? targetTeam != casterTeam : targetTeam == casterTeam)
+                    && (!isCorpse || skillType == SkillType.Burst);
+
+            public bool AllowsUnitTarget(TeamType casterTeam, UnitState target)
+                => target != null && AllowsUnitTarget(casterTeam, (TeamType)target.team, target.isCorpse != 0,
+                    target.isSoul == 0 && target.dimension == (int)BattleDimension.MainWorld);
+
             /// <summary>是否无目标自施放爆发（时轮 aimMode=None 声明——首个=凯亚凛冽轮舞 buff 型爆发，
             /// 2026-10-01 拍板「凯亚爆发实际并不是召唤，与歌声之环类似，都是buff」）：无判定轨、
             /// 无方向/目标域，OnCast 效果（filter=Caster=自身）直接产出。
@@ -117,7 +130,7 @@ namespace GIC.Data
             /// 移动距离换算（2026-09-23 用户拍板：「配置文件里的10，还要看基于类型。拼接后为10%移速」）——
             /// MoveDistance 参数按 baseType 解释：BasedOnMoveSpeed=百分比×移速（10%×50=5 格）、
             /// Fixed=直读格数；缺参数默认按 10%移速换算（与全员配置一致）。
-            /// 消费端：Host=MoveExecutor.MaxMoveDistance（结算权威）、HUD=移动瞄准步数上限（显示同源）。
+            /// 即时制中只供 AI 站位搜索，不限制玩家移动距离。
             /// </summary>
             public int ResolveMoveDistance(int moveSpeed)
             {

@@ -23,21 +23,23 @@ namespace GIC.Battle
         /// RelatedPlaceholderBaseType 提供（null=纯数字、Percent=N%、BasedOnX=N%基底名——与
         /// GetColoredValue 同口径，基底名按当前语言本地化）。
         /// </summary>
-        public static string BuildRelated(string template, SkillParam[] skillParams, GIC.Data.BuffConfig buffConfig)
+        public static string BuildRelated(string template, SkillConfig.SkillData skill, BuffConfig buffConfig)
         {
-            // 分支命座施加视野暴露时，实际持续时间取该分支参数，而非通用 Buff 预设。
-            if (buffConfig is VisionExposureBuffConfig && skillParams != null && !string.IsNullOrEmpty(template))
+            // 施加规则显式覆盖的时长优先于 Buff 预设。
+            if (buffConfig != null && skill?.constellationRules != null && !string.IsNullOrEmpty(template))
             {
-                foreach (var param in skillParams)
+                foreach (var rule in skill.constellationRules)
                 {
-                    if (param.key != SkillParamKey.VisionDuration) continue;
+                    if (rule == null || rule.appliedBuffKey != buffConfig.name || rule.valueKey == SkillParamKey.None
+                        || (rule.kind != ConstellationRuleKind.NearbyEnemyBuff && rule.kind != ConstellationRuleKind.BuffOnSkillHit))
+                        continue;
                     template = template.Replace("{" + GIC.Data.BuffConfig.KeyStatDurationSeconds + "}",
-                        "{" + SkillParamKey.VisionDuration + "}");
+                        "{" + rule.valueKey + "}");
                     break;
                 }
             }
 
-            var text = Build(template, skillParams);
+            var text = Build(template, skill?.customParams);
             if (string.IsNullOrEmpty(text) || buffConfig == null) return text;
 
             var sb = new StringBuilder(text);
@@ -45,7 +47,8 @@ namespace GIC.Battle
             {
                 var placeholder = "{" + key + "}";
                 if (!text.Contains(placeholder)) continue;
-                var value = buffConfig.ResolveRelatedPlaceholder(key);
+                int? value = key == BuffConfig.KeyEffectIntervalSeconds
+                    ? buffConfig.effectIntervalSeconds : buffConfig.ResolveRelatedPlaceholder(key);
                 if (!value.HasValue) continue;
 
                 string rendered;
@@ -73,6 +76,46 @@ namespace GIC.Battle
         /// 数值着色（金色）
         /// </summary>
         private const string ValueColor = "#FFD700";
+
+        /// <summary>面板与派蒙共用的展示参数。射程取时轮、消耗取 costs；AI 搜索距离不作为玩家移距展示。</summary>
+        public static SkillParam[] DisplayParameters(SkillConfig.SkillData skill)
+        {
+            if (skill == null) return System.Array.Empty<SkillParam>();
+            var result = new List<SkillParam>();
+            int energy = 0;
+            if (skill.costs != null)
+                foreach (var cost in skill.costs)
+                    if (cost != null && cost.kind == CostKind.Energy && cost.amount > 0)
+                        energy += cost.amount;
+
+            SkillParamKey rangeKey = SkillParamKey.None;
+            int range = 0;
+            if (skill.timeline != null && (skill.skillType == SkillType.Normal || skill.skillType == SkillType.Burst)
+                && !skill.IsSelfCast() && !skill.IsUnitTargeted())
+            {
+                var projectiles = SkillTimelineQuery.JudgmentClips(skill.timeline, SkillJudgmentKind.LineProjectile);
+                var lines = SkillTimelineQuery.JudgmentClips(skill.timeline, SkillJudgmentKind.LineBurst);
+                bool projectile = lines.Count == 0 && projectiles.Count > 0;
+                var clips = projectile ? projectiles : lines;
+                if (clips.Count > 0)
+                {
+                    rangeKey = projectile ? SkillParamKey.ProjectileDistance : SkillParamKey.DamageDistance;
+                    range = clips[0].maxRange > 0 ? clips[0].maxRange : ProjectileRule.MaxRange;
+                }
+            }
+
+            if (skill.customParams != null)
+                foreach (var param in skill.customParams)
+                {
+                    if (param == null || param.key == SkillParamKey.None || param.key == rangeKey
+                        || param.key == SkillParamKey.EnergyCost
+                        || (skill.skillType == SkillType.Move && param.key == SkillParamKey.MoveDistance)) continue;
+                    result.Add(param);
+                }
+            if (rangeKey != SkillParamKey.None) result.Add(new SkillParam(rangeKey, range, SkillBaseType.Fixed));
+            if (energy > 0) result.Add(new SkillParam(SkillParamKey.EnergyCost, energy, SkillBaseType.Fixed));
+            return result.ToArray();
+        }
 
         /// <summary>
         /// 根据模板和参数列表构建最终描述文本

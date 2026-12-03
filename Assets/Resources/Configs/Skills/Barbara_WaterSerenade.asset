@@ -18,9 +18,6 @@ MonoBehaviour:
     skillType: 2
     "\u6280\u80FD\u6807\u7B7E": 3001
     customParams:
-    - key: 22
-      value: 400
-      baseType: 0
     - key: 1
       value: 10
       baseType: 2
@@ -78,7 +75,7 @@ MonoBehaviour:
       minConstellation: 0
       requiredTag: 0
       subType: 5
-    - trigger: 1
+    - trigger: 4
       kind: 2
       targetFilter: 5
       condition: 0

@@ -54,4 +54,10 @@ MonoBehaviour:
       minConstellation: 1
       requiredTag: 0
       subType: 5
+    constellationRules:
+    - kind: 1
+      minConstellation: 1
+      appliedBuffKey: Buff_VisionExposure
+      valueKey: 20
+      radiusKey: 6
     costs: []

@@ -7,18 +7,12 @@ namespace GIC.Battle
 {
     /// <summary>
     /// 移动数据：AI 站位搜索范围与途经采集参数。即时制移动不消耗资源。
-    /// 移动是特殊的技能（2026-09-23 B-S1b 拍板）：步数上限=移动技能条目 MoveDistance 参数
-    /// （skills[0]·Move 型，数据驱动与 HUD 瞄准同源）；无移动技能/无参数回落 3（旧默认）。
-    /// （旧格轨 BuildMover→MovementResolver 同片展开链已随回合制移动执行退役删除——2026-11-09
-    /// 残留清理批；移动结算现走 RTSMovementSystem tick 新轨）
+    /// MoveDistance 只供 AI 搜索；玩家点地和摇杆均不受这个半径限制。
     /// </summary>
     public static class MoveExecutor
     {
         /// <summary>
-        /// 移动步数上限（Host 权威收口）：移动技能 MoveDistance 按基准换算（2026-09-23 用户拍板
-        /// 「拼接后为10%移速」——BasedOnMoveSpeed=百分比×当前移速，SkillData.ResolveMoveDistance；
-        /// 2026-11-07 移速基线改 50 后：安柏 60→6 格、其余 50→5 格）；移速读 UnitStats 当前值
-        /// （含 Buff——减速缩短移动距离）。
+        /// AI 站位搜索的尺度（格）；读取含 Buff 的当前移速，按移动技能的 MoveDistance 换算。
         /// </summary>
         public static int MaxMoveDistance(Unit unit)
         {
@@ -37,7 +31,7 @@ namespace GIC.Battle
         // ==================== 移动快速采集（即时制逐 tick 真圆判定） ====================
 
         /// <summary>移动快速采集参数单源：次数/半径/冷却/体力/元能均读移动技能资产；
-        /// 1A 仅用自身 CollectCount 覆盖次数。Host 逐 tick 结算与 AI 路径估值共用本对象。</summary>
+        /// 命座可以覆盖次数。Host 逐 tick 结算与 AI 路径估值共用本对象。</summary>
         public readonly struct CollectParams
         {
             public readonly int count;             // 每点每次触发采集次数（CollectCount）
@@ -67,13 +61,9 @@ namespace GIC.Battle
                     var data = skill?.RawData;
                     if (data == null || data.skillType != SkillType.Move) continue;
                     int count = data.GetInt(SkillParamKey.CollectCount, 0);
-                    if (unit.HasConstellationChoice(SkillName.Amber_C1A_DoubleHarvest))
-                    {
-                        var option = unit.RawData?.GetConstellationOption(1,
-                            (int)SkillName.Amber_C1A_DoubleHarvest);
-                        count = option?.skill?.data != null
-                            ? option.skill.data.GetInt(SkillParamKey.CollectCount, count) : count;
-                    }
+                    if (ConstellationRules.TrySkillRule(unit, data, ConstellationRuleKind.OverrideSkillParam,
+                            out var rule, SkillParamKey.CollectCount))
+                        count = rule.Value(count);
                     if (count <= 0) return default;
                     return new CollectParams(count,
                         data.GetInt(SkillParamKey.CollectEnergyGain, 0),

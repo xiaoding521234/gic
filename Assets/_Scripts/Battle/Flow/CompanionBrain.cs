@@ -508,20 +508,19 @@ namespace GIC.Battle
             var data = skill?.RawData;
             if (data == null) return;
 
-            if (!data.IsUnitTargeted() && !data.IsSelfCast())
+            bool hasContact = false;
+            if (data.skillType is SkillType.Normal or SkillType.Burst && !data.IsUnitTargeted() && !data.IsSelfCast())
             {
                 int perTarget = BattleHeuristics.EstimatePerTargetDamage(unit, data);
+                var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, action, out hasContact);
                 if (perTarget > 0)
-                {
-                    var targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, action);
                     foreach (var target in targets)
                         board.DeclareDamage(target.unitId,
-                            EstimateMitigatedDamage(sim, action.unitId, perTarget, target)); // 与评分同源
-                }
+                            EstimateMitigatedDamage(sim, action.unitId, perTarget, target));
             }
 
             foreach (var heal in EnumerateSkillHeals(sim, unit, team, data, null))
-                board.DeclareHeal(heal.allyId, heal.effective);
+                if (hasContact || !heal.needsContact) board.DeclareHeal(heal.allyId, heal.effective);
 
             // 议题⑤：已承诺附着落地声明（replacePrior=覆盖申报期旧声明——执行遍重定向时旧目标集
             // 作废=最新意图权威；后位执行序消费）
@@ -568,9 +567,8 @@ namespace GIC.Battle
 
         /// <summary>
         /// 单位级行动候选评分（评分制 v2 骨架收口）：①攻击技能（战技/爆发）——CanCast+costs 门槛
-        /// （体力按层级换算；决策期虚拟池透传）、十字四向逐向预判（与 HUD 瞄准推荐/结算形态同源）、
-        /// 逐目标有效伤害（过杀截断）+斩杀加成+战技命中获能；②移动——十字逼近锚点（输出型=最近敌，
-        /// 支援型=最缺血我方）、步数逼近到偏好交战距离止步（非无脑贴脸）、走位进射击线加分。
+        /// （体力按层级换算；决策期虚拟池透传）、按连续方向预判（与 HUD 和结算同源）、
+        /// 逐目标有效伤害（过杀截断）+斩杀加成+战技命中获能；②移动——选目标点逼近锚点，在适合的交战距离驻位。
         /// 每维度乘 UnitConfig.行为档案权重（profile null=中性=评分制 v2 原口径）。
         /// 支援型骨架多一个候选类别：技能携带治疗原子时估有效治疗并入评分（估「奶谁」而非只「打谁」）。
         /// E-1 对手建模（docs/archive/33 §2.3）：threat=威胁图（配额脑操魔神档传——攻击候选吃反威胁分、
@@ -629,7 +627,7 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>①攻击技能候选（战技/爆发）：预判与结算形态同源（WouldHitEnemyInDirection）；评分=逐目标
+        /// <summary>①攻击技能候选（战技/爆发）：预判与结算形态同源（SkillAimPreview）；评分=逐目标
         /// 有效伤害+斩杀×激进度+战技获能；乘技能类型优先权重；支援型并入治疗原子估值。
         /// 返回=本单位是否存在任何攻击/增益候选（Offer 调用即算——共享 tracker 下被更优候选
         /// 压制不等于无候选；挂机修复的驻位判定消费此值）</summary>
@@ -683,33 +681,29 @@ namespace GIC.Battle
                 }
 
                 int perTarget = BattleHeuristics.EstimatePerTargetDamage(unit, data);
-                int healValue = profile.候选类别 == UnitConfig.CompanionRole.Support
+                var (castHeal, contactHeal) = profile.候选类别 == UnitConfig.CompanionRole.Support
                     ? EstimateSkillHealValue(sim, unit, team, data, board, threat)
-                    : 0;
+                    : (0, 0);
+                int healValue = castHeal + contactHeal;
                 if (perTarget <= 0 && healValue <= 0) continue;
 
-                // F-3 无伤害纯治疗技能（Henka 治疗族/未来治疗型 Normal——无方向域，敌方十字预判对
-                // 无伤害技能恒无线）：方向 Up 占位直接 Offer（UnitTarget/SelfCast 同款「无方向域」
-                // 处理族）；评分=治疗估值（EstimateSkillHealValue 已含 E-2 治疗去重+救命分预治疗档），
-                // 乘战技优先权重（与战技候选同域竞争口径）
-                if (perTarget <= 0)
+                // 无方向的施放治疗直接估值；接触触发的治疗必须先验证方向。
+                if (perTarget <= 0 && contactHeal <= 0)
                 {
                     tracker.Offer(Mathf.RoundToInt(healValue * profile.战技优先权重),
                         Skill(playerId, unit, i, Direction2D.Up, turn));
                     offeredAny = true;
-                    continue; // 下一技能（勿进十字向循环——无方向域）
+                    continue;
                 }
 
                 // E-3 技能元素（反应预期分用——SkillHitResolver.SkillElementOf 单源：OnHit 首个
                 // Damage 原子优先、Physical=施法者元素回落，与伤害编译同口径）
                 var skillElement = SkillHitResolver.SkillElementOf(unit, data);
 
-                // P5 任意角瞄准：可见敌距离序逐敌试瞄（aim=自身→敌向量千分；镜像旧十字向枚举的
-                // 「首个可命中向」语义，角度域连续）——每锚敌一候选；命中集=PredictAimTargets
-                //（存活+雾限内建）。确定性=距离序（FindEnemiesByDistance），同分先到先得
-                var tickPreview = BattleHeuristics.PrepareTickAim(sim, snapshot, team, data);
-                var tickTargets = tickPreview != null ? new List<UnitState>() : null;
-                foreach (var anchorEnemy in BattleHeuristics.FindEnemiesByDistance(sim, unit))
+                // 按距离序逐目标试瞄；有接触治疗价值时，已看到的敌方尸体也可作为方向候选。
+                var preview = BattleHeuristics.PrepareAim(sim, snapshot, team, data);
+                var targets = new List<UnitState>();
+                foreach (var anchorEnemy in BattleHeuristics.FindEnemiesByDistance(sim, unit, includeCorpses: contactHeal > 0))
                 {
                     int aimDist = BattleHeuristics.DistanceCm(sim, unit, anchorEnemy);
                     int avx, avz;
@@ -720,15 +714,9 @@ namespace GIC.Battle
                         avx = (anchorPos.x - fromCm.x) * 1000 / aimDist;
                         avz = (anchorPos.y - fromCm.y) * 1000 / aimDist;
                     }
-                    List<UnitState> targets;
-                    if (tickPreview != null)
-                    {
-                        BattleHeuristics.QueryTickAim(tickPreview, sim.Map, fromCm,
-                            SkillHitResolver.NormalizePerMille(avx, avz), tickTargets);
-                        targets = tickTargets;
-                    }
-                    else targets = BattleHeuristics.PredictAimTargets(sim, snapshot, team, unit, data, avx, avz);
-                    if (targets.Count == 0 && healValue <= 0) continue; // 纯尸体线：不浪费行动
+                    bool hasContact = BattleHeuristics.QueryAim(preview, sim.Map, fromCm,
+                        SkillHitResolver.NormalizePerMille(avx, avz), targets);
+                    if (!hasContact || (targets.Count == 0 && healValue <= 0)) continue;
 
                     int score = 0;
                     foreach (var target in targets)
@@ -1641,7 +1629,7 @@ namespace GIC.Battle
         private static int EstimateMitigatedDamage(BattleSimState sim, string attackerId,
             int rawDamage, UnitState target)
         {
-            int bonus = EffectCompiler.ResolveAmberWeaknessBonus(sim, attackerId, target);
+            int bonus = EffectCompiler.ResolveTeamDamageBonus(sim, attackerId, target);
             int boosted = (int)((long)rawDamage * (100 + bonus) / 100);
             return MitigatedDamage(boosted, target.defense);
         }
@@ -1802,7 +1790,7 @@ namespace GIC.Battle
         /// <summary>技能治疗原子 per-ally 明细（E-2 重构抽提：估值/意图声明共用单源）。
         /// board=null=声明端全量（DeclareIntent）；非 null=消费端扣减前位已声明治疗（治疗去重——
         /// 有效治疗对「剩余缺口」计，伤员被前位覆盖满后本发边际 0；半量门槛对剩余缺口计）</summary>
-        private static IEnumerable<(string allyId, int effective)> EnumerateSkillHeals(
+        private static IEnumerable<(string allyId, int effective, bool needsContact)> EnumerateSkillHeals(
             BattleSimState sim, Unit caster, TeamType team, SkillConfig.SkillData data,
             TeamIntentBoard board)
         {
@@ -1813,11 +1801,11 @@ namespace GIC.Battle
 
             foreach (var atom in data.effects)
             {
-                if (atom.kind != SkillEffectKind.Heal) continue;
-                if (atom.trigger != SkillEffectTrigger.OnCast && atom.trigger != SkillEffectTrigger.OnHit) continue;
+                if (atom == null || atom.kind != SkillEffectKind.Heal) continue;
+                bool needsContact = atom.trigger is SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact;
+                if (atom.trigger != SkillEffectTrigger.OnCast && !needsContact) continue;
 
-                int radius = atom.radiusKey != SkillParamKey.None
-                    ? data.GetInt(atom.radiusKey, CellMetrics.CellSizeCm) : CellMetrics.CellSizeCm; // P5：cm（与 SupportRadiusOf 同口径）
+                int radius = atom.radiusKey != SkillParamKey.None ? data.GetInt(atom.radiusKey) : 0;
 
                 foreach (var kv in sim.SortedUnits())
                 {
@@ -1833,8 +1821,8 @@ namespace GIC.Battle
                         case SkillEffectTargetFilter.CasterRadiusAllies:
                         {
                             var pos = sim.GetPosCm(ally);
-                            if (BattleHeuristics.DistCm(casterPos.x, casterPos.y, pos.x, pos.y) > radius)
-                                continue; // 出半径（欧氏 cm——P5）
+                            long dx = pos.x - casterPos.x, dz = pos.y - casterPos.y;
+                            if (radius <= 0 || dx * dx + dz * dz > (long)radius * radius) continue;
                             break;
                         }
                         default:
@@ -1852,7 +1840,7 @@ namespace GIC.Battle
                     int remainingMissing = board != null ? Math.Max(0, missing - board.DeclaredHeal(kv.Key)) : missing;
                     int effective = Math.Min(heal, remainingMissing);
                     if (effective * 100 < heal * HealWorthRatioPercent) continue; // 剩余缺口不足半量不占行动
-                    yield return (kv.Key, effective);
+                    yield return (kv.Key, effective, needsContact);
                 }
             }
         }
@@ -1860,19 +1848,17 @@ namespace GIC.Battle
         /// <summary>技能携带治疗原子的聚合估值（支援型评分用）——E-2 起经 EnumerateSkillHeals 单源，
         /// board 非 null 时扣减前位已声明治疗（治疗去重）。F-3：threat 非 null 时逐受治者判
         /// DoomedAllies 加救命分（预治疗档——斩杀档对偶，配额脑号令同口径 RescueScore 共享单源）</summary>
-        private static int EstimateSkillHealValue(BattleSimState sim, Unit caster, TeamType team,
+        private static (int cast, int contact) EstimateSkillHealValue(BattleSimState sim, Unit caster, TeamType team,
             SkillConfig.SkillData data, TeamIntentBoard board, OpponentThreatModel.ThreatMap threat)
         {
-            int total = 0;
+            int cast = 0, contact = 0;
             foreach (var heal in EnumerateSkillHeals(sim, caster, team, data, board))
             {
-                total += heal.effective;
-                // F-3 预治疗救命分：伤员在威胁图 DoomedAllies（敌方预测合计承伤 ≥ 当前 hp=将被
-                // 集火致死）→ 该治疗的边际价值=保命档（+RescueScore）
-                if (threat != null && threat.DoomedAllies.Contains(heal.allyId))
-                    total += RescueScore;
+                int score = heal.effective + (threat?.DoomedAllies.Contains(heal.allyId) == true ? RescueScore : 0);
+                if (heal.needsContact) contact += score;
+                else cast += score;
             }
-            return total;
+            return (cast, contact);
         }
 
         // ==================== 足迹与工具 ====================

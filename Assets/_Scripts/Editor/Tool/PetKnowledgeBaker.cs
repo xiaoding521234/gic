@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using GIC.Framework;
+using GIC.Battle;
 using GIC.Data;
 using GIC.Tool;
 using GIC.Pet.Chat;
@@ -111,17 +112,23 @@ namespace GIC.Editor
                     body.Append("\n技能：");
                     foreach (var s in u.skills)
                     {
-                        if (s?.data == null) continue;
-                        var d = s.data;
-                        string skillName = Zh(TableName.SkillName.ToString(), d.skillID.ToString()) ?? d.skillID.ToString();
-                        string skillTypeZh = Zh(TableName.SkillType.ToString(), d.skillType.ToString())
-                                            ?? d.skillType.GetInspectorName();
-                        string desc = ResolveTemplate(
-                            Zh(TableName.SkillDescription.ToString(), d.skillID.ToString()), d.customParams);
-                        keywords.Add(skillName);
-                        keywords.Add(d.skillID.ToString());
-                        body.Append("\n").Append(skillName).Append("（").Append(skillTypeZh).Append("）：")
-                            .Append(desc.Replace("\n", "；"));
+                        var d = s?.data;
+                        if (d == null || (u.HasBranchConstellation && d.skillType == SkillType.Talent)) continue;
+                        AppendSkill(body, keywords, d);
+                    }
+                }
+                if (u.HasBranchConstellation)
+                {
+                    body.Append("\n命座：重复出战后逐级选择，每级只能选一项。");
+                    for (int tier = 0; tier < u.constellationTiers.Count; tier++)
+                    {
+                        var options = u.constellationTiers[tier]?.options;
+                        if (options == null) continue;
+                        for (int i = 0; i < options.Length; i++)
+                        {
+                            var branch = options[i]?.skill?.data;
+                            if (branch != null) AppendSkill(body, keywords, branch, $"{tier + 1}{(char)('A' + i)}");
+                        }
                     }
                 }
 
@@ -138,6 +145,18 @@ namespace GIC.Editor
             }
             GICLog.Info($"[PetKnowledgeBaker] 角色条目 {count} 条（UnitConfig {config.unitDataList.Count} 项）");
             return count;
+        }
+
+        static void AppendSkill(StringBuilder body, List<string> keywords, SkillConfig.SkillData skill, string branch = null)
+        {
+            string id = skill.skillID.ToString();
+            string name = Zh(TableName.SkillName.ToString(), id) ?? id;
+            string type = branch ?? Zh(TableName.SkillType.ToString(), skill.skillType.ToString()) ?? skill.skillType.GetInspectorName();
+            string desc = ResolveTemplate(Zh(TableName.SkillDescription.ToString(), id),
+                SkillDescriptionBuilder.DisplayParameters(skill));
+            keywords.Add(name);
+            keywords.Add(id);
+            body.Append('\n').Append(name).Append('（').Append(type).Append("）：").Append(desc.Replace("\n", "；"));
         }
 
         /// <summary>技能描述模板代入参数值（纯文本，无 &lt;color&gt;——LLM 上下文不吃富文本，也防模型

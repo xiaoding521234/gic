@@ -144,6 +144,7 @@ namespace GIC.Data
         public int metadata;
         public int direction;
         public BattleCell cell;
+        // SkillCast（快照判定）/逐拍落地也可携带确认的揭雾格；visibilityScope 是受益队伍。
         public List<BattleCell> path = new List<BattleCell>();
 
         [Header("命中点（Damage 投射物有效；千分定点连续格心坐标×1000，docs/22 §11）")]
@@ -209,7 +210,7 @@ namespace GIC.Data
         public const int EffectKindProjectileVanish = 1;
         public const int EffectKindTickProjectileLaunch = 2;
         public const int EffectKindTickProjectileEnd = 3;
-        public const int EffectKindTickLineWarning = 4;
+        public const int EffectKindTickLineWarning = 4; // value=整线判定总宽（毫米）；0=按目标体型，提示中心线。
         public const int EffectKindTickLineImpact = 5;
         public const int EffectKindTickCastCancel = 6;
 

@@ -39,7 +39,7 @@ namespace GIC.Battle
 
         public override BuffType Type => BuffType.SongOfLife;
 
-        public override bool RemoveOnHolderDeath => true; // 持有者倒下，歌声之环消失
+        public override bool RemoveOnHolderDeath => Cfg.removeOnHolderDeath;
 
         public SongOfLifeBuff(SongOfLifeBuffConfig config)
         {
@@ -67,19 +67,15 @@ namespace GIC.Battle
             var holderTeam = holderIdentity.Team;
             var ownerId = holderIdentity.UnitID;
 
-            // 命座参数（施加者视角——数值随施法者命座成长；source 亡佚回落持有者=基础值）。
-            // 2026-10-15 决策七十二「2命和1命效果调换」：原1命=元能提升至10/2命=半径+1+免附着 →
-            // 现1命=半径+C1Radius+免附着（原2命件整体前移）、2命=元能提升至 C2EnergyGain（原1命件——三次返修复用丽莎同键）
-            var (cLevel, talent) = SourceConstellation();
+            var attacker = AttackerOf();
             int stacks = Mathf.Max(1, Level);
-            int energyGainPerLayer = (cLevel >= 2
-                ? (talent != null ? talent.GetInt(SkillParamKey.C2EnergyGain, Cfg.基础元能获取 * 2) : Cfg.基础元能获取 * 2)
-                : Cfg.基础元能获取);
-            int radius = Cfg.作用半径 + Cfg.ConstellationAuraBonus(cLevel, talent); // #6 审查批单源（SongOfLifeBuffConfig 覆写）
-            bool attachAllies = cLevel < 1; // 1命起：不再为我方角色附着元素（原2命件随调换前移）
+            int energyGainPerLayer = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.OverrideAuraEnergy,
+                Cfg.基础元能获取, add: false);
+            int radius = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.AddAuraRadius, Cfg.AuraRadius, add: true);
+            bool attachAllies = Cfg.attachAllies && !ConstellationRules.TryBuffRule(attacker, Cfg,
+                ConstellationRuleKind.DisableAuraAllyAttachment, out _);
 
             // 数值基准=施加者（施放闪耀奇迹的芭芭拉）；无施加者回落持有者——AttackerOf/AttackerIdOf 单源
-            var attacker = AttackerOf();
             string attackerId = AttackerIdOf(ownerId);
             var attackerStats = attacker.GetUnitComponent<UnitStats>();
             // 逐层口径（2026-10-01 拍板④「2层相当于有两个此buff，应当各弹一次」）：伤害/治疗/元能/理智
@@ -159,10 +155,7 @@ namespace GIC.Battle
         }
 
         /// <summary>当前叠层上限（0命=1；3命起=1+C3StackLimit〔=2〕——按施加者命座与命座技能参数）</summary>
-        private int StackLimit()
-        {
-            var (cLevel, talent) = SourceConstellation();
-            return 1 + (cLevel >= 3 ? (talent != null ? talent.GetInt(SkillParamKey.C3StackLimit, 1) : 1) : 0);
-        }
+        private int StackLimit() => ConstellationRules.BuffValue(AttackerOf(), Cfg,
+            ConstellationRuleKind.AddBuffStackLimit, Cfg.baseStackLimit, add: true);
     }
 }

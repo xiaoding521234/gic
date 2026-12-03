@@ -38,6 +38,17 @@ namespace GIC.Battle
         internal static bool IsActiveSlot(Unit caster, int slot)
             => GetSkill(caster, slot)?.RawData is SkillConfig.SkillData data && IsActiveCast(data.skillType);
 
+        internal static bool HasSelectableTarget(BattleSimState sim, ActionData action, Unit caster, TeamType casterTeam)
+        {
+            var data = GetSkill(caster, action.skillIndex)?.RawData;
+            if (data == null || !data.IsUnitTargeted()) return true;
+            var target = sim.GetUnit(action.targetUnitId);
+            var identity = target?.GetUnitComponent<UnitIdentity>();
+            return identity != null && data.AllowsUnitTarget(casterTeam, identity.Team, BattleSimState.IsDead(target),
+                !target.IsSoul && target.Dimension == BattleDimension.MainWorld)
+                && (data.skillType != SkillType.Contract || sim.IsUnitVisibleTo(casterTeam, target));
+        }
+
         internal static bool CanUseSkills(Unit caster)
             => caster?.GetUnitComponent<UnitStatus>()?.CanUseSkills == true;
 
@@ -108,6 +119,13 @@ namespace GIC.Battle
             attacker.RecordSkillCast(action.skillIndex, sim.CurrentTick);
 
             effects.AddRange(skill.ResolveEffects(sim, action, sliceSnapshot));
+            EffectCompiler.LegacyLineReveal reveal = null;
+            int revealIndex = effects.FindIndex(effect => effect is EffectCompiler.LegacyLineReveal);
+            if (revealIndex >= 0)
+            {
+                reveal = (EffectCompiler.LegacyLineReveal)effects[revealIndex];
+                effects.RemoveAt(revealIndex); // 已更新探索账本；这里只带出表现事实。
+            }
 
             // 时轮施放事件（B-S1）：施放者片初位置=发射格/朝向参考（sliceIndex/indexInSlice 由发射出口回填）；
             // 技能元素随命令下发（箭雨染色单源——丘丘人借凯亚霜袭=冰色箭雨非施法者物理灰）。
@@ -121,8 +139,14 @@ namespace GIC.Battle
                     casterState != null ? casterState.position : BattleCell.zero,
                     (int)SkillHitResolver.ResolveProjectileElement(sim, action),
                     aim.x, aim.y, cdTicks, castRate,
-                    casterState?.posX ?? 0, casterState?.posZ ?? 0);
+                    casterState?.PosXCm() ?? 0, casterState?.PosZCm() ?? 0);
                 cast.tickJudgment = effects.Exists(effect => effect is TickSkillResolver.Request) ? 1 : 0;
+                if (reveal != null)
+                {
+                    cast.path = reveal.Cells;
+                    cast.visibilityScope = (int)reveal.Team;
+                    cast.launchMs = reveal.DelayMs;
+                }
                 castsOut.Add(cast);
             }
 

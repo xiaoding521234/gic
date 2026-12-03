@@ -17,10 +17,7 @@ MonoBehaviour:
     icon: {fileID: 21300000, guid: cc894c695492e654fa6bc8f236aefb1f, type: 3}
     skillType: 6
     "\u6280\u80FD\u6807\u7B7E": 2002
-    customParams:
-    - key: 9
-      value: 10
-      baseType: 0
+    customParams: []
     timeline: {fileID: 0}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}

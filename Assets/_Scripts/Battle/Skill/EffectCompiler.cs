@@ -14,8 +14,7 @@ namespace GIC.Battle
     /// 分工三真源：时轮=时间与判定规格（WHERE/WHEN）；参数表=数值（HOW MUCH）；本类消费效果原子=WHAT。
     /// 判定编译：LineProjectile→逐发发射声明（ProjectileResolver 求交）、LineBurst→逐段整线即时命中、
     /// Enso/Contract→目标校验+OnCast（单位指向不经格子判定，docs/05 §5.3）。
-    /// 预判工厂 WouldHitEnemyInDirection 按判定 kind 派发——预判/结算同形由工厂强制（决策九 D5，
-    /// 取代旧"每技能类自觉覆写"纪律）。
+    /// 瞄准预判按时轮判定类型复用结算的几何规格。
     /// </summary>
     public static class EffectCompiler
     {
@@ -38,34 +37,11 @@ namespace GIC.Battle
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
             if (casterState == null) return effects;
 
-            // 单位指向型（延奏/契约）：目标校验（Host 权威）+ OnCast 效果——不经格子判定。
-            // 敌我判定=TeamType 口径（2026-09-25 三轮审查 C2：延奏=同队合法目标含 2v2 队友、契约=异队）
-            if (skillData.skillType == SkillType.Enso || skillData.skillType == SkillType.Contract)
-            {
-                var target = SkillHitResolver.FindUnitState(sliceSnapshot, action.targetUnitId);
-                bool allySide = skillData.skillType == SkillType.Enso;
-                var casterTeam = sim.GetTeamOf(action.playerId);
-                bool valid = target != null && target.isCorpse == 0 && target.isSoul == 0 // 灵魂在地脉维度不可及（决策九十一——Host 权威防线，客户端候选域双保险）
-                    && (allySide ? (TeamType)target.team == casterTeam : (TeamType)target.team != casterTeam);
-                if (!valid)
-                {
-                    GICLog.Info($"[EffectCompiler] {action.unitId} {skillData.skillID} 目标无效（{action.targetUnitId}），行动落空");
-                    return effects;
-                }
-                CompileOnCast(sim, action, sliceSnapshot, casterState, target, skillData, effects);
-                return effects;
-            }
-
-            // 单位指向型爆发（B-3 ②，芭芭拉闪耀奇迹——时轮 aimMode=TargetUnit 声明，SkillData.IsUnitTargeted）：
-            // 目标校验=我方任意单位**含尸体**（复苏语义——docs/05 §5.4「尸体可被选中为目标」+复活例外条款）；
-            // 无判定轨（效果原子以 condition 声明分叉：尸体→复苏+治疗 / 活体→歌声之环），OnCast 即全部产出
+            // 单位指向不经格子判定；受理后按施放快照复查。复苏等活体/尸体分支由效果原子声明。
             if (skillData.IsUnitTargeted())
             {
                 var target = SkillHitResolver.FindUnitState(sliceSnapshot, action.targetUnitId);
-                var casterTeam = sim.GetTeamOf(action.playerId);
-                bool valid = target != null && target.isSoul == 0 // 灵魂在地脉维度不可及（决策九十一）——复苏/增益直指域均拒灵魂
-                    && (TeamType)target.team == casterTeam;
-                if (!valid)
+                if (!skillData.AllowsUnitTarget((TeamType)casterState.team, target))
                 {
                     GICLog.Info($"[EffectCompiler] {action.unitId} {skillData.skillID} 目标无效（{action.targetUnitId}），行动落空");
                     return effects;
@@ -123,7 +99,7 @@ namespace GIC.Battle
                 // 通用 case 零改动；paramKey=None 原样返回=value 直读 Fixed 兜底）
                 var compiled = ResolveItemAtom(itemData, atom);
                 if (compiled == null) continue;
-                foreach (var target in ResolveCastTargets(compiled, useAction, snapshot, sim, drinkerState, drinkerState, null))
+                foreach (var target in ResolveCastTargets(compiled, useAction, snapshot, drinkerState, drinkerState, null))
                     CompileAtom(sim, useAction, snapshot, null, compiled, target.unitId, drinkerState,
                         0, 0, BattleCell.zero, 0f, 0f, 0f, 0f, effects, EnergyEffect.CategoryEnsoGain);
             }
@@ -186,12 +162,13 @@ namespace GIC.Battle
         {
             int damagePercent = skillData.GetInt(SkillParamKey.Damage, 100);
             int damageCount = skillData.GetInt(SkillParamKey.DamageCount, 1);
+            if (damageCount <= 0) return;
             int aoeRadiusCm = skillData.GetInt(SkillParamKey.AoERadius, 0);
-            // P3 自由角（蓝图 §4.1）：方向=千分向量单源（十字=向量子集零回归）；发射点=施法者连续位置
+            // 自由角方向和施法者的连续位置均在施放时确定。
             var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot);
             int rate = BattleMetrics.ReleaseSpeedPerMille(casterState.attackSpeed); // 释放速度千分（蓝图 §4.3）
-            int fromXCm = casterState.posX;
-            int fromZCm = casterState.posZ;
+            int fromXCm = casterState.PosXCm();
+            int fromZCm = casterState.PosZCm();
 
             if (TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, skillData))
             {
@@ -199,42 +176,45 @@ namespace GIC.Battle
                 return;
             }
 
-            // 整线迸发段编译：Burst 型；或**配了 LineBurst clip 的技能**（Normal 型同消费——2026-09-25
-            // 修法 A：修复前 Normal+LineBurst clip 读不到投射物 clip 走"无时轮兜底"=24 格首停投射物，
-            // 与预判工厂/HUD 瞄准推荐/文档「前方 2 格」三处漂移；凯亚霜袭=首个消费方，多目标整线全中）
-            var burstClips = SkillTimelineQuery.JudgmentClips(skillData.timeline, SkillJudgmentKind.LineBurst);
-            if (skillData.skillType == SkillType.Burst || burstClips.Count > 0)
+            var clips = TickSkillGeometry.JudgmentClips(skillData.timeline, out bool isBurst);
+            if (isBurst || (clips.Count == 0 && skillData.skillType == SkillType.Burst))
             {
-                if (burstClips.Count > 0)
+                if (clips.Count > 0)
                 {
-                    foreach (var clip in burstClips)
+                    foreach (var clip in clips)
+                    {
+                        var spans = new List<TickSkillGeometry.CellSpan>();
+                        var line = BuildSnapshotBurstLine(sim.Map, fromXCm, fromZCm, aim, clip, spans);
+                        var cells = CellsOf(spans);
                         for (int i = 0; i < damageCount; i++)
-                            CompileLineBurstSegment(sim, action, snapshot, skillData, fromXCm, fromZCm, aim,
-                                damagePercent, RateSeconds(clip.startTime + clip.hitInterval * i, rate),
-                                clip.maxRange, effects);
-                    CompileBurstFogBreak(sim, action, skillData, fromXCm, fromZCm, aim,
-                        RateSeconds(burstClips[0].startTime, rate), burstClips[0].maxRange, effects); // 2命破雾（一次/施放——段循环外）
+                            CompileLineBurstSegment(sim, action, snapshot, skillData, line, cells,
+                                damagePercent, RateSeconds(clip.startTime + clip.hitInterval * i, rate), effects);
+                        if (clip == clips[0])
+                            CompileBurstFogBreak(sim, action, skillData, cells, RateSeconds(clip.startTime, rate), effects);
+                    }
                 }
                 else
                 {
-                    CompileLineBurstSegment(sim, action, snapshot, skillData, fromXCm, fromZCm, aim,
-                        damagePercent * damageCount, 0f, 0, effects); // 无时轮兜底：合并单段
-                    CompileBurstFogBreak(sim, action, skillData, fromXCm, fromZCm, aim, 0f, 0, effects);
+                    var spans = new List<TickSkillGeometry.CellSpan>();
+                    var line = BuildSnapshotBurstLine(sim.Map, fromXCm, fromZCm, aim, null, spans);
+                    var cells = CellsOf(spans);
+                    CompileLineBurstSegment(sim, action, snapshot, skillData, line, cells,
+                        damagePercent * damageCount, 0f, effects); // 无时轮兜底：合并单段
+                    CompileBurstFogBreak(sim, action, skillData, cells, 0f, effects);
                 }
                 return;
             }
 
             // 直线投射物：逐发发射声明（逐发独立判定/附着/反应——决策八"推翻 B4 简化①"）；
             // projectileHeight=箭矢视觉高度（2026-10-05 对齐动画松弦位，纯视觉随命令透传）
-            var projClips = SkillTimelineQuery.JudgmentClips(skillData.timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0)
+            if (clips.Count > 0)
             {
-                foreach (var clip in projClips)
+                foreach (var clip in clips)
                     for (int i = 0; i < damageCount; i++)
                         effects.Add(new ProjectileEffect(action.unitId, action, damagePercent,
                             fromXCm, fromZCm, aim,
                             RateSeconds(clip.startTime + clip.hitInterval * i, rate),
-                            Mathf.RoundToInt(clip.projectileSpeed), clip.hitDiameter, clip.maxRange,
+                            new TickSkillGeometry.LineSpec(clip, false).SpeedCm, clip.hitDiameter, clip.maxRange,
                             aoeRadiusCm, clip.projectileHeight));
             }
             else
@@ -249,57 +229,48 @@ namespace GIC.Battle
         private static float RateSeconds(float seconds, int ratePerMille)
             => seconds * 1000f / Mathf.Max(ratePerMille, 500);
 
-        /// <summary>安柏 2命「爆发可以破除迷雾，每破除 C2FogEnergyThreshold 格迷雾获得 C2FogEnergyGain
-        /// 元能」实装（docs/active/44 §9-②，2026-10-17 迷雾批追拍六；**每施放一次**——挂在段循环外）：
-        /// Burst 整线迸发把线域格并入施法者队伍的 Host 探索账本（AI 雾限同享）+按**新探索格数**产元能
-        /// 效应（HitSeconds=首段命中时刻——客户端到点跳变，WYSIWYG）。数据驱动门：施法者 Talent 命座
-        /// 技能配了 C2Fog 两参数且命座≥2 才生效（安柏专属参数族，未配单位零消费）；FogMode=None=无迷雾
-        /// 可破=零元能（沙盒/观察局零回归）。客户端表现层揭雾=BattleFog.RevealCells（PlayArrowRainCoroutine
-        /// 同口径线域+同首段时刻）——表现层与 Host 各算各的账本，两端同口径恒一致</summary>
-        private static void CompileBurstFogBreak(BattleSimState sim, ActionData action,
-            SkillConfig.SkillData skillData, int fromXCm, int fromZCm, Vector2Int aim,
-            float firstHitSeconds, int clipMaxRangeCm, List<BattleEffect> effects)
+        internal sealed class LegacyLineReveal : BattleEffect
         {
-            if (skillData.skillType != SkillType.Burst) return; // 玩家版口径「爆发」限定（霜袭等 Normal 线技不触发）
-            if (sim.FogMode == BattleFogMode.None) return;
-            var caster = sim.GetUnit(action.unitId);
-            if (caster == null || !caster.HasConstellationChoice(SkillName.Amber_C2A_FogScouting)) return;
-
-            var cells = BurstLineCells(sim.Map, fromXCm, fromZCm, aim, clipMaxRangeCm);
-            sim.RevealFogCells(sim.GetTeamOf(action.playerId), cells); // 2A 只破雾，不再按格数回能
+            internal TeamType Team;
+            internal List<BattleCell> Cells;
+            internal int DelayMs;
         }
 
-        /// <summary>整线迸发单段：线段全长达人（蓝图 §4.2「LineBurst=线段×受击圆求交」——P3 起取代
-        /// 旧逐格步进+同格聚合：敌方受击圆与线段相交即命中，自由角向量方向；虚空=线终止；无截停——
-        /// 投放形态=整线天降）。
-        /// **元素×地形交互（决策七十六）**：沿线采样格按技能元素突变——冰=水面格→薄冰（霜袭冻结，
-        /// 含无单位格）、火=薄冰格→水面（箭雨天降语义=线域直接融、无需单位——与直线箭矢「命中单位才融」
-        /// 的区分正落在形状分支上）；采样格天然去重（每格至多产一条）</summary>
-        private static void CompileLineBurstSegment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
-            SkillConfig.SkillData skillData, int fromXCm, int fromZCm, Vector2Int aim, int attackPercent,
-            float launchSeconds, int clipMaxRangeCm, List<BattleEffect> effects)
+        /// <summary>快照结算路径只揭一次；同时把确认的线域和表现时间交给施放命令。</summary>
+        private static void CompileBurstFogBreak(BattleSimState sim, ActionData action,
+            SkillConfig.SkillData skillData, List<BattleCell> cells, float firstHitSeconds, List<BattleEffect> effects)
         {
-            int maxRangeCm = clipMaxRangeCm > 0 ? clipMaxRangeCm : ProjectileRule.MaxRange;
+            if (!ShouldRevealSkillLine(sim, action.unitId, skillData)) return;
+
+            var team = sim.GetTeamOf(action.playerId);
+            sim.RevealFogCells(team, cells);
+            if (cells.Count > 0)
+                effects.Add(new LegacyLineReveal { Team = team, Cells = cells, DelayMs = Mathf.RoundToInt(firstHitSeconds * 1000f) });
+        }
+
+        internal static bool ShouldRevealSkillLine(BattleSimState sim, string sourceId, SkillConfig.SkillData skill)
+            => sim.FogMode != BattleFogMode.None && ConstellationRules.TrySkillRule(sim.GetUnit(sourceId), skill,
+                ConstellationRuleKind.RevealLine, out _);
+
+        /// <summary>整线迸发单段：截断后的整条线命中敌方受击圆，也改变实际穿过的格子。</summary>
+        private static void CompileLineBurstSegment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
+            SkillConfig.SkillData skillData, TickSkillGeometry.Line line, List<BattleCell> cells, int attackPercent,
+            float launchSeconds, List<BattleEffect> effects)
+        {
             var skillElement = SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData);
             var casterTeam = sim.GetTeamOf(action.playerId);
-            var fromCell = BattleCell.FromCm(fromXCm, fromZCm);
+            var fromCell = TickSkillGeometry.CellAt(line.Start);
+            AppendLineTerrain(sim, skillElement, cells, launchSeconds, effects);
 
-            // 元素×地形：沿线采样格突变（冰冻/火融；物理及其它元素不触发）；HitSeconds=波次段时刻
-            // （箭雨多段融冰按波到点融化——WYSIWYG）
-            AppendLineTerrain(sim, skillElement, BurstLineCells(sim.Map, fromXCm, fromZCm, aim, maxRangeCm),
-                launchSeconds, effects);
-
-            // 线段×受击圆求交（整平方整数域；含尸体——鞭尸同旧逐格口径）：线段端点=发射点→发射点
-            // 沿瞄准向量 maxRangeCm；命中=敌方受击圆与线段相交（「线全长达人」）
-            int endXCm = fromXCm + (int)((long)aim.x * maxRangeCm / 1000);
-            int endZCm = fromZCm + (int)((long)aim.y * maxRangeCm / 1000);
-            foreach (var enemy in snapshot.MainWorldUnits()) // 主世界域单源（维度隔离）
+            bool firstContact = true;
+            foreach (var enemy in snapshot.MainWorldUnits())
             {
                 if ((TeamType)enemy.team == casterTeam) continue;
-                if (!SegmentTouchesUnitCircle(fromXCm, fromZCm, endXCm, endZCm, enemy))
-                    continue;
+                var center = new Vector2Int(enemy.PosXCm(), enemy.PosZCm()) * 10;
+                if (!line.TouchesCircle(center, TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(enemy)))) continue;
                 effects.AddRange(CompileOnHit(sim, action, snapshot, skillData, enemy.unitId,
-                    attackPercent, 0, fromCell, 0f, 0f, launchSeconds, launchSeconds)); // 整线迸发：段时刻即命中时刻（瞬发无飞行段）
+                    attackPercent, 0, fromCell, 0f, 0f, launchSeconds, launchSeconds, firstContact: firstContact));
+                firstContact = false;
             }
         }
 
@@ -328,51 +299,23 @@ namespace GIC.Battle
             if (terrainAtContact != null) terrainAtContact[cell] = tile;
         }
 
-        /// <summary>线段×敌方受击圆相交判定（整平方整数域；敌方圆心=快照连续位置，半径=受击圆柱
-        /// 直径同源 CylinderDiameterOf 换 cm）——LineBurst 命中域单源（CompileLineBurstSegment 消费；
-        /// P5 起 BattleHeuristics.PredictAimTargets〔AI 线段预判〕同源复用——Host 结算与 AI 决策预判
-        /// 共用此原语=预判/结算同形铁律的 LineBurst 通道）</summary>
-        public static bool SegmentTouchesUnitCircle(int axCm, int azCm, int bxCm, int bzCm, UnitState enemy)
+        private static TickSkillGeometry.Line BuildSnapshotBurstLine(BattleMapData map, int fromXCm, int fromZCm,
+            Vector2Int resolvedAim, SkillTimelineClip clip, List<TickSkillGeometry.CellSpan> spans)
+            => new TickSkillGeometry.Line(map, new Vector2Int(fromXCm, fromZCm) * 10, resolvedAim,
+                new TickSkillGeometry.LineSpec(clip, true), spans);
+
+        internal static List<BattleCell> BurstLineCells(BattleMapData map, int fromXCm, int fromZCm,
+            Vector2Int resolvedAim, SkillTimelineClip clip)
         {
-            int radiusCm = Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(enemy) * CellMetrics.CellSizeCm * 0.5f);
-            long abx = bxCm - axCm, abz = bzCm - azCm;
-            long apx = enemy.PosXCm() - axCm, apz = enemy.PosZCm() - azCm;
-            long abSq = abx * abx + abz * abz;
-            long t = 0;
-            if (abSq > 0)
-            {
-                t = apx * abx + apz * abz; // 点积
-                if (t < 0) t = 0;
-                if (t > abSq) t = abSq;
-            }
-            long qx = abSq > 0 ? axCm + abx * t / abSq : axCm; // 最近点 Q（零长线段=A）
-            long qz = abSq > 0 ? azCm + abz * t / abSq : azCm;
-            long dx = enemy.PosXCm() - qx, dz = enemy.PosZCm() - qz;
-            return dx * dx + dz * dz <= (long)radiusCm * radiusCm;
+            var spans = new List<TickSkillGeometry.CellSpan>();
+            BuildSnapshotBurstLine(map, fromXCm, fromZCm, resolvedAim, clip, spans);
+            return CellsOf(spans);
         }
 
-        /// <summary>整线迸发线域采样格（CompileLineBurstSegment 地形突变/CompileBurstFogBreak 破雾共用）：
-        /// 从发射点沿瞄准向量步进采样（半格 50cm），产出沿途格去重序列；虚空格 break（线终止）</summary>
-        public static List<BattleCell> BurstLineCells(BattleMapData map, int fromXCm, int fromZCm,
-            Vector2Int aim, int maxRangeCm)
+        private static List<BattleCell> CellsOf(List<TickSkillGeometry.CellSpan> spans)
         {
-            var cells = new List<BattleCell>();
-            int range = maxRangeCm > 0 ? maxRangeCm : ProjectileRule.MaxRange;
-            const int stepCm = 50; // 半格采样：格对角 √2/2≈70.7cm，50cm 步长保证无漏格
-            int steps = range / stepCm + 1;
-            var last = BattleCell.FromCm(fromXCm, fromZCm);
-            cells.Add(last);
-            for (int i = 1; i <= steps; i++)
-            {
-                int dCm = i * stepCm;
-                int x = fromXCm + (int)((long)aim.x * dCm / 1000);
-                int z = fromZCm + (int)((long)aim.y * dCm / 1000);
-                var cell = BattleCell.FromCm(x, z);
-                if (cell.x == last.x && cell.y == last.y) continue;
-                if (map == null || !map.HasTile(cell.x, cell.y)) break; // 虚空=线终止
-                cells.Add(cell);
-                last = cell;
-            }
+            var cells = new List<BattleCell>(spans.Count);
+            foreach (var span in spans) cells.Add(span.Cell);
             return cells;
         }
 
@@ -383,17 +326,17 @@ namespace GIC.Battle
         {
             foreach (var atom in skillData.effects)
             {
-                if (atom.trigger != SkillEffectTrigger.OnCast) continue;
-                foreach (var target in ResolveCastTargets(atom, action, snapshot, sim, casterState, directTarget, skillData))
+                if (atom == null || atom.trigger != SkillEffectTrigger.OnCast) continue;
+                foreach (var target in ResolveCastTargets(atom, action, snapshot, casterState, directTarget, skillData))
                     CompileAtom(sim, action, snapshot, skillData, atom, target.unitId, casterState,
                         0, 0, BattleCell.zero, 0f, 0f, 0f, 0f, effects, EnergyEffect.CategoryEnsoGain);
             }
         }
 
         /// <summary>OnCast 目标解析（群体筛选=多目标；filter 不满足返回空=跳过该原子；势力筛选=蒙德协奏规则 docs/07）。
-        /// skillData=null（物品路径）时 CasterRadiusEnemies 半径不可解析=空产出（物品暂无此档）</summary>
+        /// skillData=null（物品路径）时半径不可解析，范围目标为空。</summary>
         private static IEnumerable<UnitState> ResolveCastTargets(SkillEffectConfig atom, ActionData action,
-            BattleSnapshot snapshot, BattleSimState sim, UnitState casterState, UnitState directTarget,
+            BattleSnapshot snapshot, UnitState casterState, UnitState directTarget,
             SkillConfig.SkillData skillData)
         {
             switch (atom.targetFilter)
@@ -401,32 +344,16 @@ namespace GIC.Battle
                 case SkillEffectTargetFilter.Caster:
                     yield return casterState;
                     break;
+                case SkillEffectTargetFilter.CasterRadiusAllies:
                 case SkillEffectTargetFilter.CasterRadiusEnemies:
-                {
-                    // 变奏「全面侦查」（2026-10-17 追拍七）：以施法者（被协奏的安柏）为中心 radiusKey
-                    // 半径内敌方存活各编译一次（P3 欧氏 cm 域：radiusKey 资产迁厘米〔EffectRadius 3 格→300〕
-                    // 直比；尸体不施加；半径参数键 radiusKey 单源——EffectRadius）
-                    long radiusCm = skillData != null && atom.radiusKey != SkillParamKey.None
-                        ? skillData.GetInt(atom.radiusKey) : 0;
-                    if (radiusCm <= 0) break;
-                    var casterTeam = sim.GetTeamOf(action.playerId);
-                    long casterX = casterState.PosXCm(), casterZ = casterState.PosZCm();
-                    foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂维度隔离判据收口）
-                    {
-                        if ((TeamType)u.team != casterTeam || u.isCorpse != 0) continue;
-                        long dx = u.PosXCm() - casterX;
-                        long dz = u.PosZCm() - casterZ;
-                        if (dx * dx + dz * dz > radiusCm * radiusCm) continue;
-                        yield return u;
-                    }
+                    foreach (var target in RadiusTargets(snapshot, casterState, skillData, atom)) yield return target;
                     break;
-                }
                 case SkillEffectTargetFilter.AllAllies:
                     // 我方全体存活（元气迸发——群体治疗各按目标自身 maxHp 换算）；
                     // 我军=TeamType 口径（2026-09-25 三轮审查 C2：2v2 含队友单位）；
                     // 灵魂排除（决策九十一：地脉维度与主世界互不可及）——已随 MainWorldUnits 收口（②④）
                     foreach (var u in snapshot.MainWorldUnits())
-                        if ((TeamType)u.team == sim.GetTeamOf(action.playerId) && u.isCorpse == 0)
+                        if (u.team == casterState.team && u.isCorpse == 0)
                             yield return u;
                     break;
                 case SkillEffectTargetFilter.MondstadtOrSelf:
@@ -443,15 +370,30 @@ namespace GIC.Battle
             }
         }
 
+        private static IEnumerable<UnitState> RadiusTargets(BattleSnapshot snapshot, UnitState caster,
+            SkillConfig.SkillData skill, SkillEffectConfig atom)
+        {
+            long radius = atom.radiusKey != SkillParamKey.None ? skill?.GetInt(atom.radiusKey) ?? 0 : 0;
+            if (radius <= 0) yield break;
+            bool allies = atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies;
+            long x = caster.PosXCm(), z = caster.PosZCm();
+            foreach (var unit in snapshot.MainWorldUnits())
+            {
+                if ((unit.team == caster.team) != allies || unit.isCorpse != 0) continue;
+                long dx = unit.PosXCm() - x, dz = unit.PosZCm() - z;
+                if (dx * dx + dz * dz <= radius * radius) yield return unit;
+            }
+        }
+
         // ==================== OnHit 编译（命中时效果——原 Hit 内置产出的数据驱动化） ====================
 
-        /// <summary>命中效果编译：遍历 OnHit 原子逐个展开。Damage 原子内建元素反应预览链
+        /// <summary>命中效果编译：OnHit 按目标执行，OnContact 只在首个接触目标上执行。Damage 原子内建元素反应预览链
         /// （易伤/增伤并入乘区+反应命令+冻结 Buff——docs/06）；附着/获能等为其余独立原子。
         /// hitSeconds=命中时刻（2026-09-25 拍板「命中时才给」：获能/治疗效应携带，客户端到点应用；0=立即）</summary>
         public static List<BattleEffect> CompileOnHit(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             SkillConfig.SkillData skillData, string targetUnitId, int attackPercent, int delivery, BattleCell fromCell,
             float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f, BattleCell? targetCellAtHit = null,
-            Dictionary<BattleCell, TileType> terrainAtContact = null)
+            Dictionary<BattleCell, TileType> terrainAtContact = null, bool firstContact = true)
         {
             var effects = new List<BattleEffect>();
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
@@ -474,21 +416,17 @@ namespace GIC.Battle
 
             foreach (var atom in skillData.effects)
             {
-                if (atom.trigger != SkillEffectTrigger.OnHit) continue;
+                if (atom == null || (atom.trigger != SkillEffectTrigger.OnHit
+                    && !(firstContact && atom.trigger == SkillEffectTrigger.OnContact))) continue;
 
                 // 群体语义（水之浅唱治疗）：以施法者为中心 radiusKey 半径内我方存活各编译一次（含施法者）
                 //（P3 欧氏 cm 域：radiusKey 资产迁厘米值〔HealRadius 1 格→100〕直比，全整数零开方）
-                if (atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies)
+                if (atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies
+                    || atom.targetFilter == SkillEffectTargetFilter.CasterRadiusEnemies)
                 {
-                    long radiusCm = atom.radiusKey != SkillParamKey.None ? skillData.GetInt(atom.radiusKey) : 0;
-                    if (radiusCm <= 0) continue;
-                    long casterX = casterState.PosXCm(), casterZ = casterState.PosZCm();
-                    foreach (var ally in sliceSnapshot.MainWorldUnits()) // 主世界域单源（②④迁移）
+                    foreach (var ally in RadiusTargets(sliceSnapshot, casterState, skillData, atom))
                     {
-                        if ((TeamType)ally.team != sim.GetTeamOf(action.playerId) || ally.isCorpse != 0) continue; // 尸体不治疗；灵魂排除已随 MainWorldUnits 收口（决策九十一）；我军=TeamType 口径（C2）
-                        long dx = ally.PosXCm() - casterX;
-                        long dz = ally.PosZCm() - casterZ;
-                        if (dx * dx + dz * dz > radiusCm * radiusCm) continue;
+                        if (atom.kind == SkillEffectKind.AttachElement && reactedHits.Contains(ally.unitId)) continue;
                         if (CompileAtom(sim, action, sliceSnapshot, skillData, atom, ally.unitId, casterState,
                                 attackPercent, delivery, fromCell, hitPointX, hitPointY, launchSeconds, hitSeconds,
                                 effects, EnergyEffect.CategorySkillHitGain))
@@ -519,22 +457,16 @@ namespace GIC.Battle
                     reactedHits.Add(targetUnitId);
             }
 
-            // 2A 迷雾侦查：仅爆发命中施加 6 秒暴露，多段通过 Merge 刷新而非累加。
-            var caster = sim.GetUnit(action.unitId);
-            if (skillData.skillType == SkillType.Burst
-                && caster != null && caster.HasConstellationChoice(SkillName.Amber_C2A_FogScouting))
+            if (ConstellationRules.TrySkillRule(sim.GetUnit(action.unitId), skillData,
+                    ConstellationRuleKind.BuffOnSkillHit, out var rule)
+                && rule.AppliedBuff is { } buff)
             {
                 var targetState = SkillHitResolver.FindUnitState(sliceSnapshot, targetUnitId);
                 if (targetState != null && targetState.isCorpse == 0)
                 {
-                    int duration = 6;
-                    var option = caster.RawData?.GetConstellationOption(2,
-                        (int)SkillName.Amber_C2A_FogScouting);
-                    if (option?.skill?.data != null)
-                        duration = option.skill.data.GetInt(SkillParamKey.VisionDuration, duration);
-                    effects.Add(new ApplyBuffEffect(action.unitId, targetUnitId, (int)BuffType.VisionExposed, 1,
-                        durationSeconds: duration, sourceSkillId: (int)SkillName.Amber_C2A_FogScouting,
-                        buffKey: BuffKeys.VisionExposure) { HitSeconds = hitSeconds });
+                    effects.Add(new ApplyBuffEffect(action.unitId, targetUnitId, (int)buff.buffType, 1,
+                        durationSeconds: rule.Value(), sourceSkillId: (int)rule.Source.skillID,
+                        buffKey: buff.name) { HitSeconds = hitSeconds });
                 }
             }
             return effects;
@@ -601,7 +533,7 @@ namespace GIC.Battle
 
                 request.VulnerabilityBonus = outcome.VulnerabilityBonus;
                 request.DamageBonusDelta = outcome.DamageBonusDelta
-                    + ResolveAmberWeaknessBonus(sim, attackerId, targetState) / 100f;
+                    + ResolveTeamDamageBonus(sim, attackerId, targetState, request.Target) / 100f;
                 var result = DamagePipeline.Calculate(request);
                 if (!result.Cancelled && result.FinalDamage > 0)
                     effects.Add(new DamageEffect(attackerId, targetUnitId, result.FinalDamage, (int)element,
@@ -670,39 +602,42 @@ namespace GIC.Battle
 
         // ==================== 单原子编译（OnCast/OnHit 共用） ====================
 
-        /// <summary>单原子编译（返回=该命中是否触发元素反应——CompileOnHit 据此跳过 AttachElement
-        /// 原子：反应双方 1:1 全消耗、等层零残留，docs/06 §6.3/docs/18 决策二十五）</summary>
-        /// <summary>3A 弱点侦查：Host 实际伤害与 AI 估值共用；同队多个同名安柏不叠加。</summary>
-        public static int ResolveAmberWeaknessBonus(BattleSimState sim, string attackerId, UnitState targetState)
+        /// <summary>状态条件全队增伤：实际伤害与 AI 共用；只取稳定单位顺序中首个匹配规则，不叠加。</summary>
+        internal static int ResolveTeamDamageBonus(BattleSimState sim, string attackerId, UnitState targetState,
+            Unit liveTarget = null)
         {
-            if (targetState?.buffs == null) return 0;
-            bool exposed = false;
-            foreach (var buff in targetState.buffs)
-                if (buff != null && buff.type == (int)BuffType.VisionExposed)
-                {
-                    exposed = true;
-                    break;
-                }
-            if (!exposed) return 0;
+            // 直击读快照，秒拍光环和即时反击没有片前快照，读伤害请求上的目标。
+            if (targetState != null ? (targetState.buffs?.Count ?? 0) == 0 : (liveTarget?.Buffs?.Count ?? 0) == 0)
+                return 0;
 
-            var attacker = sim.GetUnit(attackerId);
-            var attackerIdentity = attacker?.GetUnitComponent<UnitIdentity>();
-            if (attackerIdentity == null) return 0;
+            var attackerIdentity = sim.GetUnit(attackerId)?.GetUnitComponent<UnitIdentity>();
+            var targetTeam = targetState != null ? (TeamType)targetState.team : liveTarget.GetUnitComponent<UnitIdentity>()?.Team;
+            if (attackerIdentity == null || !targetTeam.HasValue || targetTeam == attackerIdentity.Team) return 0;
             foreach (var kv in sim.SortedUnits())
             {
-                var amber = kv.Value;
-                if (amber == null || BattleSimState.IsDead(amber)
-                    || !amber.HasConstellationChoice(SkillName.Amber_C3A_WeaknessScouting)) continue;
-                var identity = amber.GetUnitComponent<UnitIdentity>();
+                var unit = kv.Value;
+                if (unit == null || unit.ConstellationLevel <= 0 || BattleSimState.IsDead(unit)) continue;
+                var identity = unit.GetUnitComponent<UnitIdentity>();
                 if (identity == null || identity.Team != attackerIdentity.Team) continue;
-                var option = amber.RawData?.GetConstellationOption(3,
-                    (int)SkillName.Amber_C3A_WeaknessScouting);
-                return option?.skill?.data != null
-                    ? option.skill.data.GetInt(SkillParamKey.C3DamageBonus, 0) : 0;
+                foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.TeamDamageAgainstStatus))
+                {
+                    if (rule.Config.buff is not BuffConfig status) continue;
+                    if (targetState != null)
+                    {
+                        foreach (var buff in targetState.buffs)
+                            if (buff != null && buff.type == (int)status.buffType) return rule.Value();
+                    }
+                    else
+                    {
+                        foreach (var buff in liveTarget.Buffs)
+                            if (buff != null && buff.Type == status.buffType) return rule.Value();
+                    }
+                }
             }
             return 0;
         }
 
+        /// <summary>返回该命中是否已处理元素附着；调用方据此避免重复施加附着原子。</summary>
         private static bool CompileAtom(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
             SkillConfig.SkillData skillData, SkillEffectConfig atom, string targetUnitId, UnitState casterState,
             int attackPercent, int delivery, BattleCell fromCell, float hitPointX, float hitPointY,
@@ -1049,265 +984,11 @@ namespace GIC.Battle
             return null;
         }
 
-        // ==================== 预判工厂（决策九 D5：预判/结算同形由 kind 强制） ====================
-
-        /// <summary>直线技能方向射程单源（**格**——预判工厂/旧格轨 AI/HUD 瞄准臂的格域值）：LineProjectile
-        /// clip 优先（maxRange 0=回落默认），否则 LineBurst clip，再回落默认——与 <see cref="WouldHitEnemyInDirection"/>
-        /// 两分支的射程解析同式。消费方=HUD 直线瞄准臂长/箭头长度（2026-10-15 拍板「瞄准显示的距离
-        /// 应当和射出飞行物距离一致」）。
-        /// **P3 cm 化适配**：时轮 clip.maxRange 资产已迁厘米（蓝图 §10），本方法出**格值**
-        /// （cm÷100——RangeCellsOf 桥）——格域消费方（预判逐格步进/瞄准臂格数）零改动直通</summary>
-        public static int DirectionRangeOf(SkillTimelineAsset timeline)
-        {
-            var projClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0)
-                return RangeCellsOf(projClips[0].maxRange);
-            var burstClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineBurst);
-            if (burstClips.Count > 0 && burstClips[0].maxRange > 0)
-                return RangeCellsOf(burstClips[0].maxRange);
-            return ProjectileRule.MaxRange / CellMetrics.CellSizeCm;
-        }
-
-        /// <summary>时轮 clip.maxRange（厘米）→格域值（预判工厂/旧格轨 AI 的逐格步进消费——判定主链
-        /// 已 cm 直读，预判族保留格域步进；0/负=回落默认格数 24）</summary>
-        public static int RangeCellsOf(int clipMaxRangeCm)
-            => clipMaxRangeCm > 0 ? clipMaxRangeCm / CellMetrics.CellSizeCm
-                : ProjectileRule.MaxRange / CellMetrics.CellSizeCm;
-
-        /// <summary>P4-C 方向技能射程（cm 精确，决策九十五蓝图 §4.1——瞄准射程环/落点钳边消费）：
-        /// 与 <see cref="DirectionRangeOf"/> 同源但跳过格桥整除（150cm 类值格桥会抹成 100）；
-        /// LineProjectile/LineBurst=clip.maxRange；缺=ProjectileRule.MaxRange</summary>
+        /// <summary>读取第一段判定轨射程（厘米），无声明时走通用射程。</summary>
         public static int DirectionRangeCmOf(SkillTimelineAsset timeline)
         {
-            var projClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0 && projClips[0].maxRange > 0) return projClips[0].maxRange;
-            var burstClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineBurst);
-            if (burstClips.Count > 0 && burstClips[0].maxRange > 0) return burstClips[0].maxRange;
-            return ProjectileRule.MaxRange;
-        }
-
-        /// <summary>方向命中预判按判定 kind 派发：LineProjectile=投射物圆柱接触静态形态、
-        /// LineBurst/无时轮=整线或 maxRange 距离段——与各判定编译路径同口径（静态快照预判，Host 结算权威）。
-        /// 敌我判定=TeamType 口径（2026-09-25 三轮审查 C2：casterTeam=施法者队伍，2v2 不再误伤判定队友）。
-        /// **P5 注记：十字方向预判族（本方法+方向版 PredictDirectionHits）AI 三脑零消费**——自由角
-        /// 时代脑层走 BattleHeuristics.PredictAimTargets（aimX/aimZ 向量、cm 精确）；HUD P4-C 起消费
-        /// 向量重载。方向族保留=预判工厂历史形态+HUD 零星兼容，勿新增消费方。</summary>
-        public static bool WouldHitEnemyInDirection(SkillTimelineAsset timeline, BattleMapData map,
-            BattleSnapshot snapshot, TeamType casterTeam, BattleCell from, Direction2D direction)
-        {
-            var projClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0)
-                return WouldHitProjectile(map, snapshot, casterTeam, from, direction, projClips[0]);
-
-            return WouldHitLineSegments(map, snapshot, casterTeam, from, direction, DirectionRangeOf(timeline));
-        }
-
-        /// <summary>方向预计命中单位枚举（2026-10-15 瞄准预览批）：与 <see cref="WouldHitEnemyInDirection"/>
-        /// 同形派发——LineProjectile=弹道穿过的全部敌方受击圆柱（含尸体，Host 同语义）；LineBurst=射程内
-        /// 逐格全部敌方。into 先清后填（调用方复用防逐帧分配）；静态快照预判，Host 结算权威</summary>
-        public static void PredictDirectionHits(SkillTimelineAsset timeline, BattleMapData map,
-            BattleSnapshot snapshot, TeamType casterTeam, BattleCell from, Direction2D direction,
-            List<UnitState> into)
-        {
-            into.Clear();
-            if (timeline == null) return;
-            var projClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0)
-            {
-                PredictProjectileHits(map, snapshot, casterTeam, from, direction, projClips[0], into);
-                return;
-            }
-            PredictLineSegmentHits(map, snapshot, casterTeam, from, direction, DirectionRangeOf(timeline), into);
-        }
-
-        /// <summary>P4-C 自由角方向预计命中（决策九十五蓝图 §4.1——瞄准向量版，任意角）：与
-        /// <see cref="PredictDirectionHits(SkillTimelineAsset, BattleMapData, BattleSnapshot, TeamType, BattleCell, Direction2D, List{UnitState})"/>
-        /// 同形派发——LineProjectile=弹道穿过的全部敌方受击圆柱（含尸体）；LineBurst=射程线段×受击圆
-        ///（SegmentTouchesUnitCircle 与 Host CompileLineBurstSegment 同源）。into 先清后填。
-        /// firstEntryCells=LineProjectile 沿向首个接触距离（**格=世界单位**；-1=无接触——HUD 落点
-        /// 圆消费：AoE 圈骑首接触点，无接触回落射程端）；LineBurst 恒 -1（伤害域=整线无落点语义）</summary>
-        public static void PredictDirectionHits(SkillTimelineAsset timeline, BattleMapData map,
-            BattleSnapshot snapshot, TeamType casterTeam, BattleCell from, int aimX, int aimZ,
-            List<UnitState> into, out float firstEntryCells)
-        {
-            into.Clear();
-            firstEntryCells = -1f;
-            if (timeline == null) return;
-            var v = SkillHitResolver.NormalizePerMille(aimX, aimZ);
-            if (v.x == 0 && v.y == 0) v = new Vector2Int(1000, 0); // 零向量兜底=东（与 AimVectorOf 同向）
-            var dir = new Vector2(v.x, v.y) / 1000f;
-            var projClips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
-            if (projClips.Count > 0)
-            {
-                PredictProjectileHits(map, snapshot, casterTeam, from, dir, projClips[0], into, out firstEntryCells);
-                return;
-            }
-            PredictLineSegmentHits(map, snapshot, casterTeam, from, dir, DirectionRangeOf(timeline), into);
-        }
-
-        /// <summary>P4-C 投射物圆柱接触预判·向量版（弹道+maxDist 与 WouldHitProjectile 同式；虚空截断=
-        /// 沿向 0.5 步进采样首 void 格近缘）；敌方圆心=快照格心（移动中命中不可预知，属提示非校验）</summary>
-        private static void PredictProjectileHits(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Vector2 dir, SkillTimelineClip clip, List<UnitState> into, out float firstEntryCells)
-        {
-            firstEntryCells = -1f;
-            bool skillOverride = clip != null && clip.hitDiameter > 0f;
-            int maxRange = RangeCellsOf(clip != null ? clip.maxRange : 0);
-
-            float maxDist = maxRange + 0.5f;
-            var origin = new Vector2(from.x + 0.5f, from.y + 0.5f);
-            for (float t = 0.5f; t <= maxRange; t += 0.5f)
-            {
-                var p = origin + dir * t;
-                if (map.HasTile(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))) continue;
-                maxDist = t - 0.25f; // 首个虚空格近边界=弹道截断
-                break;
-            }
-
-            foreach (var enemy in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂维度隔离判据收口）
-            {
-                if ((TeamType)enemy.team == casterTeam) continue; // 含尸体——尸体完全算判定；敌我=TeamType（C2）
-                float radius = (skillOverride ? clip.hitDiameter : BattleMetrics.CylinderDiameterOf(enemy)) * 0.5f;
-                var rel = new Vector2(enemy.position.x + 0.5f, enemy.position.y + 0.5f) - origin;
-                float entry;
-                if (rel.sqrMagnitude <= radius * radius)
-                    entry = 0f; // 发射即贴脸（同格堆叠）
-                else
-                {
-                    float along = Vector2.Dot(rel, dir);
-                    float perpSq = rel.sqrMagnitude - along * along;
-                    if (perpSq > radius * radius) continue; // 弹道不穿该圆柱
-                    entry = along - Mathf.Sqrt(radius * radius - perpSq); // DETERMINISM-ALLOW: IEEE-754 同平台确定（跨平台定点化=F4）；整数开方结果精确
-                }
-                if (entry >= 0f && entry <= maxDist)
-                {
-                    into.Add(enemy);
-                    if (firstEntryCells < 0f || entry < firstEntryCells) firstEntryCells = entry;
-                }
-            }
-        }
-
-        /// <summary>P4-C 整线预判·向量版（射程线段×受击圆——SegmentTouchesUnitCircle 与 Host
-        /// CompileLineBurstSegment 同源，取代方向版逐格 FindEnemiesAt 的格域近似）；虚空截断同上</summary>
-        private static void PredictLineSegmentHits(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Vector2 dir, int maxRange, List<UnitState> into)
-        {
-            var origin = new Vector2(from.x + 0.5f, from.y + 0.5f);
-            float maxDist = maxRange;
-            for (float t = 0.5f; t <= maxRange; t += 0.5f)
-            {
-                var p = origin + dir * t;
-                if (map.HasTile(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))) continue;
-                maxDist = t - 0.25f; // 首个虚空格近边界=线段截断
-                break;
-            }
-            var end = origin + dir * maxDist;
-            int axCm = Mathf.RoundToInt(origin.x * CellMetrics.CellSizeCm);
-            int azCm = Mathf.RoundToInt(origin.y * CellMetrics.CellSizeCm);
-            int bxCm = Mathf.RoundToInt(end.x * CellMetrics.CellSizeCm);
-            int bzCm = Mathf.RoundToInt(end.y * CellMetrics.CellSizeCm);
-            foreach (var enemy in snapshot.MainWorldUnits())
-            {
-                if ((TeamType)enemy.team == casterTeam) continue;
-                if (SegmentTouchesUnitCircle(axCm, azCm, bxCm, bzCm, enemy)) into.Add(enemy);
-            }
-        }
-
-        /// <summary>投射物圆柱接触预判的命中单位枚举版（弹道+maxDist 与 WouldHitProjectile 同式）；
-        /// maxRange 经 RangeCellsOf 桥（clip cm 值→格域步进）</summary>
-        private static void PredictProjectileHits(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Direction2D direction, SkillTimelineClip clip, List<UnitState> into)
-        {
-            var delta = SkillHitResolver.DirectionToDelta(direction);
-            bool skillOverride = clip != null && clip.hitDiameter > 0f;
-            int maxRange = RangeCellsOf(clip != null ? clip.maxRange : 0);
-
-            float maxDist = maxRange + 0.5f;
-            for (int k = 1; k <= maxRange; k++)
-            {
-                if (map.HasTile(from.x + delta.x * k, from.y + delta.y * k)) continue;
-                maxDist = k - 0.5f; // 首个虚空格近边界=弹道截断
-                break;
-            }
-
-            var dir = new Vector2(delta.x, delta.y).normalized;
-            var origin = new Vector2(from.x + 0.5f, from.y + 0.5f);
-            foreach (var enemy in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂维度隔离判据收口）
-            {
-                if ((TeamType)enemy.team == casterTeam) continue; // 含尸体——尸体完全算判定；敌我=TeamType（C2）
-                float radius = (skillOverride ? clip.hitDiameter : BattleMetrics.CylinderDiameterOf(enemy)) * 0.5f;
-                var rel = new Vector2(enemy.position.x + 0.5f, enemy.position.y + 0.5f) - origin;
-                if (rel.sqrMagnitude <= radius * radius) { into.Add(enemy); continue; } // 发射即贴脸（同格堆叠）
-                float along = Vector2.Dot(rel, dir);
-                float perpSq = rel.sqrMagnitude - along * along;
-                if (perpSq > radius * radius) continue; // 弹道不穿该圆柱
-                float entry = along - Mathf.Sqrt(radius * radius - perpSq); // DETERMINISM-ALLOW: IEEE-754 同平台确定（跨平台定点化=F4）；整数开方结果精确
-                if (entry >= 0f && entry <= maxDist) into.Add(enemy);
-            }
-        }
-
-        /// <summary>整线/距离段预判的命中单位枚举版（射程内逐格与 WouldHitLineSegments 同式）</summary>
-        private static void PredictLineSegmentHits(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Direction2D direction, int maxRange, List<UnitState> into)
-        {
-            var delta = SkillHitResolver.DirectionToDelta(direction);
-            for (int step = 1; step <= maxRange; step++)
-            {
-                var cell = new BattleCell(from.x + delta.x * step, from.y + delta.y * step);
-                if (!map.HasTile(cell.x, cell.y)) break;
-                into.AddRange(SkillHitResolver.FindEnemiesAt(snapshot, casterTeam, cell));
-            }
-        }
-
-        /// <summary>投射物圆柱接触预判（原安柏战技覆写泛化）：距离空间版 Host maxT/VoidBoundary 同口径；
-        /// 敌方恒=快照格心（移动中命中不可预知，属提示非校验）。
-        /// per-enemy 受击半径（协议核心批 2026-09-29）：技能 hitDiameter 覆写优先，否则该单位自身
-        /// 受击圆柱（默认 0.42/协议核心 0.8）——与 ProjectileResolver 接触判定同口径，推荐色不漂移；
-        /// maxRange 经 RangeCellsOf 桥（clip cm 值→格域步进）</summary>
-        private static bool WouldHitProjectile(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Direction2D direction, SkillTimelineClip clip)
-        {
-            var delta = SkillHitResolver.DirectionToDelta(direction);
-            bool skillOverride = clip != null && clip.hitDiameter > 0f; // per-skill 判定圆柱覆写（替代单位圆柱）
-            int maxRange = RangeCellsOf(clip != null ? clip.maxRange : 0);
-
-            float maxDist = maxRange + 0.5f;
-            for (int k = 1; k <= maxRange; k++)
-            {
-                if (map.HasTile(from.x + delta.x * k, from.y + delta.y * k)) continue;
-                maxDist = k - 0.5f; // 首个虚空格近边界=弹道截断
-                break;
-            }
-
-            var dir = new Vector2(delta.x, delta.y).normalized;
-            var origin = new Vector2(from.x + 0.5f, from.y + 0.5f);
-            foreach (var enemy in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂维度隔离判据收口）
-            {
-                if ((TeamType)enemy.team == casterTeam) continue; // 含尸体——尸体完全算判定；敌我=TeamType（C2）
-                float radius = (skillOverride ? clip.hitDiameter : BattleMetrics.CylinderDiameterOf(enemy)) * 0.5f;
-                var rel = new Vector2(enemy.position.x + 0.5f, enemy.position.y + 0.5f) - origin;
-                if (rel.sqrMagnitude <= radius * radius) return true; // 发射即贴脸（同格堆叠）
-                float along = Vector2.Dot(rel, dir);
-                float perpSq = rel.sqrMagnitude - along * along;
-                if (perpSq > radius * radius) continue; // 弹道不穿该圆柱
-                float entry = along - Mathf.Sqrt(radius * radius - perpSq); // DETERMINISM-ALLOW: IEEE-754 同平台确定（跨平台定点化=F4）；整数开方结果精确
-                if (entry >= 0f && entry <= maxDist) return true;
-            }
-            return false;
-        }
-
-        /// <summary>整线/距离段预判（原凯亚霜袭覆写泛化）：前方 maxRange 格内有敌=推荐（虚空截断）</summary>
-        private static bool WouldHitLineSegments(BattleMapData map, BattleSnapshot snapshot, TeamType casterTeam,
-            BattleCell from, Direction2D direction, int maxRange)
-        {
-            var delta = SkillHitResolver.DirectionToDelta(direction);
-            for (int step = 1; step <= maxRange; step++)
-            {
-                var cell = new BattleCell(from.x + delta.x * step, from.y + delta.y * step);
-                if (!map.HasTile(cell.x, cell.y)) break;
-                if (SkillHitResolver.FindEnemiesAt(snapshot, casterTeam, cell).Count > 0) return true;
-            }
-            return false;
+            var clips = TickSkillGeometry.JudgmentClips(timeline, out bool isBurst);
+            return new TickSkillGeometry.LineSpec(clips.Count > 0 ? clips[0] : null, isBurst).RangeCm;
         }
     }
 }

@@ -743,7 +743,9 @@ namespace GIC.Editor
                     return trigger switch
                     {
                         SkillEffectTrigger.OnCast => "施放",
-                        SkillEffectTrigger.OnHit => "命中",
+                        SkillEffectTrigger.OnHit => "每目标命中",
+                        SkillEffectTrigger.OnContact => "单次接触",
+                        SkillEffectTrigger.OnDeploy => "登场/升命",
                         _ => "消散", // OnVanish（B-3 预留）
                     };
                 },
@@ -906,12 +908,13 @@ namespace GIC.Editor
                     ? SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile)
                         .Count + SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineBurst).Count
                     : 0;
-                bool hasOnHit = data.effects != null && data.effects.Exists(e => e.trigger == SkillEffectTrigger.OnHit);
+                bool hasHitEffect = data.effects != null && data.effects.Exists(e => e != null
+                    && (e.trigger is SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact));
 
-                if (judgmentClips > 0 && !hasOnHit)
-                    issues.Add("判定轨有 clip 但无 OnHit 效果——命中将无任何产出（空打）");
-                if (judgmentClips == 0 && hasOnHit)
-                    issues.Add("OnHit 效果但判定轨无 clip——走无时轮合并兜底（单发/单段）");
+                if (judgmentClips > 0 && !hasHitEffect)
+                    issues.Add("判定轨有 clip 但无命中或接触效果——命中将无任何产出（空打）");
+                if (judgmentClips == 0 && hasHitEffect)
+                    issues.Add("声明了命中或接触效果，但判定轨无 clip——走无时轮合并兜底（单发/单段）");
             }
 
             // 参数引用完整性（2026-09-27 复审批2 修复）：原子引用的参数键不在参数表=运行时静默按

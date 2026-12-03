@@ -10,9 +10,10 @@ namespace GIC.Data
     public enum SkillEffectTrigger
     {
         [InspectorName("施放时")] OnCast = 0,
-        [InspectorName("命中时")] OnHit = 1,
+        [InspectorName("每个目标命中时")] OnHit = 1,
         [InspectorName("消散时")] OnVanish = 2, // B-3 预留（投射物消散点效果——采集类技能依赖）
         [InspectorName("登场/升命时")] OnDeploy = 3, // 命座被动（B8 批 2026-09-30 实装）：Talent 技能专用——ConstellationApplier 登场与升命时幂等重算消费，不经 EffectCompiler 施放链
+        [InspectorName("每次接触时")] OnContact = 4, // 一发或一段只触发一次；命中多个目标不重复。
     }
 
     /// <summary>
@@ -71,8 +72,8 @@ namespace GIC.Data
         [InspectorName("蒙德或自身")] MondstadtOrSelf = 2, // 蒙德协奏规则（docs/07：目标=蒙德角色或施法者自身）
         [InspectorName("非蒙德")] NotMondstadt = 3,       // 蒙德协奏规则（非蒙德目标分支）
         [InspectorName("我方全体")] AllAllies = 4,        // OnCast 群体：我方全部存活单位各编译一次（元气迸发）
-        [InspectorName("施法者半径内我方")] CasterRadiusAllies = 5, // OnHit 群体：以施法者为中心 radiusKey 格内我方存活（水之浅唱治疗）
-        [InspectorName("施法者半径内敌方")] CasterRadiusEnemies = 6, // OnCast 群体：以施法者为中心 radiusKey 格内敌方存活各编译一次（安柏变奏「全面侦查」视野暴露，2026-10-17 追拍七）
+        [InspectorName("施法者半径内我方")] CasterRadiusAllies = 5,
+        [InspectorName("施法者半径内敌方")] CasterRadiusEnemies = 6,
     }
 
     /// <summary>
@@ -93,7 +94,7 @@ namespace GIC.Data
         /// <summary>原子类型（载荷按 kind 部分有效）</summary>
         public SkillEffectKind kind = SkillEffectKind.Damage;
 
-        [Header("作用目标（OnCast 语义）")]
+        [Header("作用目标")]
         public SkillEffectTargetFilter targetFilter = SkillEffectTargetFilter.Target;
 
         [Header("作用条件（B-3 ②：按目标存活态过滤——复苏/增益分支声明位）")]
@@ -110,8 +111,7 @@ namespace GIC.Data
         /// <summary>第三参数键（ApplyBuff=Duration 键；None=无参 Buff 默认构造）</summary>
         public SkillParamKey paramKey3 = SkillParamKey.None;
 
-        /// <summary>范围半径参数键（targetFilter=CasterRadiusAllies 有效：以施法者为中心切比雪夫半径，
-        /// 数值引用参数表键防双源——如水之浅唱 HealRadius；None=无范围语义单目标）</summary>
+        /// <summary>施法者范围筛选用的欧氏半径，从参数表读取厘米；未声明有效半径则不选任何单位。</summary>
         public SkillParamKey radiusKey = SkillParamKey.None;
 
         /// <summary>机制常量直读值（paramKey=None 时生效——如协奏元能 +10/+20 这类势力规则值）</summary>

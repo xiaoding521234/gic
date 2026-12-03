@@ -21,9 +21,6 @@ MonoBehaviour:
     - key: 21
       value: 2
       baseType: 0
-    - key: 9
-      value: 40
-      baseType: 0
     timeline: {fileID: 11400000, guid: 59cd2cb968f177140b258e58f4b7ec59, type: 2}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}

@@ -99,4 +99,21 @@ MonoBehaviour:
       minConstellation: 3
       requiredTag: 0
       subType: 5
+    constellationRules:
+    - kind: 7
+      minConstellation: 2
+      buff: {fileID: 11400000, guid: ab1781a925b1bbf45bbc86727bd8895d, type: 2}
+      valueKey: 76
+    - kind: 11
+      minConstellation: 2
+      buff: {fileID: 11400000, guid: ab1781a925b1bbf45bbc86727bd8895d, type: 2}
+      appliedBuffKey: Buff_DefenseDown
+    - kind: 7
+      minConstellation: 3
+      buff: {fileID: 11400000, guid: ab1781a925b1bbf45bbc86727bd8895d, type: 2}
+      valueKey: 77
+    - kind: 6
+      minConstellation: 3
+      buff: {fileID: 11400000, guid: ab1781a925b1bbf45bbc86727bd8895d, type: 2}
+      valueKey: 29
     costs: []

@@ -229,9 +229,7 @@ namespace GIC.Battle
                     _projectiles.RemoveAt(i);
         }
 
-        /// <summary>外部批量揭雾（安柏 2命「爆发破雾」客户端表现，docs/active/44 §9-②——与 Host
-        /// CompileBurstFogBreak 同口径线域）：标记探索集+置脏（下一帧重建雾面/混沌盖/草簇）。
-        /// 未激活/越界幂等直通；单调有进无出与常规揭雾同账本</summary>
+        /// <summary>应用战斗命令确认的探索区域；未激活或越界的格子不处理。</summary>
         public void RevealCells(IEnumerable<BattleCell> cells)
         {
             if (!Active || _board == null || _board.Map == null || cells == null) return;
@@ -242,24 +240,6 @@ namespace GIC.Battle
                 int idx = c.y * map.width + c.x;
                 if (!_explored[idx]) { _explored[idx] = true; _dirty = true; }
             }
-        }
-
-        /// <summary>该施法者的爆发是否应在本端揭雾（2命破雾客户端门）：迷雾激活+**我方/队友**施放
-        /// （敌方爆发破的是敌方的雾——LAN 各端各自视角）+快照命座≥2。能量结算=Host 权威（元能效应
-        /// 随命令到点跳变），本端只管表现层；Talent 参数门在 Host 编译侧（数据驱动），客户端按命座
-        /// 近似（当前配此参数族的唯安柏——零误报面）</summary>
-        public bool ShouldRevealBurstFog(string actorUnitId)
-        {
-            if (!Active || IsEnemyActor(actorUnitId)) return false;
-            var snapshot = _player != null ? _player.LatestSnapshot : null;
-            if (snapshot?.units == null) return false;
-            foreach (var u in snapshot.units)
-            {
-                if (u == null || u.unitId != actorUnitId) continue;
-                return u.constellationChoices != null
-                    && u.constellationChoices.Contains((int)SkillName.Amber_C2A_FogScouting);
-            }
-            return false;
         }
 
         /// <summary>召唤登场钩（BattlePlayer Summon 命令位调用，追拍七）：①视野缓存预热——召唤单位

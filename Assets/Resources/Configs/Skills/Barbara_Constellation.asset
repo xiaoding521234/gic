@@ -54,4 +54,20 @@ MonoBehaviour:
       minConstellation: 0
       requiredTag: 0
       subType: 5
+    constellationRules:
+    - kind: 6
+      minConstellation: 1
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+      valueKey: 33
+    - kind: 10
+      minConstellation: 1
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+    - kind: 9
+      minConstellation: 2
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+      valueKey: 55
+    - kind: 8
+      minConstellation: 3
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+      valueKey: 28
     costs: []

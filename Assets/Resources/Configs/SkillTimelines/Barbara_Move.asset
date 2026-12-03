@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Barbara_Move
   m_EditorClassIdentifier: 
   totalTime: 1
-  aimMode: 0
+  aimMode: 4
   clips:
   - trackType: 1
     startTime: 0

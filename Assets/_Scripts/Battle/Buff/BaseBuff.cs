@@ -81,28 +81,12 @@ namespace GIC.Battle
             Level = Mathf.Max(Level, newer.Level);
         }
 
-        /// <summary>施加者命座等级+其 Talent 命座技能数据（参数载体型命座——歌声之环/寒冰之棱的
-        /// C 系参数读取单出口，2026-09-30 歌声之环批立、凛冽轮舞批上收基类防第三份复制）；
-        /// 无施加者回落持有者自身（跨命座语义仍正确——持有者升命只影响自己光环的数值）</summary>
-        protected (int level, SkillConfig.SkillData talent) SourceConstellation()
-        {
-            var s = source != null ? source : owner;
-            if (s == null) return (0, null);
-            foreach (var skill in s.Skills)
-            {
-                var data = skill?.RawData;
-                if (data == null || data.skillType != SkillType.Talent) continue;
-                return (s.ConstellationLevel, data);
-            }
-            return (s.ConstellationLevel, null);
-        }
-
         // ==================== 数值基准/几何原语（2026-10-02 执行阶段复审收口） ====================
         // 光环/DoT 族 OnEffectBeat 的样板件单源——Burn/歌声之环/寒冰之棱三处逐字重复的
         // 施加者回落与 id 推导收拢；新光环/DoT Buff（火环/岩环等）落地时勿再手抄。
 
         /// <summary>数值基准单位（施加者优先——跨命座语义+亡佚兜底；无施加者回落持有者）。
-        /// 与 SourceConstellation 同款回落口径；伤害归属/治疗基准/吸血换算的攻击者统一走此口</summary>
+        /// 伤害、治疗、命座规则取值统一走此口。</summary>
         protected Unit AttackerOf() => source != null ? source : owner;
 
         /// <summary>AttackerOf() 的 unitId 形态（identity 缺失回落 fallbackId——通常传持有者 id）</summary>

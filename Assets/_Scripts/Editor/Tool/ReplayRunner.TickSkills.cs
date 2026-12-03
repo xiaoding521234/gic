@@ -234,9 +234,118 @@ namespace GIC.Editor
                     && f.DamageTicks().Length == 0, "所有终点停在虚空边界且空洞另一端不受击");
             });
 
+            RunCase("箭雨总宽 100cm：两侧 50cm 命中，51cm 不命中", () =>
+            {
+                foreach (int offset in new[] { -51, -50, 50, 51 })
+                {
+                    using var f = new AmberTickFixture(targetZ: 350 + offset);
+                    bool hits = Math.Abs(offset) == 50;
+                    var skill = f.Caster.Skills.Single(s => s.RawData?.skillID == SkillName.Amber_ArrowRain).RawData;
+                    var aim = new SkillAimPreview<UnitState>(skill, tickSkillHitsEnabled: true);
+                    Expect(aim.LineWidthMm == 1000 && aim.RangeCm == 800, "瞄准带应读取 100cm 宽和原有 800cm 射程");
+                    var forecast = f.Forecast(SkillName.Amber_ArrowRain);
+                    Expect(forecast.SequenceEqual(hits ? new[] { AmberTickFixture.Id(f.Target) } : Array.Empty<string>()),
+                        $"距离落箭线 {offset}cm：预判未按 100cm 总宽判定");
+                    f.Sim.ApplyEnergy(f.Caster, 30);
+                    f.Cast(SkillName.Amber_ArrowRain);
+                    var warning = f.Commands(BattleCommandType.Effect).Single(c =>
+                        c.Command.metadata == BattleCommand.EffectKindTickLineWarning).Command;
+                    Expect(warning.value == aim.LineWidthMm, "预警宽度应与瞄准和实际判定同源");
+                    f.StepTo(31);
+                    Expect(f.DamageTicks().SequenceEqual(hits ? new[] { 22, 25, 28, 31 } : Array.Empty<int>()),
+                        $"距离落箭线 {offset}cm：实战命中范围与预判不一致");
+                }
+            });
+
+            RunCase("箭雨表现读正确的施放拍与释放速度，尾箭不越过下一波", () =>
+            {
+                foreach (int speed in new[] { -50, 0, 100 })
+                {
+                    using var f = new AmberTickFixture();
+                    f.StepTo(7);
+                    f.CasterStats.SetBaseValue(StatType.AttackSpeed, speed);
+                    f.Sim.ApplyEnergy(f.Caster, 30);
+                    f.Cast(SkillName.Amber_ArrowRain);
+                    var cast = f.Commands(BattleCommandType.SkillCast).Single(c => c.Command.value == (int)SkillName.Amber_ArrowRain);
+                    var warning = f.Commands(BattleCommandType.Effect).Single(c => c.Command.metadata == BattleCommand.EffectKindTickLineWarning);
+                    var skill = f.Caster.Skills.Single(s => s.RawData?.skillID == SkillName.Amber_ArrowRain).RawData;
+                    var judgment = SkillTimelineQuery.JudgmentClips(skill.timeline, SkillJudgmentKind.LineBurst).Single();
+                    var release = skill.timeline.clips.Single(c => c.trackType == SkillTrackType.Sfx && c.cueName == ArrowRainVfxPlan.ReleaseCue);
+                    var plan = new ArrowRainVfxPlan.Cadence(judgment, skill.GetInt(SkillParamKey.DamageCount, 1), cast.Tick,
+                        cast.Command.castRate, release.startTime, ArrowRainVfxPlan.DefaultLeadSeconds, ArrowRainVfxPlan.DefaultTailSeconds);
+                    f.StepTo(warning.Command.lastImpactTick);
+                    Expect(cast.Tick == 7 && cast.Command.castRate == BattleMetrics.ReleaseSpeedPerMille(speed)
+                        && plan.ImpactTicks.SequenceEqual(f.Effects(BattleCommand.EffectKindTickLineImpact)),
+                        $"释放速度 {speed}：表现波次必须追随实际命中拍");
+                    float releaseTick = cast.Tick + release.startTime * BattleMetrics.TicksPerSecond * 1000f / cast.Command.castRate;
+                    for (int i = 0; i < plan.ImpactTicks.Length; i++)
+                    {
+                        float launch = plan.ImpactTicks[i] - plan.LeadOf(i);
+                        Expect(launch >= releaseTick - 0.001f && launch < plan.ImpactTicks[i], "下落必须位于松弦之后、确认之前");
+                        if (i + 1 == plan.ImpactTicks.Length) continue;
+                        int gap = plan.ImpactTicks[i + 1] - plan.ImpactTicks[i];
+                        Expect(gap > 0 ? plan.TailOf(i) < gap : plan.TailOf(i) == 0f, "尾箭侵入下一波");
+                    }
+                }
+                var rapid = new SkillTimelineClip { startTime = 1.1f, hitInterval = 0.01f };
+                var sameTick = new ArrowRainVfxPlan.Cadence(rapid, 4, 0, 2000, 0.9f, 0.3f, 0.05f);
+                Expect(sameTick.ImpactTicks[1] == sameTick.ImpactTicks[2] && sameTick.TailOf(1) == 0f,
+                    "命中并拍时中间波不得再加错峰尾箭");
+            });
+
+            RunCase("箭雨落点覆盖两侧，不排成等距线、不越出虚空截断，四波可重现", () =>
+            {
+                var map = RainTestMap();
+                var start = new Vector2Int(11500, 11500);
+                foreach (var delta in new[] { new Vector2Int(8000, 0), new Vector2Int(0, -8000),
+                    new Vector2Int(6400, 4800), new Vector2Int(-4800, 6400), new Vector2Int(-8000, 0) })
+                {
+                    var axis = ((Vector2)delta).normalized;
+                    var side = new Vector2(-axis.y, axis.x);
+                    var origin = (Vector2)start / TickSkillGeometry.CellMm;
+                    Vector2[] previous = null;
+                    for (int wave = 0; wave < 4; wave++)
+                    {
+                        var arrows = ArrowRainVfxPlan.Scatter(map, start, start + delta, 1000, 19, wave, ArrowRainVfxPlan.DefaultDensity);
+                        var points = arrows.Select(a => a.Position).ToArray();
+                        var across = points.Select(p => Vector2.Dot(p - origin, side)).ToArray();
+                        var along = points.Select(p => Vector2.Dot(p - origin, axis)).ToArray();
+                        var gaps = along.Skip(1).Zip(along, (next, prior) => next - prior).ToArray();
+                        Expect(points.Length == 24 && across.All(a => Math.Abs(a) <= 0.5f)
+                            && across.Min() < -0.3f && across.Max() > 0.3f && along.All(a => a > 0f && a < 8f)
+                            && gaps.Max() > gaps.Min() * 1.5f, "八码满程每波应散落两侧，不能恢复到中心线或等间隔");
+                        Expect(arrows.Any(a => a.Tail > 0f) && arrows.Any(a => a.Tail == 0f)
+                            && arrows.Min(a => a.Lead) < arrows.Max(a => a.Lead), "应该有主落点和错峰尾箭，且不是齐刷刷入场");
+                        var again = ArrowRainVfxPlan.Scatter(map, start, start + delta, 1000, 19, wave, ArrowRainVfxPlan.DefaultDensity);
+                        Expect(again.Select(a => a.Position).SequenceEqual(points) && (previous == null || !previous.SequenceEqual(points)),
+                            "同波可重现，相邻波次不能复用同一组坐标");
+                        previous = points;
+                    }
+                }
+
+                var nearBank = new Vector2Int(11500, 11150);
+                for (int x = 11; x < 16; x++) map.SetTile(x, 10, TileType.None);
+                map.SetTile(15, 11, TileType.None);
+                var clipped = TickSkillGeometry.Trace(map, nearBank, nearBank + new Vector2Int(8000, 0));
+                var shore = ArrowRainVfxPlan.Scatter(map, nearBank, clipped, 1000, 19, 0, 100f);
+                Expect(clipped.x == 15000 && shore.Count > 0 && shore.Count <= ArrowRainVfxPlan.MaxArrowsPerWave
+                    && shore.All(a => a.Position.x < 15f && map.HasTile(a.Cell.x, a.Cell.y))
+                    && ArrowRainVfxPlan.Scatter(map, nearBank, nearBank, 1000, 19, 0, 3f).Count == 0,
+                    "落点必须留在截断前的有效格，且密度有上限");
+            });
+
+            RunCase("等待命中确认时箭尖保持在表面上方，斜落向下加速", () =>
+            {
+                float late = ArrowRainVfxPlan.AirProgress(26f, 18f, 22f);
+                float early = ArrowRainVfxPlan.AirProgress(19f, 18f, 22f);
+                Expect(late < 1f && ArrowRainVfxPlan.FallAt(late) < 1f && early > 0f && early < late
+                    && ArrowRainVfxPlan.FallSpeedAt(late) > ArrowRainVfxPlan.FallSpeedAt(early),
+                    "本地计时到点不等于触地；已播的下落距离应逐步增加");
+            });
+
             RunCase("四波各读实际位置；首波才融冰、破雾和暴露", () =>
             {
-                using var f = new AmberTickFixture(targetZ: 380, fog: BattleFogMode.Skirmish);
+                using var f = new AmberTickFixture(targetZ: 405, fog: BattleFogMode.Skirmish);
                 var ice = new BattleCell(5, 3);
                 var nonB = new BattleCell(2, 3);
                 f.Sim.Map.SetTile(ice.x, ice.y, TileType.ThinIce);
@@ -250,18 +359,18 @@ namespace GIC.Editor
                 f.StepTo(21);
                 Expect(f.TargetStats.HP == hp && !f.Exposed && !f.Sim.IsFogExplored(TeamType.A, ice)
                     && f.Sim.Map.GetTile(ice.x, ice.y) == TileType.ThinIce, "预警期不应有命中副作用");
-                f.MoveTarget(374);
-                f.StepTo(22); // 从线外刚走入，受击圆恰好相切。
+                f.MoveTarget(400);
+                f.StepTo(22); // 从带外走到 50cm 边界。
                 Expect(f.TargetStats.HP < hp && f.Exposed && f.Sim.IsFogExplored(TeamType.A, ice)
                     && !f.Sim.IsFogExplored(TeamType.B, nonB) && f.Sim.Map.GetTile(ice.x, ice.y) == TileType.Water,
                     $"首波应命中并融冰/破雾：位置={f.Sim.GetPosCm(f.Target)}，HP={f.TargetStats.HP}/{hp}，"
                     + $"暴露={f.Exposed}，探索={f.Sim.IsFogExplored(TeamType.A, ice)}/{f.Sim.IsFogExplored(TeamType.B, nonB)}，"
                     + $"地形={f.Sim.Map.GetTile(ice.x, ice.y)}");
-                f.MoveTarget(385);
+                f.MoveTarget(405);
                 f.StepTo(25);
-                f.MoveTarget(374);
+                f.MoveTarget(400);
                 f.StepTo(28);
-                f.MoveTarget(385);
+                f.MoveTarget(405);
                 f.StepTo(31);
                 Expect(f.Effects(BattleCommand.EffectKindTickLineImpact).SequenceEqual(new[] { 22, 25, 28, 31 })
                     && f.DamageTicks().SequenceEqual(new[] { 22, 28 })
@@ -288,6 +397,12 @@ namespace GIC.Editor
             return report.ToString();
         }
 
+        private static BattleMapData RainTestMap()
+        {
+            const int size = 24;
+            return new BattleMapData { width = size, height = size, tiles = Enumerable.Repeat((int)TileType.Plain, size * size).ToList() };
+        }
+
         private static void VerifyAmberTickSync()
         {
             const int format = ReplayHeaderLine.TickSkillHitsFormat;
@@ -302,7 +417,7 @@ namespace GIC.Editor
                 if (tick == 9)
                 {
                     Expect(client.Flow.CurrentTick == 8, "防守指令必须晚于首箭起飞");
-                    client.MoveTarget(390);
+                    client.MoveTarget(405);
                     Expect(host.Flow.ReceiveInputCommand(client.Wire.LastInputCommand, AmberTickFixture.P2), "房主未接纳走位");
                 }
                 if (tick == 25) host.MoveTarget(350);
@@ -314,7 +429,7 @@ namespace GIC.Editor
             Expect(client.Wire.LastHashReport?.tick == 40, "客机应上报含逐拍技能的秒拍 hash");
             host.Flow.ReceiveHashReport(client.Wire.LastHashReport);
             Expect(host.Flow.LastDesyncTick < 0, "房主 hash 比对未通过");
-            Expect(host.DamageTicks().SequenceEqual(new[] { 30, 33, 36 }), "走位输入未改变预期命中集合");
+            Expect(host.DamageTicks().SequenceEqual(new[] { 27, 30, 33, 36 }), "走位输入未改变预期命中集合");
             foreach (var f in new[] { client, replay })
             {
                 string diff = DiffSegments(host.Wire.Segments, f.Wire.Segments);
@@ -397,23 +512,26 @@ namespace GIC.Editor
             }
 
             internal void Cast(SkillName skill, int aimX = 1000, int aimZ = 0, bool buffered = false,
-                Unit caster = null, string playerId = P1)
+                Unit caster = null, string playerId = P1, string targetUnitId = null)
             {
                 caster ??= Caster;
                 int slot = caster.Skills.FindIndex(s => s.RawData?.skillID == skill);
                 Expect(slot >= 0, $"缺少技能 {skill}");
                 Submit(new ActionData { playerId = playerId, unitId = Id(caster), actionType = ActionType.Skill,
-                    skillIndex = slot, aimX = aimX, aimZ = aimZ, bufferSkill = buffered });
+                    skillIndex = slot, aimX = aimX, aimZ = aimZ, bufferSkill = buffered, targetUnitId = targetUnitId });
             }
 
             internal void CancelBufferedSkill() => Submit(new ActionData { playerId = P1, actionType = ActionType.CancelSkillBuffer });
 
-            internal string[] Forecast(SkillName skill, BattleSnapshot snapshot = null, int aimX = 1000, int aimZ = 0)
+            internal string[] Forecast(SkillName skill, BattleSnapshot snapshot = null, int aimX = 1000, int aimZ = 0,
+                Unit caster = null)
             {
-                var data = Caster.Skills.Find(s => s.RawData?.skillID == skill)?.RawData;
+                caster ??= Caster;
+                var data = caster.Skills.Find(s => s.RawData?.skillID == skill)?.RawData;
                 Expect(data != null, $"缺少技能 {skill}");
                 return BattleHeuristics.PredictAimTargets(Sim, snapshot ?? Sim.TakeSnapshot(Sim.CurrentSecond),
-                        TeamType.A, Caster, data, aimX, aimZ).Select(target => target.unitId).ToArray();
+                        caster.GetUnitComponent<UnitIdentity>().Team, caster, data, aimX, aimZ)
+                    .Select(target => target.unitId).ToArray();
             }
 
             internal void MoveTarget(int z) => Move(Target, P2, z);

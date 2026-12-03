@@ -21,14 +21,15 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 目标声明（瞄准模式）——HUD 瞄准框架数据驱动化的声明位（B-S2+ 消费，当前只存不接线）
+    /// 目标声明；序列化值 0 沿用即时制的现役自由方向语义。
     /// </summary>
     public enum SkillAimMode
     {
-        [InspectorName("十字方向")] CrossDirection = 0,
+        [InspectorName("自由方向")] FreeDirection = 0,
         [InspectorName("坐标格")] Cell = 1,
         [InspectorName("单位指向")] TargetUnit = 2,
         [InspectorName("无目标")] None = 3,
+        [InspectorName("自由移动（目标点或摇杆方向）")] MovePointOrDirection = 4,
     }
 
     /// <summary>
@@ -69,13 +70,13 @@ namespace GIC.Data
         /// <summary>连发间隔（秒；发数 &gt;1 时的逐发间隔——两发箭矢 0.05s 即此处）</summary>
         public float hitInterval;
 
-        /// <summary>投射物速度（格/s；0=用 BattleMetrics.ProjectileSpeed 默认）</summary>
+        /// <summary>投射物速度（厘米/秒；0=走默认值）</summary>
         public float projectileSpeed;
 
-        /// <summary>判定圆柱直径（0=用 BattleMetrics.UnitCylinderDiameter 默认）</summary>
+        /// <summary>判定直径（格，1=100cm）。整线技能为固定命中总宽；0=读目标自己的受击直径。</summary>
         public float hitDiameter;
 
-        /// <summary>射程上限（格；0=用 ProjectileRule.MaxRange 默认）</summary>
+        /// <summary>射程上限（厘米；0=用 ProjectileRule.MaxRange 默认）</summary>
         public int maxRange;
 
         /// <summary>箭矢视觉飞行高度（**面内高**=立牌倾斜组局部 y，从立牌底〔含悬浮〕起算；0=用
@@ -106,8 +107,8 @@ namespace GIC.Data
         [Header("总时长（秒；含后摇——演出收束/取消窗口消费，B-S3）")]
         public float totalTime;
 
-        [Header("目标声明（瞄准模式；HUD 瞄准数据驱动化 B-S2+ 消费，当前只存不接线）")]
-        public SkillAimMode aimMode = SkillAimMode.CrossDirection;
+        [Header("目标声明（瞄准模式）")]
+        public SkillAimMode aimMode = SkillAimMode.FreeDirection;
 
         [InspectorName("判定随战斗逻辑帧推进")]
         public bool resolveJudgmentOnTick;

@@ -32,7 +32,7 @@ MonoBehaviour:
     kind: 2
     hitInterval: 0.15
     projectileSpeed: 0
-    hitDiameter: 0
+    hitDiameter: 1
     maxRange: 800
     projectileHeight: 0
     cueName: 

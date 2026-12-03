@@ -45,7 +45,7 @@ namespace GIC.Battle
 
         public override BuffType Type => BuffType.Icicle;
 
-        public override bool RemoveOnHolderDeath => false; // 「即便持有者倒下，寒冰之棱仍然生效」——技能级例外
+        public override bool RemoveOnHolderDeath => Cfg.removeOnHolderDeath;
 
         public IcicleBuff(IcicleBuffConfig config, int initialStacks = 1)
         {
@@ -59,10 +59,8 @@ namespace GIC.Battle
         /// 首次注册直接带增补、Merge 的 newer 也已带增补按次入账）</summary>
         public void ApplyConstellationSummonBonus()
         {
-            var (cLevel, talent) = SourceConstellation();
-            int bonus = (cLevel >= 2 ? (talent != null ? talent.GetInt(SkillParamKey.C2ShardBonus, 1) : 1) : 0)
-                      + (cLevel >= 3 ? (talent != null ? talent.GetInt(SkillParamKey.C3ShardBonus, 1) : 1) : 0);
-            if (bonus > 0) Level += bonus;
+            int bonus = ConstellationRules.BuffValue(AttackerOf(), Cfg, ConstellationRuleKind.AddBuffStacks, 0, add: true);
+            Level += Mathf.Max(0, bonus);
         }
 
         /// <summary>同类重复施加：叠层（钳资产常驻上限）+刷新施加者（数值基准随之更新）。
@@ -95,11 +93,9 @@ namespace GIC.Battle
             // 结算、错峰纯表现层）。每层对半径内敌方 % 施加者攻冰伤（含尸体——鞭尸同 Burn/歌声之环
             // 先例）；2命起每层命中额外施加冰棱减防（逐层各一次——2026-10-08 晚返拍「减防仍然留在2命」）。
             // 碎裂不在此判定（复测拍板①「元能>50% 立刻触发」——移除后本效果拍末自然无 tick）
-            var (cLevel, talent) = SourceConstellation();
-            // #6 审查批单源：半径=基础+命座加成全走 BuffConfig 虚方法（IcicleBuffConfig 覆写——
-            // 与客户端 BattleHud.SelfCastAuraRadiusOf 预估同一条口径）
-            int radius = Cfg.作用半径 + Cfg.ConstellationAuraBonus(cLevel, talent);
-            bool applyDefDown = cLevel >= 2; // 2命起 tick 命中附带冰棱减防（是否施加=命座开关；数值全在 Buff_DefenseDown 资产单源）
+            int radius = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.AddAuraRadius, Cfg.AuraRadius, add: true);
+            var hitBuff = ConstellationRules.TryBuffRule(attacker, Cfg, ConstellationRuleKind.BuffOnAuraHit, out var rule)
+                ? rule.AppliedBuff : null;
             int layers = Mathf.Max(1, Level);
 
             foreach (var kv in Sim.SortedUnits())
@@ -125,12 +121,9 @@ namespace GIC.Battle
                             Element = (int)ElementType.Cryo,
                             AttackPercent = Cfg.每拍伤害百分比,
                         }, BattleMetrics.LayerBeatSeconds(layer)));
-                    if (applyDefDown)
-                        // 2命：冰棱减防（决策五十七具名 buff）——**零注入**：每层加成/叠层上限/持续
-                        // 全=Buff_DefenseDown 资产单源；buffKey=资产名=具名身份（同族异名共存基础）；
-                        // HitSeconds=该层拍时刻（与同层命中同拍挂徽章，WYSIWYG 决策七十六复测返修）
-                        effects.Add(new ApplyBuffEffect(attackerId, kv.Key, (int)BuffType.DefenseDown, 1,
-                            buffKey: BuffKeys.DefenseDown) // 逐层各施加（2026-10-01 拍板；常量单源=BuffKeys，防改名静默回落）
+                    if (hitBuff != null)
+                        effects.Add(new ApplyBuffEffect(attackerId, kv.Key, (int)hitBuff.buffType, 1,
+                            buffKey: hitBuff.name)
                         {
                             HitSeconds = BattleMetrics.LayerBeatSeconds(layer),
                         });

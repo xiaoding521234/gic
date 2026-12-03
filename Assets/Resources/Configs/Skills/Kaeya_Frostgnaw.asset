@@ -21,9 +21,6 @@ MonoBehaviour:
     - key: 1
       value: 100
       baseType: 1
-    - key: 31
-      value: 150
-      baseType: 0
     - key: 75
       value: 5
       baseType: 0

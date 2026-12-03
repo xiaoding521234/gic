@@ -32,20 +32,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 26802933513924608
-    m_Localized: "\xB7Stacks up to {BaseStackLimit}\n\xB7Every 2 seconds, deals {AuraDamagePercent}
-      Cryo DMG to enemies within {AuraRadius} cm of the holder\n\xB7Shatters when
-      the holder's Energy exceeds {ShatterEnergyThreshold}, healing the holder for
-      {ShatterHealPercent} per shard\n\xB7When recast at max stacks, overflowing
-      shards shatter immediately, healing the holder for {ShatterHealPercent} each\n\xB7Persists
-      even if the holder is downed; shattering while downed grants no healing"
+    m_Localized: "\u00b7Stacks up to {BaseStackLimit}\n\u00b7Every {EffectIntervalSeconds} seconds, deals {AuraDamagePercent} Cryo DMG to enemies within {AuraRadius} cm of the holder\n\u00b7Shatters when the holder's Energy exceeds {ShatterEnergyThreshold}, healing the holder for {ShatterHealPercent} per shard\n\u00b7When recast at max stacks, overflowing shards shatter immediately, healing the holder for {ShatterHealPercent} each\n\u00b7Persists even if the holder is downed; shattering while downed grants no healing"
     m_Metadata:
       m_Items: []
   - m_Id: 26802933564256256
-    m_Localized: "\xB7Single stack\n\xB7Every 2 seconds, deals {AuraDamagePercent}
-      Hydro DMG to enemies within {AuraRadius} cm of the holder\n\xB7Every 2 seconds,
-      heals allies within {AuraRadius} cm for {AuraHealPercent} of the applier, grants
-      them {AuraEnergyGain} Energy, restores {AuraSanityGain} Sanity and applies
-      Hydro to them\n\xB7Vanishes when the holder is downed"
+    m_Localized: "\u00b7Base stack limit: {BaseStackLimit}\n\u00b7Every {EffectIntervalSeconds} seconds, deals {AuraDamagePercent} Hydro DMG to enemies within {AuraRadius} cm of the holder\n\u00b7Every {EffectIntervalSeconds} seconds, heals allies within {AuraRadius} cm for {AuraHealPercent} of the applier, grants them {AuraEnergyGain} Energy, restores {AuraSanityGain} Sanity and applies Hydro to them\n\u00b7Vanishes when the holder is downed"
     m_Metadata:
       m_Items: []
   - m_Id: 26802933564256257

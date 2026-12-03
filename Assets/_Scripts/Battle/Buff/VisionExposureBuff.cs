@@ -7,7 +7,7 @@ namespace GIC.Battle
 
     /// <summary>
     /// 视野暴露（安柏变奏「全面侦查」，2026-10-17 迷雾批追拍七实装——docs/18 决策七十九追记七）：
-    /// 标记型状态——持有者对**施加者阵营**解除隐身并无法隐身（Host=BattleSimState.IsUnitVisibleTo
+    /// 标记型状态——持有者对**所有阵营**解除隐身并无法隐身（Host=BattleSimState.IsUnitVisibleTo
     /// 豁免；客户端=BattleFog 强制现身+IsUnitVisible 规划期同享），所在格迷雾被施加者阵营破除
     /// （Host=RevealFog 暴露段+客户端 EvaluateReveal 随行揭雾 trail；**非全队公开**——施加者阵营
     /// 独享，2v2 队友共享/敌方无感）。无属性修改、无效果拍结算；时长=Buff_VisionExposure 资产

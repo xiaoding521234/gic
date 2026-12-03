@@ -30,10 +30,10 @@ namespace GIC.Battle
 
             internal LineSpec(SkillTimelineClip clip, bool isBurst)
             {
-                RangeCm = clip.maxRange > 0 ? clip.maxRange : ProjectileRule.MaxRange;
-                SpeedCm = isBurst ? 0 : clip.projectileSpeed > 0f
+                RangeCm = clip != null && clip.maxRange > 0 ? clip.maxRange : ProjectileRule.MaxRange;
+                SpeedCm = isBurst ? 0 : clip != null && clip.projectileSpeed > 0f
                     ? Math.Max(1, Mathf.RoundToInt(clip.projectileSpeed)) : BattleMetrics.ProjectileSpeedCmPerSecond;
-                DiameterMm = Mathf.RoundToInt(clip.hitDiameter * CellMetrics.CellSizeCm * 10f);
+                DiameterMm = Mathf.RoundToInt((clip?.hitDiameter ?? 0f) * CellMm);
             }
 
             internal int HitRadiusMm(int bodyRadiusMm) => DiameterMm > 0 ? DiameterMm / 2 : bodyRadiusMm;
@@ -183,6 +183,7 @@ namespace GIC.Battle
         internal static Vector2Int Trace(BattleMapData map, Vector2Int start, Vector2Int end,
             List<CellSpan> spans = null)
         {
+            if (map == null) return start;
             var cell = CellAt(start);
             int dx = end.x - start.x, dz = end.y - start.y;
             int sx = Math.Sign(dx), sz = Math.Sign(dz);

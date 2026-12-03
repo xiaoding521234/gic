@@ -448,8 +448,12 @@ namespace GIC.Battle
                 GICLog.Warn($"[RTSFlow] 眷属 {action.unitId} 不接受玩家上交行动（启发式脑自主决策），忽略");
                 return false;
             }
-            if (_sim.CombatRevisionEnabled && action.actionType == ActionType.Skill && !SkillExecutor.IsActiveSlot(unit, action.skillIndex))
-                return false;
+            if (action.actionType == ActionType.Skill)
+            {
+                if (_sim.CombatRevisionEnabled && !SkillExecutor.IsActiveSlot(unit, action.skillIndex)) return false;
+                // 只在接收输入时筛选；已接纳的目标若在执行前失效，仍走原有的落空扣费规则。
+                if (!SkillExecutor.HasSelectableTarget(_sim, action, unit, identity.Team)) return false;
+            }
             action.isPlayerDirectControl = tier == UnitTier.Companion;
             return true;
         }

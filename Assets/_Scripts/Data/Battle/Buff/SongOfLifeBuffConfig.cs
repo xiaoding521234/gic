@@ -23,17 +23,16 @@ namespace GIC.Data
         [FormerlySerializedAs("每回合理智恢复")]
         public int 每拍理智恢复 = 1;
 
-        [Header("作用半径（切比雪夫，格；1命起 +C1Radius 命座技能参数——决策七十二调换+键名随生效层改）")]
-        public int 作用半径 = 1;
+        [Header("作用半径（厘米；命座加成由 Talent 规则声明）")]
+        public int 作用半径 = 100;
+
+        [Min(1)] public int baseStackLimit = 1;
+        public bool attachAllies = true;
+        public bool removeOnHolderDeath = true;
 
         /// <summary>光环半径单源（2026-10-20 审查批#6）：AuraRadiusOf/AuraRadiusOfBuffType/
         /// BattleHud.SelfCastAuraRadiusOf 三消费方同源读</summary>
         public override int AuraRadius => 作用半径;
-
-        /// <summary>1命起 +C1Radius（决策七十二调换后 1命生效）——SongOfLifeBuff.OnEffectBeat
-        /// 与客户端预估共用</summary>
-        public override int ConstellationAuraBonus(int constellation, SkillConfig.SkillData talent)
-            => constellation >= 1 ? (talent != null ? talent.GetInt(SkillParamKey.C1Radius, 1) : 1) : 0;
 
         /// <summary>关联描述占位符解析（{AuraDamagePercent} 等——数值=本资产字段单源，金色高亮由构建层统一）</summary>
         public override int? ResolveRelatedPlaceholder(string key)
@@ -45,6 +44,7 @@ namespace GIC.Data
                 case KeyAuraEnergyGain: return 基础元能获取;
                 case KeyAuraSanityGain: return 每拍理智恢复;
                 case KeyAuraRadius: return 作用半径;
+                case KeyBaseStackLimit: return baseStackLimit;
             }
             return null;
         }

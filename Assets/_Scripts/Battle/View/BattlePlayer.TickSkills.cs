@@ -8,7 +8,7 @@ namespace GIC.Battle
     {
         private RTSFlowController _tickSkillFlow;
         private const float MmPerCell = CellMetrics.CellSizeCm * 10f;
-        private const float WarningHalfWidth = 0.07f;
+        private const float CenterLineWarningHalfWidth = 0.07f;
         private static Color FriendlyTickWarningColor => Palette != null ? Palette.瞄准已选色 : Color.yellow;
 
         private sealed class LiveArrow
@@ -27,6 +27,7 @@ namespace GIC.Battle
             public TeamType Team;
             public readonly List<(BattleCell Cell, Vector2[] Vertices)> Patches = new List<(BattleCell, Vector2[])>();
             public Vector2 Start, End;
+            public RainCast Rain;
             public int VisibleCells = -1;
             public float Flash;
 
@@ -40,10 +41,10 @@ namespace GIC.Battle
 
         private readonly Dictionary<int, LiveArrow> _liveArrows = new Dictionary<int, LiveArrow>();
         private readonly Dictionary<int, LineWarning> _lineWarnings = new Dictionary<int, LineWarning>();
-        private readonly HashSet<GameObject> _tickRainArrows = new HashSet<GameObject>();
         private readonly List<(GameObject Visual, int Frame)> _endingArrows = new List<(GameObject, int)>();
 
-        private void PlayTickSkillEffect(BattleCommand command, int tick)
+        private void PlayTickSkillEffect(BattleCommand command, int tick,
+            Dictionary<string, Queue<ArrowRainVfxPlan.Cadence>> rainCues)
         {
             if (_board == null || _board.Map == null || _viewRoot == null) return;
             switch (command.metadata)
@@ -75,19 +76,23 @@ namespace GIC.Battle
                     }
                     break;
                 case BattleCommand.EffectKindTickLineWarning:
-                    BeginLineWarning(command);
+                    BeginLineWarning(command, tick, TakeRainCue(command, rainCues));
                     break;
                 case BattleCommand.EffectKindTickCastCancel:
                     if (_liveArrows.Remove(command.tickEffectId, out var canceledArrow))
                         ReleaseProjectileVisual(canceledArrow.Visual);
                     if (_lineWarnings.Remove(command.tickEffectId, out var canceledWarning))
+                    {
                         canceledWarning.Dispose();
+                        CancelRainFlights(command.tickEffectId);
+                    }
                     break;
                 case BattleCommand.EffectKindTickLineImpact:
-                    _lineWarnings.TryGetValue(command.tickEffectId, out var warning);
-                    PlayTickRainImpact(command, TickLineSpans(command), IsAlliedTickEffect((TeamType)command.visibilityScope));
-                    if (warning == null) break;
-                    if (tick >= command.lastImpactTick)
+                    if (command.value != 0 && IsAlliedTickEffect((TeamType)command.visibilityScope))
+                        _fog?.RevealCells(command.path);
+                    if (!_lineWarnings.TryGetValue(command.tickEffectId, out var warning)) break;
+                    bool finished = ConfirmRainImpact(warning.Rain, tick);
+                    if (tick >= command.lastImpactTick && finished)
                     {
                         warning.Dispose();
                         _lineWarnings.Remove(command.tickEffectId);
@@ -103,14 +108,6 @@ namespace GIC.Battle
 
         private Vector3 TickPointToWorld(Vector2Int mm) => _board.ContinuousCellToWorld(mm.x / MmPerCell, mm.y / MmPerCell);
 
-        private List<TickSkillGeometry.CellSpan> TickLineSpans(BattleCommand command)
-        {
-            var spans = new List<TickSkillGeometry.CellSpan>();
-            TickSkillGeometry.Trace(_board.Map, new Vector2Int(command.originX * 10, command.originZ * 10),
-                new Vector2Int(command.hitX, command.hitY), spans);
-            return spans;
-        }
-
         private bool IsAlliedTickEffect(TeamType team)
         {
             if (_fog != null && _fog.Active) return _fog.IsAlliedTeam(team);
@@ -121,14 +118,14 @@ namespace GIC.Battle
         private bool ShowTickEffectInCell(BattleCell cell, bool allied)
             => allied || _fog == null || _fog.IsExplored(cell);
 
-        private void BeginLineWarning(BattleCommand command)
+        private void BeginLineWarning(BattleCommand command, int tick, ArrowRainVfxPlan.Cadence cadence)
         {
             if (command.originX * 10 == command.hitX && command.originZ * 10 == command.hitY) return;
             var from = BoardCmToWorld(command.originX, command.originZ);
             var to = TickPointToWorld(new Vector2Int(command.hitX, command.hitY));
             var warning = new LineWarning { Start = new Vector2(from.x, from.z), End = new Vector2(to.x, to.z),
                 Team = (TeamType)command.visibilityScope };
-            BuildWarningPatches(warning);
+            BuildWarningPatches(warning, command.value);
             if (warning.Patches.Count == 0) return;
 
             var visual = new GameObject("ArrowRainWarning");
@@ -147,21 +144,49 @@ namespace GIC.Battle
             warning.Visual = visual;
             warning.Mesh = mesh;
             warning.Material = material;
+            if (cadence != null && cadence.ImpactTicks[cadence.ImpactTicks.Length - 1] == command.lastImpactTick)
+            {
+                warning.Rain = new RainCast(command, cadence);
+                _rainFallbackTick = _rainWaves.Count == 0 && _lineWarnings.Count == 0
+                    ? tick : Mathf.Max(_rainFallbackTick, tick);
+            }
             _lineWarnings.Add(command.tickEffectId, warning);
             UpdateLineWarning(warning, 0f);
         }
 
-        private void BuildWarningPatches(LineWarning warning)
+        private void BuildWarningPatches(LineWarning warning, int widthMm)
         {
-            // 提示射线而非单位中心的通用判定宽度；逐格裁切，保证斜线和格缘连续。
             var dir = (warning.End - warning.Start).normalized;
-            var side = new Vector2(-dir.y, dir.x) * WarningHalfWidth;
-            var min = _board.WorldToCell(new Vector3(Mathf.Min(warning.Start.x, warning.End.x) - WarningHalfWidth, 0f,
-                Mathf.Min(warning.Start.y, warning.End.y) - WarningHalfWidth));
-            var max = _board.WorldToCell(new Vector3(Mathf.Max(warning.Start.x, warning.End.x) + WarningHalfWidth, 0f,
-                Mathf.Max(warning.Start.y, warning.End.y) + WarningHalfWidth));
-            var poly = new List<Vector2>(8);
-            var scratch = new List<Vector2>(8);
+            float halfWidth = widthMm > 0 ? widthMm / (2f * MmPerCell) : CenterLineWarningHalfWidth;
+            var side = new Vector2(-dir.y, dir.x) * halfWidth;
+            var min = _board.WorldToCell(new Vector3(Mathf.Min(warning.Start.x, warning.End.x) - halfWidth, 0f,
+                Mathf.Min(warning.Start.y, warning.End.y) - halfWidth));
+            var max = _board.WorldToCell(new Vector3(Mathf.Max(warning.Start.x, warning.End.x) + halfWidth, 0f,
+                Mathf.Max(warning.Start.y, warning.End.y) + halfWidth));
+            var shape = new List<Vector2>();
+            if (widthMm > 0)
+            {
+                // 与线段距离判定一致，两端用半圆收口；再按格裁切以保留雾限。
+                const int capSteps = 12;
+                var along = dir * halfWidth;
+                for (int i = 0; i <= capSteps; i++)
+                {
+                    float angle = Mathf.PI * i / capSteps;
+                    shape.Add(warning.Start - side * Mathf.Cos(angle) - along * Mathf.Sin(angle));
+                }
+                for (int i = 0; i <= capSteps; i++)
+                {
+                    float angle = Mathf.PI * i / capSteps;
+                    shape.Add(warning.End + side * Mathf.Cos(angle) + along * Mathf.Sin(angle));
+                }
+            }
+            else
+            {
+                shape.Add(warning.Start - side); shape.Add(warning.Start + side);
+                shape.Add(warning.End + side); shape.Add(warning.End - side);
+            }
+            var poly = new List<Vector2>(shape.Count + 4);
+            var scratch = new List<Vector2>(shape.Count + 4);
             for (int z = min.y; z <= max.y; z++)
                 for (int x = min.x; x <= max.x; x++)
                 {
@@ -169,8 +194,7 @@ namespace GIC.Battle
                     var cell = new BattleCell(x, z);
                     var center = _board.CellToWorld(cell);
                     poly.Clear();
-                    poly.Add(warning.Start - side); poly.Add(warning.Start + side);
-                    poly.Add(warning.End + side); poly.Add(warning.End - side);
+                    poly.AddRange(shape);
                     ClipWarningEdge(ref poly, ref scratch, true, center.x - 0.5f, 1);
                     ClipWarningEdge(ref poly, ref scratch, true, center.x + 0.5f, -1);
                     ClipWarningEdge(ref poly, ref scratch, false, center.z - 0.5f, 1);
@@ -184,7 +208,8 @@ namespace GIC.Battle
             bool allied = IsAlliedTickEffect(warning.Team);
             warning.Flash = Mathf.Max(0f, warning.Flash - dt);
             var color = allied ? FriendlyTickWarningColor : new Color(1f, 0.13f, 0.08f);
-            color.a = warning.Flash > 0f ? 0.92f : allied ? 0.44f : 0.68f;
+            color.a = warning.Rain != null ? (allied ? 0.34f : 0.63f) + 0.16f * Mathf.Clamp01(warning.Flash * 10f)
+                : warning.Flash > 0f ? 0.92f : allied ? 0.44f : 0.68f;
             warning.Material.color = color;
 
             int visible = 0;
@@ -258,14 +283,7 @@ namespace GIC.Battle
             _endingArrows.Clear();
             foreach (var warning in _lineWarnings.Values) warning.Dispose();
             _lineWarnings.Clear();
-            foreach (var arrow in _tickRainArrows)
-            {
-                if (arrow == null) continue;
-                _fog?.UnregisterProjectileVisual(arrow);
-                arrow.SetActive(false);
-                Destroy(arrow); // 不回池，防止旧协程触及下一局复用的池件。
-            }
-            _tickRainArrows.Clear();
+            ClearArrowRain();
         }
     }
 }

@@ -21,3 +21,6 @@ MonoBehaviour:
   "\u57FA\u7840\u5143\u80FD\u83B7\u53D6": 5
   "\u6BCF\u62CD\u7406\u667A\u6062\u590D": 1
   "\u4F5C\u7528\u534A\u5F84": 100
+  baseStackLimit: 1
+  attachAllies: 1
+  removeOnHolderDeath: 1

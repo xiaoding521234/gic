@@ -29,6 +29,7 @@ namespace GIC.Data
 
         [Header("周期效果间隔秒（0=无周期效果；每个 Buff 独立配置，不再共用全局效果拍）")]
         public int effectIntervalSeconds = 0;
+        public const string KeyEffectIntervalSeconds = "EffectIntervalSeconds";
 
         // ==================== 关联描述占位符（2026-10-07 决策五十六：Buff 描述 {Key} 数值=BuffConfig 单源金色高亮） ====================
 
@@ -60,7 +61,7 @@ namespace GIC.Data
         {
             KeyAuraDamagePercent, KeyAuraHealPercent, KeyAuraEnergyGain, KeyAuraSanityGain,
             KeyAuraRadius, KeyShatterHealPercent, KeyShatterEnergyThreshold, KeyBaseStackLimit,
-            KeyStatBonus, KeyStatStackLimit, KeyStatDurationSeconds,
+            KeyStatBonus, KeyStatStackLimit, KeyStatDurationSeconds, KeyEffectIntervalSeconds,
         };
 
         /// <summary>关联描述占位符解析（家族覆写：键→资产数值；null=未识别键，构建层保留原文便于排查）。
@@ -80,12 +81,6 @@ namespace GIC.Data
         /// BattleHud.SelfCastAuraRadiusOf 客户端预估各自硬编码），新光环族落地=子类覆写本属性
         /// 即三处全通（勿再加白名单）</summary>
         public virtual int AuraRadius => 0;
-
-        /// <summary>光环半径的命座加成（单源：服务端 Buff 类结算与 BattleHud 客户端预估共用——
-        /// 入参 constellation=施加者命座层、talent=施加者命座技能参数载体；talent 空回落 1 格
-        /// 与既有 Buff 类行为一致）。现役覆写：歌声之环 1命 +C1Radius、寒冰之棱 3命 +C3Radius；
-        /// 新「命座扩半径」光环落地=子类覆写，勿在消费侧散抄门槛</summary>
-        public virtual int ConstellationAuraBonus(int constellation, SkillConfig.SkillData talent) => 0;
 
         /// <summary>按类型查**首个**配置资产（决策五十七「资产即身份」后本查询仅作旧路径回落：
         /// 无 buffKey 的效应/旧回放按族找默认资产。具名路径一律 ByKey(buffKey)）。首次访问惰性加载

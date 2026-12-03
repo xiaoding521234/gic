@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Amber_FlyingChampion
   m_EditorClassIdentifier: 
   totalTime: 0
-  aimMode: 0
+  aimMode: 4
   clips:
   - trackType: 1
     startTime: 0

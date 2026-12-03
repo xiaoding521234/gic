@@ -30,4 +30,13 @@ MonoBehaviour:
     "\u52A8\u4F5C\u7247\u64AD\u653E\u901F\u5EA6": 1
     "\u52A8\u4F5C\u7247\u4F4D\u7F6E\u504F\u79FB": {x: 0, y: 0}
     effects: []
+    constellationRules:
+    - kind: 2
+      minConstellation: 2
+      skill: {fileID: 11400000, guid: e9e5c6e7c4260eb42a51774e72386953, type: 2}
+    - kind: 3
+      minConstellation: 2
+      skill: {fileID: 11400000, guid: e9e5c6e7c4260eb42a51774e72386953, type: 2}
+      appliedBuffKey: Buff_VisionExposure
+      valueKey: 20
     costs: []

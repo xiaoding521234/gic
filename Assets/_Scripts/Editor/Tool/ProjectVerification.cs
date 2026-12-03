@@ -40,6 +40,9 @@ namespace GIC.Editor
                 var amber = ReplayRunner.AmberTickSelfTest();
                 Debug.Log(amber);
                 Require(!amber.Contains("FAIL") && amber.Contains("PASS"), "Amber tick skill regression failed");
+                var kits = ReplayRunner.CharacterKitsSelfTest();
+                Debug.Log(kits);
+                Require(!kits.Contains("FAIL") && kits.Contains("PASS"), "Character kit regression failed");
                 var controls = ReplayRunner.DirectControlsSelfTest();
                 Debug.Log(controls);
                 Require(!controls.Contains("FAIL") && controls.Contains("PASS"), "Direct controls regression failed");

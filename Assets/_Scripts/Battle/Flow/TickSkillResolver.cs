@@ -108,6 +108,7 @@ namespace GIC.Battle
                         if (isBurst && i == 0)
                         {
                             var warning = Visual(cast, pulse, BattleCommand.EffectKindTickLineWarning, line.End);
+                            warning.value = spec.DiameterMm;
                             commands.Add(warning);
                         }
                     }
@@ -214,8 +215,8 @@ namespace GIC.Battle
                 {
                     EffectCompiler.AppendLineTerrain(sim, cast.Element, pulse.LineCells, 0f, effects, terrainAtContact);
                     var impact = Visual(cast, pulse, BattleCommand.EffectKindTickLineImpact, pulse.Line.End);
-                    if (pulse.Id == pulse.WarningId && sim.FogMode != BattleFogMode.None &&
-                        sim.GetUnit(request.Action.unitId)?.HasConstellationChoice(SkillName.Amber_C2A_FogScouting) == true)
+                    if (pulse.Id == pulse.WarningId
+                        && EffectCompiler.ShouldRevealSkillLine(sim, request.Action.unitId, request.Skill))
                     {
                         sim.RevealFogCells(cast.Team, pulse.LineCells);
                         impact.value = 1; // 仅施法队伍在真实落点拍破雾。
@@ -227,12 +228,13 @@ namespace GIC.Battle
                 if (contact.Hits.Count == 0) continue;
                 snapshot ??= sim.TakeSnapshot(sim.CurrentSecond);
                 var fromCell = BattleCell.FromCm(request.OriginCm.x, request.OriginCm.y);
-                foreach (var unit in contact.Hits)
+                for (int i = 0; i < contact.Hits.Count; i++)
                 {
+                    var unit = contact.Hits[i];
                     var unitAtHit = unit.At(contact.Fraction);
                     foreach (var effect in EffectCompiler.CompileOnHit(sim, request.Action, snapshot, request.Skill,
                         unit.Id, cast.AttackPercent, 0, fromCell, contact.Point.x / 10f, contact.Point.y / 10f, 0f,
-                        targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit), terrainAtContact: terrainAtContact))
+                        targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit), terrainAtContact: terrainAtContact, firstContact: i == 0))
                     {
                         if (effect is EnergyEffect energy && energy.Category == EnergyEffect.CategorySkillHitGain)
                         {

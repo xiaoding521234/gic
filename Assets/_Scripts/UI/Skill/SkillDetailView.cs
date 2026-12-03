@@ -211,9 +211,8 @@ namespace GIC.UI
             // BuffConfig 资产（行为族——按关联名反查）统一金色高亮，与技能描述同链同观感
             var buffConfig = GIC.Data.BuffConfig.ByRelatedName(id);
             _relatedSource = source;
-            var sourceParams = source?.customParams;
             relatedDescription.textProcessor = (text) =>
-                SkillDescriptionBuilder.BuildRelated(text, sourceParams, buffConfig);
+                SkillDescriptionBuilder.BuildRelated(text, source, buffConfig);
             relatedDescription.ClearAllEntries();
             relatedDescription.AddEntry(new LocalizedString(TableName.RelatedDescription.ToString(), id));
 
@@ -459,17 +458,17 @@ namespace GIC.UI
 
             // 技能描述
             // 先设置处理器（AddEntry 内部会同步触发 RefreshString → UpdateDisplay，必须在之前设置）
-            skillDescription.textProcessor = (text) =>
-                SkillDescriptionBuilder.Build(text, skillData.customParams);
+            var displayParams = SkillDescriptionBuilder.DisplayParameters(skillData);
+            skillDescription.textProcessor = (text) => SkillDescriptionBuilder.Build(text, displayParams);
             skillDescription.ClearAllEntries();
             skillDescription.AddEntry(skillData.GetDescriptionEntry());
 
             this.sourceSkillIconView = sourceSkillIconView;
-            SetParamDisplay(skillData);
+            SetParamDisplay(displayParams);
             RefreshLayout();
         }
 
-        private void SetParamDisplay(SkillConfig.SkillData skillData)
+        private void SetParamDisplay(SkillParam[] displayParams)
         {
             for (int i = 0; i < content.transform.childCount; i++)
             {
@@ -480,8 +479,7 @@ namespace GIC.UI
                 }
             }
 
-            if (skillData.customParams == null) return;
-            foreach (var param in skillData.customParams)
+            foreach (var param in displayParams)
             {
                 GameObject paramView = Instantiate(paramPrefab, content.transform);
                 paramView.GetComponent<ParamView>().InitWithParam(param.GetNameEntry(), param.GetValueEntry());

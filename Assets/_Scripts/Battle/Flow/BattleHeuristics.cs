@@ -153,7 +153,7 @@ namespace GIC.Battle
         /// 攻城锚零回归）——眷属目标序/伙伴敌锚/FindAttackAim 三消费方一处收口；结算域勿走此口。
         /// **战术视距（2026-10-23 报障修复）**：判定走 PerceivesEnemy（雾账本可见或自身攻击视野内）
         /// ——探索账本未覆盖的近处敌（≤自身攻击视野）照常入列，v7/J-4 语义在雾局恢复成立</summary>
-        public static List<Unit> FindEnemiesByDistance(BattleSimState sim, Unit self)
+        public static List<Unit> FindEnemiesByDistance(BattleSimState sim, Unit self, bool includeCorpses = false)
         {
             var selfId = self.GetUnitComponent<UnitIdentity>();
             var result = new List<Unit>();
@@ -164,7 +164,7 @@ namespace GIC.Battle
                 var unit = kv.Value;
                 var id = unit.GetUnitComponent<UnitIdentity>();
                 if (id == null || id.Team == selfId.Team) continue; // 敌我=TeamType 口径（2026-09-25 三轮审查 C2）
-                if (BattleSimState.IsDead(unit)) continue;
+                if (BattleSimState.IsDead(unit) && (!includeCorpses || !sim.IsUnitVisibleTo(selfId.Team, unit))) continue;
                 if (!PerceivesEnemy(sim, self, unit)) continue; // AI 雾限（追拍三）+战术视距（2026-10-23）：账本外近敌（≤自身攻击视野）照常入列
                 result.Add(unit);
             }
@@ -221,7 +221,7 @@ namespace GIC.Battle
 
         /// <summary>单位攻击射程（厘米，P5 取代格桥 AttackRangeOf）：全部可施放方向攻击技能
         /// （Normal/Burst、非单位指向/自施放、伤害>0、消耗门槛过）能命中的最远 cm——
-        /// DirectionRangeCmOf 直读（不经 RangeCellsOf 格桥整除，150cm 类值不再抹尾）。
+        /// 直接读取时轮配置的厘米射程。
         /// 无可施放方向攻击技能=0（驻位距离回落 0=贴身逼近）。纯读不查命中线——有射程≠有线
         ///（无线时攻击档自然不产候选，勿在此混入线判定）</summary>
         public static int AttackRangeCmOf(BattleSimState sim, Unit unit, string playerId)
@@ -245,155 +245,51 @@ namespace GIC.Battle
             return best;
         }
 
-        /// <summary>敌单位快照连续位（cm；posX/posZ 双零=未填态回落格心换算——快照文档口径）</summary>
-        private static (int x, int z) EnemyPosCm(UnitState enemy)
-        {
-            if (enemy.posX != 0 || enemy.posZ != 0) return (enemy.posX, enemy.posZ);
-            return ((int)((enemy.position.x + 0.5f) * CellMetrics.CellSizeCm),
-                (int)((enemy.position.y + 0.5f) * CellMetrics.CellSizeCm));
-        }
-
-        /// <summary>按待提交的 aimX/Z 预估可见存活敌。逐拍技能假定目标不动，旧技能/旧回放维持原启发式。</summary>
+        /// <summary>沿待提交向量静态预估可见存活敌人，几何与快照或逐拍的实际判定同源。</summary>
         public static List<UnitState> PredictAimTargets(BattleSimState sim, BattleSnapshot snapshot,
             TeamType casterTeam, Unit caster, SkillConfig.SkillData data, int aimX, int aimZ)
-        {
-            if (sim == null || snapshot == null || caster == null || data == null) return new List<UnitState>();
-            return TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)
-                ? PredictTickAimTargets(sim, snapshot, casterTeam, caster, data, SkillHitResolver.NormalizePerMille(aimX, aimZ))
-                : PredictLegacyAimTargets(sim, snapshot, casterTeam, caster, data, aimX, aimZ);
-        }
+            => PredictResolvedAim(sim, snapshot, casterTeam, caster, data, SkillHitResolver.NormalizePerMille(aimX, aimZ), out _);
 
         // 声明/威胁评估拿到的是已组装行动；AimVectorOf 已量化，不当作原始输入再次归一。
         internal static List<UnitState> PredictAimTargets(BattleSimState sim, BattleSnapshot snapshot,
             TeamType casterTeam, Unit caster, SkillConfig.SkillData data, ActionData action)
+            => PredictAimTargets(sim, snapshot, casterTeam, caster, data, action, out _);
+
+        internal static List<UnitState> PredictAimTargets(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType casterTeam, Unit caster, SkillConfig.SkillData data, ActionData action, out bool hasContact)
+            => PredictResolvedAim(sim, snapshot, casterTeam, caster, data, SkillHitResolver.AimVectorOf(sim, action, snapshot),
+                out hasContact);
+
+        private static List<UnitState> PredictResolvedAim(BattleSimState sim, BattleSnapshot snapshot,
+            TeamType team, Unit caster, SkillConfig.SkillData data, Vector2Int resolvedAim, out bool hasContact)
         {
-            if (sim == null || snapshot == null || caster == null || data == null) return new List<UnitState>();
-            var aim = SkillHitResolver.AimVectorOf(sim, action, snapshot);
-            return TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)
-                ? PredictTickAimTargets(sim, snapshot, casterTeam, caster, data, aim)
-                : PredictLegacyAimTargets(sim, snapshot, casterTeam, caster, data, aim.x, aim.y);
+            var targets = new List<UnitState>();
+            hasContact = sim != null && snapshot != null && caster != null && data != null
+                && QueryAim(PrepareAim(sim, snapshot, team, data), sim.Map, sim.GetPosCm(caster), resolvedAim, targets);
+            return targets;
         }
 
-        internal static TickSkillPreview<UnitState> PrepareTickAim(BattleSimState sim, BattleSnapshot snapshot,
+        internal static SkillAimPreview<UnitState> PrepareAim(BattleSimState sim, BattleSnapshot snapshot,
             TeamType team, SkillConfig.SkillData data)
         {
-            if (!TickSkillGeometry.IsEnabled(sim.TickSkillHitsEnabled, data)) return null;
-            var preview = new TickSkillPreview<UnitState>(data);
+            var preview = new SkillAimPreview<UnitState>(data, sim.TickSkillHitsEnabled);
             if (preview.RangeCm <= 0 || snapshot == null) return preview;
             foreach (var enemy in snapshot.MainWorldUnits())
             {
-                // 先滤迷雾，再查首碰；看得见的尸体仍挡箭，但不产生击杀收益。
+                // 先滤迷雾，再查首碰；看得见的尸体仍挡投射物，但不产生击杀收益。
                 if ((TeamType)enemy.team == team || !sim.IsEnemyStateVisibleTo(team, enemy)) continue;
-                var pos = EnemyPosCm(enemy);
-                preview.AddObservedBody(enemy.unitId, new Vector2Int(pos.x, pos.z), BattleMetrics.CylinderDiameterOf(enemy), enemy);
+                preview.AddObservedBody(enemy.unitId, new Vector2Int(enemy.PosXCm(), enemy.PosZCm()),
+                    BattleMetrics.CylinderDiameterOf(enemy), enemy);
             }
             return preview;
         }
 
-        internal static void QueryTickAim(TickSkillPreview<UnitState> preview, BattleMapData map, Vector2Int originCm,
+        internal static bool QueryAim(SkillAimPreview<UnitState> preview, BattleMapData map, Vector2Int originCm,
             Vector2Int resolvedAim, List<UnitState> targets)
         {
-            preview.Query(map, originCm, resolvedAim, targets);
+            var trace = preview.Query(map, originCm, resolvedAim, targets);
             targets.RemoveAll(target => target.isCorpse != 0);
-        }
-
-        private static List<UnitState> PredictTickAimTargets(BattleSimState sim, BattleSnapshot snapshot,
-            TeamType team, Unit caster, SkillConfig.SkillData data, Vector2Int resolvedAim)
-        {
-            var targets = new List<UnitState>();
-            QueryTickAim(PrepareTickAim(sim, snapshot, team, data), sim.Map, sim.GetPosCm(caster), resolvedAim, targets);
-            return targets;
-        }
-
-        private static List<UnitState> PredictLegacyAimTargets(BattleSimState sim, BattleSnapshot snapshot,
-            TeamType casterTeam, Unit caster, SkillConfig.SkillData data, int aimX, int aimZ)
-        {
-            var result = new List<UnitState>();
-            var v = SkillHitResolver.NormalizePerMille(aimX, aimZ);
-            if (v.x == 0 && v.y == 0) v = new UnityEngine.Vector2Int(1000, 0); // 零向量兜底=东（与 AimVectorOf 同向）
-            var from = sim.GetPosCm(caster);
-            int dirX = v.x, dirZ = v.y; // 千分单位向量（分量绝对值 ≤1000）
-
-            // 虚空截断（沿向半格=50cm 采样，与 EffectCompiler.PredictProjectileHits 同步长）
-            // 判定轨单次查询（2026-11-06 后期卡顿修复）：原走 EffectCompiler.DirectionRangeCmOf——
-            // 该函数内部各查一次 LineProjectile/LineBurst（每次 new List+排序），而本方法在 AI 决策里
-            // 对「每个候选敌 × 每单位 × 每技能」调用一次=百单位级分配风暴（实测单拍 0.7s）；
-            // 此处一次查询同时得 maxRange 与投影轨，取值优先级与 DirectionRangeCmOf 完全一致
-            var projClips = SkillTimelineQuery.JudgmentClips(data.timeline, SkillJudgmentKind.LineProjectile);
-            int maxRange;
-            if (projClips.Count > 0 && projClips[0].maxRange > 0) maxRange = projClips[0].maxRange;
-            else
-            {
-                var burstRangeClips = SkillTimelineQuery.JudgmentClips(data.timeline, SkillJudgmentKind.LineBurst);
-                maxRange = burstRangeClips.Count > 0 && burstRangeClips[0].maxRange > 0
-                    ? burstRangeClips[0].maxRange
-                    : ProjectileRule.MaxRange;
-            }
-            int voidCut = -1;
-            for (int t = 50; t <= maxRange; t += 50)
-            {
-                int px = from.x + dirX * t / 1000;
-                int pz = from.y + dirZ * t / 1000;
-                var cell = BattleCell.FromCm(px, pz);
-                if (sim.Map == null || !sim.Map.HasTile(cell.x, cell.y)) { voidCut = t - 25; break; }
-            }
-
-            if (projClips.Count > 0)
-            {
-                // LineProjectile：首接触（含尸体）截停——逐敌求入射距离取最小者
-                bool skillOverride = projClips[0].hitDiameter > 0f;
-                int maxDist = voidCut >= 0 ? voidCut : maxRange + 50;
-                int bestEntry = int.MaxValue;
-                UnitState firstContact = null;
-                foreach (var enemy in snapshot.MainWorldUnits())
-                {
-                    if ((TeamType)enemy.team == casterTeam) continue; // 含尸体（截停语义）；敌我=TeamType（C2）
-                    int radiusCm = (int)Math.Round((skillOverride ? projClips[0].hitDiameter
-                        : BattleMetrics.CylinderDiameterOf(enemy)) * CellMetrics.CellSizeCm) / 2;
-                    var ep = EnemyPosCm(enemy);
-                    long relX = ep.x - from.x, relZ = ep.z - from.y;
-                    long relSq = relX * relX + relZ * relZ;
-                    long rSq = (long)radiusCm * radiusCm;
-                    int entry;
-                    if (relSq <= rSq) entry = 0; // 发射即贴脸（同点堆叠）
-                    else
-                    {
-                        long along = (relX * dirX + relZ * dirZ) / 1000; // cm（千分向量点积÷1000）
-                        long perpSq = relSq - along * along;
-                        if (perpSq > rSq) continue; // 射线不穿该圆
-                        entry = (int)(along - SqrtI(rSq - perpSq));
-                    }
-                    if (entry >= 0 && entry <= maxDist && entry < bestEntry)
-                    { bestEntry = entry; firstContact = enemy; }
-                }
-                if (firstContact == null) return result;
-                // 命中集=接触点 AoE 半径内存活+雾限敌
-                int aoeCm = data.GetInt(SkillParamKey.AoERadius, 0);
-                if (aoeCm <= 0) aoeCm = 25;
-                int hx = from.x + dirX * bestEntry / 1000;
-                int hz = from.y + dirZ * bestEntry / 1000;
-                foreach (var enemy in snapshot.MainWorldUnits())
-                {
-                    if ((TeamType)enemy.team == casterTeam) continue;
-                    if (enemy.isCorpse != 0 || !sim.IsEnemyStateVisibleTo(casterTeam, enemy)) continue; // AI 雾限（追拍三）
-                    var ep = EnemyPosCm(enemy);
-                    long ddx = ep.x - hx, ddz = ep.z - hz;
-                    if (ddx * ddx + ddz * ddz <= (long)aoeCm * aoeCm) result.Add(enemy);
-                }
-                return result;
-            }
-
-            // LineBurst：整线线段×受击圆——SegmentTouchesUnitCircle（Host CompileLineBurstSegment 单源）
-            int maxDistBurst = voidCut >= 0 ? voidCut : maxRange;
-            int endX = from.x + dirX * maxDistBurst / 1000;
-            int endZ = from.y + dirZ * maxDistBurst / 1000;
-            foreach (var enemy in snapshot.MainWorldUnits())
-            {
-                if ((TeamType)enemy.team == casterTeam) continue;
-                if (enemy.isCorpse != 0 || !sim.IsEnemyStateVisibleTo(casterTeam, enemy)) continue;
-                if (EffectCompiler.SegmentTouchesUnitCircle(from.x, from.y, endX, endZ, enemy)) result.Add(enemy);
-            }
-            return result;
+            return trace.HasContact;
         }
 
         /// <summary>首个可命中存活敌的瞄准向量（P5 取代十字向 FindAttackDirection——低级单位/共享
@@ -410,13 +306,9 @@ namespace GIC.Battle
             var data = skill?.RawData;
             if (identity == null || data == null || snapshot == null) return false;
             var from = sim.GetPosCm(self);
-            // 射程剪枝（2026-11-06 后期卡顿修复）：本技能最大命中距离（cm，单源）——圆心距已超出
-            // 「射程 + 目标受击半径」的敌，首接触判定恒不成立（命中点必在圆心内侧 radius 且沿向
-            // ≤ maxRange+50），继续跑 PredictAimTargets 纯浪费：后期百单位 × 双技能 × 可见敌数 =
-            // 单拍 0.7s 的主项。判据保守留 50cm 裕量，行为与命中几何同口径
-            var tickPreview = PrepareTickAim(sim, snapshot, identity.Team, data);
-            var tickTargets = tickPreview != null ? new List<UnitState>() : null;
-            int reachCm = (tickPreview?.RangeCm ?? EffectCompiler.DirectionRangeCmOf(data.timeline)) + 50;
+            // 预判器和可见碰撞体列表在同一单位的多次试瞄中复用。
+            var preview = PrepareAim(sim, snapshot, identity.Team, data);
+            var targets = new List<UnitState>();
             // 可见敌集可由调用方传入复用（2026-11-06 后期卡顿修复）：眷属脑单次决策内爆发/战技/移动
             // 三处需要同一份「距离序可见敌」，旧实现各算一遍（每次新建 SortedUnits+全量距离+排序）
             foreach (var enemy in enemiesIn ?? FindEnemiesByDistance(sim, self))
@@ -425,17 +317,11 @@ namespace GIC.Battle
                 int dx = enemyPos.x - from.x;
                 int dz = enemyPos.y - from.y;
                 int dist = SqrtI((long)dx * dx + (long)dz * dz);
-                if (dist > reachCm + UnitRadiusCm(enemy) + 50) continue; // 超射程：恒不可命中（见上）
+                if (dist > preview.RangeCm + preview.HitRadiusEstimateCm(BattleMetrics.CylinderDiameterOf(enemy)) + 100) continue;
                 int vx, vz;
                 if (dist <= 0) { vx = 1000; vz = 0; } // 同点堆叠：东兜底（与 AimVectorOf 同向）
                 else { vx = dx * 1000 / dist; vz = dz * 1000 / dist; }
-                List<UnitState> targets;
-                if (tickPreview != null)
-                {
-                    QueryTickAim(tickPreview, sim.Map, from, SkillHitResolver.NormalizePerMille(vx, vz), tickTargets);
-                    targets = tickTargets;
-                }
-                else targets = PredictLegacyAimTargets(sim, snapshot, identity.Team, self, data, vx, vz);
+                QueryAim(preview, sim.Map, from, SkillHitResolver.NormalizePerMille(vx, vz), targets);
                 if (targets.Count == 0) continue;
                 aimX = vx; aimZ = vz;
                 if (targetsInto != null) { targetsInto.Clear(); targetsInto.AddRange(targets); }
@@ -594,8 +480,7 @@ namespace GIC.Battle
 
         /// <summary>单位支援半径（F-1 支援锚驻位分流，docs/archive/34 §5.1）——**厘米**（P3 资产迁移后
         /// 治疗半径参数=cm 本口直读；P5 拆「格消费方」错配：此前消费方按切比雪夫格比较 100cm 值=
-        /// 恒在奶程内的站桩错配随 P5-C 欧氏化修复）：技能集内全部 Heal 原子（OnCast/OnHit）的
-        /// radiusKey 参数最大值（GetInt 缺省 100=1 格——与 EnumerateSkillHeals 半径提取同口径）；
+        /// 恒在奶程内的站桩错配随 P5-C 欧氏化修复）：技能集内全部施放/命中/接触治疗原子的半径参数最大值；
         /// 无治疗原子=0（非支援型天然不消费）。伤员锚驻位距离=此值（贴身奶），敌锚仍=AttackRangeCmOf</summary>
         public static int SupportRadiusOf(Unit unit)
         {
@@ -609,7 +494,8 @@ namespace GIC.Battle
                 foreach (var atom in data.effects)
                 {
                     if (atom == null || atom.kind != SkillEffectKind.Heal) continue;
-                    if (atom.trigger != SkillEffectTrigger.OnCast && atom.trigger != SkillEffectTrigger.OnHit) continue;
+                    if (atom.trigger is not (SkillEffectTrigger.OnCast or SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact))
+                        continue;
                     int radius = atom.radiusKey != SkillParamKey.None
                         ? data.GetInt(atom.radiusKey, CellMetrics.CellSizeCm) : CellMetrics.CellSizeCm;
                     if (radius > best) best = radius;

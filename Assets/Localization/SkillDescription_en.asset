@@ -19,11 +19,11 @@ MonoBehaviour:
     m_Items: []
   m_TableData:
   - m_Id: 1
-    m_Localized: "\xB7Walk in one of the four cardinal directions"
+    m_Localized: "\u00b7Select a destination to walk there, or steer in any direction with the movement stick"
     m_Metadata:
       m_Items: []
   - m_Id: 2
-    m_Localized: "\xB7Fly in one of the four cardinal directions"
+    m_Localized: "\u00b7Select a destination to fly there, or steer in any direction with the movement stick"
     m_Metadata:
       m_Items: []
   - m_Id: 3001004
@@ -31,15 +31,15 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001001
-    m_Localized: "·Fly in any direction or toward a target point\n·Quickly gather {CollectCount} times when moving within {CollectRadius} cm of a resource node; each node has an independent {CollectCooldown} sec cooldown\n·Each collection grants {CollectStaminaGain} Stamina and {CollectEnergyGain} Energy"
+    m_Localized: "\u00b7Select a destination to fly there, or steer in any direction with the movement stick\n\u00b7Quickly gather {CollectCount} times when moving within {CollectRadius} cm of a resource node; each node has an independent {CollectCooldown} sec cooldown\n\u00b7Each collection grants {CollectStaminaGain} Stamina and {CollectEnergyGain} Energy"
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "·Shoot {DamageCount} arrows in any direction\n·Arrows pass through allies\n·Deal {Damage} Pyro DMG per arrow"
+    m_Localized: "\u00b7Shoot {DamageCount} arrows in any direction\n\u00b7Arrows pass through allies and stop on contact with the first enemy\n\u00b7Each arrow deals {Damage} Pyro DMG to enemies within {AoERadius} cm of impact"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003
-    m_Localized: "·Shoot a volley of arrows in any direction\n·Deal {Damage} Pyro DMG {DamageCount} times to all enemies on the line"
+    m_Localized: "\u00b7Drop {DamageCount} waves of arrows in the chosen direction\n\u00b7Each wave deals {Damage} Pyro DMG to enemies in the impact lane when it lands"
     m_Metadata:
       m_Items: []
   - m_Id: 3001005
@@ -47,18 +47,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 24651732772147200
-    m_Localized: "\xB7Shoot {DamageCount} arrows in one of the four cardinal directions\n\xB7Deal
-      {Damage} Pyro DMG per arrow"
+    m_Localized: "\u00b7Shoot {DamageCount} arrows in any direction\n\u00b7Deal {Damage} Pyro DMG per arrow"
     m_Metadata:
       m_Items: []
   - m_Id: 3001006
-    m_Localized: "\xB7[C1] Vision +{C1Vision}. When Amber gains energy while at full
-      capacity, the excess transfers to the nearest allied character with unfilled
-      energy; no effect if all are full\n\xB7[C2] Move SPD +{C2MoveSpeed}, Max Energy
-      +{C2EnergyLimit}; Burst can dispel fog, gaining {C2FogEnergyGain} energy per
-      {C2FogEnergyThreshold} tiles dispelled\n\xB7[C3] Obtains <color=#FFD700><u><link=\"Item:BaronBunny\">Baron
-      Bunny</link></u></color> and equips it automatically (added to hand if accessory
-      slots are full)"
+    m_Localized: "\u00b7When you unlock a constellation level, choose one of its upgrades."
     m_Metadata:
       m_Items: []
   - m_Id: 3001007
@@ -70,7 +63,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001009
-    m_Localized: "·Bursts can dispel fog\n·Enemies hit by a Burst gain <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">Vision Exposure</link></u></color> for {VisionDuration} sec"
+    m_Localized: "\u00b7The first wave of Arrow Rain reveals its line to your team when it lands\n\u00b7Enemies hit by Arrow Rain gain <color=#FFD700><u><link=\"Buff:\u89c6\u91ce\u66b4\u9732\">Vision Exposure</link></u></color> for {VisionDuration} sec"
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
@@ -86,9 +79,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002001
-    m_Localized: "\xB7Thrust frost in one of the four cardinal directions\n\xB7Deal
-      {Damage} Cryo DMG to enemies within {DamageDistance} cm ahead\n\xB7Plunder
-      {MoraPlunder} Mora from each enemy hit"
+    m_Localized: "\u00b7Thrust frost in any direction\n\u00b7Deal {Damage} Cryo DMG to enemies within {DamageDistance} cm ahead\n\u00b7Plunder {MoraPlunder} Mora from each enemy hit"
     m_Metadata:
       m_Items: []
   - m_Id: 3002002
@@ -102,16 +93,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002004
-    m_Localized: "\xB7Heal self for {Heal} HP"
+    m_Localized: "\u00b7Heal self for {Heal} HP\n\u00b7If you have a Drink in hand, consume one"
     m_Metadata:
       m_Items: []
   - m_Id: 3002005
-    m_Localized: "\xB7[C1] Healing efficiency +{C1HealEfficiency}, Life steal +{C1LifeSteal}\n\xB7[C2]
-      Glacial Waltz summons +{C2ShardBonus} <color=#FFD700><u><link=\"Buff:\u5BD2\u51B0\u4E4B\u68F1\">Frost
-      Shard</link></u></color>, hits also inflict <color=#FFD700><u><link=\"Buff:\u51B0\u68F1\u51CF\u9632\">Frost
-      Defense Down</link></u></color>\n\xB7[C3] Glacial Waltz summons +{C3ShardBonus}
-      <color=#FFD700><u><link=\"Buff:\u5BD2\u51B0\u4E4B\u68F1\">Frost Shard</link></u></color>,
-      radius +{C3Radius}, Energy limit +{C3EnergyLimit}"
+    m_Localized: "\u00b7[C1] Healing efficiency +{C1HealEfficiency}, Life steal +{C1LifeSteal}\n\u00b7[C2] Glacial Waltz summons +{C2ShardBonus} <color=#FFD700><u><link=\"Buff:\u5bd2\u51b0\u4e4b\u68f1\">Frost Shard</link></u></color>, hits also inflict <color=#FFD700><u><link=\"Buff:\u51b0\u68f1\u51cf\u9632\">Frost Defense Down</link></u></color>\n\u00b7[C3] Glacial Waltz summons +{C3ShardBonus} <color=#FFD700><u><link=\"Buff:\u5bd2\u51b0\u4e4b\u68f1\">Frost Shard</link></u></color>, radius +{C3Radius} cm, Energy limit +{C3EnergyLimit}"
     m_Metadata:
       m_Items: []
   - m_Id: 3003001
@@ -128,24 +114,15 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003005
-    m_Localized: "\xB7[C0] Summon <color=#FFD700><u><link=\"Buff:\u6B4C\u58F0\u4E4B\u73AF\">Song
-      Ring</link></u></color>\n\xB7[C1] <color=#FFD700><u><link=\"Buff:\u6B4C\u58F0\u4E4B\u73AF\">Song
-      Ring</link></u></color> radius +{C1Radius}, no longer applies elements to allies\n\xB7[C2]
-      <color=#FFD700><u><link=\"Buff:\u6B4C\u58F0\u4E4B\u73AF\">Song Ring</link></u></color>
-      Energy gained every 2 seconds increases to {C2EnergyGain}\n\xB7[C3] <color=#FFD700><u><link=\"Buff:\u6B4C\u58F0\u4E4B\u73AF\">Song
-      Ring</link></u></color> stack limit +{C3StackLimit}"
+    m_Localized: "\u00b7[C0] Summon <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color>\n\u00b7[C1] <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> radius +{C1Radius} cm, no longer applies elements to allies\n\u00b7[C2] <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> Energy granted per pulse increases to {C2EnergyGain}\n\u00b7[C3] <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> stack limit +{C3StackLimit}"
     m_Metadata:
       m_Items: []
   - m_Id: 3003004
-    m_Localized: "\xB7Launch a water orb in one of the four cardinal directions,
-      flying {ProjectileDistance} cm\n\xB7Deal {Damage} Hydro DMG on hit\n\xB7Heal
-      all allied units within {HealRadius} cm of self for {Heal} HP"
+    m_Localized: "\u00b7Launch a water orb in any direction, up to {ProjectileDistance} cm\n\u00b7On impact, deal {Damage} Hydro DMG to enemies within {AoERadius} cm of the impact point\n\u00b7Each orb heals living allies within {HealRadius} cm of the caster for {Heal} HP once on impact"
     m_Metadata:
       m_Items: []
   - m_Id: 4001001
-    m_Localized: "\xB7Choose one cardinal direction: deal {Damage} Hydro DMG to enemies
-      in a straight line, {DamageDistance} cm ahead\n\xB7Gain {RainSwordGain} <color=#FFD700><u><link=\"Buff:\u96E8\u5E18\u5251\">Rain
-      Sword</link></u></color>(s)"
+    m_Localized: "\u00b7Choose any direction: deal {Damage} Hydro DMG to enemies in a straight line, {DamageDistance} cm ahead\n\u00b7Gain {RainSwordGain} <color=#FFD700><u><link=\"Buff:\u96e8\u5e18\u5251\">Rain Sword</link></u></color>(s)"
     m_Metadata:
       m_Items: []
   - m_Id: 4001002
@@ -173,7 +150,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3
-    m_Localized: "\xB7Amphibious move in one of the four cardinal directions"
+    m_Localized: "\u00b7Move on land or water. Select a destination or steer in any direction with the movement stick"
     m_Metadata:
       m_Items: []
   - m_Id: 3004001
@@ -216,15 +193,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3011001
-    m_Localized: "\xB7Walk in one of the four cardinal directions\n\xB7Each tile
-      traversed leaves a Dandelion Wind behind, blowing in the direction of movement"
+    m_Localized: "\u00b7Select a destination to walk there, or steer in any direction with the movement stick\n\u00b7Each tile traversed leaves a Dandelion Wind behind, blowing in the direction of movement"
     m_Metadata:
       m_Items: []
   - m_Id: 3011002
-    m_Localized: "\xB7Release wind pressure in one of the four cardinal directions\n\xB7Enemies
-      more than {CloseRange} cm away: pulled in front of Jean\n\xB7Enemies within
-      {CloseRange} cm: take {Damage} Anemo DMG and are knocked back {Knockback} cm\n\xB7Max
-      range {MaxRange} cm"
+    m_Localized: "\u00b7Release wind pressure in any direction\n\u00b7Enemies more than {CloseRange} cm away: pulled in front of Jean\n\u00b7Enemies within {CloseRange} cm: take {Damage} Anemo DMG and are knocked back {Knockback} cm\n\u00b7Max range {MaxRange} cm"
     m_Metadata:
       m_Items: []
   - m_Id: 3011003
@@ -257,10 +230,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3012001
-    m_Localized: "\xB7Choose one of the four cardinal directions and enter a charging
-      state\n\xB7After charging for {ChargeSeconds} seconds, deal {Damage} Geo DMG
-      to all enemies in the 3\xD73 area ahead\n\xB7While charging: Move SPD -10,
-      Skills disabled, can be interrupted by hard CC"
+    m_Localized: "\u00b7Choose any direction and enter a charging state\n\u00b7After charging for {ChargeSeconds} seconds, deal {Damage} Geo DMG to all enemies in the 3\u00d73 area ahead\n\u00b7While charging: Move SPD -10, Skills disabled, can be interrupted by hard CC"
     m_Metadata:
       m_Items: []
   - m_Id: 3012002
@@ -284,22 +254,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 10002001
-    m_Localized: "\xB7Swing the club in one of the four cardinal directions\n\xB7Deal
-      {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
+    m_Localized: "\u00b7Swing the club in any direction\n\u00b7Deal {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
     m_Metadata:
       m_Items: []
   - m_Id: 10002002
-    m_Localized: "\xB7Deliver a full-power club swing in one of the four cardinal
-      directions\n\xB7Deal {Damage} physical DMG to enemies within {DamageDistance}
-      cm ahead"
+    m_Localized: "\u00b7Deliver a full-power club swing in any direction\n\u00b7Deal {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
     m_Metadata:
       m_Items: []
   - m_Id: 3002006
-    m_Localized: "\xB7Sprint in one of the four cardinal directions"
+    m_Localized: "\u00b7Select a destination to run there, or steer in any direction with the movement stick"
     m_Metadata:
       m_Items: []
   - m_Id: 3003006
-    m_Localized: "\xB7Sprint in one of the four cardinal directions"
+    m_Localized: "\u00b7Select a destination to run there, or steer in any direction with the movement stick"
     m_Metadata:
       m_Items: []
   references:

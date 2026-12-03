@@ -491,7 +491,7 @@ namespace GIC.Editor
             _aimModeField.RegisterValueChangedCallback(evt =>
             {
                 RecordUndo("改瞄准模式");
-                _asset.aimMode = (SkillAimMode)(evt.newValue ?? SkillAimMode.CrossDirection);
+                _asset.aimMode = (SkillAimMode)(evt.newValue ?? SkillAimMode.FreeDirection);
             });
             row.Add(_aimModeField);
 
@@ -837,7 +837,8 @@ namespace GIC.Editor
                 row3.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
                 row3.style.marginTop = 4;
                 row3.Add(FloatFieldOf("弹速", clip.projectileSpeed, v => { clip.projectileSpeed = Mathf.Max(0f, v); MarkDirtyLight(); }));
-                row3.Add(FloatFieldOf("判定直径", clip.hitDiameter, v => { clip.hitDiameter = Mathf.Max(0f, v); MarkDirtyLight(); }));
+                var diameterLabel = clip.kind == (int)SkillJudgmentKind.LineBurst ? "命中总宽（格）" : "判定直径（格）";
+                row3.Add(FloatFieldOf(diameterLabel, clip.hitDiameter, v => { clip.hitDiameter = Mathf.Max(0f, v); MarkDirtyLight(); }));
                 panel.Add(row3);
 
                 var row3b = new VisualElement();

@@ -258,9 +258,9 @@ namespace GIC.Battle
             var effects = new List<BattleEffect>();
             var startedCommands = new List<BattleCommand>();
             var discoveredCommands = new List<BattleCommand>();
-            ResolveAmberTreasureDiscovery(discoveredCommands);
+            ResolveResourceDiscovery(discoveredCommands);
             var nodes = _sim.SortedResourceNodes();
-            AppendAmberKeenSensesEffects(effects);
+            AppendNearbyStatusEffects(effects);
 
             foreach (var kv in _sim.SortedUnits())
             {
@@ -371,41 +371,42 @@ namespace GIC.Battle
             if (segment.commands.Count > 0) PushSegment(segment);
         }
 
-        /// <summary>3B 循迹觅宝：每单位独立周期发现资源；死亡/无候选格跳过本轮且不积累补发。</summary>
-        private void ResolveAmberTreasureDiscovery(List<BattleCommand> commands)
+        /// <summary>每单位独立的资源发现周期；死亡或无候选格时跳过本轮，不补发。</summary>
+        private void ResolveResourceDiscovery(List<BattleCommand> commands)
         {
             foreach (var kv in _sim.SortedUnits())
             {
-                var amber = kv.Value;
-                if (amber == null || !amber.HasConstellationChoice(SkillName.Amber_C3B_TreasureHunt)) continue;
-                var option = amber.RawData?.GetConstellationOption(3, (int)SkillName.Amber_C3B_TreasureHunt);
-                var data = option?.skill?.data;
-                if (data == null) continue;
-                int intervalSeconds = data.GetInt(SkillParamKey.C3DiscoveryInterval, 0);
-                int radiusCm = data.GetInt(SkillParamKey.C3DiscoveryRadius, 0);
-                int charges = data.GetInt(SkillParamKey.C3DiscoveryCharges, 0);
-                if (intervalSeconds <= 0 || radiusCm <= 0 || charges <= 0) continue;
-
-                int intervalTicks = Math.Max(1, intervalSeconds * BattleMetrics.TicksPerSecond);
-                int nextTick = _sim.ResourceDiscoveryNextTick(kv.Key);
-                if (nextTick <= 0)
+                var unit = kv.Value;
+                if (unit == null || unit.ConstellationLevel <= 0) continue;
+                foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.DiscoverResource))
                 {
-                    _sim.SetResourceDiscoveryNextTick(kv.Key, _sim.CurrentTick + intervalTicks);
-                    continue;
+                    AdvanceResourceDiscovery(kv.Key, unit, rule, commands);
+                    break; // 一个单位一个周期时钟。
                 }
-                if (_sim.CurrentTick < nextTick) continue;
-                _sim.SetResourceDiscoveryNextTick(kv.Key, _sim.CurrentTick + intervalTicks);
-                if (BattleSimState.IsDead(amber)) continue;
-
-                var node = BuildAmberDiscoveredNode(amber, radiusCm, charges);
-                if (node == null || !_sim.TryAddResourceNode(node)) continue;
-                commands.Add(BattleCommand.ResourceNodeDiscovered(kv.Key, node));
             }
         }
 
-        private ResourceNodeState BuildAmberDiscoveredNode(Unit amber, int radiusCm, int charges)
+        private void AdvanceResourceDiscovery(string unitId, Unit unit, ConstellationRules.Rule rule,
+            List<BattleCommand> commands)
         {
-            var pos = _sim.GetPosCm(amber);
+            int intervalSeconds = rule.Interval, radiusCm = rule.Radius, charges = rule.Value();
+            var kind = rule.Config.resourceKind;
+            if (intervalSeconds <= 0 || radiusCm <= 0 || charges <= 0 || kind == ResourceNodeKind.None) return;
+
+            int intervalTicks = Math.Max(1, intervalSeconds * BattleMetrics.TicksPerSecond);
+            int nextTick = _sim.ResourceDiscoveryNextTick(unitId);
+            if (_sim.CurrentTick < nextTick) return;
+            _sim.SetResourceDiscoveryNextTick(unitId, _sim.CurrentTick + intervalTicks);
+            if (nextTick <= 0 || BattleSimState.IsDead(unit)) return;
+
+            var node = BuildDiscoveredNode(unit, radiusCm, charges, kind);
+            if (node != null && _sim.TryAddResourceNode(node))
+                commands.Add(BattleCommand.ResourceNodeDiscovered(unitId, node));
+        }
+
+        private ResourceNodeState BuildDiscoveredNode(Unit unit, int radiusCm, int charges, ResourceNodeKind kind)
+        {
+            var pos = _sim.GetPosCm(unit);
             var center = BattleCell.FromCm(pos.x, pos.y);
             int cellRange = (radiusCm + CellMetrics.CellSizeCm - 1) / CellMetrics.CellSizeCm;
             long radiusSq = (long)radiusCm * radiusCm;
@@ -432,7 +433,7 @@ namespace GIC.Battle
             var chosen = candidates[_sim.NextRandomIndex(candidates.Count)];
             return new ResourceNodeState
             {
-                kind = (int)ResourceNodeKind.MoraPile,
+                kind = (int)kind,
                 cell = chosen,
                 remainingCharges = charges,
             };
@@ -475,48 +476,48 @@ namespace GIC.Battle
                 ResourceNodeMetrics.MoraPerHarvest, remaining, 0));
         }
 
-        /// <summary>1B 敏锐感知：半径与持续时间均读已选命座资产；已有更长暴露时不重复刷命令。</summary>
-        private void AppendAmberKeenSensesEffects(List<BattleEffect> effects)
+        /// <summary>持续刷新附近敌人的指定状态；已有同一 Buff 且时长不短时不重复发命令。</summary>
+        private void AppendNearbyStatusEffects(List<BattleEffect> effects)
         {
             foreach (var kv in _sim.SortedUnits())
             {
-                var amber = kv.Value;
-                if (amber == null || BattleSimState.IsDead(amber)
-                    || !amber.HasConstellationChoice(SkillName.Amber_C1B_KeenSenses)) continue;
-                var option = amber.RawData?.GetConstellationOption(1,
-                    (int)SkillName.Amber_C1B_KeenSenses);
-                var data = option?.skill?.data;
-                if (data == null) continue;
-                int radiusCm = data.GetInt(SkillParamKey.EffectRadius, 0);
-                int durationSeconds = data.GetInt(SkillParamKey.VisionDuration, 0);
-                if (radiusCm <= 0 || durationSeconds <= 0) continue;
-                var amberIdentity = amber.GetUnitComponent<UnitIdentity>();
-                if (amberIdentity == null) continue;
-                var amberPos = _sim.GetPosCm(amber);
-                foreach (var enemyKv in _sim.SortedUnits())
-                {
-                    var enemy = enemyKv.Value;
-                    if (enemy == null || BattleSimState.IsDead(enemy)) continue;
-                    var enemyIdentity = enemy.GetUnitComponent<UnitIdentity>();
-                    if (enemyIdentity == null || enemyIdentity.Team == amberIdentity.Team) continue;
-                    var enemyPos = _sim.GetPosCm(enemy);
-                    long dx = enemyPos.x - amberPos.x;
-                    long dz = enemyPos.y - amberPos.y;
-                    if (dx * dx + dz * dz > (long)radiusCm * radiusCm) continue;
+                var unit = kv.Value;
+                if (unit == null || unit.ConstellationLevel <= 0 || BattleSimState.IsDead(unit)) continue;
+                foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.NearbyEnemyBuff))
+                    AppendNearbyStatusEffect(kv.Key, unit, rule, effects);
+            }
+        }
 
-                    bool alreadyExposed = false;
-                    foreach (var buff in enemy.Buffs)
-                        if (buff != null && buff.Type == BuffType.VisionExposed
-                            && buff.RemainingSeconds >= durationSeconds)
-                        {
-                            alreadyExposed = true;
-                            break;
-                        }
-                    if (alreadyExposed) continue;
-                    effects.Add(new ApplyBuffEffect(kv.Key, enemyKv.Key, (int)BuffType.VisionExposed, 1,
-                        durationSeconds: durationSeconds, sourceSkillId: (int)SkillName.Amber_C1B_KeenSenses,
-                        buffKey: BuffKeys.VisionExposure));
-                }
+        private void AppendNearbyStatusEffect(string sourceId, Unit source, ConstellationRules.Rule rule,
+            List<BattleEffect> effects)
+        {
+            var buffConfig = rule.AppliedBuff;
+            int radiusCm = rule.Radius, durationSeconds = rule.Value();
+            var identity = source.GetUnitComponent<UnitIdentity>();
+            if (buffConfig == null || identity == null || radiusCm <= 0 || durationSeconds <= 0) return;
+            var sourcePos = _sim.GetPosCm(source);
+            foreach (var enemyKv in _sim.SortedUnits())
+            {
+                var enemy = enemyKv.Value;
+                if (enemy == null || BattleSimState.IsDead(enemy)) continue;
+                var enemyIdentity = enemy.GetUnitComponent<UnitIdentity>();
+                if (enemyIdentity == null || enemyIdentity.Team == identity.Team) continue;
+                var enemyPos = _sim.GetPosCm(enemy);
+                long dx = enemyPos.x - sourcePos.x;
+                long dz = enemyPos.y - sourcePos.y;
+                if (dx * dx + dz * dz > (long)radiusCm * radiusCm) continue;
+
+                bool alreadyApplied = false;
+                foreach (var buff in enemy.Buffs)
+                    if (buff != null && buff.Config == buffConfig
+                        && (buff.IsPermanent || buff.RemainingSeconds >= durationSeconds))
+                    {
+                        alreadyApplied = true;
+                        break;
+                    }
+                if (alreadyApplied) continue;
+                effects.Add(new ApplyBuffEffect(sourceId, enemyKv.Key, (int)buffConfig.buffType, 1,
+                    durationSeconds: durationSeconds, sourceSkillId: (int)rule.Source.skillID, buffKey: buffConfig.name));
             }
         }
 
