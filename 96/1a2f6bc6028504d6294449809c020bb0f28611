@@ -1,0 +1,241 @@
+Assets/Art/Battle/Materials/StarfellFlagstone.mat
+  s_32155e858ece30::t_943c82a3e76b48 27,30-33,36-40
+  s_32155e858ece30::t_6f187b7e24b1e1 42
+  s_32155e858ece30::t_32f66921c6645e 1-26,28-29,34-35,41,43
+Assets/Shaders/BattleLake.shader
+  s_32155e858ece30::t_a14a84d1a15a4c 10-12,18-21,47-48,50,57,64-66,82-83,90,92-94,105-132,139-148
+  s_32155e858ece30::t_853d654242e47a 1-9,13-17,22-46,49,51-56,58-63,67-81,84-89,91,95-104,138,149-154
+  s_32155e858ece30::t_4e0974e40583cd 133-137
+Assets/_Scripts/Data/Battle/Unit/UnitConfig.cs
+  s_b78e35428ab81b::t_11d42b02769a12 198,203-204,207-223,225-226
+Assets/Art/Battle/Textures/stellarlake_cobble_mask.png.meta
+  s_32155e858ece30::t_32f66921c6645e 1-38
+Assets/Art/Battle/Materials/StarfellSilt.mat
+  s_32155e858ece30::t_6f187b7e24b1e1 42
+  s_32155e858ece30::t_32f66921c6645e 1-26,28-29,34-35,41,43
+  s_32155e858ece30::t_943c82a3e76b48 27,30-33,36-40
+AGENTS.md
+  s_32155e858ece30::t_c96ce4921f2357 1-3,7-8
+  s_32155e858ece30::t_feabfec1bc6e4f 4-6
+Assets/Art/Battle/Materials/StarfellSnow.mat
+  s_32155e858ece30::t_32f66921c6645e 1-44
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_b78e35428ab81b::t_d45efb2a22b045 7,10,39,217-294
+  s_b78e35428ab81b::t_0e9a0d7a1f8229 295-296
+tools/bake-terrain-masks.py
+  s_32155e858ece30::t_fe4ea1152afddf 65
+  s_32155e858ece30::t_6f8875908203b2 1-64,66-186
+Assets/_Scripts/Data/Battle/Board/TileVisualsConfig.cs
+  s_32155e858ece30::t_dfc8a6fa4faa4d 33-38,43,51
+  s_32155e858ece30::t_288227f6700ac8 32,39-42,44-50
+Assets/Art/Battle/Textures/stellarlake_flagstone_mask.png.meta
+  s_32155e858ece30::t_32f66921c6645e 1-38
+Assets/Shaders/BattleMeadow.shader.meta
+  s_32155e858ece30::t_32f66921c6645e 1-9
+Assets/Art/Battle/Materials/StarfellMeadowBlades.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Battle/View/BattleHud.Constellation.cs
+  s_b78e35428ab81b::t_11d42b02769a12 28
+  s_b78e35428ab81b::t_0ae767d443e330 24,62,64-65
+Assets/Art/Battle/Textures/stellarlake_meadow_mask.png.meta
+  s_32155e858ece30::t_32f66921c6645e 1-38
+Assets/Art/Battle/Materials/StarfellSilt.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Battle/View/ConstellationUpgradeSelection.cs
+  s_b78e35428ab81b::t_11d42b02769a12 1-2,14-15,19,24,36-38,45-52
+Assets/Art/Battle/Materials/StarfellMeadowGround.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/Art/Battle/Materials/StarfellFrostGround.mat
+  s_32155e858ece30::t_32f66921c6645e 1-44
+Assets/Art/Battle/Textures/stellarlake_lake_mask.png.meta
+  s_32155e858ece30::t_32f66921c6645e 1-38
+tools/validate-shaders.py
+  s_32155e858ece30::t_feabfec1bc6e4f 76-83,110,114,117,179-180,211-212,217,220
+  s_32155e858ece30::t_74e2f1e8318c15 1-75,84-109,111-113,115-116,118-178,181-210,213-216,218-219,221-228
+Assets/Art/Battle/Materials/StarfellSand.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+docs/09-命座系统.md
+  s_b78e35428ab81b::t_fd0b4c125fa77b 10-11,19,24,28
+Assets/_Scripts/Battle/View/BattleTerrainSurface.cs.meta
+  s_32155e858ece30::t_32f66921c6645e 1-11
+Assets/_Scripts/Battle/View/BattleTerrainContour.cs
+  s_32155e858ece30::t_af7965481f42fe 144-151,161-165
+  s_32155e858ece30::t_3a0c081d21f1fc 6,64,104,171
+  s_32155e858ece30::t_7f52de6cca7614 1-5,7-63,65-103,105-143,152-160,166-170,172-238
+Assets/Art/Battle/Materials/StarfellLake.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Battle/View/BattleTerrainContour.cs.meta
+  s_32155e858ece30::t_6f187b7e24b1e1 1-8
+  s_32155e858ece30::t_3a0c081d21f1fc 9-11
+docs/design-docs/active/2026-11-10-amber-realtime-redesign.md
+  s_b78e35428ab81b::t_fd0b4c125fa77b 51,54,142,144,147
+  s_b78e35428ab81b::t_7ee906fc56bf39 148-149
+Assets/Shaders/BattleTerrainGround.shader
+  s_32155e858ece30::t_f6b336828f71a0 5-9,46-47,68,89-91,94,122,124-126
+  s_32155e858ece30::t_853d654242e47a 1-4,13-45,50-53,56-67,69-76,81-88,129-133
+  s_32155e858ece30::t_2e94b1cc172819 10-12,48-49,54-55,79-80,92-93,95-121,123,127-128
+  s_32155e858ece30::t_155199209879ba 77-78
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs
+  s_b78e35428ab81b::t_ef24c396852179 706-707,729-730
+  s_b78e35428ab81b::t_edff6133ef8fc2 26,651-652,679-705,708-728,731-736
+  s_b78e35428ab81b::t_52c3055c4c2345 737-738
+Assets/_Scripts/Battle/View/BattleBoard.cs
+  s_32155e858ece30::t_fe4ea1152afddf 214-215,1145
+  s_32155e858ece30::t_155199209879ba 70,1172,1194-1195
+  s_32155e858ece30::t_56bd565ac51a58 213,793,813,816,826-839,848,853-866,897,1205,1209-1210
+  s_32155e858ece30::t_ae2ae83fa9fcfe 34,106-111,119-120,149-150,476-477,562-563,565,567,734,739,742,758-759,811-812,814-815
+  s_32155e858ece30::t_7d6471f287fdda 98-99,144,146,148,151-161,185,189-190,192,194-198,206-212,216-230,232-233,715,754,774-777,779-786,788-792,794-799,801-802,808,844-845,850-852,884,888-892,901,914,1293-1294,1301-1303,1305
+  s_32155e858ece30::t_f9c83c168e254d 584-588,608,636-640,673,680-714,810
+  s_32155e858ece30::t_8ed98c11af3b22 911,1289,1297,1300,1304
+  s_32155e858ece30::t_bab4a621497a36 716
+  s_32155e858ece30::t_0c46d7eb724ea9 1211
+Assets/Shaders/BattleTerrainGround.shader.meta
+  s_32155e858ece30::t_32f66921c6645e 1-9
+Assets/_Scripts/UI/Skill/ConstellationBranchScroll.cs.meta
+  s_b78e35428ab81b::t_e74e4f5f9cb0c8 9-11
+  s_b78e35428ab81b::t_e968e4e958ae73 1-8
+.gitignore
+  s_32155e858ece30::t_28c579ca964190 39
+Assets/_Scripts/UI/Skill/ConstellationBranchScroll.cs
+  s_b78e35428ab81b::t_ef24c396852179 55-58
+  s_b78e35428ab81b::t_e74e4f5f9cb0c8 7,20,38
+  s_b78e35428ab81b::t_e968e4e958ae73 1-6,8-19,21-37,39-54,59-139
+Assets/_Scripts/Battle/View/BattleTerrainSurface.cs
+  s_32155e858ece30::t_820dd017d94ee5 9,12-14,23,26,33,40,42-45,54-57,64,111-112,115-116,118,124-125,127-128,131-132,135,137-138,179-182,242-246,249,252,261-269,272,274,276-277,280-286,288-291,294,302-303,305-306,315,317,319,324-329,339-341,349,351-363
+  s_32155e858ece30::t_ae2ae83fa9fcfe 27,121-123,126,129-130,133-134
+  s_32155e858ece30::t_7e53d1c60d2ce2 247
+  s_32155e858ece30::t_3a0c081d21f1fc 15,119-120,160,304,376,380,382,384-387,389-390,393
+  s_32155e858ece30::t_4e0974e40583cd 24,41,117,251
+  s_32155e858ece30::t_dc65aed0c9c586 48-53,58
+  s_32155e858ece30::t_fe4ea1152afddf 68,113-114,147,193,195-196,204,299-301,307-312
+  s_32155e858ece30::t_fb6e88f11c34da 140,142-143,154-156,194,218
+  s_32155e858ece30::t_56bd565ac51a58 253
+  s_32155e858ece30::t_288227f6700ac8 1-8,10-11,16-22,28-32,34-39,60-63,65-67,69-82,104-105,108,136,139,141,144-146,148-153,157-159,161-178,183-192,197-203,205-217,219-241,254-260,270-271,273,275,278-279,287,292-293,295-298,313-314,316,318,320-323,330-338,342-348,350,364-375,398,400-409
+  s_32155e858ece30::t_19639749f3079d 83-103,106-107,248,250,377-379,381,383,388,391-392,394-397,399
+  s_32155e858ece30::t_f9c83c168e254d 25,46-47,59,109-110
+Assets/Resources/Configs/TileVisualsConfig.asset
+  s_32155e858ece30::t_32f66921c6645e 32-44
+Assets/Art/Battle/Textures/battle_dirt_top_v2.png.meta
+  s_32155e858ece30::t_943c82a3e76b48 9,40-41
+Assets/_Scripts/Editor/Tool/BattleTerrainGeometrySelfTest.cs.meta
+  s_32155e858ece30::t_dbe53e73a5ebe7 1-11
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_b78e35428ab81b::t_11d42b02769a12 669-678
+Assets/Art/Battle/Materials/StarfellSand.mat
+  s_32155e858ece30::t_32f66921c6645e 1-44
+Assets/Shaders/BattleTerrainCommon.hlsl
+  s_32155e858ece30::t_853d654242e47a 1-14
+Assets/Art/Battle/Materials/StarfellRockBank.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_32155e858ece30::t_8ed98c11af3b22 707
+Assets/Art/Battle/Materials/StarfellSnow.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+CLAUDE.md
+  s_32155e858ece30::t_c96ce4921f2357 125-127,131-132
+  s_32155e858ece30::t_feabfec1bc6e4f 128-130,133
+Assets/_Scripts/Battle/View/BattleCameraController.cs
+  s_b78e35428ab81b::t_0ae767d443e330 180-181
+Assets/Art/Battle/Textures/battle_brick_top_v3.png.meta
+  s_32155e858ece30::t_943c82a3e76b48 9,40-41
+docs/active/48-战斗画面商业级增强路线图.md
+  s_32155e858ece30::t_dc65aed0c9c586 88-94
+Assets/_Scripts/Battle/View/BattleMeadow.cs.meta
+  s_32155e858ece30::t_32f66921c6645e 1-11
+Assets/Art/Battle/Materials/StarfellFlagstone.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/Shaders/BattleLake.shader.meta
+  s_32155e858ece30::t_32f66921c6645e 1-9
+Assets/Shaders/BattleTerrainCommon.hlsl.meta
+  s_32155e858ece30::t_32f66921c6645e 1-7
+Assets/Art/Battle/Textures/battle_grass_top_v2.png.meta
+  s_32155e858ece30::t_943c82a3e76b48 9,40-41
+Assets/Art/Battle/Materials/StarfellRiverstone.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/Art/Battle/Textures/stellarlake_silt_mask.png.meta
+  s_32155e858ece30::t_32f66921c6645e 1-38
+Assets/Art/Battle/Materials/StarfellLake.mat
+  s_32155e858ece30::t_6f187b7e24b1e1 32-38,40-42,44-46
+  s_32155e858ece30::t_32f66921c6645e 1-31,39,43,47
+Assets/_Scripts/UI/Skill/ConstellationDetailView.cs
+  s_b78e35428ab81b::t_93e1caff70cfb1 2,31-35,40,42-44,46-47,50-52,60,81,91,107,118,126,134,140,145,147-148,150-152,154-166,168-169,174
+  s_b78e35428ab81b::t_e74e4f5f9cb0c8 418-421,441,450,452-468
+  s_b78e35428ab81b::t_7ee906fc56bf39 167,469
+  s_b78e35428ab81b::t_9b823be64731ed 26-28,37,45,48-49,70-71,74-75,77-78,86,93-95,97-98,101-106,116,153,175
+  s_b78e35428ab81b::t_9735ad5f1ff9e3 250,252,256,260-279,282,284-304,314,358,391
+  s_b78e35428ab81b::t_d11803d2cda294 213,216-222,232-233,242-247,305,307-313,315-336,339-353,360,402,415,417,422-440,451,470
+  s_b78e35428ab81b::t_831bb5642914dc 306
+Assets/_Scripts/UI/Skill/SkillDetailView.cs
+  s_b78e35428ab81b::t_d3e38ad9726caa 47,262-264,268-269,285,421,429
+Assets/Art/Battle/Materials/StarfellLakeBed.mat
+  s_32155e858ece30::t_32f66921c6645e 1-37,42,44
+  s_32155e858ece30::t_6f187b7e24b1e1 38-41,43
+Assets/Shaders/BattleMeadow.shader
+  s_32155e858ece30::t_853d654242e47a 1-81
+Assets/Art/Battle/Materials/StarfellMeadowBlades.mat
+  s_32155e858ece30::t_32f66921c6645e 1-27,30,35-38
+  s_32155e858ece30::t_7e53d1c60d2ce2 28-29,31-34
+Assets/Art/Battle/Materials/StarfellRockBank.mat
+  s_32155e858ece30::t_32f66921c6645e 1-44
+Assets/_Scripts/Editor/Tool/BattleTerrainGeometrySelfTest.cs
+  s_32155e858ece30::t_dc65aed0c9c586 39,43,53-54
+  s_32155e858ece30::t_dbe53e73a5ebe7 1-38,40-42,44-52,55-134
+Assets/Art/Battle/Materials/StarfellRiverstone.mat
+  s_32155e858ece30::t_32f66921c6645e 1-29,38-43,49-54,56
+  s_32155e858ece30::t_6f187b7e24b1e1 30-37,44-48,55
+tools/shader-validation-core.hlsl
+  s_32155e858ece30::t_74e2f1e8318c15 1-24
+Assets/Art/Battle/Materials/StarfellMeadowGround.mat
+  s_32155e858ece30::t_6f187b7e24b1e1 36
+  s_32155e858ece30::t_943c82a3e76b48 27,32-34
+  s_32155e858ece30::t_32f66921c6645e 1-26,28-31,35,37
+Assets/_Scripts/Battle/View/BattleMeadow.cs
+  s_32155e858ece30::t_ae2ae83fa9fcfe 197,205
+  s_32155e858ece30::t_8ed98c11af3b22 188-190
+  s_32155e858ece30::t_7e53d1c60d2ce2 182,184-185,191-195,199-200,212,220,227,229-232,234-239,241,253
+  s_32155e858ece30::t_19639749f3079d 88,157,168-171,174-175,178
+  s_32155e858ece30::t_6ac4c3400733db 1-53,55,57-87,89-156,158-167,172-173,176-177,179-181,186-187,196,198,201-204,206-211,213-219,221-226,228,233,240,242-252,254-293
+  s_32155e858ece30::t_aab52c05f506be 54,56,183
+Assets/_Scripts/Framework/Input/Gestures/GestureHub.cs
+  s_b78e35428ab81b::t_0ae767d443e330 275-281,284,288
+Assets/Art/Battle/Materials/StarfellLakeBed.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_b78e35428ab81b::t_0ae767d443e330 274
+Assets/Art/Battle/Materials/StarfellFrostGround.mat.meta
+  s_32155e858ece30::t_32f66921c6645e 1-8
+Assets/_Scripts/Editor/Tool/PetKnowledgeBaker.cs
+  s_6e33206ac6f7ca::t_7aaf8a8ba36a41 125,127-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "961a2f6bc6028504d6294449809c020bb0f28611",
+  "prompts": {},
+  "sessions": {
+    "s_32155e858ece30": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23aba-cffe-7ff3-9543-1573d48c6f90",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_6e33206ac6f7ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239df-af2d-7182-8518-3efe16da47b9",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_b78e35428ab81b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239aa-0dfd-7f11-bb5c-29d5ecf82afd",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
