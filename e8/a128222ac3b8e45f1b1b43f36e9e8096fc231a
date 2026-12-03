@@ -1,0 +1,292 @@
+Assets/_Scripts/Data/Battle/Skill/SkillEffectConfig.cs
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 13,16,75-76,97,114
+docs/units/_模板与字段说明.md
+  s_6e33206ac6f7ca::t_3143589464b809 93,148
+Assets/_Scripts/Battle/Flow/SkillAimPreview.cs
+  s_6e33206ac6f7ca::t_8f1060a5556ad9 7,20-21
+  s_6e33206ac6f7ca::t_e0e842aca2d937 8,11-14,23,25,28-34,41,49-50,56,64-65,80,84-115
+  s_6e33206ac6f7ca::t_e113968f98b71a 18
+Assets/_Scripts/Editor/Tool/PetKnowledgeBaker.cs
+  s_6e33206ac6f7ca::t_811499a39a9efc 13,115-131,150-156
+  s_6e33206ac6f7ca::t_139b1d8d550933 157-161
+docs/units/蒙德/安柏.md
+  s_6e33206ac6f7ca::t_4d65180f56ba86 38,78-79,170,209
+  s_6e33206ac6f7ca::t_9e42643c97e987 109,113,115-116
+  s_6e33206ac6f7ca::t_46e83f2ad8a58c 117
+  s_6e33206ac6f7ca::t_3143589464b809 47,55,57,104,108,132,198,204,207,210
+Assets/Resources/Configs/SkillTimelines/Kaeya_Move.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 16
+Assets/Resources/Configs/SkillTimelines/Amber_ArrowRain.asset
+  s_6e33206ac6f7ca::t_e113968f98b71a 35
+Assets/_Scripts/Battle/Flow/BattleHeuristics.cs
+  s_6e33206ac6f7ca::t_f430a84249394e 483,497-498
+  s_6e33206ac6f7ca::t_c25fa52695ebc9 156,167,251,256,258-262,264,267-268,287,290,292
+  s_6e33206ac6f7ca::t_d2df8b840c8608 224,248,257,263,266,269,272,275,279,281-282,309-311,324
+  s_6e33206ac6f7ca::t_8f1060a5556ad9 320
+Assets/_Scripts/Battle/Flow/TickSkillResolver.cs
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 231,233,237
+  s_6e33206ac6f7ca::t_b9d068e6eda3a6 218-219
+  s_6e33206ac6f7ca::t_e113968f98b71a 111
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterKits.cs
+  s_6e33206ac6f7ca::t_c42e3837644136 39,282-299,301-303,305
+  s_6e33206ac6f7ca::t_8ad88a4e634227 1,3,5-17,25,29,45-80,82-106,108,111-124,306-309,311,343-352,356-357,360-366,442,446-448
+  s_6e33206ac6f7ca::t_c38382b474d077 2,277,310,312-342,353-355,358-359,367-441,443-445
+  s_6e33206ac6f7ca::t_4f1b8a0512cc95 241,245
+  s_6e33206ac6f7ca::t_f2cad962688699 300,304
+  s_6e33206ac6f7ca::t_b81c8b215733b2 81
+  s_6e33206ac6f7ca::t_d66ff63cadbee8 37,220,222-225,236-237,240,242-244,246-252,255,259,261,266
+  s_6e33206ac6f7ca::t_db1119fcf6149f 4,18-24,26-28,30-33,35-36,38,40-44,125-154,182-219,221,226-235,238-239,253-254,256-258,260,262-265,267-276,278-281
+  s_6e33206ac6f7ca::t_f51d5a4cf92eb9 34,107,109-110,155-181
+docs/units/璃月/行秋.md
+  s_6e33206ac6f7ca::t_3143589464b809 41,60
+Assets/Resources/Configs/Skills/Barbara_WaterSerenade.asset
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 78
+Assets/_Scripts/Battle/View/BattlePlayer.ArrowRain.cs.meta
+  s_6e33206ac6f7ca::t_95b1c6e3fe5b14 1-11
+Assets/_Scripts/Data/Battle/Skill/SkillConfig.cs
+  s_6e33206ac6f7ca::t_a85c71f6883a89 86,133
+  s_6e33206ac6f7ca::t_19116188773b9d 107-116
+  s_6e33206ac6f7ca::t_5875d562cf0a2c 82-84
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_6e33206ac6f7ca::t_b9d068e6eda3a6 232-239,243,245-248,251-253,460-461,467-469,605,618-620,622-623,635,640
+  s_6e33206ac6f7ca::t_d2df8b840c8608 987,990-991
+  s_6e33206ac6f7ca::t_19116188773b9d 40,44,536,606-607,609-611,613-615,624-634
+  s_6e33206ac6f7ca::t_66995e6be75fa7 17,167,179-180,182,184-188,190-191,193-194,198-203,210,212,217,241,255,257-258,262-264,266,269-270,302-308,310-312,315,317-318
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 265,272-273,329,347,349,356,373-387,390,396,419-420,424-425,427,429
+  s_6e33206ac6f7ca::t_f430a84249394e 102,165,192,330,337,339
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 462
+  s_6e33206ac6f7ca::t_aaffa5a55c13b6 170-171
+  s_6e33206ac6f7ca::t_e24b7dd12b283b 254
+Assets/_Scripts/Data/Battle/Skill/ConstellationRuleConfig.cs.meta
+  s_6e33206ac6f7ca::t_c282fb1629ac19 1-11
+Assets/Localization/SkillDescription_en.asset
+  s_6e33206ac6f7ca::t_bb856e48e87151 38,121
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 42
+  s_6e33206ac6f7ca::t_f45660dae08207 22,26,34,50,54,66,82,96,100,117,125,153,196,200,233,257,261,265,269
+Assets/_Scripts/Battle/Skill/ConfiguredSkill.cs
+  s_6e33206ac6f7ca::t_d2df8b840c8608 9
+Assets/Localization/SkillDescription_ja.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 22,26,34,50,54,66,82,94,98,114,122,138,162,166,186,206,210,214,218
+  s_6e33206ac6f7ca::t_bb856e48e87151 38,118
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 42
+Assets/StreamingAssets/pet_knowledge.json
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 169,317
+  s_6e33206ac6f7ca::t_bb856e48e87151 237
+  s_6e33206ac6f7ca::t_755b2346e3b392 50,78,106,156-168,204,374,408,439,466,493,818,936
+Assets/Resources/Configs/Skills/Barbara_Constellation.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 57-72
+Assets/_Scripts/Battle/View/ArrowRainVfxPlan.cs
+  s_6e33206ac6f7ca::t_551926b522243c 7,39,84,103
+  s_6e33206ac6f7ca::t_50c86b3fc4f9b6 11,74-75
+  s_6e33206ac6f7ca::t_90985c981e2e13 1-6,8-10,12-38,40-73,76-83,85-102,104-121
+Assets/_Scripts/Battle/Flow/MoveExecutor.cs
+  s_6e33206ac6f7ca::t_bf140db9a7fb81 10,15,34,64-66
+Assets/_Scripts/Battle/Buff/IcicleBuff.cs
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 98
+  s_6e33206ac6f7ca::t_b7d8c613f5b50e 48,62-63,96-97,124-126
+Assets/_Scripts/Data/Battle/Buff/BuffConfig.cs
+  s_6e33206ac6f7ca::t_5deb487cdb204e 32,64
+Assets/_Scripts/Battle/View/BattlePlayer.TickSkills.cs
+  s_6e33206ac6f7ca::t_e113968f98b71a 11,128,157,160-189,197
+  s_6e33206ac6f7ca::t_2bf310b57ad82e 30,46-47,79,85,87-88,91-95,121,147-152,211-212,286
+Assets/_Scripts/Editor/UnitConfigEditor.cs
+  s_6e33206ac6f7ca::t_f430a84249394e 746-748,911-912,914-917
+Assets/Resources/Configs/SkillTimelines/Amber_FlyingChampion.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 16
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterKits.cs.meta
+  s_6e33206ac6f7ca::t_b81c8b215733b2 1-11
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_6e33206ac6f7ca::t_70fa55077d10e0 499-520
+  s_6e33206ac6f7ca::t_bf140db9a7fb81 261,263,374-375,379-381,383-384,389-390,392-409,436,479-480,484-493,495-498
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 494
+Assets/Resources/Configs/Skills/Amber_C1A_DoubleHarvest.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 54-58
+Assets/Resources/Configs/Skills/Amber_C3B_TreasureHunt.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 39-45
+docs/11-待解决问题.md
+  s_6e33206ac6f7ca::t_3143589464b809 59
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_6e33206ac6f7ca::t_b95ab4bfd3aca9 102,106,110
+  s_6e33206ac6f7ca::t_f45660dae08207 22,26,34,50,54,66,82,94,98,114,122,139,164,168,188,208,212,216,220
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 42
+  s_6e33206ac6f7ca::t_bb856e48e87151 38,118
+Assets/Localization/RelatedDescription_zh-Hans.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 30,34
+Assets/Resources/Configs/Skills/Amber_C1B_KeenSenses.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 57-62
+docs/20-项目规范.md
+  s_6e33206ac6f7ca::t_3b4937e33bc994 150-151
+  s_6e33206ac6f7ca::t_3143589464b809 93
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_6e33206ac6f7ca::t_c25fa52695ebc9 511-512,515,519,523,570-571,684,686-687,690-691,696,703,706,717,719,1793,1804-1806,1808,1824-1825,1843,1851,1854,1857-1859,1861
+  s_6e33206ac6f7ca::t_d2df8b840c8608 630,704-705,718
+  s_6e33206ac6f7ca::t_b9d068e6eda3a6 1632
+Assets/_Scripts/Editor/Tool/SkillTimelineEditor.cs
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 494
+  s_6e33206ac6f7ca::t_9e42643c97e987 840-841
+docs/units/坎瑞亚/丘丘人.md
+  s_6e33206ac6f7ca::t_3143589464b809 43,67,96
+docs/units/蒙德/芭芭拉.md
+  s_6e33206ac6f7ca::t_4d65180f56ba86 62,68-70,74-75
+  s_6e33206ac6f7ca::t_b95ab4bfd3aca9 94,119,142
+  s_6e33206ac6f7ca::t_3143589464b809 14,29,41,45-48,60,63,76,90,102,115,160,167-168,173-177,183,187-189
+  s_6e33206ac6f7ca::t_3b4937e33bc994 37
+Assets/Resources/Configs/Buffs/Buff_SongOfLife.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 24-26
+Assets/Localization/RelatedDescription_ja.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 30,34
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_6e33206ac6f7ca::t_47a50e5d4e48c2 45
+  s_6e33206ac6f7ca::t_8ad88a4e634227 43-44
+Assets/_Scripts/Battle/Buff/SongOfLifeBuff.cs
+  s_6e33206ac6f7ca::t_b7d8c613f5b50e 42,70,72-76,158-159
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_6e33206ac6f7ca::t_6852a097cdd1b9 1228,1243,1247,1251
+  s_6e33206ac6f7ca::t_aaffa5a55c13b6 1245-1246,1249-1250
+  s_6e33206ac6f7ca::t_50c86b3fc4f9b6 439-444,805,1211-1212,1910
+  s_6e33206ac6f7ca::t_1f0138ca90e536 1148,1150
+  s_6e33206ac6f7ca::t_b7d8c613f5b50e 1907-1908
+  s_6e33206ac6f7ca::t_e27fbae8ea1a3e 74,78,86,88,90,1092,1102,1109,1161,1220-1221,1240,1287,1292,1300,1302,1313,1315-1316,1320,1408,1909,1918
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_6e33206ac6f7ca::t_bb856e48e87151 38,118
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 42
+  s_6e33206ac6f7ca::t_b95ab4bfd3aca9 102,106,110
+  s_6e33206ac6f7ca::t_f45660dae08207 22,26,34,50,54,66,82,94,98,114,122,139,164,168,188,208,212,216,220
+Assets/_Scripts/Battle/Flow/TickSkillGeometry.cs
+  s_6e33206ac6f7ca::t_66995e6be75fa7 33-34,36
+  s_6e33206ac6f7ca::t_f430a84249394e 186
+Assets/Resources/Configs/Skills/Amber_Sharpshooter.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 20
+Assets/_Scripts/Battle/Flow/ProjectileResolver.cs
+  s_6e33206ac6f7ca::t_b6a3a288a3029d 26,34-75,127-128,139-140,146-150,152-153,157,166-167,179-180,189-190,192,274,279,281,284-287,289-294,299
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 120,193,212
+  s_6e33206ac6f7ca::t_f57440e0abce81 1,301-311
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_6e33206ac6f7ca::t_e113968f98b71a 45
+Assets/_Scripts/Battle/View/ArrowRainAccentBatch.cs
+  s_6e33206ac6f7ca::t_042b83f589e353 74-78,83
+  s_6e33206ac6f7ca::t_956c932f29f203 1-73,79-82,84-90
+Assets/_Scripts/Battle/Skill/SkillHitResolver.cs
+  s_6e33206ac6f7ca::t_f430a84249394e 28,89-90
+  s_6e33206ac6f7ca::t_e8c7dcaa227908 31,42
+docs/units/蒙德/诺艾尔.md
+  s_6e33206ac6f7ca::t_3143589464b809 41,59
+docs/active/54-标杆角色配置与文案.md
+  s_6e33206ac6f7ca::t_4d65180f56ba86 9,17,23
+  s_6e33206ac6f7ca::t_70fa55077d10e0 1-8,10-16,18-22
+Assets/Localization/RelatedDescription_en.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 35,39
+Assets/_Scripts/Battle/View/BattleFog.cs
+  s_6e33206ac6f7ca::t_b7d8c613f5b50e 232
+Assets/_Scripts/Battle/Skill/SkillDescriptionBuilder.cs
+  s_6e33206ac6f7ca::t_a85c71f6883a89 26,28-29,31,33-35,37,42,80-118
+  s_6e33206ac6f7ca::t_5deb487cdb204e 50-51
+  s_6e33206ac6f7ca::t_2fa1b6efda4b02 119
+docs/03-战场与资源.md
+  s_6e33206ac6f7ca::t_3143589464b809 44
+Assets/_Scripts/Battle/View/BattlePlayer.ArrowRain.cs
+  s_6e33206ac6f7ca::t_c11f49e4ffddfa 1-46,48-69,71-73,75-107,109-135,137-170,172-176,183,185-200,202-221,223-224,226-249,251-252,254-264,271-272,274-302,306-314,316-352,354-366
+  s_6e33206ac6f7ca::t_50c86b3fc4f9b6 70,74,108,136,222,225,250,253,273,315
+  s_6e33206ac6f7ca::t_551926b522243c 47,171,177-182,184,201,265-270,303-305
+  s_6e33206ac6f7ca::t_042b83f589e353 353
+Assets/Resources/Materials/ArrowRainAccents.shader
+  s_6e33206ac6f7ca::t_956c932f29f203 1-52
+Assets/_Scripts/Battle/View/ArrowRainAccentBatch.cs.meta
+  s_6e33206ac6f7ca::t_95b1c6e3fe5b14 1-11
+Assets/Resources/Configs/SkillTimelines/Barbara_Move.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 16
+Assets/Localization/RelatedDescription_zh-TW.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 30,34
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_6e33206ac6f7ca::t_e113968f98b71a 213
+  s_6e33206ac6f7ca::t_b7d8c613f5b50e 147
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_6e33206ac6f7ca::t_aaffa5a55c13b6 142
+  s_6e33206ac6f7ca::t_19116188773b9d 41-51
+  s_6e33206ac6f7ca::t_b9d068e6eda3a6 122-128,144-149
+Assets/Resources/Configs/Skills/Amber_C3A_WeaknessScouting.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 33-37
+Assets/_Scripts/Battle/View/BattlePlayer.DirectMovement.cs
+  s_6e33206ac6f7ca::t_50c86b3fc4f9b6 17
+Assets/Localization/SkillDescription_ru.asset
+  s_6e33206ac6f7ca::t_70209b1f2c5c46 44
+  s_6e33206ac6f7ca::t_bb856e48e87151 40,135
+  s_6e33206ac6f7ca::t_f45660dae08207 22,26,36,54,58,70,86,103,107,131,199,279,283,350,390,394,398,402
+Assets/Resources/Configs/Skills/Kaeya_Constellation.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 102-118
+Assets/Resources/Materials/ArrowRainAccents.shader.meta
+  s_6e33206ac6f7ca::t_95b1c6e3fe5b14 1-9
+Assets/Resources/Configs/Skills/Kaeya_HiddenStrength.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 20
+Assets/_Scripts/Battle/View/ArrowRainVfxPlan.cs.meta
+  s_6e33206ac6f7ca::t_95b1c6e3fe5b14 1-11
+Assets/Localization/RelatedDescription_ru.asset
+  s_6e33206ac6f7ca::t_f45660dae08207 52,56
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_6e33206ac6f7ca::t_4d65180f56ba86 281
+  s_6e33206ac6f7ca::t_9e42643c97e987 282
+Assets/_Scripts/Battle/Buff/VisionExposureBuff.cs
+  s_6e33206ac6f7ca::t_f430a84249394e 10
+Assets/_Scripts/Data/Battle/Skill/ConstellationRuleConfig.cs
+  s_6e33206ac6f7ca::t_5875d562cf0a2c 1-31,34-40
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 32-33
+docs/units/蒙德/琴.md
+  s_6e33206ac6f7ca::t_3143589464b809 41,62
+Assets/_Scripts/Data/Battle/Skill/SkillTimelineAsset.cs
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 24,28,32,73,79,110-111
+  s_6e33206ac6f7ca::t_e113968f98b71a 76
+Assets/Resources/Configs/Buffs/Buff_Icicle.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 24
+Assets/_Scripts/Battle/Flow/ConstellationRules.cs
+  s_6e33206ac6f7ca::t_5875d562cf0a2c 1-22,24-46,48-102
+  s_6e33206ac6f7ca::t_033a36bb34ad3b 23,47
+Assets/_Scripts/Battle/Buff/BaseBuff.cs
+  s_6e33206ac6f7ca::t_8ad88a4e634227 89
+Assets/Resources/Configs/Skills/Amber_C2A_FogScouting.asset
+  s_6e33206ac6f7ca::t_c282fb1629ac19 33-41
+Assets/_Scripts/Data/Battle/Buff/SongOfLifeBuffConfig.cs
+  s_6e33206ac6f7ca::t_5deb487cdb204e 47
+  s_6e33206ac6f7ca::t_0a577ee3b089f3 26-31
+Assets/_Scripts/Data/Battle/Buff/IcicleBuffConfig.cs
+  s_6e33206ac6f7ca::t_0a577ee3b089f3 22-25
+docs/units/蒙德/凯亚.md
+  s_6e33206ac6f7ca::t_3143589464b809 14,41,45-48,61,66-67,72-74,88,98,100,113,145,168,175,179-183,189,191,208-210
+  s_6e33206ac6f7ca::t_3b4937e33bc994 37,124,204
+Assets/_Scripts/Battle/Flow/ConstellationRules.cs.meta
+  s_6e33206ac6f7ca::t_c282fb1629ac19 1-11
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_6e33206ac6f7ca::t_e113968f98b71a 200
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_6e33206ac6f7ca::t_e113968f98b71a 3513-3515
+  s_6e33206ac6f7ca::t_19116188773b9d 1660
+  s_6e33206ac6f7ca::t_fa3a88be919dfc 283-285,748-749,1432,2052,2697,3394,3399-3403,3407,3466,3470,3472,3475,3478,3482,3489-3490,3493,3502-3503,3519-3520,3543,3618,3622-3623,3626,3628,3644,3651,3653,3661,3663,3762,3850-3852,3915
+  s_6e33206ac6f7ca::t_aaffa5a55c13b6 1678-1679,1681-1683,1685,2240,2405,2407-2415,2448
+  s_6e33206ac6f7ca::t_8ad88a4e634227 3262,3300
+  s_6e33206ac6f7ca::t_06ccdf48565cb9 313,315,1886,1999,2010,2626,2678,3270,3294,3297-3299,3301-3306
+  s_6e33206ac6f7ca::t_0a577ee3b089f3 3278,3288-3289
+Assets/_Scripts/Editor/Tool/ReplayRunner.TickSkills.cs
+  s_6e33206ac6f7ca::t_5669815c4dae2c 515,521,526-527,529-530,533-534
+  s_6e33206ac6f7ca::t_46e83f2ad8a58c 260-261,263-278,280-289,294-345,400-403
+  s_6e33206ac6f7ca::t_9d0588575ae3ca 243-245,251-253
+  s_6e33206ac6f7ca::t_102a59efc2176b 237-242,246-250,254-259,348,362-363,369,371,373,420,432
+  s_6e33206ac6f7ca::t_0d6abb61559c4f 262,279,290-293
+  s_6e33206ac6f7ca::t_de835566d3b24b 404-405
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_6e33206ac6f7ca::t_19116188773b9d 451-456
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e8a128222ac3b8e45f1b1b43f36e9e8096fc231a",
+  "prompts": {},
+  "sessions": {
+    "s_6e33206ac6f7ca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239df-af2d-7182-8518-3efe16da47b9",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
