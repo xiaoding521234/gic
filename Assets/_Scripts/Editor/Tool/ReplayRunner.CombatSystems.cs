@@ -23,6 +23,7 @@ namespace GIC.Editor
             run("Quick harvest uses the actual walking tick, including the last step", VerifyQuickHarvestMovement);
             run("Deployment keeps air and ground separate and rejects negative points", VerifyDeploymentCollisionPlane);
             run("Repeat deployment binds C1, C2 and C3 from the settled state before the next snapshot", VerifyRepeatDeployConstellation);
+            run("A C branch is selectable, settles once, and cannot be reused in the next tier", VerifyThreeBranchConstellation);
             run("Legacy upgrades keep confirm-only; buildings and low-star units still deploy", VerifyLegacyUpgradeRouting);
             run("The instant summon uses the deployed building's actual cell", VerifyInstantSummonAnchor);
             run("The board origin is an explicit move destination", VerifyMoveToOrigin);
@@ -647,7 +648,8 @@ namespace GIC.Editor
                     int mora = f.Sim.GetMora(player);
                     var selection = ConstellationUpgradeSelection.Create(data, FindTarget());
                     Expect(selection != null && selection.NextLevel == level && selection.RequiresChoice
-                        && selection.OptionA.skillID == optionsA[i] && selection.OptionB.skillID == optionsB[i],
+                        && selection.Options.Count == 2 && selection.Options[0].skill.data.skillID == optionsA[i]
+                        && selection.Options[1].skill.data.skillID == optionsB[i],
                         $"C{level}: missing or incorrect A/B pair");
                     Expect(!selection.CanConfirm && !selection.TryBuildAction(target, player, out _)
                         && !selection.TrySelect((int)optionsA[(i + 1) % optionsA.Length]),
@@ -671,6 +673,66 @@ namespace GIC.Editor
                 Expect(f.Flow.CurrentTick < BattleMetrics.TicksPerSecond && f.Commands(BattleCommandType.Summon).Count() == 1
                     && ConstellationUpgradeSelection.Create(data, target) == null,
                     "All three upgrades must finish before the next snapshot, without spawning extras or offering C4");
+            }
+        }
+
+        private static void VerifyThreeBranchConstellation()
+        {
+            using var f = new AmberTickFixture(replay: true);
+            const string player = AmberTickFixture.P1;
+            var data = f.Caster.RawData;
+            var tier = data.constellationTiers[0];
+            var original = tier.options;
+            var third = ScriptableObject.CreateInstance<SkillConfig>();
+            try
+            {
+                third.data.skillID = SkillName.Kaeya_Constellation; // Unique test branch, not a shipped upgrade.
+                third.data.skillType = SkillType.Talent;
+                third.data.effects = new List<SkillEffectConfig> { new SkillEffectConfig
+                {
+                    trigger = SkillEffectTrigger.OnDeploy, kind = SkillEffectKind.StatBoost,
+                    statType = StatType.MoveSpeed, value = 17, minConstellation = 1,
+                } };
+                var optionC = new UnitConfig.ConstellationOption { skill = third };
+                tier.options = new[] { original[0], original[1], optionC };
+                int c = (int)third.data.skillID;
+                f.Sim.GainCard(player, new CardId(data.unitName), 1);
+                f.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
+                int mora = f.Sim.GetMora(player), moveSpeed = f.CasterStats.MoveSpeed;
+
+                var selection = ConstellationUpgradeSelection.Create(data, f.Caster);
+                Expect(selection != null && selection.Options.SequenceEqual(tier.options) && !selection.CanConfirm,
+                    "The picker must expose A, B and C in config order and require an explicit choice");
+                Expect(selection.TrySelect((int)original[0].skill.data.skillID) && selection.TrySelect(c),
+                    "C must replace a previous unconfirmed choice");
+                Expect(selection.TryBuildAction(f.Caster, player, out var action) && action.constellationChoice == c,
+                    "The third choice must travel by SkillName, not its display index");
+
+                var blank = new ActionData { playerId = player, actionType = ActionType.DeployUnit, deployUnitName = (int)data.unitName };
+                Expect(!DeployUnitExecutor.TryResolve(f.Sim, blank, out _, out _, out _), "The host accepted a blank choice");
+                tier.options = new[] { original[0], original[0], optionC };
+                Expect(ConstellationUpgradeSelection.Create(data, f.Caster) == null
+                    && !DeployUnitExecutor.TryResolve(f.Sim, action, out _, out _, out _)
+                    && f.Sim.GetMora(player) == mora && f.Caster.ConstellationLevel == 0,
+                    "A duplicate ID must reject the entire tier without applying effects or charging");
+
+                tier.options = new[] { original[0], original[1], optionC };
+                Expect(DeployUnitExecutor.TryResolve(f.Sim, action, out var upgrade, out _, out _)
+                    && upgrade.type == BattleCommandType.UpgradeConstellation && upgrade.metadata == c
+                    && f.Caster.ConstellationLevel == 1 && f.Caster.ConstellationChoices.SequenceEqual(new[] { c })
+                    && f.CasterStats.MoveSpeed == moveSpeed + 17 && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
+                    "Only C should be applied, and the host must charge for one upgrade");
+
+                var next = ConstellationUpgradeSelection.Create(data, f.Caster);
+                Expect(next != null && next.Options.Count == 2 && !next.TrySelect(c)
+                    && !DeployUnitExecutor.TryResolve(f.Sim, action, out _, out _, out _)
+                    && f.Caster.ConstellationLevel == 1 && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
+                    "A C1 choice must not carry over to C2's A/B list");
+            }
+            finally
+            {
+                tier.options = original;
+                UnityEngine.Object.DestroyImmediate(third);
             }
         }
 

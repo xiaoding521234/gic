@@ -21,11 +21,11 @@ namespace GIC.Battle
                 return false;
             }
 
-            HideConstellationOptions();
+            HideConstellationOptions(immediate: true);
             _upgradeSelection = selection;
             if (selection.RequiresChoice)
                 _upgradePicker = ConstellationDetailView.ShowChoices(_canvas, data, selection.NextLevel,
-                    selection.OptionA, selection.OptionB, SelectConstellationOption, ExitAiming);
+                    selection.Options, SelectConstellationOption, ExitAiming);
             SetTip(selection.RequiresChoice ? "Battle_TipChooseConstellation" : "Battle_TipAimUpgrade");
             return true;
         }
@@ -59,10 +59,10 @@ namespace GIC.Battle
             if (!TrySetUpgradeSelection(data, target)) ExitAiming();
         }
 
-        private void HideConstellationOptions()
+        private void HideConstellationOptions(bool immediate = false)
         {
-            if (_upgradePicker != null) _upgradePicker.Dismiss();
-            _upgradePicker = null;
+            if (_upgradePicker != null) _upgradePicker.Dismiss(immediate: immediate);
+            if (immediate) _upgradePicker = null;
             _upgradeSelection = null;
         }
     }

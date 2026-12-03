@@ -4,8 +4,10 @@ using System.IO;
 using GIC.Battle;
 using GIC.Data;
 using GIC.Framework;
+using GIC.UI;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace GIC.Editor
 {
@@ -34,6 +36,7 @@ namespace GIC.Editor
                 VerifyPendingBattleLaunch();
                 VerifyEventLifecycle();
                 VerifySaveCopies();
+                VerifyConstellationRowOverflow();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);
                 Require(!frameSync.Contains("FAIL") && frameSync.Contains("PASS"), "Frame sync regression failed");
@@ -209,6 +212,86 @@ namespace GIC.Editor
                     "Version downgrade overwrote the newer backup");
             }
             finally { Directory.Delete(directory, true); }
+        }
+
+        private static void VerifyConstellationRowOverflow()
+        {
+            var root = new GameObject("ConstellationLayoutCheck", typeof(RectTransform), typeof(Canvas))
+                { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var viewport = (RectTransform)root.transform;
+                viewport.sizeDelta = new Vector2(750, 400);
+                var wall = root.AddComponent<ScrollRect>();
+                wall.horizontal = false;
+                wall.viewport = viewport;
+                var rows = NewRect(viewport, "Tiers");
+                rows.anchorMin = new Vector2(0f, 1f);
+                rows.anchorMax = Vector2.one;
+                rows.pivot = new Vector2(0.5f, 1f);
+                rows.anchoredPosition = rows.sizeDelta = Vector2.zero;
+                rows.gameObject.AddComponent<VerticalLayoutGroup>().childForceExpandHeight = false;
+                rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                wall.content = rows;
+
+                var pair = AddRow(2);
+                var trio = AddRow(3);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(rows);
+                Require(Mathf.Approximately(pair.scroll.content.rect.width, viewport.rect.width) && !pair.next.blocksRaycasts
+                    && trio.scroll.content.rect.width > viewport.rect.width && trio.next.blocksRaycasts && !trio.previous.blocksRaycasts,
+                    "Only the row that cannot fit should show a right arrow");
+                Require(rows.rect.height > viewport.rect.height, "Long cards did not contribute to the outer scroll height");
+
+                trio.scroll.Page(1);
+                Require(Mathf.Approximately(trio.scroll.horizontalNormalizedPosition, 1f) && trio.previous.blocksRaycasts
+                    && !trio.next.blocksRaycasts && Mathf.Approximately(wall.verticalNormalizedPosition, 1f),
+                    "Paging to C must reach the right edge without moving the vertical wall");
+
+                viewport.sizeDelta = new Vector2(1400, 400);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(rows);
+                var strip = trio.scroll.content;
+                Require(Mathf.Approximately(strip.rect.width, viewport.rect.width) && !trio.next.blocksRaycasts
+                    && !trio.previous.blocksRaycasts && Mathf.Approximately(strip.anchoredPosition.x, 0f)
+                    && Mathf.Approximately(((RectTransform)strip.GetChild(0)).rect.width, ((RectTransform)strip.GetChild(2)).rect.width),
+                    "Widening the viewport must reset the scroll and fit three equal cards");
+
+                (ConstellationBranchScroll scroll, CanvasGroup previous, CanvasGroup next) AddRow(int count)
+                {
+                    var view = NewRect(rows, "BranchViewport");
+                    view.gameObject.AddComponent<RectMask2D>();
+                    view.gameObject.AddComponent<Image>();
+                    var scroll = view.gameObject.AddComponent<ConstellationBranchScroll>();
+                    var content = NewRect(view, "Branches");
+                    content.anchorMin = Vector2.zero;
+                    content.anchorMax = Vector2.one;
+                    content.pivot = new Vector2(0f, 1f);
+                    content.anchoredPosition = content.sizeDelta = Vector2.zero;
+                    content.gameObject.AddComponent<HorizontalLayoutGroup>().spacing = 16f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var card = NewRect(content, "Card").gameObject.AddComponent<LayoutElement>();
+                        card.minWidth = card.preferredWidth = 352f;
+                        card.preferredHeight = i == 2 ? 600f : 140f;
+                    }
+                    scroll.content = content;
+                    scroll.viewport = view;
+                    scroll.vertical = false;
+                    scroll.movementType = ScrollRect.MovementType.Clamped;
+                    var previous = NewRect(viewport, "Previous").gameObject.AddComponent<CanvasGroup>();
+                    var next = NewRect(viewport, "Next").gameObject.AddComponent<CanvasGroup>();
+                    scroll.Bind(wall, previous, next);
+                    return (scroll, previous, next);
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+
+            RectTransform NewRect(Transform parent, string name)
+            {
+                var value = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
+                value.SetParent(parent, false);
+                return value;
+            }
         }
 
         private static void Require(bool condition, string message)

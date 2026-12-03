@@ -666,21 +666,16 @@ namespace GIC.Battle
                 int optionScore = 0;
                 if (candidate.data.HasBranchConstellation)
                 {
-                    int nextLevel = existing.ConstellationLevel + 1;
-                    var tiers = candidate.data.constellationTiers;
-                    if (nextLevel > tiers.Count) continue;
-                    var options = tiers[nextLevel - 1].options;
-                    UnitConfig.ConstellationOption selected = null;
-                    if (options != null)
-                        foreach (var option in options)
-                        {
-                            if (option?.skill?.data == null) continue;
-                            if (selected != null && (option.aiScore < selected.aiScore
-                                || (option.aiScore == selected.aiScore
-                                    && option.skill.data.skillID >= selected.skill.data.skillID))) continue;
-                            selected = option;
-                        }
-                    if (selected == null) continue;
+                    if (existing.ConstellationChoices.Count != existing.ConstellationLevel) continue;
+                    var options = candidate.data.GetConstellationOptions(existing.ConstellationLevel + 1);
+                    if (options == null) continue;
+                    var selected = options[0];
+                    for (int i = 1; i < options.Count; i++)
+                    {
+                        var option = options[i];
+                        if (option.aiScore > selected.aiScore || (option.aiScore == selected.aiScore
+                            && option.skill.data.skillID < selected.skill.data.skillID)) selected = option;
+                    }
                     constellationChoice = (int)selected.skill.data.skillID;
                     optionScore = selected.aiScore;
                 }

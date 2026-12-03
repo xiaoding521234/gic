@@ -272,14 +272,20 @@ namespace GIC.Framework
             return es != null && es.IsPointerOverGameObject(pointerId);
         }
 
-        private static bool IsOverUIByPosition(Vector2 screenPos)
+        private static bool IsOverUIByPosition(Vector2 screenPos) => FirstPointerHit(screenPos) != null;
+
+        // 与 UGUI 一样只沿最上层命中的节点往上找滚动接收者，不滚动被遮罩挡住的列表。
+        internal static bool HasScrollTarget(Vector2 screenPos)
+            => ExecuteEvents.GetEventHandler<IScrollHandler>(FirstPointerHit(screenPos)) != null;
+
+        private static GameObject FirstPointerHit(Vector2 screenPos)
         {
             var es = EventSystem.current;
-            if (es == null) return false;
+            if (es == null) return null;
             var pointerData = new PointerEventData(es) { position = screenPos };
             _uiRaycastBuffer.Clear();
             es.RaycastAll(pointerData, _uiRaycastBuffer);
-            return _uiRaycastBuffer.Count > 0;
+            return _uiRaycastBuffer.Count > 0 ? _uiRaycastBuffer[0].gameObject : null;
         }
     }
 }

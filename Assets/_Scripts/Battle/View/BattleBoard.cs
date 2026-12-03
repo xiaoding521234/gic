@@ -31,7 +31,7 @@ namespace GIC.Battle
         [SerializeField] private float _waterSurfaceHeight = 0.36f;
 
         [Header("水面")]
-        [Tooltip("每格水面细分格数：顶点波浪按细分采样插值（4=顶点间距 0.25 格，波浪平滑；1=每格仅 4 顶点，波面呈格状折痕）")]
+        [Tooltip("旧水面每格细分数。手绘水面固定与岸线使用同一网格密度。")]
         [InspectorName("水面细分")]
         [SerializeField] private int _waterSurfaceSubdiv = 4;
 
@@ -67,7 +67,7 @@ namespace GIC.Battle
         [Tooltip("格线颜色（alpha 由常态/操作态两个不透明度驱动，本字段 alpha 只作整体缩放）")]
         [SerializeField] private Color 格线颜色 = new Color(0.98f, 0.97f, 0.92f, 1f);
         [Tooltip("常态不透明度（非操作阶段；0=平时完全不可见）")]
-        [Range(0f, 1f)] [SerializeField] private float 格线常态不透明度 = 0.06f;
+        [Range(0f, 1f)] [SerializeField] private float 格线常态不透明度 = 0f;
         [Tooltip("操作态不透明度（瞄准/拖动/悬停/出牌时提亮）")]
         [Range(0f, 1f)] [SerializeField] private float 格线操作不透明度 = 0.34f;
         [Tooltip("格线贴地抬升（世界单位；须小于瞄准贴片抬升，避免压住交互件）")]
@@ -95,12 +95,20 @@ namespace GIC.Battle
         /// <summary>本盘运行时生成的 mesh（水面焊接面等；Build 重建/OnDestroy 显式销毁——
         /// Destroy 物体不销 mesh，§63① mesh 条款，2026-09-28 批6）</summary>
         private readonly List<Mesh> _runtimeMeshes = new List<Mesh>();
+        private BattleTerrainSurface _paintedTerrain;
+        private BattleMeadow _meadow;
 
         /// <summary>薄冰面板运行时件（mesh/材质实例/物体——元素×地形变化重建、OnDestroy 释放，
         /// 决策七十六）</summary>
         private GameObject _thinIceSurface;
         private Mesh _thinIceMesh;
         private Material _thinIceMaterial;
+        private readonly List<BattleCell> _iceCells = new List<BattleCell>();
+        private readonly List<Vector3> _surfacePositions = new List<Vector3>();
+        private readonly List<Vector2> _surfaceUv = new List<Vector2>();
+        private readonly List<Vector4> _surfacePaint = new List<Vector4>();
+        private readonly List<int> _surfaceTriangles = new List<int>();
+        private readonly Dictionary<long, int> _surfaceCorners = new Dictionary<long, int>();
         /// <summary>#17 审查批：薄冰面板重建帧内合并——同帧多条 TerrainChange 命令（多格冻结/融化）
         /// 只触发一次全量重建（真值 Map.SetTile 仍即时，瞄准/落地判定等逻辑消费方不受影响）</summary>
         private bool _thinIceDirty;
@@ -108,7 +116,8 @@ namespace GIC.Battle
         /// <summary>迷雾面/混沌盖运行时件（探索态变化重建、OnDestroy 释放，迷雾批 2026-10-17）</summary>
         private GameObject _fogOverlayGo;
         private Mesh _fogOverlayMesh;
-        private Material _fogOverlayMaterial; // 对战雾面（半透明实例）或混沌盖（贴图/纯色实例）
+        private Material _skirmishFogMaterial;
+        private Material _chaosFogFallbackMaterial;
         private static Texture2D _chaosFogTexture; // 混沌贴图静态缓存（Resources/UI/Battle/ChaosFog）
 
         /// <summary>草簇装饰层引用（迷雾批：探索态过滤重建用——未探索格不生成草簇防草尖穿混沌盖）</summary>
@@ -132,14 +141,24 @@ namespace GIC.Battle
 
         private void OnDestroy()
         {
+            _meadow?.Dispose();
             foreach (var mesh in _runtimeMeshes)
-                if (mesh != null) Destroy(mesh);
+                DestroyBoardObject(mesh);
             _runtimeMeshes.Clear();
-            if (_thinIceMaterial != null) Destroy(_thinIceMaterial);
-            if (_moraPileMaterial != null) Destroy(_moraPileMaterial); // 灰盒材质实例清理（§63 纪律）
-            if (_shoreMaterial != null) Destroy(_shoreMaterial);
-            if (_shoreTexture != null) Destroy(_shoreTexture);
-            if (_gridMaterial != null) Destroy(_gridMaterial);
+            DestroyBoardObject(_thinIceMaterial);
+            DestroyBoardObject(_skirmishFogMaterial);
+            DestroyBoardObject(_chaosFogFallbackMaterial);
+            DestroyBoardObject(_moraPileMaterial);
+            DestroyBoardObject(_shoreMaterial);
+            DestroyBoardObject(_shoreTexture);
+            DestroyBoardObject(_gridMaterial);
+        }
+
+        private static void DestroyBoardObject(UnityEngine.Object item)
+        {
+            if (item == null) return;
+            if (Application.isPlaying) Destroy(item);
+            else DestroyImmediate(item);
         }
 
         /// <summary>
@@ -163,12 +182,20 @@ namespace GIC.Battle
             {
                 var rootGo = new GameObject("Tiles");
                 rootGo.transform.SetParent(transform, false);
+                rootGo.layer = gameObject.layer;
                 _tilesRoot = rootGo.transform;
             }
             // 旧盘运行时 mesh 显式销毁（Destroy 物体不销 mesh——§63① mesh 条款，2026-09-28 批6）
+            _meadow?.Dispose();
+            _meadow = null;
             foreach (var mesh in _runtimeMeshes)
-                if (mesh != null) Destroy(mesh);
+                DestroyBoardObject(mesh);
             _runtimeMeshes.Clear();
+            _waterWaveMaxHeight = null;
+            DestroyBoardObject(_thinIceMaterial);
+            _thinIceMaterial = null;
+            _thinIceSurface = null;
+            _thinIceMesh = null;
             _thinIceDirty = false; // #17 审查批：清掉挂起的重建（Build 尾部自己调 RebuildThinIceSurface）
             _fogOverlayGo = null;    // #1 审查批：随 Tiles 子级销毁的字段复位（EnsureFogOverlayGO 空则重建）
             _fogOverlayMesh = null;
@@ -176,8 +203,34 @@ namespace GIC.Battle
             _shoreGo = null;         // 同上（岸线层随 Tiles 子级销毁）
             _gridGo = null;          // 同上（格线层随 Tiles 子级销毁）
             for (int i = _tilesRoot.childCount - 1; i >= 0; i--)
-                Destroy(_tilesRoot.GetChild(i).gameObject);
+            {
+                var child = _tilesRoot.GetChild(i).gameObject;
+                child.SetActive(false);
+                DestroyBoardObject(child);
+            }
 
+            _paintedTerrain = _tileVisuals != null && _tileVisuals.HasPaintedTerrain
+                ? new BattleTerrainSurface(map, _tileTopHeight, _waterSurfaceHeight, WaterWavePeak(_tileVisuals.手绘湖水)) : null;
+            if (_paintedTerrain == null && _tileVisuals != null && _tileVisuals.使用手绘地形)
+                GIC.Framework.GICLog.Warn("[BattleBoard] 手绘地形材质未配齐，使用旧地形。");
+            if (_paintedTerrain != null)
+            {
+                var ground = _paintedTerrain.BuildGround(_tilesRoot, _tileVisuals);
+                if (ground != null) _runtimeMeshes.Add(ground);
+            }
+            else
+            {
+                BuildLegacyTiles(map);
+                BuildShoreTransitions(map);
+            }
+            BuildWaterSurface(map);
+            BuildGridLines(map);
+            RebuildThinIceSurface();
+            RebuildResourceNodes(map.resourceNodes);
+        }
+
+        private void BuildLegacyTiles(BattleMapData map)
+        {
             for (int y = 0; y < map.height; y++)
             {
                 for (int x = 0; x < map.width; x++)
@@ -195,12 +248,6 @@ namespace GIC.Battle
                     // 朝向默认统一（2026-09-21 用户拍板：随机 90° 旋转观感乱，全盘同向）
                 }
             }
-
-            BuildWaterSurface(map);
-            BuildShoreTransitions(map); // 岸线过渡带（2026-11-10 画面增强批 A 组）
-            BuildGridLines(map);        // 格线层（同批：操作期提亮）
-            RebuildThinIceSurface(); // 幂等（初始地图无薄冰=空面板；防御性支持已含薄冰的重建）
-            RebuildResourceNodes(map.resourceNodes); // 资源点表现件（docs/47：开局态；快照/命令增量维护）
         }
 
         // ==================== 资源点表现（docs/47 资源点批，2026-10-27；同日追拍「直接用摩拉素材+
@@ -426,8 +473,8 @@ namespace GIC.Battle
         /// <summary>清迷雾面/混沌盖（探索满格=无雾；ClearAll/重建前调用）</summary>
         public void ClearFogOverlay()
         {
-            if (_fogOverlayGo != null) { Destroy(_fogOverlayGo); _fogOverlayGo = null; }
-            if (_fogOverlayMesh != null) { _runtimeMeshes.Remove(_fogOverlayMesh); Destroy(_fogOverlayMesh); _fogOverlayMesh = null; }
+            if (_fogOverlayGo != null) { DestroyBoardObject(_fogOverlayGo); _fogOverlayGo = null; }
+            if (_fogOverlayMesh != null) { _runtimeMeshes.Remove(_fogOverlayMesh); DestroyBoardObject(_fogOverlayMesh); _fogOverlayMesh = null; }
             _fogOverlayIntent = false; // 决策九十一：GO 已毁，意图复位（重建后按雾格集重评）
         }
 
@@ -512,12 +559,12 @@ namespace GIC.Battle
         public void RebuildSkirmishFog(List<BattleCell> cells)
         {
             EnsureFogOverlayGO("BattleFogOverlay");
-            if (_fogOverlayMaterial == null)
-                _fogOverlayMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(对战迷雾色);
+            if (_skirmishFogMaterial == null)
+                _skirmishFogMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(对战迷雾色);
             else
-                _fogOverlayMaterial.color = 对战迷雾色; // Inspector 热改后重建沿用新值
+                _skirmishFogMaterial.color = 对战迷雾色; // Inspector 热改后重建沿用新值
             var mr = _fogOverlayGo.GetComponent<MeshRenderer>();
-            mr.sharedMaterial = _fogOverlayMaterial;
+            mr.sharedMaterial = _skirmishFogMaterial;
             mr.sortingOrder = BattleMetrics.FogOverlaySortingOrder;
 
             if (Map == null || cells == null || cells.Count == 0)
@@ -534,6 +581,11 @@ namespace GIC.Battle
             {
                 if (!Map.HasTile(cell.x, cell.y)) continue; // 虚空格不盖
                 float h = GetVisualSurfaceHeight(cell) + 迷雾面抬升;
+                if (_paintedTerrain != null)
+                {
+                    AddPaintedFogCell(verts, uvs, tris, cell, h, false);
+                    continue;
+                }
                 // 与水面同锚（角点=格界；a=(x0,z0) b=(x1,z0) c=(x1,z1) d=(x0,z1)，绕向法线朝上）
                 float x0 = cell.x - halfW, x1 = cell.x + 1f - halfW;
                 float z0 = cell.y - halfH, z1 = cell.y + 1f - halfH;
@@ -553,6 +605,7 @@ namespace GIC.Battle
 
             SetFogOverlayActive(true);
             _fogOverlayMesh.Clear();
+            _fogOverlayMesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             _fogOverlayMesh.SetVertices(verts);
             _fogOverlayMesh.SetUVs(0, uvs);
             _fogOverlayMesh.SetTriangles(tris, 0);
@@ -580,6 +633,11 @@ namespace GIC.Battle
             foreach (var cell in cells)
             {
                 if (!Map.InBounds(cell.x, cell.y)) continue;
+                if (_paintedTerrain != null)
+                {
+                    AddPaintedFogCell(verts, uvs, tris, cell, 混沌盖高, true);
+                    continue;
+                }
                 float x0 = cell.x - halfW - 混沌盖外扩, x1 = cell.x + 1f - halfW + 混沌盖外扩;
                 float z0 = cell.y - halfH - 混沌盖外扩, z1 = cell.y + 1f - halfH + 混沌盖外扩;
                 float y0 = 0f, y1 = 混沌盖高;
@@ -612,10 +670,48 @@ namespace GIC.Battle
 
             SetFogOverlayActive(true);
             _fogOverlayMesh.Clear();
+            _fogOverlayMesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             _fogOverlayMesh.SetVertices(verts);
             _fogOverlayMesh.SetUVs(0, uvs);
             _fogOverlayMesh.SetTriangles(tris, 0);
             _fogOverlayMesh.RecalculateBounds();
+        }
+
+        private void AddPaintedFogCell(List<Vector3> verts, List<Vector2> uvs, List<int> tris, BattleCell cell,
+            float height, bool lid)
+        {
+            const int n = BattleTerrainSurface.Steps;
+            int x0 = cell.x * n, z0 = cell.y * n, start = verts.Count;
+            float expand = lid ? 混沌盖外扩 : 0f;
+            for (int j = 0; j <= n; j++)
+            for (int i = 0; i <= n; i++)
+            {
+                float u = (float)i / n, v = (float)j / n;
+                var p = _paintedTerrain.LatticePosition(x0 + i, z0 + j, height);
+                verts.Add(p + new Vector3((u * 2f - 1f) * expand, 0f, (v * 2f - 1f) * expand));
+                uvs.Add(new Vector2(u, v));
+            }
+            for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                int a = start + j * (n + 1) + i;
+                tris.Add(a); tris.Add(a + n + 2); tris.Add(a + 1);
+                tris.Add(a); tris.Add(a + n + 1); tris.Add(a + n + 2);
+            }
+            if (!lid) return;
+            for (int s = 0; s < n; s++)
+            {
+                AddWall(start + s, start + s + 1);
+                AddWall(start + s * (n + 1) + n, start + (s + 1) * (n + 1) + n);
+                AddWall(start + n * (n + 1) + s + 1, start + n * (n + 1) + s);
+                AddWall(start + (s + 1) * (n + 1), start + s * (n + 1));
+            }
+
+            void AddWall(int a, int b)
+            {
+                var pa = verts[a]; var pb = verts[b];
+                AddFogQuad(verts, uvs, tris, new Vector3(pa.x, 0f, pa.z), new Vector3(pb.x, 0f, pb.z), pb, pa);
+            }
         }
 
         /// <summary>混沌盖单面追加（a=左下 b=右下 c=右上 d=左上；绕向 a→c→b / a→d→c=法线朝观察者
@@ -635,15 +731,15 @@ namespace GIC.Battle
         private Material EnsureChaosFogMaterial()
         {
             if (混沌盖材质 != null) return 混沌盖材质;
-            if (_fogOverlayMaterial == null)
+            if (_chaosFogFallbackMaterial == null)
             {
                 if (_chaosFogTexture == null) _chaosFogTexture = Resources.Load<Texture2D>("UI/Battle/ChaosFog");
                 if (_chaosFogTexture == null)
                     GIC.Framework.GICLog.Warn("[BattleBoard] 混沌贴图缺失（Resources/UI/Battle/ChaosFog）——混沌盖用深暗纯色兜底");
-                _fogOverlayMaterial = BattleViewFactory.CreateUnlitTexturedMaterial(_chaosFogTexture,
+                _chaosFogFallbackMaterial = BattleViewFactory.CreateUnlitTexturedMaterial(_chaosFogTexture,
                     new Color(0.85f, 0.85f, 0.95f, 1f)); // tint 偏暗防贴图过亮；纯色兜底=暗紫黑
             }
-            return _fogOverlayMaterial;
+            return _chaosFogFallbackMaterial;
         }
 
         /// <summary>
@@ -655,18 +751,12 @@ namespace GIC.Battle
         {
             if (_thinIceSurface != null)
             {
-                Destroy(_thinIceSurface);
-                _thinIceSurface = null;
-            }
-            if (_thinIceMesh != null)
-            {
-                _runtimeMeshes.Remove(_thinIceMesh);
-                Destroy(_thinIceMesh);
-                _thinIceMesh = null;
+                _thinIceSurface.SetActive(false);
             }
             if (Map == null) return;
 
-            var cells = new List<BattleCell>();
+            var cells = _iceCells;
+            cells.Clear();
             for (int y = 0; y < Map.height; y++)
             for (int x = 0; x < Map.width; x++)
                 if (TerrainSourceTile(x, y) == TileType.ThinIce) // 维度感知（2026-10-25 拍板：地脉=初始快照）
@@ -681,46 +771,49 @@ namespace GIC.Battle
             }
             if (_thinIceMaterial == null)
             {
-                _thinIceMaterial = new Material(waterMat); // 运行时实例（OnDestroy 释放；波场参数与水面同源）
-                if (_thinIceMaterial.HasProperty("_BaseColor")) _thinIceMaterial.SetColor("_BaseColor", 薄冰色);
-                if (_thinIceMaterial.HasProperty("_DeepColor")) _thinIceMaterial.SetColor("_DeepColor", 薄冰深色);
-                if (_thinIceMaterial.HasProperty("_FlowSpeed")) _thinIceMaterial.SetFloat("_FlowSpeed", 薄冰流动速度);
-                if (_thinIceMaterial.HasProperty("_Highlight")) _thinIceMaterial.SetFloat("_Highlight", 薄冰高光);
+                _thinIceMaterial = new Material(waterMat);
+                if (_thinIceMaterial.HasProperty("_IceMode")) _thinIceMaterial.SetFloat("_IceMode", 1f);
+                // 同 sortingOrder 下显式让冰晚于水，部分结冰时不能依赖两个包围盒中心的距离。
+                _thinIceMaterial.renderQueue = waterMat.renderQueue + 1;
             }
-            else
-            {
-                // 实例已建（Inspector 参数热改后重建面板沿用新值——一次性 tint 需重写）
-                if (_thinIceMaterial.HasProperty("_BaseColor")) _thinIceMaterial.SetColor("_BaseColor", 薄冰色);
-                if (_thinIceMaterial.HasProperty("_DeepColor")) _thinIceMaterial.SetColor("_DeepColor", 薄冰深色);
-                if (_thinIceMaterial.HasProperty("_FlowSpeed")) _thinIceMaterial.SetFloat("_FlowSpeed", 薄冰流动速度);
-                if (_thinIceMaterial.HasProperty("_Highlight")) _thinIceMaterial.SetFloat("_Highlight", 薄冰高光);
-            }
+            if (_thinIceMaterial.HasProperty("_IceColor")) _thinIceMaterial.SetColor("_IceColor", 薄冰色);
+            else if (_thinIceMaterial.HasProperty("_BaseColor")) _thinIceMaterial.SetColor("_BaseColor", 薄冰色);
+            if (_thinIceMaterial.HasProperty("_IceDeepColor")) _thinIceMaterial.SetColor("_IceDeepColor", 薄冰深色);
+            else if (_thinIceMaterial.HasProperty("_DeepColor")) _thinIceMaterial.SetColor("_DeepColor", 薄冰深色);
+            if (_thinIceMaterial.HasProperty("_FlowSpeed")) _thinIceMaterial.SetFloat("_FlowSpeed", 薄冰流动速度);
+            if (_thinIceMaterial.HasProperty("_Highlight")) _thinIceMaterial.SetFloat("_Highlight", 薄冰高光);
 
-            _thinIceMesh = BuildSurfaceMesh(cells, "BattleThinIceSurface", _waterSurfaceHeight + 薄冰抬升);
-            _runtimeMeshes.Add(_thinIceMesh);
-            _thinIceSurface = new GameObject("ThinIceSurface");
-            _thinIceSurface.transform.SetParent(_tilesRoot, false);
-            var meshFilter = _thinIceSurface.AddComponent<MeshFilter>();
-            meshFilter.sharedMesh = _thinIceMesh;
-            var meshRenderer = _thinIceSurface.AddComponent<MeshRenderer>();
-            meshRenderer.sharedMaterial = _thinIceMaterial;
-            // 同水面（迷雾批起 -3）：薄冰面板恒为最低透明层（其下水面同序-3=同序按距离，冰面恒在水面
-            // 上方由高度差+半透明混合保证；雾面 -2 在其上、瞄准贴片 0/立牌 10/箭矢 12 全在其上）
-            meshRenderer.sortingOrder = BattleMetrics.WaterSurfaceSortingOrder;
-            meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            meshRenderer.receiveShadows = false;
+            if (_thinIceMesh == null)
+            {
+                _thinIceMesh = new Mesh { name = "BattleThinIceSurface" };
+                _thinIceMesh.MarkDynamic();
+                _runtimeMeshes.Add(_thinIceMesh);
+                _thinIceSurface = new GameObject("ThinIceSurface");
+                _thinIceSurface.transform.SetParent(_tilesRoot, false);
+                _thinIceSurface.layer = _tilesRoot.gameObject.layer;
+                _thinIceSurface.AddComponent<MeshFilter>().sharedMesh = _thinIceMesh;
+                var meshRenderer = _thinIceSurface.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = _thinIceMaterial;
+                meshRenderer.sortingOrder = BattleMetrics.WaterSurfaceSortingOrder;
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+            }
+            FillSurfaceMesh(_thinIceMesh, cells, _waterSurfaceHeight + 薄冰抬升, true);
+            _thinIceSurface.SetActive(true);
         }
 
         /// <summary>焊接面 mesh 构建（水面/薄冰面板共用——相邻格共享角点焊接、细分加密波浪平滑；
         /// height=面片基准高度〔水面=_waterSurfaceHeight、薄冰=+抬升——波场位移由 shader 同公式
         /// 施加，与基准高度无关〕）</summary>
-        private Mesh BuildSurfaceMesh(List<BattleCell> cells, string meshName, float height)
+        private void FillSurfaceMesh(Mesh mesh, List<BattleCell> cells, float height, bool ice = false)
         {
-            int subdiv = Mathf.Max(1, _waterSurfaceSubdiv);
-            var verts = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var tris = new List<int>();
-            var cornerIndex = new Dictionary<long, int>();
+            int subdiv = _paintedTerrain != null ? BattleTerrainSurface.Steps : Mathf.Clamp(_waterSurfaceSubdiv, 1, 12);
+            var verts = _surfacePositions; verts.Clear();
+            var uvs = _surfaceUv; uvs.Clear();
+            var paint = _surfacePaint; paint.Clear();
+            var tris = _surfaceTriangles; tris.Clear();
+            var cornerIndex = _surfaceCorners; cornerIndex.Clear();
+            Func<int, int, TileType> iceSource = ice ? TerrainSourceTile : (Func<int, int, TileType>)null;
 
             foreach (var cell in cells)
             {
@@ -730,23 +823,47 @@ namespace GIC.Battle
                 {
                     for (int i = 0; i < subdiv; i++)
                     {
-                        int a = GetWaterCorner(cornerIndex, verts, uvs, Map, baseSubX + i, baseSubY + j, subdiv, height);
-                        int b = GetWaterCorner(cornerIndex, verts, uvs, Map, baseSubX + i + 1, baseSubY + j, subdiv, height);
-                        int c = GetWaterCorner(cornerIndex, verts, uvs, Map, baseSubX + i + 1, baseSubY + j + 1, subdiv, height);
-                        int d = GetWaterCorner(cornerIndex, verts, uvs, Map, baseSubX + i, baseSubY + j + 1, subdiv, height);
-                        // 绕向与旧格顶面一致（法线朝上）
-                        tris.AddRange(new[] { d, c, b, d, b, a });
+                        int x = baseSubX + i, z = baseSubY + j;
+                        int a = GetCorner(x, z), b = GetCorner(x + 1, z);
+                        int c = GetCorner(x + 1, z + 1), d = GetCorner(x, z + 1);
+                        if (_paintedTerrain != null)
+                        {
+                            // 水、薄冰、湖床和雾面使用同样的对角线。
+                            tris.Add(a); tris.Add(c); tris.Add(b);
+                            tris.Add(a); tris.Add(d); tris.Add(c);
+                        }
+                        else
+                        {
+                            tris.Add(d); tris.Add(c); tris.Add(b);
+                            tris.Add(d); tris.Add(b); tris.Add(a);
+                        }
                     }
                 }
             }
 
-            var mesh = new Mesh { name = meshName };
+            mesh.Clear();
+            mesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
+            if (_paintedTerrain != null) mesh.SetUVs(1, paint);
             mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
+            var bounds = mesh.bounds;
+            bounds.Expand(new Vector3(0f, 2f * GetWaterWaveMaxHeight(), 0f));
+            mesh.bounds = bounds;
+
+            int GetCorner(int x, int z)
+            {
+                long key = ((long)x << 32) | (uint)z;
+                if (cornerIndex.TryGetValue(key, out int index)) return index;
+                var pos = _paintedTerrain != null ? _paintedTerrain.LatticePosition(x, z, height)
+                    : new Vector3((float)x / subdiv - Map.width * 0.5f, height, (float)z / subdiv - Map.height * 0.5f);
+                if (_paintedTerrain != null) paint.Add(_paintedTerrain.LakePaint(x, z, iceSource));
+                index = verts.Count;
+                cornerIndex.Add(key, index);
+                verts.Add(pos);
+                uvs.Add(new Vector2(pos.x, pos.z));
+                return index;
+            }
         }
 
         /// <summary>
@@ -764,21 +881,24 @@ namespace GIC.Battle
                 for (int x = 0; x < map.width; x++)
                 {
                     var tileType = map.GetTile(x, y);
-                    if (tileType == TileType.Water || tileType == TileType.Swamp)
+                    if (IsWaterLikeTile(tileType))
                         cells.Add(new BattleCell(x, y));
                 }
             }
-            if (cells.Count == 0 || _waterTilePrefab == null) return;
-
-            var surfaceMesh = BuildSurfaceMesh(cells, "BattleWaterSurface", _waterSurfaceHeight);
+            var material = GetWaterSurfaceMaterial();
+            if (cells.Count == 0 || material == null) return;
+            var surfaceMesh = new Mesh { name = "BattleWaterSurface" };
+            FillSurfaceMesh(surfaceMesh, cells, _waterSurfaceHeight);
+            surfaceMesh.UploadMeshData(true);
             _runtimeMeshes.Add(surfaceMesh); // 运行时 mesh 登记（Build 重建/OnDestroy 显式销毁，§63①）
 
             var surfaceGo = new GameObject("WaterSurface");
             surfaceGo.transform.SetParent(_tilesRoot, false);
+            surfaceGo.layer = _tilesRoot.gameObject.layer;
             var meshFilter = surfaceGo.AddComponent<MeshFilter>();
             meshFilter.sharedMesh = surfaceMesh;
             var meshRenderer = surfaceGo.AddComponent<MeshRenderer>();
-            meshRenderer.sharedMaterial = GetWaterSurfaceMaterial();
+            meshRenderer.sharedMaterial = material;
             // 透明排序实证（2026-10-06 像素回读定裁）：sortingOrder 支配 renderQueue——水面若留
             // order 0 会整片画在底座圆盘（-1）之上=「圆盘沉到水面下」报障根因（旧认知「盘 queue3000
             // > 水 2999 故盘在水面之上」被推翻）。2026-10-17 迷雾批自 -2 下移至 -3（BattleMetrics 常量）：
@@ -788,26 +908,10 @@ namespace GIC.Battle
             meshRenderer.receiveShadows = false;
         }
 
-        /// <summary>
-        /// 水面细分角点（焊接：同角点复用同顶点，波浪位移天然连续）。
-        /// subX/subY=细分网格坐标（格坐标×细分）；UV=角点世界坐标（贴图 Repeat 每格重复一次，
-        /// 与旧每格 0..1 同密度，图案跨格连续）；height=面片基准高度（水面/薄冰抬升共用）
-        /// </summary>
-        private int GetWaterCorner(Dictionary<long, int> cornerIndex, List<Vector3> verts, List<Vector2> uvs,
-            BattleMapData map, int subX, int subY, int subdiv, float height)
-        {
-            long key = ((long)subX << 32) | (uint)subY;
-            if (cornerIndex.TryGetValue(key, out int index)) return index;
-            var pos = new Vector3((float)subX / subdiv - map.width / 2f, height, (float)subY / subdiv - map.height / 2f);
-            cornerIndex[key] = verts.Count;
-            verts.Add(pos);
-            uvs.Add(new Vector2(pos.x, pos.z));
-            return verts.Count - 1;
-        }
-
-        /// <summary>水面材质：水地块 prefab 材质槽 1（BattleWaterFlow）</summary>
+        /// <summary>优先战场湖水材质；旧地形回退水地块 prefab 材质槽 1。</summary>
         private Material GetWaterSurfaceMaterial()
         {
+            if (_paintedTerrain != null) return _tileVisuals.手绘湖水;
             if (_waterTilePrefab == null) return null;
             var waterRenderer = _waterTilePrefab.GetComponent<MeshRenderer>();
             if (waterRenderer == null) return null;
@@ -1038,7 +1142,7 @@ namespace GIC.Battle
                     // 最外圈：补北边与东边（同样内缩，避免与相邻边重叠）
                     if (cy == map.height - 1)
                         AddGroundStrip(verts, uvs, tris,
-                            new Vector3(x0 + w, y, z1), new Vector3(x1, y, z1), Vector3.back, w);
+                            new Vector3(x1, y, z1), new Vector3(x0 + w, y, z1), Vector3.back, w);
                     if (cx == map.width - 1)
                         AddGroundStrip(verts, uvs, tris,
                             new Vector3(x1, y, z0 + w), new Vector3(x1, y, z1), Vector3.left, w);
@@ -1057,8 +1161,6 @@ namespace GIC.Battle
 
             if (_gridMaterial == null)
                 _gridMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(格线颜色);
-            ApplyGridColor();
-
             _gridGo = new GameObject("GridLines");
             _gridGo.transform.SetParent(_tilesRoot, false);
             _gridGo.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -1067,6 +1169,7 @@ namespace GIC.Battle
             renderer.sortingOrder = BattleMetrics.GridLineSortingOrder;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            ApplyGridColor();
         }
 
         /// <summary>
@@ -1088,6 +1191,8 @@ namespace GIC.Battle
             var c = 格线颜色;
             c.a *= Mathf.Lerp(格线常态不透明度, 格线操作不透明度, _gridEmphasis01);
             _gridMaterial.color = c;
+            if (_gridGo != null && _gridGo.activeSelf != (c.a > 0.0001f))
+                _gridGo.SetActive(c.a > 0.0001f);
         }
 
         private float? _waterWaveMaxHeight;
@@ -1097,14 +1202,12 @@ namespace GIC.Battle
         public float GetWaterWaveMaxHeight()
         {
             if (!_waterWaveMaxHeight.HasValue)
-            {
-                var mat = GetWaterSurfaceMaterial();
-                _waterWaveMaxHeight = mat != null && mat.HasProperty("_WaveAmplitude")
-                    ? 1.5f * mat.GetFloat("_WaveAmplitude")
-                    : 0.03f;
-            }
+                _waterWaveMaxHeight = WaterWavePeak(GetWaterSurfaceMaterial());
             return _waterWaveMaxHeight.Value;
         }
+
+        private static float WaterWavePeak(Material material) => material != null && material.HasProperty("_WaveAmplitude")
+            ? 1.5f * Mathf.Abs(material.GetFloat("_WaveAmplitude")) : 0.03f;
 
         /// <summary>表面贴片高度（瞄准高亮/选中标记等贴在表面上的小面片单出口）：
         /// 视觉表面 + 抬升量（z-fighting 静态余量，调用方定）。水/沼格视觉表面已含波峰带
@@ -1183,22 +1286,23 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 构建草簇装饰层（2026-09-27 地形批次：立牌式草簇随机铺满草地格）。
-        /// BattlePlayer 建盘后传战场相机（编辑器侧建盘断言无相机时传 null，朝向兜底正北）。
+        /// 构建无雾场景的植被；有雾时由首个探索集直接生成可见植被。
         /// </summary>
         public void BuildGrassDecor(Camera cam)
         {
-            if (_grassDecor != null) { Destroy(_grassDecor.gameObject); _grassDecor = null; }
-            _grassDecor = BattleGrassDecor.Build(_tilesRoot, Map, this, _tileVisuals, cam);
+            if (_grassDecor != null) { DestroyBoardObject(_grassDecor.gameObject); _grassDecor = null; }
+            RebuildGrassDecor(null, cam);
         }
 
-        /// <summary>草簇探索态过滤重建（迷雾批 2026-10-17）：includeCell=false 的格不生成草簇——
-        /// 未探索草地格的草尖会穿出混沌盖泄露地形。固定种子=已探索格草簇布局跨重建稳定
-        /// （rng 按全图迭代恒消耗，include 只裁产出不裁消耗——见 BattleGrassDecor.Build）。
-        /// #1 审查批 mesh 复用：已有层=原地 Clear+回填（迷雾 ApplyFogChanges 高频调用，原
-        /// Destroy/new 整层=移动期 GC/卡顿源）；无层（全过滤期首次揭格）=Build 建层</summary>
+        /// <summary>探索态过滤：未探索格不生成植被；已探索格的草叶不会因揭雾重新随机。</summary>
         public void RebuildGrassDecor(System.Func<int, int, bool> includeCell, Camera cam)
         {
+            if (_paintedTerrain != null)
+            {
+                if (_meadow == null) _meadow = new BattleMeadow(_tilesRoot, Map, _paintedTerrain, _tileVisuals, _tileTopHeight);
+                _meadow.SetVisibleCells(includeCell);
+                return;
+            }
             if (_grassDecor != null)
             {
                 _grassDecor.Rebuild(Map, this, _tileVisuals, cam, includeCell);

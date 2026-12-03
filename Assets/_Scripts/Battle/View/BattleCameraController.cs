@@ -177,7 +177,8 @@ namespace GIC.Battle
             float dt = Time.unscaledDeltaTime;
 
             float scroll = Input.mouseScrollDelta.y;
-            if (scroll != 0f) Zoom(Mathf.Pow(_scrollStep, -scroll));
+            if (scroll != 0f && !GestureHub.HasScrollTarget(Input.mousePosition))
+                Zoom(Mathf.Pow(_scrollStep, -scroll));
 
             if (!Mathf.Approximately(_distance, _targetDistance))
             {

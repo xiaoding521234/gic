@@ -122,13 +122,10 @@ namespace GIC.Editor
                     body.Append("\n命座：重复出战后逐级选择，每级只能选一项。");
                     for (int tier = 0; tier < u.constellationTiers.Count; tier++)
                     {
-                        var options = u.constellationTiers[tier]?.options;
+                        var options = u.GetConstellationOptions(tier + 1);
                         if (options == null) continue;
-                        for (int i = 0; i < options.Length; i++)
-                        {
-                            var branch = options[i]?.skill?.data;
-                            if (branch != null) AppendSkill(body, keywords, branch, $"{tier + 1}{(char)('A' + i)}");
-                        }
+                        for (int i = 0; i < options.Count; i++)
+                            AppendSkill(body, keywords, options[i].skill.data, $"{tier + 1}{(char)('A' + i)}");
                     }
                 }
 

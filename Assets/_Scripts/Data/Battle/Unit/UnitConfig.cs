@@ -195,19 +195,35 @@ namespace GIC.Data
             [Header("技能（2026-09-23 独立化：SkillConfig 资产引用列表；顺序=skillIndex 语义勿重排；通用技能共享资产）")]
             public List<SkillConfig> skills = new List<SkillConfig>();
 
-            [Header("分支命座（每级两个 Talent 选项；空=沿用旧单体命座）")]
+            [Header("分支命座（每级 2 或 3 个 Talent 选项；空=沿用旧单体命座）")]
             public List<ConstellationTier> constellationTiers = new List<ConstellationTier>();
 
             public bool HasBranchConstellation => constellationTiers != null && constellationTiers.Count > 0;
 
-            public ConstellationOption GetConstellationOption(int level, int skillId)
+            /// <summary>按配置顺序返回当前级的合法卡片；错误配置不降级为旧单体命座。</summary>
+            internal IReadOnlyList<ConstellationOption> GetConstellationOptions(int level)
             {
                 if (!HasBranchConstellation || level < 1 || level > constellationTiers.Count) return null;
-                var options = constellationTiers[level - 1].options;
+                var options = constellationTiers[level - 1]?.options;
+                if (options == null || options.Length < 2 || options.Length > 3) return null;
+                for (int i = 0; i < options.Length; i++)
+                {
+                    var config = options[i]?.skill;
+                    var skill = config != null ? config.data : null;
+                    if (skill == null || skill.skillType != SkillType.Talent || skill.skillID == SkillName.None)
+                        return null;
+                    for (int j = 0; j < i; j++)
+                        if (options[j].skill.data.skillID == skill.skillID) return null;
+                }
+                return options;
+            }
+
+            public ConstellationOption GetConstellationOption(int level, int skillId)
+            {
+                var options = GetConstellationOptions(level);
                 if (options == null) return null;
-                foreach (var option in options)
-                    if (option?.skill != null && option.skill.data != null
-                        && (int)option.skill.data.skillID == skillId) return option;
+                for (int i = 0; i < options.Count; i++)
+                    if ((int)options[i].skill.data.skillID == skillId) return options[i];
                 return null;
             }
 

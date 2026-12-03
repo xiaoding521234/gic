@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: StarfellLake
+  m_Shader: {fileID: 4800000, guid: 0c5bfc50401547b8a7065166be60602b, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties:
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 8c53413bb8ac4a2d90e6971f6cb88c2f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _FlowSpeed: 0.053
+    - _WaveSpeed: 1.32
+    - _WaveAmplitude: 0.017
+    - _Highlight: 0.62
+    - _Reflection: 0.72
+    - _Caustics: 0.84
+    - _Foam: 0.70
+    m_Colors:
+    - _ShallowColor: {r: 0.29, g: 0.76, b: 0.66, a: 0.36}
+    - _MidColor: {r: 0.105, g: 0.60, b: 0.69, a: 0.72}
+    - _DeepColor: {r: 0.085, g: 0.345, b: 0.55, a: 0.985}
+    - _SwampColor: {r: 0.321569, g: 0.498039, b: 0.411765, a: 1}
+    - _FoamColor: {r: 0.84, g: 0.97, b: 0.94, a: 1}
+    - _SkyZenith: {r: 0.27, g: 0.61, b: 0.86, a: 1}
+    - _SkyHorizon: {r: 0.82, g: 0.92, b: 0.99, a: 1}
+  m_BuildTextureStacks: []

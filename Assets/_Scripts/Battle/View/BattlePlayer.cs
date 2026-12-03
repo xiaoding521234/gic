@@ -704,7 +704,7 @@ namespace GIC.Battle
             }
 
             _board.Build(message.map);
-            _board.BuildGrassDecor(_viewCamera); // 草簇装饰（2026-09-27 地形批次：立牌式草簇随机铺满草地格）
+            if (_fog == null) _board.BuildGrassDecor(_viewCamera); // 有雾时直接按首个探索集建植被。
             ClearViews();
 
             foreach (var state in message.initialSnapshot.units)

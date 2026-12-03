@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using GIC.Data;
 
 namespace GIC.Battle
@@ -9,19 +11,17 @@ namespace GIC.Battle
 
         internal Unit Target { get; }
         internal int NextLevel { get; }
-        internal SkillConfig.SkillData OptionA { get; }
-        internal SkillConfig.SkillData OptionB { get; }
-        internal bool RequiresChoice => OptionA != null;
+        internal IReadOnlyList<UnitConfig.ConstellationOption> Options { get; }
+        internal bool RequiresChoice => Options.Count != 0;
         internal bool CanConfirm => Matches(Target) && (!RequiresChoice || _choice != 0);
 
         private ConstellationUpgradeSelection(UnitName unitName, Unit target, int nextLevel,
-            SkillConfig.SkillData optionA = null, SkillConfig.SkillData optionB = null)
+            IReadOnlyList<UnitConfig.ConstellationOption> options = null)
         {
             _unitName = unitName;
             Target = target;
             NextLevel = nextLevel;
-            OptionA = optionA;
-            OptionB = optionB;
+            Options = options ?? Array.Empty<UnitConfig.ConstellationOption>();
         }
 
         internal static ConstellationUpgradeSelection Create(UnitConfig.UnitData data, Unit target)
@@ -33,24 +33,23 @@ namespace GIC.Battle
             if (!data.HasBranchConstellation)
                 return new ConstellationUpgradeSelection(data.unitName, target, next);
 
-            if (next > data.constellationTiers.Count || target.ConstellationChoices.Count != next - 1) return null;
-            var options = data.constellationTiers[next - 1]?.options;
-            if (options == null || options.Length != 2) return null;
-            var a = options[0]?.skill?.data;
-            var b = options[1]?.skill?.data;
-            if (a == null || b == null || a.skillID == SkillName.None || b.skillID == SkillName.None
-                || a.skillID == b.skillID) return null;
-            return new ConstellationUpgradeSelection(data.unitName, target, next, a, b);
+            if (target.ConstellationChoices.Count != next - 1) return null;
+            var options = data.GetConstellationOptions(next);
+            return options != null ? new ConstellationUpgradeSelection(data.unitName, target, next, options) : null;
         }
 
         internal bool Matches(Unit target) => target != null && target == Target && target.ConstellationLevel == NextLevel - 1;
 
         internal bool TrySelect(int choice)
         {
-            if (!Matches(Target) || !RequiresChoice || (choice != (int)OptionA.skillID && choice != (int)OptionB.skillID))
-                return false;
-            _choice = choice;
-            return true;
+            if (!Matches(Target)) return false;
+            for (int i = 0; i < Options.Count; i++)
+            {
+                if ((int)Options[i].skill.data.skillID != choice) continue;
+                _choice = choice;
+                return true;
+            }
+            return false;
         }
 
         internal bool TryBuildAction(Unit target, string playerId, out ActionData action)

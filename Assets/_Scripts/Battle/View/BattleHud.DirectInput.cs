@@ -271,6 +271,7 @@ namespace GIC.Battle
         {
             InterruptCombatInput(releaseControl: true);
             if (UpgradeConfirmationOpen) ExitAiming();
+            HideConstellationOptions(immediate: true);
             StopHandReturn();
             if (_camera != null) _camera.SetFramingTarget(null);
         }

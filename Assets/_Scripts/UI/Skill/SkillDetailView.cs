@@ -44,7 +44,7 @@ namespace GIC.UI
         private SkillIconView sourceSkillIconView;
         private ConstellationDetailView _constellationDetail;
         private SkillConfig.SkillData _relatedSource;
-        internal bool IsConstellationOpen => _constellationDetail != null && _constellationDetail.isActiveAndEnabled;
+        internal bool IsConstellationOpen => _constellationDetail != null && _constellationDetail.IsOpen;
         internal bool IsOpen => IsConstellationOpen || (skillDetailPanel != null && skillDetailPanel.activeInHierarchy);
 
         private RectTransform panelRect;
@@ -259,12 +259,14 @@ namespace GIC.UI
             return RectTransformUtility.RectangleContainsScreenPoint(rectTransform, Input.mousePosition, null);
         }
 
-        public void ClosePanel()
+        public void ClosePanel() => ClosePanel(immediate: false);
+
+        private void ClosePanel(bool immediate)
         {
             if (_constellationDetail != null)
             {
-                _constellationDetail.Dismiss();
-                _constellationDetail = null;
+                _constellationDetail.Dismiss(immediate: immediate);
+                if (immediate) _constellationDetail = null;
                 sourceSkillIconView?.SetSelected(false);
                 sourceSkillIconView = null;
             }
@@ -280,7 +282,7 @@ namespace GIC.UI
 
         private void OnDestroy()
         {
-            if (_constellationDetail != null) _constellationDetail.Dismiss(restoreRelated: false);
+            if (_constellationDetail != null) _constellationDetail.Dismiss(immediate: true, restoreRelated: false);
         }
 
         private void CloseRelatedPanel()
@@ -416,7 +418,7 @@ namespace GIC.UI
                 if (canvas != null)
                 {
                     // Awake 可能尚未执行：命座入口不需激活技能面板。
-                    ClosePanel();
+                    ClosePanel(immediate: true);
                     if (relatedPanelRect == null) CacheRelatedPanel();
                     sourceSkillIconView = source;
                     _constellationDetail = ConstellationDetailView.Show(canvas, unit, choices, OpenLink, ClosePanel);
@@ -424,7 +426,7 @@ namespace GIC.UI
                 }
             }
 
-            if (_constellationDetail != null) ClosePanel();
+            if (_constellationDetail != null) ClosePanel(immediate: true);
             skillDetailPanel.SetActive(true);
             InitWithData(skill, unit, source);
             if (NavigateToBackpackCard != null && skillDescription.GetComponent<TextMeshProUGUI>() is { } text)

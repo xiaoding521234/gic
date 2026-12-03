@@ -36,6 +36,7 @@ Maps/
 Mirror-*-backup-*.zip
 
 # Build artifacts
+/tools/.toolchain/
 *.apk
 *.aab
 *.unitypackage

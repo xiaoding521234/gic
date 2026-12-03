@@ -122,3 +122,12 @@ Assets/_Scripts/
 - 场景操作前确保场景已保存：`unity_scene.ensure_scene_saved`
 - 写操作前检查 Play Mode 状态，Play Mode 下避免写入
 - 使用 `unity_console` + `since_token` 追踪编译错误
+
+## Shader 工具链约定
+
+- 离线验证（包括预览用的着色器转换）统一通过 `tools/validate-shaders.py`，不直接调用工具。脚本从仓库根目录解析 `tools/.toolchain/bin/glslang` 和 `tools/.toolchain/bin/spirv-cross` 的绝对路径，先核对 `VERSION`、`.ready` 和二进制 SHA-256；不从 `PATH` 换版本。`--check-toolchain` 只验哈希，不启动工具。
+- **哈希一致只证明文件没变，不代表星点允许执行。** 固定路径不能让 adhoc/linker-signed 工具获得 Developer ID 或公证。macOS 未获授权时只跑 `--check-toolchain`；只有用户明确确认对应操作已获现有安全策略批准后，才可加 `--run-approved`。这是脚本的确认参数，不会修改或替代星点审批。
+- 禁止在 `/tmp` 或 `/private/tmp` 编译、存放或启动 shader 工具的可执行文件。临时目录只用于 `.hlsl`、`.spv`、`.vert`、`.frag` 等非可执行的验证数据。缓存正常时不重编、不下载、不重签名。
+- 缺失时查看 `tools/.toolchain/VERSION`。使用 `tools/validate-shaders.py --repair /绝对路径/cmake`，从 `tools/.toolchain/src/` 的已核对源码只补缺失工具，在 `tools/.toolchain/build/` 构建并安装到 `bin/`。首次配置或迁移后若 CMake 缓存中的绝对路径已失效，保留旧构建目录再生成新缓存。哈希不匹配时停止，不自动更新基线。
+- 新检出没有本地工具链时，按 `tools/validate-shaders.py` 中的版本与来源 URL 准备 `src/SPIRV-Cross`（`vulkan-sdk-1.4.313.0`）和 `src/glslang`（`15.3.0`），再显式执行修复。`tools/.toolchain/` 已加入 `.gitignore`，不提交二进制、源码副本、构建缓存或本机哈希。
+- 发生拦截立即停止，不重试、不换路径或改签。由用户联系安全管理员按企业流程审核固定产物（`VERSION` 记录来源、`.ready` 记录完整文件 SHA-256），或由管理员提供已获准使用的工具版本。离线 GLSL ES 300 编译、链接只作冒烟检查，不替代团结引擎的 URP 编译和实机验证。
