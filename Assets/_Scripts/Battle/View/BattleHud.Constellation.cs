@@ -25,7 +25,7 @@ namespace GIC.Battle
             _upgradeSelection = selection;
             if (selection.RequiresChoice)
                 _upgradePicker = ConstellationDetailView.ShowChoices(_canvas, data, selection.NextLevel,
-                    selection.Options, SelectConstellationOption, ExitAiming);
+                    selection.Options, SelectConstellationOption, OnConfirmButtonClicked, ExitAiming);
             SetTip(selection.RequiresChoice ? "Battle_TipChooseConstellation" : "Battle_TipAimUpgrade");
             return true;
         }
@@ -34,7 +34,7 @@ namespace GIC.Battle
         {
             if (CombatInputBlocked || _handDrag != null || !UpgradeConfirmationOpen
                 || !_upgradeSelection.TrySelect(choice)) return false;
-            SetTip("Battle_TipAimUpgrade");
+            SetTip("Battle_TipChooseConstellation");
             return true;
         }
 

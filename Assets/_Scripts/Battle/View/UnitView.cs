@@ -25,6 +25,8 @@ namespace GIC.Battle
         public string UnitId { get; private set; }
         public BattleCell Cell { get; set; }
         public bool IsCorpse { get; private set; }
+        private bool _deathDissolve;
+        private bool HoldDeathPose => IsCorpse || _deathDissolve;
 
         private Renderer _avatarRenderer;
         private BuildingModelView _buildingModel;
@@ -35,13 +37,13 @@ namespace GIC.Battle
         private MeshRenderer _videoRenderer;
         private MeshRenderer _baseDiscRenderer;
         private MeshRenderer _baseDiscOutlineRenderer;
-        private bool _spriteVisible = true; // 兜底静态立牌意图态（视频路径建立=假；解码失败回落=真）
-        private bool _videoVisible;         // 视频 quad 意图态（建时=预热命中；首帧落地=真；解码失败=假）
+        private bool _spriteVisible = true; // 没有可用视频帧或快照时显示静态立牌。
+        private bool _videoVisible;         // 仅首帧确认后或存在有效快照时显示。
 
         /// <summary>迷雾隐藏态（迷雾批 2026-10-17）：所在格未探索的敌方单位=渲染件全禁
         /// （立牌 sprite/视频 quad/底座盘/描边环——MeshRenderer.enabled 先例=部署过渡，**勿动
         /// GameObject 激活态**防 VideoPlayer 停摆）；头顶条/选中标记等屏幕件由消费方按本态自隐。
-        /// 我方/队友单位恒不隐藏。隐藏期间视频/动画照常播（只是不画），走进已探索区无感现身。</summary>
+        /// 我方/队友单位恒不隐藏。隐藏期间保留播放进度、释放画面与解码器，重新可见时按当前动作恢复。</summary>
         public bool IsFogHidden { get; private set; }
 
         /// <summary>迷雾隐藏开关（幂等；状态不变直通）</summary>
@@ -50,6 +52,7 @@ namespace GIC.Battle
             if (IsFogHidden == hidden) return;
             IsFogHidden = hidden;
             ApplyRenderables();
+            UpdateVideoPlayback();
         }
 
         // ==================== 地脉灵魂形态 + 维度视角（决策九十一，2026-10-25） ====================
@@ -118,13 +121,12 @@ namespace GIC.Battle
             if (IsDimensionHidden == !visible) return;
             IsDimensionHidden = !visible;
             ApplyRenderables();
+            UpdateVideoPlayback();
         }
 
         /// <summary>渲染件统一落地单出口（迷雾批+维度批）：sprite/视频按意图态、盘/环恒意图真——
         /// 全部「&& !IsFogHidden && !IsDimensionHidden」双覆盖（迷雾=敌方探索态、维度=视角切换）；
-        /// 灵魂的盘/环恒禁（幽灵不落地）；光晕随灵魂意图。迷雾隐藏期间各路径照常更新意图（视频首帧
-        /// 落地/解码失败回落），unhide 恢复到**当下**正确态而非快照旧态（盲开全部会错：视频路径下
-        /// sprite 本应禁）</summary>
+        /// 灵魂的盘/环恒禁（幽灵不落地）；光晕随灵魂意图。重新可见时先显示可用兜底，再等待视频首帧。</summary>
         private void ApplyRenderables()
         {
             if (_buildingModel != null) _buildingModel.SetVisible(!IsFogHidden && !IsDimensionHidden);
@@ -225,41 +227,6 @@ namespace GIC.Battle
 
         private const float AvatarHeight = 0.55f;
 
-        // ==================== 立牌循环动画视频（B-S3 视频路线：绿幕 mp4 → VideoPlayer→RT → 运行时 ChromaKey 抠色） ====================
-        // 显存恒定（流式解码+RT，与帧数无关）；随机相位（多枚同款单位错开扇翼）；
-        // 冻结/尸体 Pause 停摆（保留当前帧）；解码失败（errorReceived）回落静态立牌 sprite。
-        // 序列帧 idle 路线已退役（2026-10-05 拍板全库移除——视频路线前的旧尝试遗留，零单位在用）
-        private VideoPlayer _videoPlayer;
-        private RenderTexture _videoRt;
-        private Material _videoMaterial; // ChromaKey 材质（本组件持有，OnDestroy 释放——docs/14 §63①）
-        private bool _videoFailed;
-        private bool _videoHalted;
-        private bool _residentHalted; // 常驻动作播放器冻结/尸体停摆标志（解冻恢复用，2026-10-16 常驻批）
-        // 动作片 RT 池（2026-10-05 决策四十五：per-clip 池化+建场预热首帧——「首次施放/移动黑屏」根因=
-        // 新分配 RT 恒黑 + VideoPlayer 首开解码 ~100-300ms 才落首帧；PrewarmActionClips 建场预解码首帧
-        // 入池，PlayActionVideo 按片取 RT：预热命中=已带首帧零黑屏、未命中=现建回落旧行为兜底。
-        // 池化顺带消除旧单槽 RT 的换片重建（move 768² 与战技 1344×768 交替播曾每次重建））
-        // #3 审查批：动作片 RT 归全局池（ActionRtPool——同 clip 全场一份共享 RT+播放租约，
-        // 并发同片施放方懒建私有 RT；原 per-(单位,clip) RT 池随本批退役）
-        private VideoClip _leasedClip; // 本机当前持有租约的动作片（回待机面/换片施放/清理时释放）
-        // 常驻播放器池（2026-10-16 施放延迟根治批）：per-clip 解码器 Pause 留 warm——施放≈0 启动
-        // （治 MediaCodec/WMF 换片重开 0.1~1s）；安卓全局预算 LRU 淘汰（ResidentVideoBudget），
-        // 淘汰片回落现行主播放器换片路径。施放期间主播放器 Pause 防双解码负载，片末回待机时恢复。
-        private readonly Dictionary<VideoClip, VideoPlayer> _residentPlayers = new Dictionary<VideoClip, VideoPlayer>();
-        private VideoClip _activeResidentClip; // 当前在显的动作片（常驻路径，2026-10-16 常驻批——回切守卫：仅它的播完才回待机，防止「施放中再施放」时旧片播完误切材质）
-        private VideoClip _idleVideoClip; // 待机片=回切目标（B-S4a 移动态接线，2026-09-29）
-        // 移动循环片（2026-10-05 决策四十四「尽可能统一」：per-skill——Move 型技能 SkillData.动作视频 经
-        // SkillCast 登记（SetMoveVideo），Move 命令片起止 SetMoveAnimation 消费；走与一次性动作片同款
-        // 双 RT+缩放补偿+位置偏移+校准速度机件，仅语义为循环态（随机相位、不自动回切）。
-        // null=无移动片=移动期间照播待机（旧行为））
-        private VideoClip _moveClip;
-        private float _moveSpeed = 1f;     // 登记时已乘战斗回放速度（与一次性动作片口径一致）
-        private float _moveScaleComp = 1f; // 缩放补偿（idle 主体高/移动片主体高）
-        private Vector2 _moveOffset;       // 位置偏移
-        private bool _movePacked;           // 移动片 Alpha 打包标志（2026-10-16 离线抠绿批——SetMoveAnimation 透传 PlayActionVideo）
-        private bool _moveLoopActive;      // 移动循环态在播（SetMoveAnimation(false) 精确归位，防无谓相位跳）
-        private VideoClip _moveLoopClip;   // 在播的移动片（连续移动重发命令时同片幂等早退——2026-11-05 闪烁修复）
-
         // ==================== 立牌朝向（B-S4a 方向镜像，2026-09-29 拍板③：素材统一朝右单份复用） ====================
         // 行动方向 ∈ {上,左上,左,左下} → 朝左（水平镜像），其余 → 朝右；行动后保持（待机延续朝向）；
         // 只翻立牌本体（sprite+视频 quad），名字/Buff 行/底座盘不翻；后续背后刺杀技能可读 FaceLeft
@@ -305,15 +272,7 @@ namespace GIC.Battle
         private float _paperdollBobWeight;      // 跳动混合权重 0~1（起步/停步平滑，防跳变）
         private float _paperdollLungeX;         // 攻击突进位移（未乘朝向；正=朝行动方向）
         private float _paperdollLungeTilt;      // 攻击前倾角（度，已含朝向符号=最终世界旋转）
-        private Coroutine _paperdollAttackCo;
-
-        /// <summary>冻结/尸体停摆守卫（2026-10-25「敌方凯亚冻成长方体冰块」报障修复）：只停「已渲出首帧」
-        /// 的播放器（frame≥1=首帧已落 RT，与 WaitForFirstFrameThenShow/大厅视频预热批同判据）。
-        /// 并发同片施放的后到方 RT=新分配恒黑（ActionRtPool 私有 RT），若在首帧落地前 Pause：黑帧过不了
-        /// ChromaShape 暗部门（g>60）→ 霜化形状门 step(0.003, baseAlpha) 全开=整幅动作片画布被当身体
-        /// 冻成乳白矩形（长方体冰块报障）；且暂停的播放器永不再渲帧=整个冻结期不愈，解冻恢复 frame>0
-        /// 判据也永不满足（解冻后仍黑矩形）。延到首帧落地再停（≤几帧，霜化 0.9s 蔓延窗口内不可感）</summary>
-        private static bool CanHaltNow(VideoPlayer vp) => vp != null && vp.isPlaying && vp.frame >= 1;
+        private float _paperdollAttackElapsed, _paperdollAttackDuration, _paperdollAttackDirection;
 
         /// <summary>灵魂立牌 tint（决策九十一）：灵魂蓝（BattlePalette 单源）×灵魂立牌不透明度
         /// （BattlePlayer Inspector 注入）——半透明冰蓝「认出是谁的灵魂」；消散淡出随
@@ -327,11 +286,7 @@ namespace GIC.Battle
 
         private void Update()
         {
-            // 程序化立牌动作（2026-11-09）：移动跳动/攻击突进的位姿合成——静态立牌单位也需逐帧事务
             UpdatePaperdollAction();
-
-            // 灵魂幽浮（决策九十一，2026-10-25）：倾斜组正弦上下漂（含悬浮离地基准 _soulBobBaseY）——
-            // 本块先于视频停摆块恒执行（2026-10-26 灵魂待机动画拍板后视频路径建立）；暂停（timeScale=0）自动停
             if (IsSoulView && _tiltGroup != null)
             {
                 _soulBobPhase += Time.deltaTime * _soulBobSpeed * Mathf.Deg2Rad;
@@ -339,199 +294,10 @@ namespace GIC.Battle
                 _tiltGroup.localPosition = new Vector3(bobPos.x,
                     _soulBobBaseY + Mathf.Sin(_soulBobPhase) * _soulBobAmplitude, bobPos.z);
             }
-
-            // 冻结中持续刷新霜化锚点：被击退/牵引等罕见位移也贴住（几 float 写入，代价可忽略）
             if (IsFrozen && _frostAmount > 0f) ApplyFrost(_frostAmount);
-
-            if (_videoPlayer != null)
-            {
-                if (IsCorpse || IsFrozen)
-                {
-                    if (CanHaltNow(_videoPlayer)) { _videoPlayer.Pause(); _videoHalted = true; } // 同守卫：黑 RT 冻整幅防线
-                    // 常驻动作播放器同停摆（冻结/尸体时不得继续渲 RT）——同守卫
-                    foreach (var rp in _residentPlayers.Values)
-                        if (CanHaltNow(rp)) { rp.Pause(); _residentHalted = true; }
-                }
-                else if (_videoHalted && !_videoFailed)
-                {
-                    _videoPlayer.Play(); // 解冻自动恢复（尸体永不复苏=永不恢复）
-                    _videoHalted = false;
-                    if (_residentHalted)
-                    {
-                        // 常驻播放器解冻恢复：在播态的回 Play（未在播=本就 Pause 留 warm 不动）
-                        foreach (var rp in _residentPlayers.Values)
-                            if (rp != null && !rp.isLooping && rp.frame > 0 && !IsCorpse)
-                                rp.Play(); // 一次性动作片中途冻结→解冻续播到回切；循环态常驻=移动循环（SetMoveAnimation 管理）不在此列
-                        _residentHalted = false;
-                    }
-                }
-                return;
-            }
-            // 无视频单位=静态立牌（序列帧 idle 路线已退役，2026-10-05 拍板全库移除）——Update 无逐帧事务
+            UpdateVideoPlayback();
         }
 
-        /// <summary>立牌动画视频播放失败兜底（平台解码失败/文件缺失等）：停播 + 禁用 ChromaKey quad、
-        /// 恢复静态立牌 sprite（尺寸/贴地基准与视频路径同源，无感切换）</summary>
-        private void OnVideoError(VideoPlayer source, string message)
-        {
-            if (_videoFailed) return;
-            _videoFailed = true;
-            Debug.LogWarning($"[UnitView] 立牌动画视频播放失败，回落静态立牌：{message}");
-            source.Stop();
-            source.gameObject.SetActive(false);
-            // 意图态切换：视频关、兜底 sprite 开（迷雾隐藏中=落地层拦住不泄，unhide 即恢复正确态）
-            _videoVisible = false;
-            _spriteVisible = true;
-            ApplyRenderables();
-        }
-
-        /// <summary>池外/预热未完成的部署过渡（2026-10-16 部署黑窗根治批兜底路）：MeshRenderer 禁、
-        /// 静态立牌显示，主播放器首帧落地（frame>=1）再开渲染器+禁 sprite——部署瞬间显示静态立牌
-        /// 而非黑块，首帧就绪无感切换；8s 超时兜底（解码挂死=维持静态立牌，不悬空协程）</summary>
-        private IEnumerator WaitForFirstFrameThenShow(GameObject videoGo)
-        {
-            float deadline = Time.unscaledTime + 8f;
-            while ((_videoPlayer == null || _videoPlayer.frame < 1) && Time.unscaledTime < deadline)
-                yield return null;
-            if (_videoPlayer != null && _videoPlayer.frame >= 1)
-            {
-                // 渲染器意图开（勿动 GameObject 激活态——播放器同物体）；sprite 无感切换意图关
-                //（与 OnVideoError 兜底语义互补；意图态经 ApplyRenderables 落地——迷雾隐藏中不泄）
-                _videoVisible = true;
-                _spriteVisible = false;
-                ApplyRenderables();
-            }
-            // 超时：维持静态立牌（视频意图留关）——黑窗已免，宁立牌不黑块
-        }
-
-        // ==================== 移动态动画切换（B-S4a 移动态接线，2026-09-29 拍板「正式化安柏待机+移动动画」） ====================
-
-        /// <summary>动作片建场预热（2026-10-05 决策四十五，BattlePlayer.CreateView 建场后调）：为单位
-        /// 全部技能动作视频（含 Move 移动循环片）各建 per-clip RT，并用临时 VideoPlayer 预解码首帧渲入——
-        /// 首次施放/移动时素材面即有画（预热首帧），解码器随后接上，消除「首次使用黑屏」
-        /// （根因=RT 新分配恒黑+VideoPlayer 首开解码 ~100-300ms 才落首帧；视频资产随 Config 常驻、
-        /// 黑的只是解码器首开——AssetCache/Addressables 管不到解码器，预热走视频路径本机件）。
-        /// 幂等（已预热片直通）；无视频路径/解码失败单位早退（动作片本就走主视频机）。
-        /// **常驻播放器改造（2026-10-16 部署黑窗+施放延迟根治批）**：预热不再拆临时播放器——
-        /// per-clip 常驻播放器 Prepare→首帧渲入池 RT→**Pause 留 warm**（解码器保持已初始化：
-        /// 治「施放=主播放器换片=MediaCodec/WMF 重开 0.1~1s」的手机施放延迟——施放时常驻播放器
-        /// 直接 Play=启动≈0，只剩 seek）。安卓预算制（常驻解码器全局上限，超限 LRU 淘汰回落
-        /// 现行换片行为=有延迟但不黑屏）；桌面/编辑器全量常驻（ResidentVideoBudget）。</summary>
-        public void PrewarmActionClips(List<VideoClip> clips)
-        {
-            if (_videoPlayer == null || _videoFailed || clips == null) return;
-            foreach (var clip in clips)
-            {
-                if (clip == null || clip.width <= 0 || clip.height <= 0) continue;
-                if (_residentPlayers.ContainsKey(clip)) continue; // 已预热直通
-                // #3 审查批：全局共享 RT（同 clip 全场一份；预热期各解码器写 identical 内容无冲突，
-                // 但真实施放租约被占期间跳过首帧渲染防写花在显画面）
-                var rt = ActionRtPool.GetShared(clip);
-                if (rt == null) continue;
-                var go = new GameObject("ActionResident_" + clip.name);
-                go.transform.SetParent(transform, false);
-                var vp = go.AddComponent<VideoPlayer>();
-                vp.playOnAwake = false;
-                vp.clip = clip;
-                vp.renderMode = VideoRenderMode.RenderTexture;
-                vp.targetTexture = rt;
-                vp.audioOutputMode = VideoAudioOutputMode.None;
-                vp.loopPointReached += OnActionVideoFinished; // 常驻播放器播完回待机（source=常驻→Pause 回零留 warm+主播放器恢复）
-                _residentPlayers[clip] = vp;
-                ResidentVideoBudget.Register(this, vp);
-                StartCoroutine(PrewarmClipRoutine(vp, rt, renderFirstFrame: !ActionRtPool.IsLeased(clip)));
-            }
-        }
-
-        /// <summary>常驻播放器预热：Prepare→首帧渲入池 RT→Pause 留 warm（解码器不销毁）。
-        /// 超时兜底=RT 留黑+播放器保留（下次施放自然起播，不再挂起）。
-        /// renderFirstFrame=false（#3 审查批：该 clip 租约被占=有人在显播放）时只 Prepare 留
-        /// 解码器温备、不写入共享 RT 防写花在显画面</summary>
-        private IEnumerator PrewarmClipRoutine(VideoPlayer vp, RenderTexture rt, bool renderFirstFrame = true)
-        {
-            vp.Prepare();
-            float deadline = Time.unscaledTime + 5f;
-            while (!vp.isPrepared && Time.unscaledTime < deadline) yield return null;
-            if (!vp.isPrepared) yield break; // 超时：RT 留黑=旧行为兜底
-            if (!renderFirstFrame) yield break; // 租约被占：解码器温备即达目的（RT 内容不动）
-            vp.Play();
-            // 首帧落地后才 Pause（2026-10-25 复审批：固定两帧在解码慢时停在 frame 0=黑 RT——部署
-            // 黑窗复发面；等待式落帧与 IdleClipPrewarmPool 同判据，超时兜底=RT 留黑旧行为）
-            float frameDeadline = Time.unscaledTime + 3f;
-            while (vp.frame < 1 && Time.unscaledTime < frameDeadline) yield return null;
-            vp.Pause(); // 留 warm：解码器保持已初始化（常驻核心语义）
-        }
-
-        /// <summary>预算淘汰回调（ResidentVideoBudget LRU 淘汰时调）：拆除该常驻播放器——
-        /// 该片回落现行主播放器换片路径（有首开延迟但不黑屏：池 RT 首帧仍在）</summary>
-        public void EvictResidentPlayer(VideoClip clip)
-        {
-            if (clip != null && _residentPlayers.TryGetValue(clip, out var vp))
-            {
-                _residentPlayers.Remove(clip);
-                // #3 审查批：被淘汰片若恰持租约先释放（理论罕见——LRU 不淘在播片，Touch 防误淘）
-                if (_leasedClip == clip) { ActionRtPool.Release(clip, this); _leasedClip = null; }
-                if (vp != null)
-                {
-                    vp.Stop();
-                    vp.clip = null;
-                    Destroy(vp.gameObject);
-                }
-            }
-        }
-
-        /// <summary>登记移动循环片（per-skill，2026-10-05 决策四十四「尽可能统一」：Move 型技能的
-        /// SkillData.动作视频=循环态移动片——BattlePlayer SkillCast 分支按 skillType==Move 调此登记，
-        /// Move 命令片起止由 SetMoveAnimation 消费。三校准参数与一次性动作片同款（速度=战斗回放速度×
-        /// 技能校准倍率、缩放补偿、位置偏移）；片规格与待机片不同也不变形（双 RT 路线同构）</summary>
-        public void SetMoveVideo(VideoClip clip, float playbackSpeed, float scaleCompensation, Vector2 位置偏移, bool packedAlpha = false)
-        {
-            _moveClip = clip;
-            _moveSpeed = playbackSpeed;
-            _moveScaleComp = scaleCompensation;
-            _moveOffset = 位置偏移;
-            _movePacked = packedAlpha; // Alpha 打包标志随片登记（2026-10-16 离线抠绿批）
-            // 正处于移动循环态时登记更新=下次起播生效（段间行走由片末统一回待机，无中途换片场景）
-        }
-
-        /// <summary>移动态切换（BattlePlayer.PlayMoveCoroutine 移动片起止驱动）：true=播登记的移动循环片
-        /// （决策四十四：PlayActionVideo loop 通道=与一次性动作片同机件——双 RT+缩放补偿+位置偏移+校准
-        /// 速度，循环+随机相位+播完不自动回切）；false=回待机循环（SwitchToIdleLoop）。无登记片/无视频
-        /// 路径/解码失败=照播待机（旧行为）；_moveLoopActive 精确归位——未在移动态的 false 调用零操作；
-        /// 移动打断一次性动作片=loop 通道整块接管 RT/clip/scale（无需先恢复）；冻结/尸体态 Pause 停摆</summary>
-        public void SetMoveAnimation(bool moving)
-        {
-            // 程序化立牌动作（2026-11-09）：移动态=立牌上下跳动——视频单位此标志无消费者，
-            // 静态立牌单位的程序化动作模式在 UpdatePaperdollAction 里按它平滑进出
-            _paperdollMoving = moving;
-            var vp = _videoPlayer;
-            if (vp == null || _videoFailed) return;
-            if (moving)
-            {
-                if (_moveClip == null) return; // 无登记移动片=待机照播（旧行为）
-                // 已在移动循环且仍是同一支片=幂等早退（2026-11-05「角色闪烁」修复）：连续移动每 0.5 秒
-                // 重发 Move 命令，重复 PlayActionVideo 会把常驻播放器 frame=0 重播——立牌跑动动画每 0.5 秒
-                // 跳回首帧=肉眼可见闪烁。换片（不同移动技能）才重新起播。
-                if (_moveLoopActive && _moveLoopClip == _moveClip) return;
-                PlayActionVideo(_moveClip, _moveSpeed, _moveScaleComp, _moveOffset, loop: true, packedAlpha: _movePacked);
-                _moveLoopActive = true;
-                _moveLoopClip = _moveClip;
-                return;
-            }
-            if (!_moveLoopActive) return;
-            _moveLoopActive = false;
-            _moveLoopClip = null;
-            _activeResidentClip = null; // 移动片常驻登记清（移动态结束=无在显动作片）
-            // 常驻批：移动循环片若走常驻播放器（loop 态不停播），移动结束时显式停它（Pause 留 warm）
-            // ——否则解码器空转渲染不显示的 RT
-            if (_moveClip != null && _residentPlayers.TryGetValue(_moveClip, out var rmove) && rmove != null && rmove.isPlaying)
-            {
-                // 停摆守卫（2026-10-25 复审批：CanHaltNow 防停在未渲首帧的黑 RT——同 Update 停摆防线；
-                // frame<1 罕见窗口留播，由 Update 守卫在首帧后接管停摆）
-                if (CanHaltNow(rmove)) rmove.Pause();
-            }
-            SwitchToIdleLoop(vp);
-        }
 
         // ==================== 程序化立牌动作（2026-11-09 低成本眷属表现） ====================
 
@@ -549,74 +315,76 @@ namespace GIC.Battle
         }
 
         /// <summary>攻击程序化动作（BattlePlayer SkillCast 分支驱动；该技能无可播动作片时调用）：
-        /// 立牌蓄势微退 → 前倾突进（换 攻击立牌图）→ 收回待机姿势。重复触发=从当前进度重新起手
-        /// （连击不叠影：协程先停旧的再起新的）。duration≤0.05=回落 0.42 秒（无时轮时的兜底节奏）</summary>
+        /// 立牌蓄势微退 → 前倾突进 → 收回待机姿势。连击替换上一段动作，不叠加位移。</summary>
         public void PlayPaperdollAttack(float duration)
         {
-            if (!_paperdollAction || _avatarSpriteFlip == null) return;
-            if (duration <= 0.05f) duration = 0.42f;
-            if (_paperdollAttackCo != null) StopCoroutine(_paperdollAttackCo);
-            _paperdollAttackCo = StartCoroutine(PaperdollAttackRoutine(duration));
+            if (!_paperdollAction || _avatarSpriteFlip == null || !isActiveAndEnabled || VideoClockPaused) return;
+            if (duration <= 0.05f || float.IsNaN(duration) || float.IsInfinity(duration)) duration = 0.42f;
+            _paperdollAttackElapsed = 0f;
+            _paperdollAttackDuration = duration;
+            _paperdollAttackDirection = _faceLeft ? -1f : 1f;
+            _paperdollLungeX = _paperdollLungeTilt = 0f;
+            if (_paperdollAttackSprite != null && _avatarRenderer != null && _avatarSprite != _paperdollAttackSprite)
+                SetAvatarSprite(_paperdollAttackSprite);
+            ApplyPaperdollPose();
         }
 
-        /// <summary>攻击突进协程：0~0.22 蓄势后撤 / 0.22~0.45 前冲到位 / 0.45~0.95 收回 / 余下归位。
-        /// 期间不写 sprite 其它属性，位姿统一交 ApplyPaperdollPose 合成（跳动同时照常进行）</summary>
-        private System.Collections.IEnumerator PaperdollAttackRoutine(float duration)
+        private void AdvancePaperdollAttack()
         {
-            // 朝向符号：素材统一朝右、朝左靠 scale.x 负值镜像（Unity TRS=T·R·S=先镜像后旋转，
-            // 故「朝行动方向前倾」的世界旋转符号随朝向翻转）；突进位移在父空间直接乘符号
-            float sign = _faceLeft ? -1f : 1f;
-            float lean = -攻击倾斜角度 * sign; // 朝右=顺时针（负 z）、朝左=逆时针（正 z）
-            if (_paperdollAttackSprite != null && _avatarRenderer != null)
-                SetAvatarSprite(_paperdollAttackSprite);
-
-            float t = 0f;
-            while (t < 1f && _avatarSpriteFlip != null)
+            _paperdollAttackElapsed += Time.deltaTime;
+            float t = _paperdollAttackElapsed / _paperdollAttackDuration;
+            float sign = _paperdollAttackDirection;
+            float lean = -攻击倾斜角度 * sign;
+            if (t >= 1f) ResetPaperdollAttackPose();
+            else if (t < 0.22f)
             {
-                t += Time.deltaTime / duration;
-                float tt = Mathf.Min(t, 1f);
-                if (tt < 0.22f)
-                {
-                    float k = Mathf.SmoothStep(0f, 1f, tt / 0.22f);
-                    _paperdollLungeX = -0.2f * 攻击突进距离 * sign * k; // 蓄势微退
-                    _paperdollLungeTilt = 0f;
-                }
-                else if (tt < 0.45f)
-                {
-                    float k = Mathf.SmoothStep(0f, 1f, (tt - 0.22f) / 0.23f);
-                    _paperdollLungeX = Mathf.Lerp(-0.2f * 攻击突进距离, 攻击突进距离, k) * sign;
-                    _paperdollLungeTilt = Mathf.Lerp(0f, lean, k);
-                }
-                else
-                {
-                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((tt - 0.45f) / 0.5f));
-                    _paperdollLungeX = Mathf.Lerp(攻击突进距离 * sign, 0f, k);
-                    _paperdollLungeTilt = Mathf.Lerp(lean, 0f, k);
-                }
-                ApplyPaperdollPose();
-                yield return null;
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.22f);
+                _paperdollLungeX = -0.2f * 攻击突进距离 * sign * k;
+                _paperdollLungeTilt = 0f;
             }
+            else if (t < 0.45f)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, (t - 0.22f) / 0.23f);
+                _paperdollLungeX = Mathf.Lerp(-0.2f * 攻击突进距离, 攻击突进距离, k) * sign;
+                _paperdollLungeTilt = Mathf.Lerp(0f, lean, k);
+            }
+            else
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.45f) / 0.5f));
+                _paperdollLungeX = Mathf.Lerp(攻击突进距离 * sign, 0f, k);
+                _paperdollLungeTilt = Mathf.Lerp(lean, 0f, k);
+            }
+        }
 
-            // 收尾归位（协程被停/换件时同样走这里：姿势与贴图不残留）
+        private void CancelPaperdollAttack()
+        {
+            if (!_paperdollAction || _paperdollAttackDuration <= 0f) return;
+            ResetPaperdollAttackPose();
+            ApplyPaperdollPose();
+        }
+
+        private void ResetPaperdollAttackPose()
+        {
+            _paperdollAttackElapsed = 0f;
+            _paperdollAttackDuration = 0f;
             _paperdollLungeX = 0f;
             _paperdollLungeTilt = 0f;
-            if (_paperdollAttackSprite != null && _avatarRenderer != null && _paperdollIdleSprite != null)
+            if (_avatarRenderer != null && _paperdollIdleSprite != null && _avatarSprite != _paperdollIdleSprite)
                 SetAvatarSprite(_paperdollIdleSprite);
-            ApplyPaperdollPose();
-            _paperdollAttackCo = null;
         }
 
         /// <summary>跳动推进（Update 每帧；仅程序化动作单位）。权重 0.15 秒内平滑进/出——起步不瞬间弹起、
         /// 停步不瞬间落地；正弦取绝对值=「每次落地再弹起」的廉价小跳观感（对称正弦读作上下浮动）。
-        /// 冻结/尸体不跳（保持当前位，解冻/复苏后权重仍在=自然续跳）</summary>
+        /// 冻结保持当前位，死亡则直接归回待机。</summary>
         private void UpdatePaperdollAction()
         {
-            if (!_paperdollAction || _avatarSpriteFlip == null) return;
+            if (!_paperdollAction || _avatarSpriteFlip == null || VideoClockPaused) return;
             float target = _paperdollMoving ? 1f : 0f;
             if (!Mathf.Approximately(_paperdollBobWeight, target))
                 _paperdollBobWeight = Mathf.MoveTowards(_paperdollBobWeight, target, Time.deltaTime * 6f);
-            if (_paperdollBobWeight > 0f && !IsFrozen && !IsCorpse)
+            if (_paperdollBobWeight > 0f)
                 _paperdollBobPhase += Time.deltaTime * 跳动角速度;
+            if (_paperdollAttackDuration > 0f) AdvancePaperdollAttack();
             ApplyPaperdollPose();
         }
 
@@ -642,123 +410,12 @@ namespace GIC.Battle
             _avatarSpriteFlip.localRotation = rot;
         }
 
-        // ==================== 技能动作片（B-S4c 战技/爆发动作轨：一次性动作视频，播完自动回待机循环） ====================
-
-        /// <summary>播放技能动作片（BattlePlayer SkillCast 分支驱动，fire-and-forget）：从头播、
-        /// 不循环、播完自动回 待机片（OnActionVideoFinished）。同片每次施放都重播（无幂等早退——连续两次
-        /// 同技能应两次起手）。**双 RT 路线（B-S4c 宽幅动作片，2026-10-04）**：动作片与 idle 片原生尺寸不同
-        /// （16:9 1344×768）时各用各的 RT——素材零裁剪零缩放=零画质损失（共用 RT 会拉伸变形）；quad scale×
-        /// 缩放补偿（scaleCompensation=idle 主体高/动作片主体高，安柏宽幅构图实测 1.29）令主体视觉大小与
-        /// idle 片恒等——绿幕区 ChromaKey 抠透明后仅透明域变宽，无观感影响。**loop 通道（2026-10-05 决策
-        /// 四十四「尽可能统一」）**：loop=true=循环态移动片——同机件仅循环+随机相位+播完不自动回切
-        /// （OnActionVideoFinished 的 isLooping 守卫天然放行）。冻结/尸体态 Pause 由 Update 停摆逻辑接管、
-        /// 解冻续播到回切</summary>
-        public void PlayActionVideo(VideoClip clip, float playbackSpeed, float scaleCompensation, Vector2 位置偏移, bool loop = false, bool packedAlpha = false)
-        {
-            var vp = _videoPlayer;
-            if (vp == null || _videoFailed || clip == null || clip.width <= 0 || clip.height <= 0) return;
-            if (scaleCompensation <= 0f) scaleCompensation = 1f;
-            // 动作片独立 RT 池（决策四十五：per-clip 取用——预热池命中=带首帧零黑屏；未命中=现建
-            // 〔黑→首帧解码落地=旧行为兜底〕；共用主 RT 会拉伸变形，故各片各 RT 按原生尺寸）
-            // #3 审查批：动作片 RT 全局池租约制——先放前片租约（换片施放）、再租本片
-            //（空闲/本机=共享 RT；被他机并发播放占用=懒建私有 RT）
-            if (_leasedClip != null && _leasedClip != clip)
-            {
-                ActionRtPool.Release(_leasedClip, this);
-                _leasedClip = null;
-            }
-            var actionRt = ActionRtPool.Acquire(clip, this);
-            if (actionRt == null) return;
-            _leasedClip = clip;
-            // 播放源选择（2026-10-16 常驻批）：常驻播放器命中=直接 Play（解码器已开=启动≈0，治手机施放
-            // 延迟）；未命中（预算淘汰/未预热）=现行主播放器换片路径（有首开延迟但兜底可用）。
-            // 常驻路径主播放器 Pause（防双解码负载），片末 SwitchToIdleLoop 恢复。
-            bool resident = _residentPlayers.TryGetValue(clip, out var rvp) && rvp != null && rvp.isPrepared;
-            if (resident)
-            {
-                ResidentVideoBudget.Touch(rvp);
-                if (rvp.targetTexture != actionRt) rvp.targetTexture = actionRt; // #3：绑定租得的 RT（共享/私有；常态=共享零切换）
-                if (CanHaltNow(vp)) vp.Pause(); // 主播放器让位（停摆守卫：勿停在未渲首帧的黑 RT——2026-10-25 复审批）
-                _activeResidentClip = clip; // 在显片登记（回切守卫）
-            }
-            var active = resident ? rvp : vp; // 播放参数统一写 active；loopPointReached 两路共用 OnActionVideoFinished
-            active.isLooping = loop; // loop 通道（决策四十四）：一次性动作片 false（播完回待机）/移动循环片 true（不自动回切）
-            active.playbackSpeed = Mathf.Max(0.1f, playbackSpeed); // =战斗回放速度×技能校准倍率（移动循环片同口径——行走 tween 同按回放速度缩放，快进不脚滑）
-            if (resident)
-            {
-                // 常驻路径：seek 回 0 再 Play（Tuanjie 末帧怪态「播完态 Play 续播」——先归零再放）。
-                // 冻结/尸体态不再就地 Pause（2026-10-25 报障修复：冻结状态先于本片命令落态时，就地停=
-                // 停在从未渲帧的黑私有 RT 上=整幅画布冻成长方体冰块）——恒 Play，交 Update 停摆守卫
-                //（首帧落地 frame≥1 后停，CanHaltNow）
-                rvp.frame = 0;
-                rvp.Play();
-                if (!IsCorpse && !IsFrozen) _residentHalted = false;
-            }
-            else
-            {
-                // 非驻留换片路径（预算淘汰/未预热片）：顶替清场——停掉可能在播的常驻片（防其播完误回切），
-                // 清在显登记（本片走主播放器，播完回切由 source==_videoPlayer 分支负责）
-                _activeResidentClip = null;
-                foreach (var rp in _residentPlayers.Values)
-                    if (rp != null && rp.isPlaying && CanHaltNow(rp)) rp.Pause(); // 停摆守卫（2026-10-25 复审批）
-                active.clip = clip;
-                active.targetTexture = actionRt;
-                // 冻结/尸体态不再就地 Pause（同常驻路径报障修复：黑 RT 冻整幅防线）——恒 Play，
-                // 交 Update 停摆守卫（首帧落地 frame≥1 后停）
-                active.Play();
-            }
-            _videoMaterial.mainTexture = actionRt;
-            // Alpha 打包模式开关（2026-10-16 离线抠绿批）：打包片直读 alpha 区跳过运行时抠色；
-            // 材质是 per-unit 单实例，按片置位/回待机归零（RestoreIdleVideoSurface）
-            if (_videoMaterial.HasProperty("_PackedAlpha"))
-                _videoMaterial.SetFloat("_PackedAlpha", packedAlpha ? 1f : 0f);
-            // quad 缩放补偿：动作片全幅按 comp×基准高显示（主体视觉高=idle 主体视觉高）；宽=片宽高比×同高。
-            // 2026-11-09：状态登记 + 单出口重算——朝向翻转（ApplyFacing）与回待机都走同一方法，
-            // 不再各自用 baseScale 覆写（旧版朝向翻转会把移动片比例抹回待机片比例=左右压扁）
-            _surfaceClip = clip;
-            _surfaceScaleComp = scaleCompensation;
-            _surfaceOffset = 位置偏移;
-            _surfacePacked = packedAlpha;
-            ApplyVideoQuadSurface();
-            // 起始相位：循环态=随机相位（多枚同款单位错开扇翼，B-S3 同语义）；一次性=从头播。
-            // 非驻留换片路径在此对 active 设 time；常驻路径已在上方 frame=0 归零
-            if (!resident && loop && clip.length > 0.0)
-                active.time = UnityEngine.Random.Range(0f, (float)clip.length);
-        }
-
-        /// <summary>视频路径回待机/移动常态：主 RT 回接+quad 恢复原比例与基准位（OnActionVideoFinished 回切与
-        /// SetMoveAnimation 打断动作片两路共用；幂等——常态时零开销直通）。恢复的 scale 带朝向 sign
-        /// （B-S4c 校准批次修复：旧版直接写回 baseScale 丢 sign——动作片播完后向左单位立牌翻回朝右）</summary>
-        private void RestoreIdleVideoSurface()
-        {
-            // #3 审查批：回待机面=动作播放结束——释放动作 RT 租约（幂等；换片施放/清理各自前置释放）
-            if (_leasedClip != null)
-            {
-                ActionRtPool.Release(_leasedClip, this);
-                _leasedClip = null;
-            }
-            var vp = _videoPlayer;
-            if (vp != null && _videoRt != null && vp.targetTexture != _videoRt)
-                vp.targetTexture = _videoRt;
-            if (_videoMaterial != null && _videoMaterial.mainTexture != _videoRt)
-                _videoMaterial.mainTexture = _videoRt;
-            // 待机片恒绿幕运行时抠色（2026-10-16 离线抠绿批：待机不迁打包）——回待机必归零打包开关，
-            // 否则动作片播完回待机时 shader 仍按打包布局采样绿幕画面=整幅错乱
-            if (_videoMaterial != null && _videoMaterial.HasProperty("_PackedAlpha"))
-                _videoMaterial.SetFloat("_PackedAlpha", 0f);
-            // 回待机面：清「当前在显片」状态 → 单出口按 baseScale 原始比例（含朝向 sign）重算
-            _surfaceClip = null;
-            _surfaceScaleComp = 1f;
-            _surfaceOffset = Vector2.zero;
-            _surfacePacked = false;
-            ApplyVideoQuadSurface();
-        }
 
         /// <summary>视频 quad 比例/位置单出口（2026-11-09 修「芭芭拉移动片被左右压扁」）：
         /// 按「当前在显片」（_surfaceClip，null=待机片）重算宽高比、comp 补偿与位置偏移，朝向翻转只改符号。
         /// 旧版 ApplyFacing 直接写 baseScale（待机片比例）——移动循环态 SetMoveAnimation 幂等早退（同片）
         /// 不再重设，624×954 的跑步片被按 448×1074 的比例显示，横向压到 63.8%。
-        /// 换片（PlayActionVideo）/朝向（ApplyFacing）/回待机（RestoreIdleVideoSurface）三条路径统一走此方法。</summary>
+        /// 首帧确认后换片/朝向翻转/回待机统一走此方法，准备期间保持旧画面的比例。</summary>
         private void ApplyVideoQuadSurface()
         {
             if (_avatarVideoFlip == null) return;
@@ -773,7 +430,7 @@ namespace GIC.Battle
                     sign * _avatarVideoFlipBaseScale.y * aspect * comp,
                     _avatarVideoFlipBaseScale.y * comp,
                     _avatarVideoFlipBaseScale.z);
-                // 位置微调（B-S4c 校准）：播放期间偏移基准位，播完/被打断经 RestoreIdleVideoSurface 恢复。
+                // 位置微调（B-S4c 校准）：播放期间偏移基准位，新待机帧确认后才恢复基准位。
                 // x 分量随朝向 sign（2026-10-11 凯亚霜袭向左刺报障）：宽幅动作片画布内主体常不居中，
                 // 位置偏移本质=把画布内偏置的主体拉回单位锚点——镜像（localScale.x 翻负）沿画布中心轴
                 // 翻转，主体偏置随之换侧，补偿方向必须同步翻转。
@@ -791,63 +448,6 @@ namespace GIC.Battle
                 _avatarVideoFlip.localPosition = _avatarVideoFlipBasePosition;
             }
             ApplyVideoOutlineCanvas();
-        }
-
-        /// <summary>一次性动作片播完回待机（loopPointReached 仅 isLooping=false 的动作片走到这里——
-        /// isLooping=true 的循环片〔待机/移动 loop 态〕每次循环点也触发本事件，直接 return 无操作）；
-        /// **常驻批**：source=常驻播放器（换片路径终将迁常驻）→常驻只 Pause 回零留 warm、主播放器恢复待机；
-        /// source=主播放器（现行换片路径）→SwitchToIdleLoop 原逻辑</summary>
-        private void OnActionVideoFinished(VideoPlayer source)
-        {
-            if (source.isLooping) return;
-            if (source != _videoPlayer)
-            {
-                // 常驻播放器播完：Pause 回零留 warm（clip 不动=解码器温备下次施放≈0 启动）
-                source.Pause();
-                source.frame = 0;
-                // 回切守卫（三重）：①非当前在显片（被后续施放顶替的旧片）播完=只静默停，不切材质；
-                // ②移动循环态在播（SetMoveAnimation 接管中）=等移动结束统一收口；③否则回待机
-                if (_activeResidentClip == null || source.clip != _activeResidentClip) return;
-                _activeResidentClip = null;
-                if (_moveLoopActive) return;
-                SwitchToIdleLoop(_videoPlayer);
-                return;
-            }
-            if (_moveLoopActive) return; // 同守卫（现行换片路径同场景）
-            SwitchToIdleLoop(source);
-        }
-
-        /// <summary>回待机循环常态（2026-10-05 决策四十四抽提两路共用：一次性动作片播完回切 +
-        /// 移动循环态结束 SetMoveAnimation(false)）：主 RT 回接+quad 原比例与基准位（RestoreIdleVideoSurface）+
-        /// 回放速度归 1+待机片 t=0 起播；冻结/尸体态 Pause 停摆。**常驻批**：只驱动主播放器
-        /// （常驻播放器由 PlayActionVideo/SwitchToIdleLoop 前置 Pause 让位，此处不触碰）</summary>
-        private void SwitchToIdleLoop(VideoPlayer source)
-        {
-            var idle = _idleVideoClip;
-            if (idle == null || _videoFailed) return;
-            // 常驻路径施放时主播放器被 Pause 让位——回待机时恢复（解码器未拆，恢复即时）
-            if (!_videoPlayer.isPlaying && _videoPlayer.clip == idle && !_videoHalted && !IsCorpse && !IsFrozen)
-                _videoPlayer.Play();
-            if (source == _videoPlayer && _videoPlayer.clip != idle)
-            {
-                // 现行换片路径：主播放器换回待机片
-                _videoPlayer.playbackSpeed = 1f;
-                _videoPlayer.isLooping = true;
-                _videoPlayer.clip = idle;
-                // 回切固定 t=0 起播（2026-10-11 用户拍板 A：随机相位起播在「动作片收势→待机」瞬间可见跳变；
-                // 固定起点=姿态衔接可预测。建场相位仍随机（Create 处多枚错开保留）——回切后各自循环
-                // 时间独立，相位随播放自然分岔，不叠加）
-                _videoPlayer.time = 0f;
-            }
-            if (IsCorpse || IsFrozen)
-            {
-                if (CanHaltNow(_videoPlayer)) { _videoPlayer.Pause(); _videoHalted = true; } // 同守卫：黑 RT 冻整幅防线
-            }
-            else if (!_videoPlayer.isPlaying && _videoPlayer.clip == idle)
-            {
-                _videoPlayer.Play();
-            }
-            RestoreIdleVideoSurface();
         }
 
         // ==================== 立牌朝向（拍板③：方向镜像） ====================
@@ -899,16 +499,10 @@ namespace GIC.Battle
 
         private void OnDestroy()
         {
-            // 常驻预算注销（先清注册表再拆播放器——EvictResidentPlayer 遍历时序安全）
-            foreach (var rp in _residentPlayers.Values)
-                if (rp != null) { rp.Stop(); rp.clip = null; Destroy(rp.gameObject); }
-            _residentPlayers.Clear();
+            DisposeVideoPlayback();
             Destroyed?.Invoke(this);
             if (_baseDiscMaterial != null) Destroy(_baseDiscMaterial);
             if (_videoMaterial != null) Destroy(_videoMaterial); // ChromaKey 材质（调用方持有纪律，docs/14 §63①）
-            if (_videoRt != null) { _videoRt.Release(); Destroy(_videoRt); } // RT 随单位释放（视频路线显存恒定的收口）
-            // #3 审查批：动作 RT 归全局池——释放本机租约与私有 RT（共享 RT 由 ClearAll 清场统一释放）
-            if (_leasedClip != null) { ActionRtPool.Release(_leasedClip, this); _leasedClip = null; }
         }
 
         /// <summary>单位销毁通知（ResidentVideoBudget 注销挂载用，2026-10-16 常驻批）</summary>
@@ -1010,12 +604,13 @@ namespace GIC.Battle
             view.BuildAvatarRenderer(spriteGo.transform, baseSprite, attackSprite);
 
             // 立牌循环动画视频（B-S3 视频路线）：绿幕 mp4 → VideoPlayer→RT → ChromaKey quad 运行时抠色。
-            // 静态 sprite（上方已按同尺寸建好）保留作兜底但禁用——解码失败时 OnVideoError 恢复；
+            // 静态 sprite 保留作冷启动兜底；换片优先保留最后一帧，首帧落地后原子切换。
             // shader 缺失（构建剥离防线）时整块跳过=自然回落静态立牌
             // 建筑 3D 模型路径不走视频立牌（模型本体已替代表现件）
-            if (buildingModel == null && idleVideo != null && BattleViewFactory.ChromaKeyShader != null)
+            var videoShader = buildingModel == null && ActionRtPool.ValidClip(idleVideo) ? BattleViewFactory.ChromaKeyShader : null;
+            if (videoShader != null && videoShader.isSupported)
             {
-                view._spriteVisible = false; // 视频路径建立：兜底 sprite 意图关（意图态，迷雾批单出口落地）
+                view._spriteVisible = true; // 当前解码器首帧落地前保持静态立牌。
                 // 主体占比折算（2026-11-09 尺寸归一化）：quad 高按「人物主体像素高 ÷ 片高」放大、底边仍贴地——
                 // 画布里的空白留白不再让角色白矮（安柏待机片留白 0.759 vs 凯亚/芭芭拉 0.973）；
                 // 折算后各片主体屏上高 = AvatarHeight×avatarScale×（该片主体占片比 ÷ comp 归一），
@@ -1023,14 +618,8 @@ namespace GIC.Battle
                 float contentRatio = idleContentRatio > 0.05f ? Mathf.Min(idleContentRatio, 1.2f) : 1f;
                 float videoDisplayHeight = AvatarHeight * avatarScale / contentRatio;
                 float videoAspect = idleVideo.height > 0 ? idleVideo.width / (float)idleVideo.height : 1f;
-                view._videoRt = new RenderTexture((int)idleVideo.width, (int)idleVideo.height, 0,
-                    RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-                // 待机片预热池消费（2026-10-16 部署黑窗根治）：命中=Blit 模板首帧进单位 RT=quad 即显
-                // 待机首帧零黑窗（解码器随后无缝接管同 RT）；未命中（池外角色/预热未完成）=静态立牌过渡
-                // ——sprite 保持显示、quad 藏，主播放器首帧落地再切换（SpriteCoroutine）
-                bool prewarmed = IdleClipPrewarmPool.TryCopyFirstFrame(idleVideo, view._videoRt);
                 view._videoMaterial = BattleViewFactory.CreateChromaKeyMaterial();
-                view._videoMaterial.mainTexture = view._videoRt;
+                view._videoMaterial.mainTexture = null;
                 view._videoMaterial.SetVector(PaperdollWidthsId, PaperdollWidths);
 
                 // 锚点保留未扩边的画布尺寸供朝向、脚底和拾取使用；子 quad 单独预留描边空间。
@@ -1041,28 +630,12 @@ namespace GIC.Battle
                 view._videoRenderer = CreateStandeeQuad(view._avatarVideoFlip, "AvatarVideo", view._videoMaterial);
                 var videoGo = view._videoRenderer.gameObject;
                 view.ApplyVideoQuadSurface();
-                // 池外/预热未完：视频 quad 意图关（勿 SetActive(false)——VideoPlayer 挂同物体，
-                // 对象失活=播放器停摆 frame 永不推进，兜底协程必超时）；首帧落地协程再开
-                view._videoVisible = prewarmed;
+                // 只关渲染器，不停用承载播放器的物体。
+                view._videoVisible = false;
                 view.ApplyRenderables();
 
                 var vp = videoGo.AddComponent<VideoPlayer>();
-                vp.playOnAwake = false;
-                vp.clip = idleVideo;
-                vp.renderMode = VideoRenderMode.RenderTexture;
-                vp.targetTexture = view._videoRt;
-                vp.isLooping = true;
-                vp.audioOutputMode = VideoAudioOutputMode.None;
-                // 随机相位（多枚同款单位错开扇翼）
-                if (idleVideo.length > 0.0)
-                    vp.time = UnityEngine.Random.Range(0f, (float)idleVideo.length);
-                vp.errorReceived += view.OnVideoError;
-                vp.loopPointReached += view.OnActionVideoFinished; // 一次性动作片播完回待机（B-S4c 动作轨）
-                vp.Play();
-                view._videoPlayer = vp;
-                view._idleVideoClip = idleVideo; // 待机/回切目标片（B-S4a 移动态接线；移动片=per-skill SetMoveVideo 登记，决策四十四）
-                if (!prewarmed)
-                    view.StartCoroutine(view.WaitForFirstFrameThenShow(videoGo));
+                view.InitializeVideoPlayback(vp, idleVideo);
             }
             else if (paperdollAction && buildingModel == null)
             {
@@ -1102,6 +675,7 @@ namespace GIC.Battle
             view._baseDiscOutlineRenderer = outlineGo.GetComponent<MeshRenderer>(); // 迷雾批：渲染器缓存
 
             view.ApplyRenderables(); // 建筑模型路径在此落地隐藏兜底立牌；常规路径幂等直通
+            view.RefreshTint();
             view.SetHp(hp, maxHp);
 
             return view;
@@ -1134,12 +708,12 @@ namespace GIC.Battle
             transform.position = FormationAnchor + offset;
         }
 
-        /// <summary>
-        /// 尸体灰显（docs/05 §5.4：血量 0 永不复苏，立牌变灰）
-        /// </summary>
+        /// <summary>尸体灰显；停止动作，以待机姿势留场。</summary>
         public void SetCorpseVisual(bool corpse)
         {
+            if (IsCorpse == corpse) return;
             IsCorpse = corpse;
+            if (corpse) ResetMotionForDeath();
             RefreshTint();
             if (_baseDisc != null)
                 _baseDisc.localScale = corpse
@@ -1149,6 +723,24 @@ namespace GIC.Battle
                 _baseDiscOutline.localScale = corpse
                     ? new Vector3(_cylinderDiameter, _cylinderDiameter * 0.28f, 1f)
                     : new Vector3(_cylinderDiameter, _cylinderDiameter, 1f);
+            UpdateVideoPlayback();
+        }
+
+        internal void BeginDeathDissolve()
+        {
+            if (_deathDissolve) return;
+            _deathDissolve = true;
+            ResetMotionForDeath();
+            UpdateVideoPlayback();
+        }
+
+        private void ResetMotionForDeath()
+        {
+            SetMoveAnimation(false);
+            if (!_paperdollAction) return;
+            _paperdollBobPhase = _paperdollBobWeight = 0f;
+            ResetPaperdollAttackPose();
+            ApplyPaperdollPose();
         }
 
         // ==================== 冻结霜化（2026-10-02 二次拍板「像真的结冰=shader 技术」，原神级路线） ====================
@@ -1179,10 +771,14 @@ namespace GIC.Battle
 
         public void SetFrozenVisual(bool frozen)
         {
+            if (IsFrozen == frozen) return;
             IsFrozen = frozen;
             RefreshTint();
             if (_frostCo != null) { StopCoroutine(_frostCo); _frostCo = null; }
-            _frostCo = StartCoroutine(FrostRoutine(frozen ? 1f : 0f));
+            float target = frozen ? 1f : 0f;
+            if (isActiveAndEnabled) _frostCo = StartCoroutine(FrostRoutine(target));
+            else { _frostAmount = target; ApplyFrost(target); }
+            UpdateVideoPlayback();
         }
 
         /// <summary>霜化进度协程：目标 1=上冻（从脚往头蔓延）、0=解冻退冰；已到目标时单次落地即返回</summary>
@@ -1198,6 +794,16 @@ namespace GIC.Battle
             });
             _frostAmount = target;
             ApplyFrost(target);
+            _frostCo = null;
+        }
+
+        private void FinishFrostTransition()
+        {
+            if (_frostCo == null) return;
+            StopCoroutine(_frostCo);
+            _frostCo = null;
+            _frostAmount = IsFrozen ? 1f : 0f;
+            ApplyFrost(_frostAmount);
         }
 
         /// <summary>双路径共用霜化进度和世界锚点；静态立牌在同一 MPB 中保留贴图、描边及色调。</summary>
@@ -1248,7 +854,7 @@ namespace GIC.Battle
             if (corners == null || corners.Length < 4) return false;
             if (_buildingModel != null)
                 return _buildingModel.IsVisible && _buildingModel.TryGetWorldCorners(corners); // 3D 建筑：包围盒朝相机面片（隐藏态拒绝命中；拾取链不改）
-            if (_videoPlayer != null && !_videoFailed && _avatarVideoFlip != null)
+            if (_videoVisible && _videoRenderer != null && _videoRenderer.enabled && _avatarVideoFlip != null)
             {
                 for (int i = 0; i < 4; i++)
                     corners[i] = _avatarVideoFlip.TransformPoint(QuadCornerOffsets[i]);

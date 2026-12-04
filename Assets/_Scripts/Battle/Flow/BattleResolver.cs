@@ -52,6 +52,15 @@ namespace GIC.Battle
         public void ResolveSubmittedAction(ActionData action)
         {
             if (action == null) return;
+            if (action.actionType == ActionType.SwitchCharacter)
+            {
+                if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro)) return;
+                if (_sim.DirectControlsEnabled)
+                    ResolveDirectMovement(new ActionData { playerId = action.playerId, actionType = ActionType.Move,
+                        moveContinuous = true, releaseMoveControl = true, turnNumber = action.turnNumber });
+                action = outro;
+                if (action == null) return;
+            }
             if (_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous)
             {
                 ResolveDirectMovement(action);
@@ -75,6 +84,7 @@ namespace GIC.Battle
                     break;
                 case ActionType.Move:
                 case ActionType.Skill:
+                case ActionType.SwitchCharacter:
                 case ActionType.Pass:
                     var unit = _sim.GetUnit(action.unitId);
                     int speed = unit?.GetUnitComponent<UnitStats>()?.AttackSpeed ?? 0;
@@ -149,7 +159,7 @@ namespace GIC.Battle
             var seen = _sim.CombatRevisionEnabled && actions.Count > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
             foreach (var action in actions)
             {
-                if (action == null) continue;
+                if (action == null || action.actionType == ActionType.SwitchCharacter) continue;
                 var unit = _sim.GetUnit(action.unitId);
                 if (unit == null) continue;
                 if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue; // 跨拍击杀落空
@@ -624,7 +634,7 @@ namespace GIC.Battle
 
                 // 跨片击杀落空：片开始执行前被击杀 → 行动落空（同片互杀不受此影响）
                 if (BattleSimState.IsDead(unit)) continue;
-                if (!BattleSimState.CanAct(unit)) continue;
+                if (action.actionType != ActionType.SwitchCharacter && !BattleSimState.CanAct(unit)) continue;
 
                 switch (action.actionType)
                 {
@@ -694,6 +704,7 @@ namespace GIC.Battle
                         break; // 零步/不可寻路=移动落空（与技能落空同语义）
 
                     case ActionType.Skill:
+                    case ActionType.SwitchCharacter:
                         effects.AddRange(SkillExecutor.Resolve(_sim, action, snapshot, casts));
                         break;
 

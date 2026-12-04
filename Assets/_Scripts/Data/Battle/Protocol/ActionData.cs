@@ -47,6 +47,9 @@ namespace GIC.Data
 
         [InspectorName("取消技能预输入")]
         CancelSkillBuffer = 12,
+
+        [InspectorName("切换操控角色")]
+        SwitchCharacter = 13,
     }
 
     /// <summary>

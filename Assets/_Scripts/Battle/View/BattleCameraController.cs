@@ -5,8 +5,8 @@ using GIC.Framework;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 战场相机：选中单位时跟随其显示位置，仅为出屏的技能预览让位；未选中时可自由平移。
-    /// 两种状态均保留 GestureHub 的板面短按和中心缩放。
+    /// 战场相机：跟随选中单位时，底座位于画面中心略下，仅为出屏的技能预览让位。
+    /// 未选中时可自由平移；两种状态均保留 GestureHub 的板面短按和缩放。
     /// </summary>
     [DefaultExecutionOrder(BattleCameraController.FollowExecutionOrder)]
     public class BattleCameraController : MonoBehaviour, IGestureSurface
@@ -31,10 +31,14 @@ namespace GIC.Battle
         [Tooltip("键盘平移速度 = 视轴距离 × 此系数（单位/秒）")]
         [SerializeField] private float _keyPanSpeedFactor = 0.35f;
 
+        [Header("角色跟随")]
+        [Tooltip("底座从屏幕中心向下偏移的视口高度比例（0.05 = 从上往下 55% 处）")]
+        [SerializeField, Range(0f, 0.15f)] private float _followViewportDown = 0.05f;
+
         [Header("长距离瞄准")]
         [Tooltip("瞄准终点靠近视口边缘多少时让位（按视口比例，0.08 = 留 8% 余量）")]
         [SerializeField, Range(0f, 0.25f)] private float _aimViewportInset = 0.08f;
-        [Tooltip("瞄准偏移与回中的平滑时间常数（秒）；角色自身的跟随不做延迟")]
+        [Tooltip("瞄准让位与恢复跟随构图的平滑时间常数（秒）；角色自身的跟随不做延迟")]
         [SerializeField, Range(0f, 0.3f)] private float _aimSmoothTau = 0.07f;
 
         [Header("边界")]
@@ -98,12 +102,14 @@ namespace GIC.Battle
             _pinchStartDistance = _distance;
         }
 
-        /// <summary>捏合缩放：战斗缩放语义=中心缩放、注视点不动（与滚轮 2026-09-12 拍板「不锚定指针」
-        /// 同口径，不像大地图锚定捏合中点）。直写实际距离并同步目标——跟手零缓动，且不污染滚轮平滑链。</summary>
+        /// <summary>捏合缩放：保持原有构图锚点，不锚定捏合中点（与滚轮一致）。
+        /// 直写实际距离并同步目标——跟手零缓动，且不污染滚轮平滑链。</summary>
         private void OnPinchRatioHandler(float ratio, Vector2 midScreenPos)
         {
             _distance = Mathf.Clamp(_pinchStartDistance * ratio, _minDistance, _maxDistance);
             _targetDistance = _distance;
+            if (HasFollowTarget)
+                _focus = GetFollowFocus(_followUnit.transform.position) + _aimOffset;
             ApplyTransform();
         }
 
@@ -188,11 +194,12 @@ namespace GIC.Battle
 
             if (HasFollowTarget)
             {
-                var center = _followUnit.transform.position;
-                var desired = _aimWorld.HasValue ? FindAimOffset(center, _aimWorld.Value) : Vector3.zero;
+                var anchor = _followUnit.transform.position;
+                var followFocus = GetFollowFocus(anchor);
+                var desired = _aimWorld.HasValue ? FindAimOffset(anchor, followFocus, _aimWorld.Value) : Vector3.zero;
                 _aimOffset = Vector3.Lerp(_aimOffset, desired, Response(dt, _aimSmoothTau));
                 if ((_aimOffset - desired).sqrMagnitude < 0.000001f) _aimOffset = desired;
-                _focus = center + _aimOffset;
+                _focus = followFocus + _aimOffset;
             }
             else
             {
@@ -212,29 +219,44 @@ namespace GIC.Battle
 
         private static float Response(float dt, float tau) => tau > 0f ? 1f - Mathf.Exp(-dt / tau) : 1f;
 
-        private Vector3 FindAimOffset(Vector3 center, Vector3 aim)
+        private Vector3 GetFollowFocus(Vector3 anchor)
         {
-            // 平移被投影的点，等价于从角色居中的镜头投影，避免上一帧偏移反过来触发回中。
-            var centeredShift = center - transform.forward * _distance - transform.position;
-            var aimInCenteredView = aim - centeredShift;
-            if (FitsAimFrame(aimInCenteredView)) return Vector3.zero;
+            if (_followViewportDown == 0f) return anchor;
 
-            var arm = aim - center;
+            // 在同一水平面上补偿视轴点和视口锚点的落点差，缩放时构图不漂，也不额外抬高镜头。
+            var axisPoint = transform.position + transform.forward * _distance;
+            var ray = _camera.ViewportPointToRay(new Vector3(0.5f, 0.5f - _followViewportDown, 0f));
+            var plane = new Plane(Vector3.up, axisPoint);
+            if (!plane.Raycast(ray, out float enter)) return anchor;
+
+            var offset = axisPoint - ray.GetPoint(enter);
+            offset.y = 0f;
+            return anchor + offset;
+        }
+
+        private Vector3 FindAimOffset(Vector3 anchor, Vector3 followFocus, Vector3 aim)
+        {
+            // 从不含瞄准偏移的常规跟随构图判断出屏，避免上一帧让位造成来回拉扯。
+            var followShift = followFocus - transform.forward * _distance - transform.position;
+            var aimInFollowView = aim - followShift;
+            if (FitsAimFrame(aimInFollowView)) return Vector3.zero;
+
+            var arm = aim - anchor;
             arm.y = 0f;
-            var actorInCenteredView = center - centeredShift;
+            var actorInFollowView = anchor - followShift;
             // 沿瞄准方向只移到足够看见终点；两者放不下时，优先保留角色。
             float lower = 0f, upper = 1f;
             for (int i = 0; i < 12; i++)
             {
                 float fraction = (lower + upper) * 0.5f;
                 var offset = arm * fraction;
-                if (!FitsAimFrame(actorInCenteredView - offset) || FitsAimFrame(aimInCenteredView - offset))
+                if (!FitsAimFrame(actorInFollowView - offset) || FitsAimFrame(aimInFollowView - offset))
                     upper = fraction;
                 else
                     lower = fraction;
             }
             var padding = arm * upper;
-            return FitsAimFrame(actorInCenteredView - padding) ? padding : arm * lower;
+            return FitsAimFrame(actorInFollowView - padding) ? padding : arm * lower;
         }
 
         private bool FitsAimFrame(Vector3 world)
@@ -249,7 +271,7 @@ namespace GIC.Battle
         // ==================== 公共接口 ====================
 
         /// <summary>
-        /// 以屏幕中心缩放（2026-09-12 用户拍板：不像大地图那样锚定鼠标点）。
+        /// 以固定构图锚点缩放（自由镜头下为屏幕中心），不锚定鼠标点。
         /// 滚轮只写目标距离（可多格连滚叠加），实际距离逐帧平滑逼近。
         /// </summary>
         public void Zoom(float stepPower)
@@ -269,7 +291,7 @@ namespace GIC.Battle
             ApplyTransform();
         }
 
-        /// <summary>绑定所选立牌及当前技能预览点。预览点清空后回到角色的实时位置。</summary>
+        /// <summary>绑定所选立牌及当前技能预览点。预览点清空后恢复常规跟随构图。</summary>
         internal void SetFramingTarget(UnitView unit, Vector3? aimWorld = null)
         {
             if (_followUnit != unit)

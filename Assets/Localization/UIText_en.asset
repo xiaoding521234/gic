@@ -912,8 +912,20 @@ MonoBehaviour:
     m_Localized: Tap an ally stand to select a unit
     m_Metadata:
       m_Items: []
+  - m_Id: 12048
+    m_Localized: "No valid target to lock on to"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12049
+    m_Localized: "When you switch to another living Companion or Archon you control, this Outro triggers on them if the outgoing character has enough Energy."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12050
+    m_Localized: "Release the skill key to cast"
+    m_Metadata:
+      m_Items: []
   - m_Id: 12009
-    m_Localized: "Unit selected \u2014 choose an action (Move / Skill)"
+    m_Localized: "Tap to cast \u00b7 Drag to aim \u00b7 Hold 1s for details"
     m_Metadata:
       m_Items: []
   - m_Id: 12010
@@ -922,8 +934,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12011
-    m_Localized: Click a target to cast instantly, or drag and release to cast. Click
-      empty space to exit
+    m_Localized: "Drag to a target portrait and release to cast."
     m_Metadata:
       m_Items: []
   - m_Id: 12012
@@ -931,8 +942,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12014
-    m_Localized: Drag to pick a direction and release to cast. Click empty space
-      to exit
+    m_Localized: "Drag to aim and release to cast. Return to the center to cancel."
     m_Metadata:
       m_Items: []
   - m_Id: 12015
@@ -1104,7 +1114,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12047
-    m_Localized: "Choose a constellation card, then press Confirm."
+    m_Localized: "Select a constellation card, then tap it again to confirm. Tap another card to change your choice."
     m_Metadata:
       m_Items: []
   - m_Id: 12037

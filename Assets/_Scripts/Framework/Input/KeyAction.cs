@@ -7,5 +7,7 @@ namespace GIC.Framework
     {
         CloseUI,          // 关闭当前界面
         Confirm,          // 确认
+        BattleSkill,      // 战技
+        BattleBurst,      // 爆发
     }
 }

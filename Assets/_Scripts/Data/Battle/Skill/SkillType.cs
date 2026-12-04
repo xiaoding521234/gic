@@ -84,9 +84,9 @@ namespace GIC.Data
                 case SkillType.Normal:
                 case SkillType.Burst:
                 case SkillType.Interact:
-                case SkillType.Enso:
                 case SkillType.Contract:
                     return true;
+                case SkillType.Enso:
                 case SkillType.Talent:
                 case SkillType.Henka:
                 case SkillType.Renkei:

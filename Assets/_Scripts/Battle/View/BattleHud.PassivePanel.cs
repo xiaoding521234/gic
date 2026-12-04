@@ -14,8 +14,7 @@ namespace GIC.Battle
     /// 被动技能显示在屏幕中间下方右一点，且尺寸为主动技能的 70%（该尺寸应当是自定义布局的尺寸）」）。
     /// 结构真源=BattleHud.prefab Slots/passive（槽内首子级=PassivePanel 纯容器——无背景，同 QuickPanel
     /// 「该面板不需要背景」拍板口径；图标=运行时建 Skill.prefab 实例，同快捷面板行内图标建法）。
-    /// 收录口径=UnitData.skills 全部非主动技能（SkillType.IsActive()==false：变奏/天赋/连携/智慧，
-    /// 现有 12/35 单位 0~2 条）；显隐=随选中态（ApplyStateVisibility「passive」键同技能盘成组）；
+    /// 收录口径=UnitData.skills 全部非主动技能（含切人触发的延奏）；显隐随选中态。
     /// 协议核心=纯查看无技能盘拍板 → 图标清空（空容器无背景=不可见）。
     /// 点击=开技能详情面板（被动无瞄准语义——InitWithData+自适应摆图标旁，同技能键详情模式链；
     /// 再点同图标=收起；敌方查看态同技能键拍板口径全开无置灰）。

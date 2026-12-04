@@ -22,6 +22,8 @@ namespace GIC.Editor
             run("Harvest recovery sends the actual durability to the view", VerifyHarvestEquipment);
             run("Quick harvest uses the actual walking tick, including the last step", VerifyQuickHarvestMovement);
             run("Deployment keeps air and ground separate and rejects negative points", VerifyDeploymentCollisionPlane);
+            run("Only switching between living controlled characters triggers the outgoing Outro", VerifySwitchOutro);
+            run("Quick cast resolves range, wounded allies, and stable target ties", VerifyQuickSkillTarget);
             run("Repeat deployment binds C1, C2 and C3 from the settled state before the next snapshot", VerifyRepeatDeployConstellation);
             run("A C branch is selectable, settles once, and cannot be reused in the next tier", VerifyThreeBranchConstellation);
             run("Legacy upgrades keep confirm-only; buildings and low-star units still deploy", VerifyLegacyUpgradeRouting);
@@ -596,6 +598,74 @@ namespace GIC.Editor
             data.normalMoveType = ForceType.Walk;
             Expect(!DeployUnitExecutor.IsDeployPointValid(f.Sim, AmberTickFixture.P1, 50, 50, data),
                 "A ground deployment overlapped its core");
+        }
+
+        private static void VerifySwitchOutro()
+        {
+            const string player = AmberTickFixture.P1;
+            foreach (bool networked in new[] { false, true })
+            {
+                using var host = new AmberTickFixture(networked: networked);
+                using var peer = networked ? new AmberTickFixture(networked: true, host: false) : null;
+                var f = peer ?? host;
+                Unit partner = null, familiar = null;
+                foreach (var side in new[] { host, peer })
+                {
+                    if (side == null) continue;
+                    partner = side.Spawn(0, UnitName.Kaeya, 450, 350);
+                    partner.TierOverrideStars = 3;
+                    familiar = side.Spawn(0, UnitName.KnightOfFavonius, 250, 450);
+                    familiar.TierOverrideStars = 1;
+                    side.Sim.ApplyEnergy(side.Caster, 20);
+                }
+                string partnerId = AmberTickFixture.Id(partner);
+                string enemyId = AmberTickFixture.Id(f.Target);
+                ActionData Switch(string id) => new ActionData { playerId = player, actionType = ActionType.SwitchCharacter,
+                    targetUnitId = id, unitId = enemyId, skillIndex = -1 }; // Only the destination is meaningful.
+                void Apply(ActionData action)
+                {
+                    Expect(f.Flow.OnSubmitAction(action), "Switch input not accepted");
+                    if (peer == null) return;
+                    Expect(host.Flow.ReceiveInputCommand(peer.Wire.LastInputCommand, player), "Host declined peer switch");
+                    int applyTick = host.Flow.CurrentTick + BattleMetrics.InputDelayTicks;
+                    while (host.Flow.CurrentTick < applyTick)
+                    {
+                        peer.Flow.ReceiveInputBatch(host.Wire.FindBatch(host.Flow.CurrentTick + 1));
+                        Expect(Tick(host.Flow) && Tick(peer.Flow), "Switch batch did not advance both peers");
+                    }
+                    Expect(SameState(host.Sim, peer.Sim), "Switch/Outro diverged across peers");
+                }
+
+                int enso = f.Caster.Skills.FindIndex(s => s.RawData?.skillType == SkillType.Enso);
+                Expect(enso >= 0 && !SkillType.Enso.IsActive(), "Outro must be a passive skill");
+                Expect(!f.Flow.OnSubmitAction(new ActionData { playerId = player, unitId = f.CasterId,
+                    actionType = ActionType.Skill, skillIndex = enso, targetUnitId = partnerId }), "Manual Outro was accepted");
+                Expect(!f.Flow.OnSubmitAction(Switch(enemyId))
+                    && !f.Flow.OnSubmitAction(Switch(AmberTickFixture.Id(familiar))), "Enemy or familiar admitted as destination");
+                Apply(Switch(f.CasterId));
+                Expect(f.Sim.CharacterSwitch.ActiveFor(player) == f.CasterId && f.CasterStats.Energy == 20,
+                    "Initial selection must not fire an Outro");
+                Apply(Switch(partnerId));
+                Apply(Switch(partnerId));
+                Expect(f.Sim.CharacterSwitch.ActiveFor(player) == partnerId && f.CasterStats.Energy == 0
+                    && f.Commands(BattleCommandType.SkillCast).Count(x => x.Command.value == (int)SkillName.Amber_Sharpshooter) == 1
+                    && partner.GetUnitComponent<UnitStats>().Energy > 0,
+                    "Switch must charge and deliver the previous character's Outro once to the new character");
+            }
+        }
+
+        private static void VerifyQuickSkillTarget()
+        {
+            var caster = new UnitState { unitId = "caster", posX = 100, posZ = 100 };
+            var near = new UnitState { unitId = "B", hp = 80, maxHp = 100, posX = 220, posZ = 100 };
+            var tied = new UnitState { unitId = "A", hp = 80, maxHp = 100, posX = 100, posZ = 220 };
+            var far = new UnitState { unitId = "C", hp = 10, maxHp = 200, posX = 360, posZ = 100 };
+            var candidates = new[] { near, far, tied };
+            Expect(SkillQuickTarget.Choose(caster, candidates, false, 120) == tied,
+                "Attack must choose the nearest candidate within range and use a stable tie-break");
+            Expect(SkillQuickTarget.Choose(caster, candidates, true) == far
+                && SkillQuickTarget.Choose(caster, candidates, false, 119) == null,
+                "Ally priority or out-of-range behavior is incorrect");
         }
 
         private static void VerifyRepeatDeployConstellation()

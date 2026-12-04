@@ -404,6 +404,8 @@ namespace GIC.Battle
                 || action.actionType == ActionType.EquipItem || action.actionType == ActionType.BuyCard)
                 return true;
             if (action.actionType == ActionType.CancelSkillBuffer) return _sim.SkillBufferEnabled;
+            if (action.actionType == ActionType.SwitchCharacter)
+                return CharacterSwitchSystem.CanSwitchTo(_sim, action.playerId, action.targetUnitId);
 
             if (action.actionType != ActionType.Move && action.actionType != ActionType.Skill
                 && action.actionType != ActionType.Pass)
@@ -450,7 +452,7 @@ namespace GIC.Battle
             }
             if (action.actionType == ActionType.Skill)
             {
-                if (_sim.CombatRevisionEnabled && !SkillExecutor.IsActiveSlot(unit, action.skillIndex)) return false;
+                if (_sim.CombatRevisionEnabled && !SkillExecutor.IsActiveSlot(unit, action.skillIndex, _sim.SwitchOutroEnabled)) return false;
                 // 只在接收输入时筛选；已接纳的目标若在执行前失效，仍走原有的落空扣费规则。
                 if (!SkillExecutor.HasSelectableTarget(_sim, action, unit, identity.Team)) return false;
             }
@@ -465,6 +467,7 @@ namespace GIC.Battle
         {
             if (action.actionType != ActionType.BuyCard
                 && action.actionType != ActionType.CancelSkillBuffer
+                && action.actionType != ActionType.SwitchCharacter
                 && !(_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action))
                 && !(_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous))
                 _recentPlayerActions.Add(_sim.CombatRevisionEnabled ? action.Copy() : action);
@@ -584,6 +587,9 @@ namespace GIC.Battle
         private void ApplyPlayerInput(ActionData action)
         {
             if (_sim.IsPlayerEliminated(action.playerId)) return; // May already have been sealed before the core fell.
+            bool disconnected = action.actionType == ActionType.Move && action.moveContinuous && action.releaseMoveControl
+                && string.IsNullOrEmpty(action.unitId);
+            if (disconnected && _sim.SwitchOutroEnabled) _sim.CharacterSwitch.Release(action.playerId, null);
             if (_sim.SkillBufferEnabled)
             {
                 if (action.actionType == ActionType.CancelSkillBuffer)
@@ -597,8 +603,7 @@ namespace GIC.Battle
                     return;
                 }
                 // 房主的断线交权命令无单位 ID，整个玩家席位失去输入权。
-                if (action.actionType == ActionType.Move && action.moveContinuous && action.releaseMoveControl
-                    && string.IsNullOrEmpty(action.unitId)) _sim.SkillInputs.Cancel(action.playerId);
+                if (disconnected) _sim.SkillInputs.Cancel(action.playerId);
             }
             _resolver.ResolveSubmittedAction(action);
         }
@@ -936,6 +941,7 @@ namespace GIC.Battle
             hash = hash * 31 + unchecked((int)sim.RngState);
             if (sim.DirectControlsEnabled) hash = sim.DirectMovement.FoldHash(hash);
             if (sim.SkillBufferEnabled) hash = sim.SkillInputs.FoldHash(hash);
+            if (sim.SwitchOutroEnabled) hash = sim.CharacterSwitch.FoldHash(hash);
             if (sim.SweptMovementEnabled) hash = RTSMovementSystem.FoldHash(sim, hash);
             return TickSkillResolver.FoldHash(sim, hash);
         }
@@ -1024,9 +1030,10 @@ namespace GIC.Battle
             public void DropPendingControlInputs(string playerId, bool includeSkills)
             {
                 foreach (var inputs in _scheduled.Values)
-                    inputs.RemoveAll(i => i.playerId == playerId && ((i.action.actionType == ActionType.Move
-                        && i.action.moveContinuous) || (includeSkills && i.isAi == 0
-                        && (SkillInputBuffer.IsConfirmation(i.action) || i.action.actionType == ActionType.CancelSkillBuffer))));
+                    inputs.RemoveAll(i => i.playerId == playerId && (i.action.actionType == ActionType.SwitchCharacter
+                        || (i.action.actionType == ActionType.Move && i.action.moveContinuous)
+                        || (includeSkills && i.isAi == 0 && (SkillInputBuffer.IsConfirmation(i.action)
+                            || i.action.actionType == ActionType.CancelSkillBuffer))));
             }
 
             public InputBatchMessage SealNext()

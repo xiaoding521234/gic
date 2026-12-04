@@ -344,6 +344,7 @@ namespace GIC.Battle
         private void OnDestroy()
         {
             ClearTickSkillVisuals();
+            ClearUnitVideos();
             // 维度视角清理（2026-10-26 返修）：相机可能跨对局存活（场景复用/沙盒重开等路径）——退出时
             // 把 mask 归位主世界视角（幂等重算同式）+还原底色，防脏值流入下一场（「只剩血条」根因的另一半）
             var cam = _viewCamera != null ? _viewCamera : CameraContext.Resolve();
@@ -706,6 +707,7 @@ namespace GIC.Battle
             _board.Build(message.map);
             if (_fog == null) _board.BuildGrassDecor(_viewCamera); // 有雾时直接按首个探索集建植被。
             ClearViews();
+            if (Debug.isDebugBuild) _videoStartupMetrics = new VideoStartupMetrics();
 
             foreach (var state in message.initialSnapshot.units)
                 CreateView(state);
@@ -1579,7 +1581,6 @@ namespace GIC.Battle
                     case BattleCommandType.Death:
                         if (_views.TryGetValue(command.actorUnitId, out var dying))
                         {
-                            dying.SetMoveAnimation(false);
                             _voiceDirector?.Request(command.actorUnitId, BattleVoiceKind.Death);
                             // 消散（决策八十六批B，docs/45 §4 拍板 #5）：建筑+眷属死亡不留尸体
                             // ——立牌淡出+视图清理；伙伴/魔神尸体路径维持既有 SetCorpseVisual
@@ -1843,12 +1844,8 @@ namespace GIC.Battle
                         if (_views.TryGetValue(command.actorUnitId, out var caster))
                         {
                             // 动作轨（B-S4c）：技能资产 动作视频≠null → 立牌从头播一次性动作片（拉弓-释放-收势，
-                            // 时长≈时轮 totalTime）、播完自动回待机循环（UnitView.PlayActionVideo 双 RT+缩放补偿
-                            // ——宽幅 16:9 动作片原生尺寸独立 RT 渲染+主体视觉大小恒等补偿）；null=待机照播
+                            // 时长≈时轮 totalTime）；播完按当前移动意图恢复，准备期间保留上一帧。
                             var skillData = LoadSkillData(command.value);
-                            if (_tickSkillFlow?.Simulation?.IsCastLocked(command.actorUnitId) == true
-                                && skillData?.skillType != SkillType.Move)
-                                caster.SetMoveAnimation(false); // 先停止循环，再播前摇，避免 LateUpdate 切回待机。
                             // 战斗语音：走战技还是爆发通道一律以技能资产 skillType 为准
                             //（项目技能与原神编号并不一一对应——例如诺艾尔「大扫除」在本项目是战技，
                             //  而它的语音取自原神爆发台词；语音资产已按技能语义人工配对，这里不做编号映射）
@@ -1869,29 +1866,23 @@ namespace GIC.Battle
                             if (skillData != null && command.cdTicks > 0)
                                 SkillCasted?.Invoke(command.actorUnitId, skillData.skillType, command.cdTicks);
                             var actionClip = skillData?.当前动作片;
-                            if (actionClip != null)
+                            float releaseRate = command.castRate > 0 ? command.castRate / 1000f : 1f;
+                            if (skillData?.skillType == SkillType.Move)
+                            {
+                                // 没有视频的新移动技能也要清掉旧登记，不能继续沿用上一技能的片。
+                                RegisterMoveVideo(caster, skillData, releaseRate);
+                            }
+                            else if (actionClip != null)
                             {
                                 // B-S4c 校准批次：播放速度=战斗回放速度×技能校准倍率（0/负=按 1，非法回落原速）
                                 var 校准速度 = skillData.动作片播放速度 > 0f ? skillData.动作片播放速度 : 1f;
                                 // P3 释放速度（蓝图 §4.3）：动作片播放速率同乘 castRate 千分
                                 //（Host 编译=时轮时刻÷率——攻速快动画同倍加快；攻速 0 恒 1000=原速）
-                                float releaseRate = command.castRate > 0 ? command.castRate / 1000f : 1f;
-                                if (skillData.skillType == SkillType.Move)
-                                {
-                                    // 移动技能动作片=循环态移动片（2026-10-05 决策四十四「尽可能统一」）：
-                                    // SkillCast 片头登记（每段移动行动同产 SkillCast——AddMoveCast，登记恒新鲜）、
-                                    // Move 命令片起止 SetMoveAnimation 消费；速度同一次性动作片口径乘回放速度
-                                    //（行走 tween 同按回放速度缩放，快进不脚滑）
-                                    RegisterMoveVideo(caster, skillData, releaseRate);
-                                }
-                                else
-                                {
-                                    caster.PlayActionVideo(actionClip, _playbackSpeed * 校准速度 * releaseRate,
-                                        skillData.动作片缩放补偿, skillData.动作片位置偏移,
-                                        packedAlpha: skillData.当前动作片Alpha打包); // 打包片直读 alpha 区跳过运行时抠色
-                                }
+                                caster.PlayActionVideo(actionClip, _playbackSpeed * 校准速度 * releaseRate,
+                                    skillData.动作片缩放补偿, skillData.动作片位置偏移,
+                                    packedAlpha: skillData.当前动作片Alpha打包); // 打包片直读 alpha 区跳过运行时抠色
                             }
-                            else if (skillData != null && skillData.skillType != SkillType.Move)
+                            else if (skillData != null)
                             {
                                 // 程序化立牌动作（2026-11-09 低成本眷属表现）：该技能没有动作片时，静态立牌
                                 // 单位自己演「倾身+向前突进+收回」（攻击瞬间换 攻击立牌图）；视频单位
@@ -1900,9 +1891,11 @@ namespace GIC.Battle
                                 float castSeconds = skillData.timeline != null && skillData.timeline.totalTime > 0.05f
                                     ? skillData.timeline.totalTime
                                     : 0.42f;
-                                float releaseRate = command.castRate > 0 ? command.castRate / 1000f : 1f;
                                 caster.PlayPaperdollAttack(castSeconds / releaseRate);
                             }
+                            if (skillData?.skillType != SkillType.Move
+                                && _tickSkillFlow?.Simulation?.IsCastLocked(command.actorUnitId) == true)
+                                caster.SetMoveAnimation(false); // 先交动作请求，再更新移动意图，避免中途启动一次待机解码。
                         }
                         if (command.path?.Count > 0 && IsAlliedTickEffect((TeamType)command.visibilityScope))
                             StartCoroutine(RevealFogDelayedCoroutine(command.path, command.launchMs / (1000f * _playbackSpeed)));
@@ -2424,7 +2417,7 @@ namespace GIC.Battle
         {
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
-            view.SetCorpseVisual(true);
+            if (view != null) view.SetCorpseVisual(true);
         }
 
         /// <summary>消散退场协程（决策八十六批B，docs/45 §4）：延迟到位后驱动 UnitView 全渲染面
@@ -2439,6 +2432,7 @@ namespace GIC.Battle
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
             if (view == null) yield break;
+            view.BeginDeathDissolve();
             float elapsed = 0f;
             while (elapsed < fadeSeconds && view != null)
             {
@@ -2447,6 +2441,7 @@ namespace GIC.Battle
                 yield return null;
             }
             if (view == null) yield break;
+            view.DisposeVideoPlayback();
             _overheadBars?.Unregister(view);
             _customProjectiles.Remove(view.UnitId);
             _views.Remove(view.UnitId);
@@ -2455,19 +2450,31 @@ namespace GIC.Battle
 
         // ==================== 立牌与队形 ====================
 
+        private VideoStartupMetrics _videoStartupMetrics;
+
+        private void ClearUnitVideos()
+        {
+            foreach (var view in _views.Values)
+                if (view != null) view.DisposeVideoPlayback();
+            var videoSummary = _videoStartupMetrics?.Summary();
+            if (videoSummary != null) Debug.Log(videoSummary);
+            _videoStartupMetrics = null;
+            // 场景交叠时只拆本战斗的单位，不能把新场景已借出的输出或解码器一并清掉。
+            ActionRtPool.ClearAvailable();
+            IdleClipPrewarmPool.Clear();
+        }
+
         private void ClearViews()
         {
             ClearTickSkillVisuals();
+            ClearUnitVideos(); // Destroy 延迟到帧末，视频输出在清理池前同步撤下。
             foreach (var kv in _views)
-                if (kv.Value != null)
-                    Destroy(kv.Value.gameObject);
+                if (kv.Value != null) Destroy(kv.Value.gameObject);
             _views.Clear();
             _unitNames.Clear(); // 战斗语音身份表随场同清（unitId 跨局不复用，残留只会污染下一次抢话权重）
             _voiceDirector?.Reset(); // 冷却/待播不跨局
             _customProjectiles.Clear(); // per-unit 专属弹射物随场同清（与 _views 同生命周期）
             _overheadBars?.ClearAll(); // 头顶条随单位同清（2026-09-24 屏幕空间层）
-            ResidentVideoBudget.ClearAll(); // 常驻解码器注册表随清场清空（2026-10-16 常驻批——单位 OnDestroy 已逐个拆，此处双保险）
-            ActionRtPool.ClearAll(); // 动作 RT 全局池随场清（#3 审查批：共享/私有 RT 释放+租约清）
             _fog?.Clear(); // 迷雾批 2026-10-17：探索集/雾面/隐藏态随场同清
         }
 
@@ -2527,9 +2534,7 @@ namespace GIC.Battle
                 // **灵魂同享待机动画视频（2026-10-26 拍板）**：tint 走 ChromaKey _Color、幽浮/光晕/
                 // 无底座盘链对视频路径全兼容（RefreshTint 单源）；灵魂=+1 解码器属拍板接受成本
                 idleVideo = unitData.立牌动画视频;
-                // 动作片预热线（决策四十五：首次施放/移动零黑屏）——仅视频路径单位有意义
-                // （动作片走主视频机，PlayActionVideo 无播放器早退；灵魂无行动=跳过预热省常驻解码器，
-                // 待机视频照常）
+                // 只登记可能用到的动作片；灵魂无行动，跳过动作片预热。
                 if (!isSoul && idleVideo != null && unitData.skills != null)
                     foreach (var s in unitData.skills)
                     {
@@ -2569,6 +2574,7 @@ namespace GIC.Battle
                 (useFullBody ? 全身立牌放大倍数 : 1f) * unitScale * tierVisualScale, idleVideo, hoverHeight,
                 state.cylinderDiameter, standForward, buildingModel, buildingModelWidth,
                 idleContentRatio, attackStand, paperdollAction); // per-unit 受击圆柱直径（协议核心批：快照真源与 Host 判定同源——眷属快照已解析为 0.35）；立牌前移（俯视立牌格心视觉补偿）；主体占比（2026-11-09 尺寸归一化）；攻击立牌图+程序化动作（2026-11-09 低成本眷属表现）
+            view.SetVideoStartupMetrics(_videoStartupMetrics);
             view.OwnerPlayerId = state.playerId; // 归属身份（2026-10-15 血条三色批：三色模式按自己/队友/敌分档判定）
             view.OwnerTeam = team;
             // 维度渲染层（2026-10-25 泄漏修复拍板 A）：单位渲染件整树挂维度层——相机 cullingMask
@@ -2608,7 +2614,7 @@ namespace GIC.Battle
             // 幂等早退：主世界视角建场零开销。详案=docs/14 §174
             view.SetDimensionVisible(view.DimensionView == _currentDimension);
             if (prewarmClips.Count > 0)
-                view.PrewarmActionClips(prewarmClips); // 动作片建场预热（决策四十五）：首次施放/移动零黑屏
+                view.PrewarmActionClips(prewarmClips); // 只准备解码器；首帧显现由当前播放请求负责。
             RegisterMoveVideo(view, moveVideo, releaseRate: 1f);
             EnsureOverheadBars().Register(view, hpBarColor);
         }

@@ -461,6 +461,7 @@ namespace GIC.Editor
             sim.SweptMovementEnabled = header.formatVersion >= ReplayHeaderLine.SweptMovementFormat;
             sim.CombatRevisionEnabled = header.formatVersion >= ReplayHeaderLine.CombatRevisionFormat;
             sim.CombatSystemsEnabled = header.formatVersion >= ReplayHeaderLine.CombatSystemsFormat;
+            sim.SwitchOutroEnabled = header.formatVersion >= ReplayHeaderLine.SwitchOutroFormat;
 
             var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
             foreach (var pl in header.players)

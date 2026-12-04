@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using UnityEngine.Localization;
 using GIC.Framework;
@@ -47,15 +48,16 @@ namespace GIC.Battle
             SetTip("Battle_TipSelect");
         }
 
-        /// <summary>技能盘四键接线（表驱动不变，2026-09-18 A 案）：prefab 槽内 Skill 嵌套实例寻址。
+        /// <summary>主动技能键接线：prefab 槽内 Skill 嵌套实例寻址。
         /// 加技能键=BattleHud.prefab 加槽节点（内放 Skill.prefab 实例+Name 标签）+ 此表加一行。</summary>
         private void ResolveSkillButtons()
         {
+            var retiredEnso = _slotsRoot?.Find("enso");
+            if (retiredEnso != null) retiredEnso.gameObject.SetActive(false);
             var table = new (string key, SkillType type)[]
             {
                 ("burst", SkillType.Burst),
                 ("skill", SkillType.Normal),
-                ("enso", SkillType.Enso),
                 ("move", SkillType.Move),
             };
             foreach (var row in table)
@@ -80,7 +82,10 @@ namespace GIC.Battle
                 buttonDef.button = selectButton;
                 if (selectButton != null)
                 {
-                    selectButton.onClick.AddListener(() => OnSkillButtonClicked(captured));
+                    selectButton.onClick.AddListener(() =>
+                    {
+                        if (captured.gesture?.SuppressClick != true) OnSkillButtonClicked(captured);
+                    });
                     // 资源不足整键变暗（2026-10-04 拍板「不止图标，包括底面，圆环」）由 SkillIconView.SetConditionDimmed
                     // 三图统一接管——UGUI disabled tint 只染 targetGraphic（Icon）单图，置恒等白防 Icon 被双重压暗；
                     // hover/pressed 染色不受影响（仅 disabled 态失效，战斗键置灰语义已由置暗链承担）
@@ -92,14 +97,16 @@ namespace GIC.Battle
                 {
                     GICLog.Warn($"[BattleHud] 槽 {row.key} 控件缺 SelectButton，技能键不可点击");
                 }
-                // 拖动式瞄准转发（B4，2026-09-26）：拖过 UGUI 阈值起拖动瞄准——按下未拖/拖回原键松手
-                // 仍走点击式三情况（指针未离键时 UGUI 不判拖拽起手/点击照发）
+                // 同一触点的点按、长按和拖动互斥。
                 var dragForwarder = def.content.GetComponent<SkillDragForwarder>();
                 if (dragForwarder == null)
                     dragForwarder = def.content.gameObject.AddComponent<SkillDragForwarder>();
                 dragForwarder.onBeginDrag = e => OnSkillButtonDragBegin(captured, e);
                 dragForwarder.onDrag = e => OnSkillButtonDrag(captured, e);
                 dragForwarder.onEndDrag = e => OnSkillButtonDragEnd(captured, e);
+                dragForwarder.onLongPress = () => OnSkillButtonLongPressed(captured);
+                dragForwarder.canBeginPress = () => _keyboardSkillDef == null;
+                buttonDef.gesture = dragForwarder;
                 buttonDef.nameText = def.content.Find("Name")?.GetComponent<TextCombiner>();
                 _skillButtons.Add(buttonDef);
                 if (buttonDef.IsMove) _moveDef = buttonDef;
@@ -216,23 +223,89 @@ namespace GIC.Battle
             if (combiner?.textComponent != null) combiner.textComponent.color = color;
         }
 
-        /// <summary>技能按钮拖动转发（拖动式瞄准，B4 2026-09-26）：与旧点击转发件同思路——
-        /// Button/SelectButton 均为 Selectable 非 IDragHandler 宿主，拖拽事件由独立转发件承载。事件冒泡说明：
-        /// 命中在控件/图标上时冒泡至本件（content 层）；布局编辑期命中在拖拽板（DragPlate，slot 直属）
-        /// 上时冒泡至 slot 的 LayoutDragHandler，与本件互不串扰（编辑期拖动瞄准由
-        /// OnSkillButtonDragBegin 的 _layoutEditing 守卫双保险）。</summary>
+        /// <summary>在技能键上识别长按及拖动，短按继续走原生 Button。</summary>
         private class SkillDragForwarder : MonoBehaviour,
-            UnityEngine.EventSystems.IBeginDragHandler,
-            UnityEngine.EventSystems.IDragHandler,
-            UnityEngine.EventSystems.IEndDragHandler
+            IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
         {
-            public Action<UnityEngine.EventSystems.PointerEventData> onBeginDrag;
-            public Action<UnityEngine.EventSystems.PointerEventData> onDrag;
-            public Action<UnityEngine.EventSystems.PointerEventData> onEndDrag;
+            public Action<PointerEventData> onBeginDrag;
+            public Action<PointerEventData> onDrag;
+            public Action<PointerEventData> onEndDrag;
+            public Action onLongPress;
+            public Func<bool> canBeginPress;
+            private const float HoldSeconds = 1f;
+            private PointerEventData _press;
+            private float _pressedAt;
+            private bool _consumed;
+            private int _suppressedFrame = -1;
+            public bool SuppressClick => (_consumed && _press != null) || _suppressedFrame == Time.frameCount;
 
-            public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData eventData) => onBeginDrag?.Invoke(eventData);
-            public void OnDrag(UnityEngine.EventSystems.PointerEventData eventData) => onDrag?.Invoke(eventData);
-            public void OnEndDrag(UnityEngine.EventSystems.PointerEventData eventData) => onEndDrag?.Invoke(eventData);
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (eventData.button != PointerEventData.InputButton.Left) return;
+                if (_press != null || canBeginPress?.Invoke() == false)
+                {
+                    eventData.eligibleForClick = false;
+                    return;
+                }
+                _press = eventData;
+                _pressedAt = Time.unscaledTime;
+                _consumed = false;
+            }
+
+            public void OnPointerUp(PointerEventData eventData)
+            {
+                if (_press?.pointerId != eventData.pointerId) return;
+                // Release and the one-second boundary can arrive in the same frame, before Update.
+                TryLongPress();
+                if (_consumed) Suppress(eventData);
+                _press = null;
+            }
+
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                if (_press?.pointerId == eventData.pointerId) _press.eligibleForClick = false;
+            }
+
+            private void Update()
+            {
+                if (_press == null) return;
+                if (!Application.isFocused || PointerLost(_press.pointerId)) CancelPress();
+                else TryLongPress();
+            }
+
+            private void TryLongPress()
+            {
+                if (_press == null || _consumed || !_press.eligibleForClick || _press.dragging
+                    || Time.unscaledTime - _pressedAt < HoldSeconds) return;
+                _consumed = true;
+                Suppress(_press);
+                onLongPress?.Invoke();
+            }
+
+            private void Suppress(PointerEventData eventData)
+            {
+                eventData.eligibleForClick = false;
+                _suppressedFrame = Time.frameCount;
+            }
+
+            public void CancelPress()
+            {
+                if (_press != null) Suppress(_press);
+                _press = null;
+            }
+
+            private void OnDisable() => CancelPress();
+
+            public void OnBeginDrag(PointerEventData eventData)
+            {
+                eventData.eligibleForClick = false;
+                if (_press?.pointerId != eventData.pointerId || _consumed) return;
+                _press = null;
+                onBeginDrag?.Invoke(eventData);
+            }
+
+            public void OnDrag(PointerEventData eventData) => onDrag?.Invoke(eventData);
+            public void OnEndDrag(PointerEventData eventData) => onEndDrag?.Invoke(eventData);
         }
     }
 }

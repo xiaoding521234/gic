@@ -104,10 +104,9 @@ namespace GIC.Battle
 
         private void RegisterMoveVideo(UnitView view, SkillConfig.SkillData skill, float releaseRate)
         {
-            var clip = skill?.当前动作片;
-            if (clip == null) return;
+            if (skill == null) { view.SetMoveVideo(null, 1f, 1f, Vector2.zero); return; }
             float calibratedSpeed = skill.动作片播放速度 > 0f ? skill.动作片播放速度 : 1f;
-            view.SetMoveVideo(clip, _playbackSpeed * calibratedSpeed * releaseRate,
+            view.SetMoveVideo(skill.当前动作片, _playbackSpeed * calibratedSpeed * releaseRate,
                 skill.动作片缩放补偿, skill.动作片位置偏移, skill.当前动作片Alpha打包);
         }
     }

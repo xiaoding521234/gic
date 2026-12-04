@@ -64,6 +64,10 @@ namespace GIC.Battle
         /// <summary>v10 起启用新版附着、部署、装备和技能资产冷却；存量回放保留原演算口径。</summary>
         internal bool CombatSystemsEnabled { get; set; } = true;
 
+        /// <summary>v16 起延奏为切人被动；操控角色是确定性状态，不随本地浏览选中改变。</summary>
+        internal bool SwitchOutroEnabled { get; set; } = true;
+        internal readonly CharacterSwitchSystem CharacterSwitch = new CharacterSwitchSystem();
+
         /// <summary>是否还有已确认但未消费的技能。</summary>
         public bool HasBufferedSkills => SkillInputs.HasPending;
 
@@ -90,6 +94,7 @@ namespace GIC.Battle
             DirectMovement.Release(unit);
             CancelUnitSkillInput(unit);
             if (unitId == null) return;
+            if (SwitchOutroEnabled) CharacterSwitch.Release(unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID, unitId);
             _castReadyTicks.Remove(unitId);
             if (SweptMovementEnabled) _activeMovers.RemoveAll(m => m.UnitId == unitId);
         }

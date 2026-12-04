@@ -42,7 +42,7 @@ namespace GIC.Battle
         private RectTransform _slotsRoot; // 画布下 Slots/ 容器（prefab 结构契约：槽节点名=key、槽内首子级=控件）
 
         /// <summary>技能盘三键（显隐成组控制的 key 集）</summary>
-        private static readonly string[] SkillDiscKeys = { "burst", "skill", "enso" };
+        private static readonly string[] SkillDiscKeys = { "burst", "skill" };
 
         private Vector2 _refSize = new Vector2(2560f, 1440f); // 参考分辨率（BuildUi 从 CanvasScaler 读）
 
@@ -83,7 +83,7 @@ namespace GIC.Battle
         /// 新设置钮上=同角同尺寸观感无损，未知键自然跳过纪律兜底）</summary>
         private static readonly string[] AllLayoutKeys =
         {
-            "burst", "skill", "enso", "move", "cancel", "exit", "settings", "dimension",
+            "burst", "skill", "move", "cancel", "exit", "settings", "dimension",
             "clock", "myinfo", "hand", "tip", "confirm", "quick", "passive",
         };
 

@@ -135,7 +135,14 @@ namespace GIC.Battle
             // RTSFlow「未知单位」警告刷屏（部署/物品/装备等玩家级行动本就无 unitId，照常上交）
             if (action != null
                 && !(action.actionType == ActionType.Pass && string.IsNullOrEmpty(action.unitId)))
+            {
+                if (_session.Sim.SwitchOutroEnabled && action.actionType != ActionType.Pass
+                    && CharacterSwitchSystem.CanSwitchTo(_session.Sim, _playerId, action.unitId)
+                    && _session.Sim.CharacterSwitch.ActiveFor(_playerId) != action.unitId)
+                    _session.SubmitAction(new ActionData { playerId = _playerId, actionType = ActionType.SwitchCharacter,
+                        targetUnitId = action.unitId });
                 _session.SubmitAction(action);
+            }
             _lastSubmittedSecond = now;
         }
 
@@ -791,7 +798,7 @@ namespace GIC.Battle
             Unit caster, int turn, CompanionBrain.CandidateTracker tracker,
             OpponentThreatModel.ThreatMap threat, float ensoMul = 1f)
         {
-            if (!SkillExecutor.CanUseSkills(caster)) return;
+            if (sim.SwitchOutroEnabled || !SkillExecutor.CanUseSkills(caster)) return;
             var skills = caster.Skills;
             for (int i = 0; i < skills.Count; i++)
             {

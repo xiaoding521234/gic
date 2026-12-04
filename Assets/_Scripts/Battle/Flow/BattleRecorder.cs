@@ -196,8 +196,9 @@ namespace GIC.Battle
         public const int SweptMovementFormat = 8;
         public const int CombatRevisionFormat = 9;
         public const int CombatSystemsFormat = 10;
+        public const int SwitchOutroFormat = 16;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 15;
+        public const int CurrentFormat = SwitchOutroFormat;
         public int formatVersion;
         public int seed;
         public string mapName;

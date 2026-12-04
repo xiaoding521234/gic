@@ -895,6 +895,18 @@ MonoBehaviour:
     m_Key: Battle_TipSelect
     m_Metadata:
       m_Items: []
+  - m_Id: 12048
+    m_Key: Battle_TipNoSkillTarget
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12049
+    m_Key: Battle_EnsoSwitchHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12050
+    m_Key: Battle_TipKeyboardSkillAim
+    m_Metadata:
+      m_Items: []
   - m_Id: 12009
     m_Key: Battle_TipUnitSelected
     m_Metadata:

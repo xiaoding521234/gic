@@ -463,7 +463,10 @@ namespace GIC.UI
             var displayParams = SkillDescriptionBuilder.DisplayParameters(skillData);
             skillDescription.textProcessor = (text) => SkillDescriptionBuilder.Build(text, displayParams);
             skillDescription.ClearAllEntries();
-            skillDescription.AddEntry(skillData.GetDescriptionEntry());
+            bool isOutro = skillData.skillType == SkillType.Enso;
+            if (isOutro)
+                skillDescription.AddEntry(new LocalizedString(TableName.UIText.ToString(), "Battle_EnsoSwitchHint"));
+            skillDescription.AddEntry(skillData.GetDescriptionEntry(), isOutro ? "\n\n" : "");
 
             this.sourceSkillIconView = sourceSkillIconView;
             SetParamDisplay(displayParams);

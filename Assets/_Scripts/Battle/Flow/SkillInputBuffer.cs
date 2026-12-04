@@ -36,7 +36,7 @@ namespace GIC.Battle
             var caster = sim.GetUnit(intent.unitId);
             if (!CanKeep(caster, intent.playerId)
                 || SkillExecutor.CheckReadiness(sim, intent, caster, out var skill, out _) != SkillExecutor.Readiness.Ready
-                || skill.RawData.skillType == SkillType.Move || !skill.RawData.skillType.IsActive()) return;
+                || !SkillExecutor.IsActiveSlot(caster, intent.skillIndex, sim.SwitchOutroEnabled)) return;
 
             _pending[intent.playerId] = new Pending(intent, sim.CurrentTick + sim.CastLockRemaining(intent.unitId),
                 skill.RawData.skillID);

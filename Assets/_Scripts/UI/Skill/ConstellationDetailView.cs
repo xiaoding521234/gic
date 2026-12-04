@@ -83,7 +83,7 @@ namespace GIC.UI
         }
 
         internal static ConstellationDetailView ShowChoices(Canvas canvas, UnitConfig.UnitData unit, int level,
-            IReadOnlyList<UnitConfig.ConstellationOption> options, Func<int, bool> select, Action cancel)
+            IReadOnlyList<UnitConfig.ConstellationOption> options, Func<int, bool> select, Action confirm, Action cancel)
         {
             var view = Create(canvas, "ConstellationChoices", cancel);
             // 保留 HUD 的确认、取消与悬浮手牌的绘制和点击优先级；遮罩只接收其余空白处的点击。
@@ -92,9 +92,16 @@ namespace GIC.UI
             view.BuildFrame(unit);
             var row = view.AddTier(level, options.Count, locked: false);
             var highlights = new Action<bool>[options.Count];
+            int selectedBranch = -1;
             void Pick(int choice, int branch)
             {
                 if (!view.IsOpen || !select(choice)) return;
+                if (selectedBranch == branch)
+                {
+                    confirm();
+                    return;
+                }
+                selectedBranch = branch;
                 for (int i = 0; i < highlights.Length; i++) highlights[i](i == branch);
             }
 

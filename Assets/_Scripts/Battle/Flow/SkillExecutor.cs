@@ -25,8 +25,10 @@ namespace GIC.Battle
         {
             missing = null;
             skill = GetSkill(caster, action.skillIndex);
-            if (!CanUseSkills(caster) || skill?.RawData == null
-                || (sim.CombatRevisionEnabled && !IsActiveCast(skill.RawData.skillType)) || !skill.CanCast(caster))
+            if (skill?.RawData == null) return Readiness.Unavailable;
+            bool usable = action.actionType == ActionType.SwitchCharacter ? IsTriggeredOutro(sim, action, skill.RawData)
+                : CanUseSkills(caster) && (!sim.CombatRevisionEnabled || IsActiveCast(skill.RawData.skillType, sim.SwitchOutroEnabled));
+            if (!usable || !skill.CanCast(caster))
                 return Readiness.Unavailable;
             if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
             bool payable = payments != null
@@ -35,8 +37,8 @@ namespace GIC.Battle
             return payable ? Readiness.Ready : Readiness.MissingResources;
         }
 
-        internal static bool IsActiveSlot(Unit caster, int slot)
-            => GetSkill(caster, slot)?.RawData is SkillConfig.SkillData data && IsActiveCast(data.skillType);
+        internal static bool IsActiveSlot(Unit caster, int slot, bool switchOutroEnabled = true)
+            => GetSkill(caster, slot)?.RawData is SkillConfig.SkillData data && IsActiveCast(data.skillType, switchOutroEnabled);
 
         internal static bool HasSelectableTarget(BattleSimState sim, ActionData action, Unit caster, TeamType casterTeam)
         {
@@ -52,7 +54,14 @@ namespace GIC.Battle
         internal static bool CanUseSkills(Unit caster)
             => caster?.GetUnitComponent<UnitStatus>()?.CanUseSkills == true;
 
-        private static bool IsActiveCast(SkillType type) => type != SkillType.Move && type.IsActive();
+        private static bool IsActiveCast(SkillType type, bool switchOutroEnabled)
+            => type != SkillType.Move && (type.IsActive() || (!switchOutroEnabled && type == SkillType.Enso));
+
+        private static bool IsTriggeredOutro(BattleSimState sim, ActionData action, SkillConfig.SkillData data)
+            => sim.SwitchOutroEnabled && action.actionType == ActionType.SwitchCharacter && data?.skillType == SkillType.Enso
+                && action.unitId != action.targetUnitId && sim.CharacterSwitch.ActiveFor(action.playerId) == action.targetUnitId
+                && CharacterSwitchSystem.CanSwitchTo(sim, action.playerId, action.unitId)
+                && CharacterSwitchSystem.CanSwitchTo(sim, action.playerId, action.targetUnitId);
 
         public static List<BattleEffect> Resolve(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             List<BattleCommand> castsOut = null)
@@ -61,8 +70,9 @@ namespace GIC.Battle
 
             var attacker = sim.GetUnit(action.unitId);
             if (attacker == null) return effects;
-            if (BattleSimState.IsDead(attacker) || !BattleSimState.CanAct(attacker)) return effects;
-            if (sim.IsCastLocked(action.unitId)) return effects;
+            bool outro = IsTriggeredOutro(sim, action, GetSkill(attacker, action.skillIndex)?.RawData);
+            if (BattleSimState.IsDead(attacker) || (!outro && !BattleSimState.CanAct(attacker))) return effects;
+            if (!outro && sim.IsCastLocked(action.unitId)) return effects;
 
             var payments = sim.CombatRevisionEnabled ? sim.ReserveCompilePayments() ?? new ResourceGate.Reservations() : null;
             var readiness = CheckReadiness(sim, action, attacker, out var skill, out var missing, payments);
@@ -102,11 +112,11 @@ namespace GIC.Battle
                 ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData.costs, effects);
             else if (sim.CompilePayments == null)
                 payments.PrependTo(effects);
-            sim.CancelHarvestChannel(action.unitId); // 全部门槛通过的真实主动施放才中断读条
+            if (!outro) sim.CancelHarvestChannel(action.unitId);
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
             int castRate = BattleMetrics.ReleaseSpeedPerMille(casterState?.attackSpeed ?? 0);
             float castSeconds = skill.RawData.timeline?.totalTime ?? 0f;
-            if (sim.DirectControlsEnabled && skill.RawData.skillType != SkillType.Move && castSeconds > 0f)
+            if (!outro && sim.DirectControlsEnabled && skill.RawData.skillType != SkillType.Move && castSeconds > 0f)
             {
                 // 前摇到后摇是同一个结算锁；飞行中的弹道不延长它，方向输入保留到恢复。
                 sim.BeginCastLock(attacker, action.unitId, BattleMetrics.ReleaseTimelineTicks(castSeconds, castRate));

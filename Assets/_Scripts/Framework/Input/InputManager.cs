@@ -19,6 +19,9 @@ namespace GIC.Framework
         /// </summary>
         public event Action<KeyAction> OnActionTriggered;
 
+        /// <summary>持续动作结束；released 为 false 表示中断，不能当作松手确认。</summary>
+        public event Action<KeyAction, bool> OnActionEnded;
+
         // ──────────────────────────────────────────────
         //  InputLock（米哈游风格）
         //  按 (owner, reason) 精确配对，取代盲目弹栈：
@@ -41,6 +44,7 @@ namespace GIC.Framework
             if (HasInputLock(owner, reason)) return; // 去重：同一持有者的同名锁只入列一次
 
             _inputLocks.Add(new InputLockEntry { Owner = owner, Reason = reason });
+            CancelActionPresses();
         }
 
         public void PopInputLock(object owner, string reason)
@@ -150,6 +154,8 @@ namespace GIC.Framework
         // ──────────────────────────────────────────────
 
         private readonly Dictionary<KeyAction, List<KeyCode>> _bindings = new Dictionary<KeyAction, List<KeyCode>>();
+        private static readonly KeyAction[] ReleaseActions = { KeyAction.BattleSkill, KeyAction.BattleBurst };
+        private readonly Dictionary<KeyAction, KeyCode> _pressedKeys = new Dictionary<KeyAction, KeyCode>();
 
         // 内置动作处理注册表 — 新增内置动作时在此（或运行时 RegisterBuiltinHandler）注册，
         // 派发循环无需修改
@@ -182,10 +188,11 @@ namespace GIC.Framework
 
         public void Update(float deltaTime)
         {
-            if (_isRebinding) return;
-
-            // InputLock 非空时暂停所有动作派发
-            if (IsInputLocked) return;
+            if (_isRebinding || IsInputLocked || !Application.isFocused)
+            {
+                CancelActionPresses();
+                return;
+            }
 
             // 重绑定完成后跳过一帧，避免捕获的按键立即触发动作
             if (_skipNextFrame)
@@ -196,28 +203,55 @@ namespace GIC.Framework
 
             foreach (var kvp in _bindings)
             {
-                if (!IsAnyKeyDown(kvp.Value)) continue;
+                var action = kvp.Key;
+                bool trackRelease = Array.IndexOf(ReleaseActions, action) >= 0;
+                if ((!trackRelease || !_pressedKeys.ContainsKey(action))
+                    && TryGetKeyDown(kvp.Value, out var key))
+                {
+                    if (trackRelease) _pressedKeys[action] = key;
+                    OnActionTriggered?.Invoke(action);
+                    if (_builtinHandlers.TryGetValue(action, out var handler)) handler();
+                    if (IsInputLocked || _isRebinding) return;
+                }
 
-                OnActionTriggered?.Invoke(kvp.Key);
-
-                if (_builtinHandlers.TryGetValue(kvp.Key, out var handler))
-                    handler();
+                // 副键的松手不能结束主键发起的会话；丢失按键也不能冒充正常松手。
+                if (trackRelease && _pressedKeys.TryGetValue(action, out var pressed))
+                {
+                    bool ignored = IsSimulatedMouse(pressed);
+                    bool released = !ignored && Input.GetKeyUp(pressed);
+                    if (released || ignored || !Input.GetKey(pressed)) EndActionPress(action, released);
+                }
             }
         }
 
-        private static bool IsAnyKeyDown(List<KeyCode> keys)
+        private void EndActionPress(KeyAction action, bool released)
+        {
+            if (_pressedKeys.Remove(action)) OnActionEnded?.Invoke(action, released);
+        }
+
+        private void CancelActionPresses()
+        {
+            foreach (var action in ReleaseActions) EndActionPress(action, released: false);
+        }
+
+        private static bool IsSimulatedMouse(KeyCode key)
+            => key >= KeyCode.Mouse0 && key <= KeyCode.Mouse6 && Input.touchCount > 0;
+
+        private static bool TryGetKeyDown(List<KeyCode> keys, out KeyCode key)
         {
             // 触屏时忽略鼠标键位：Unity 的触摸→鼠标模拟把第二根手指映射为右键按下（官方文档
             // Input.simulateMouseWithTouches："a two-finger tap will be equal to a right-button
             // mouse click"）——移动端双指捏合刚落下就会触发 CloseUI 关掉界面（2026-09-02 真机实证）。
             // 不用 simulateMouseWithTouches=false 全局关：游戏内派蒙拖拽轮询 GetMouseButton(0)
             // 依赖该模拟。触摸交互走 EventSystem/各控制器 HandleTouch；PC 真鼠标不受影响（touchCount 恒 0）。
-            bool touchActive = Input.touchCount > 0;
             for (int i = 0; i < keys.Count; i++)
             {
-                if (touchActive && keys[i] >= KeyCode.Mouse0 && keys[i] <= KeyCode.Mouse6) continue;
-                if (Input.GetKeyDown(keys[i])) return true;
+                var bound = keys[i];
+                if (bound == KeyCode.None || IsSimulatedMouse(bound) || !Input.GetKeyDown(bound)) continue;
+                key = bound;
+                return true;
             }
+            key = KeyCode.None;
             return false;
         }
 
@@ -243,6 +277,7 @@ namespace GIC.Framework
 
         public KeyAction? FindKeyConflict(KeyCode key, KeyAction excludeAction)
         {
+            if (key == KeyCode.None) return null;
             foreach (var kvp in _bindings)
             {
                 if (kvp.Key == excludeAction) continue;
@@ -257,6 +292,7 @@ namespace GIC.Framework
 
         public void RebindKey(KeyAction action, int slot, KeyCode newKey)
         {
+            EndActionPress(action, released: false);
             if (!_bindings.ContainsKey(action))
                 _bindings[action] = new List<KeyCode>();
 
@@ -272,13 +308,15 @@ namespace GIC.Framework
         {
             if (DefaultBindings.TryGetValue(action, out var defaults))
             {
-                _bindings[action] = new List<KeyCode>(defaults);
+                EndActionPress(action, released: false);
+                _bindings[action] = AvailableDefaults(action, defaults);
                 SaveBindings();
             }
         }
 
         public void ResetAllBindings()
         {
+            CancelActionPresses();
             _bindings.Clear();
             foreach (var kvp in DefaultBindings)
                 _bindings[kvp.Key] = new List<KeyCode>(kvp.Value);
@@ -306,6 +344,7 @@ namespace GIC.Framework
                 OnRebindCancelled?.Invoke();
 
             _isRebinding = true;
+            CancelActionPresses();
         }
 
         public void EndRebind()
@@ -322,6 +361,8 @@ namespace GIC.Framework
         {
             { KeyAction.CloseUI, new[] { KeyCode.Escape, KeyCode.Mouse1 } },
             { KeyAction.Confirm, new[] { KeyCode.Space, KeyCode.Return } },
+            { KeyAction.BattleSkill, new[] { KeyCode.E } },
+            { KeyAction.BattleBurst, new[] { KeyCode.Q } },
         };
 
         private void LoadBindings()
@@ -340,8 +381,17 @@ namespace GIC.Framework
             foreach (var kvp in DefaultBindings)
             {
                 if (!_bindings.ContainsKey(kvp.Key))
-                    _bindings[kvp.Key] = new List<KeyCode>(kvp.Value);
+                    _bindings[kvp.Key] = AvailableDefaults(kvp.Key, kvp.Value);
             }
+        }
+
+        // 老存档可能已把 E/Q 绑给确认或关闭；新增默认键不能覆盖玩家已有的绑定。
+        private List<KeyCode> AvailableDefaults(KeyAction action, KeyCode[] defaults)
+        {
+            var keys = new List<KeyCode>(defaults.Length);
+            foreach (var key in defaults)
+                keys.Add(FindKeyConflict(key, action).HasValue ? KeyCode.None : key);
+            return keys;
         }
 
         private void SaveBindings()

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Video;
 using GIC.Framework;
 using GIC.Data;
 using GIC.Battle;
@@ -291,11 +290,6 @@ namespace GIC.UI
                 }
             }
 
-            // 待机片卡组预热池（2026-10-16 部署黑窗根治批）：本局全部玩家手牌的角色并集——部署可能
-            // ⊆ 手牌 ⊆ 卡组，开局一次暖全并集（手牌抽取不增角色，无需增量）。池=首帧模板库，部署
-            // 时 Blit 拷贝零黑窗；池外角色（LAN 客户端不可见的敌方人类卡组）走静态立牌过渡兜底。
-            IdleClipPrewarmPool.Clear(); // 上一局残留清空（模板 RT 释放）
-            var prewarmUnits = new HashSet<GIC.Data.UnitName>();
             var localOwnedUnitIds = _saveManager?.CurrentSave?.EnumerateOwnedUnitIds().ToList();
             foreach (var setup in playerSetups)
             {
@@ -308,13 +302,10 @@ namespace GIC.UI
                 {
                     var card = handCard.AsCardId();
                     _session.Sim.GainCard(setup.PlayerId, card, handCard.count);
-                    if (card.cardType == CardType.Unit)
-                        prewarmUnits.Add((UnitName)card.value);
                 }
                 _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Mora), BattleMetrics.InitialMora);
                 _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Stamina), BattleMetrics.InitialStamina);
             }
-            IdleClipPrewarmPool.Prewarm(this, CollectIdleClips(prewarmUnits));
 
             // AI 玩家配额脑（B6b 评分制→D 批次操控分层收窄：号令/操魔神/空过，docs/32 §6；
             // 眷属/伙伴自主脑在 Host 秒拍流程内联运行（FamiliarBrain/CompanionBrain），非挂件）。
@@ -358,7 +349,7 @@ namespace GIC.UI
                 AbortBattleStartup("战斗场景缺少相机或 HUD 组件");
                 return false;
             }
-            _hud.Bind(_session, _board, cameraCtrl, Close);
+            _hud.Bind(_session, _board, cameraCtrl, ShowExitDialog);
             // N0 浏览暂停（2026-10-13 决策六十七）：战斗内「设置/退出」确认弹窗由本屏持有（每次 Show 新实例、
             // 关闭即自毁），开态经回调供 HUD 聚合——关闭路径多（确认/取消/ESC/点外）由 IsOpen 统一判定
             _hud.RegisterExternalBrowseSource(() => _exitDialog != null && _exitDialog.IsOpen);
@@ -443,19 +434,6 @@ namespace GIC.UI
         {
             if (setup.IsAI) return BattleDeckBuilder.BuildAIDefaultDeck();
             return remoteHuman ? _roomManager.GetUploadedDeck(setup.PlayerId) : BuildHandFromCurrentDeck();
-        }
-
-        /// <summary>待机片卡组预热池收集（2026-10-16 部署黑窗根治批）：角色并集 → 各自 立牌动画视频
-        /// （null/缺配置跳过=该角色部署走池外静态立牌过渡兜底）</summary>
-        private List<VideoClip> CollectIdleClips(HashSet<UnitName> units)
-        {
-            var unitConfig = Wargame.Instance?.Context?.Get<UnitConfig>();
-            var result = new List<VideoClip>();
-            if (unitConfig == null) return result;
-            foreach (var unitName in units)
-                if (unitConfig.TryGetUnitData(unitName, out var unitData) && unitData.立牌动画视频 != null)
-                    result.Add(unitData.立牌动画视频);
-            return result;
         }
 
         // ==================== 战斗地图音乐（轮换链，参考大厅位置曲模式） ====================
@@ -596,11 +574,16 @@ namespace GIC.UI
             => BattleDeckBuilder.BuildCurrentDeck(_saveManager, _cardManager);
 
         /// <summary>
-        /// 关闭请求（ESC/右键/结束战斗按钮）→ 退出确认弹窗，确认后才真正退出
-        /// （2026-09-12 用户拍板：战斗中右键不应直接退出）。
+        /// 关闭快捷键先取消键盘技能瞄准；无瞄准时仍进入退出确认。
         /// 弹窗挂 IClosable 位于栈顶：弹窗期间再按 ESC/右键 = 取消弹窗。
         /// </summary>
         public override void Close()
+        {
+            if (_hud != null && _hud.CancelKeyboardSkillPress()) return;
+            ShowExitDialog();
+        }
+
+        private void ShowExitDialog()
         {
             if (isClosing) return;
             if (_exitDialog != null && _exitDialog.IsOpen) return; // 已在确认中（防御）

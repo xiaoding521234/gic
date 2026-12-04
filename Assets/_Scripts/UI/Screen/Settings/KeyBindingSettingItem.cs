@@ -44,14 +44,14 @@ namespace GIC.UI
         /// <summary>
         /// 设置动作和槽位。标签显示为「{动作名} - {主键/副键}」。
         /// </summary>
-        public void Setup(KeyAction action, int slot, string actionLabelKey)
+        public void Setup(KeyAction action, int slot, string actionLabelKey, string labelTable = "UIText")
         {
             _action = action;
             _slot = slot;
 
             string slotKey = slot == 0 ? "PrimaryKey" : "SecondaryKey";
             labelText.ClearAllEntries();
-            labelText.AddEntry(new LocalizedString("UIText", actionLabelKey));
+            labelText.AddEntry(new LocalizedString(labelTable, actionLabelKey));
             labelText.AddStaticEntry(" - ");
             labelText.AddEntry(new LocalizedString("UIText", slotKey));
 
@@ -199,6 +199,12 @@ namespace GIC.UI
         {
             IM?.ResetAction(_action);
             UpdateDisplayText();
+        }
+
+        private void OnDisable()
+        {
+            // 设置面板会入池而不是销毁，隐藏时也必须解除重绑定状态。
+            if (_isListening) CancelRebind();
         }
 
         private void OnDestroy()

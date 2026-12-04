@@ -41,7 +41,9 @@ namespace GIC.Battle
             if (skillData.IsUnitTargeted())
             {
                 var target = SkillHitResolver.FindUnitState(sliceSnapshot, action.targetUnitId);
-                if (!skillData.AllowsUnitTarget((TeamType)casterState.team, target))
+                if (!skillData.AllowsUnitTarget((TeamType)casterState.team, target)
+                    || (sim.SwitchOutroEnabled && skillData.skillType == SkillType.Enso
+                        && !CharacterSwitchSystem.CanSwitchTo(sim, action.playerId, action.targetUnitId)))
                 {
                     GICLog.Info($"[EffectCompiler] {action.unitId} {skillData.skillID} 目标无效（{action.targetUnitId}），行动落空");
                     return effects;

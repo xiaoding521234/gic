@@ -99,7 +99,7 @@ namespace GIC.Data
             public bool IsUnitTargeted()
             {
                 if (skillType == SkillType.Enso || skillType == SkillType.Contract) return true;
-                return skillType == SkillType.Burst
+                return (skillType == SkillType.Normal || skillType == SkillType.Burst)
                     && timeline != null
                     && timeline.aimMode == SkillAimMode.TargetUnit;
             }

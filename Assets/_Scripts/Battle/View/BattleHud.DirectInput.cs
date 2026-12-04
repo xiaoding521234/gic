@@ -278,10 +278,11 @@ namespace GIC.Battle
 
         private void InterruptCombatInput(bool releaseControl)
         {
+            CancelSkillButtonPresses();
             CancelBufferedSkill();
             CancelHandCardDrag();
             SuspendMovement(releaseControl);
-            if (_dragAiming || _aimDef?.IsMove == false) ExitAiming();
+            if (_keyboardSkillDef != null || _dragAiming || _aimDef?.IsMove == false) ExitAiming();
         }
     }
 }
