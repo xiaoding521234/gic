@@ -252,7 +252,7 @@ namespace GIC.Battle
             => sim.FogMode != BattleFogMode.None && ConstellationRules.TrySkillRule(sim.GetUnit(sourceId), skill,
                 ConstellationRuleKind.RevealLine, out _);
 
-        /// <summary>整线迸发单段：截断后的整条线命中敌方受击圆，也改变实际穿过的格子。</summary>
+        /// <summary>整线迸发单段：按时轮宽度判定这条线上的敌人，也改变中心线实际穿过的格子。</summary>
         private static void CompileLineBurstSegment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
             SkillConfig.SkillData skillData, TickSkillGeometry.Line line, List<BattleCell> cells, int attackPercent,
             float launchSeconds, List<BattleEffect> effects)
@@ -267,7 +267,7 @@ namespace GIC.Battle
             {
                 if ((TeamType)enemy.team == casterTeam) continue;
                 var center = new Vector2Int(enemy.PosXCm(), enemy.PosZCm()) * 10;
-                if (!line.TouchesCircle(center, TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(enemy)))) continue;
+                if (!line.HitsBurstTarget(center, TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(enemy)))) continue;
                 effects.AddRange(CompileOnHit(sim, action, snapshot, skillData, enemy.unitId,
                     attackPercent, 0, fromCell, 0f, 0f, launchSeconds, launchSeconds, firstContact: firstContact));
                 firstContact = false;

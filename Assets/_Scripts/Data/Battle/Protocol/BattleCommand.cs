@@ -210,7 +210,7 @@ namespace GIC.Data
         public const int EffectKindProjectileVanish = 1;
         public const int EffectKindTickProjectileLaunch = 2;
         public const int EffectKindTickProjectileEnd = 3;
-        public const int EffectKindTickLineWarning = 4; // value=整线判定总宽（毫米）；0=按目标体型，提示中心线。
+        public const int EffectKindTickLineWarning = 4; // value=整线矩形总宽（毫米）；0=按目标体型，提示中心线。
         public const int EffectKindTickLineImpact = 5;
         public const int EffectKindTickCastCancel = 6;
 

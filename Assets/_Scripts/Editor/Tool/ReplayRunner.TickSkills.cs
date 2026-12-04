@@ -71,7 +71,7 @@ namespace GIC.Editor
                 Expect(f.Sim.GetPosCm(f.Target).y == 390 && f.DamageTicks().Length == 0
                     && f.TargetStats.HP == hp && f.CasterStats.Energy == 0, "确认走出弹道，两箭均不命中");
                 Expect(f.Effects(BattleCommand.EffectKindTickProjectileLaunch).SequenceEqual(new[] { 6, 19 })
-                    && f.Effects(BattleCommand.EffectKindTickProjectileEnd).SequenceEqual(new[] { 26, 39 }),
+                    && f.Effects(BattleCommand.EffectKindTickProjectileEnd).SequenceEqual(new[] { 21, 34 }),
                     "未命中时两箭分别走完射程");
             });
 
@@ -134,12 +134,12 @@ namespace GIC.Editor
                     && f.DamageTicks(ally).Length == 0 && f.DamageTicks(rear).Length == 0, "截停和溅射目标错误");
             });
 
-            RunCase("双箭预判：850cm 不命中，825cm 恰在射程端接触", () =>
+            RunCase("双箭射程 600cm：625cm 恰在射程端接触，626cm 不命中", () =>
             {
-                foreach (int distance in new[] { 850, 825 })
+                foreach (int distance in new[] { 625, 626 })
                 {
                     using var f = new AmberTickFixture(targetX: 150 + distance);
-                    int expected = distance == 825 ? 1 : 0; // 凯亚半径 25cm。
+                    int expected = distance == 625 ? 1 : 0; // 凯亚半径 25cm。
                     var predicted = f.Forecast(SkillName.Amber_DoubleShot);
                     Expect(predicted.Length == expected && (expected == 0 || predicted[0] == AmberTickFixture.Id(f.Target)),
                         $"{distance}cm：预判目标不符合射程边界");
@@ -148,8 +148,8 @@ namespace GIC.Editor
                     var ends = f.Commands(BattleCommandType.Effect)
                         .Where(c => c.Command.metadata == BattleCommand.EffectKindTickProjectileEnd).ToArray();
                     Expect(f.DamageTicks().Length == expected * 2 && ends.Length == 2
-                        && ends.All(c => c.Command.hitX == 9500 && c.Command.hitY == 3500),
-                        $"{distance}cm：箭必须在 950cm 处结束，只有端点相切才命中");
+                        && ends.All(c => c.Command.hitX == 7500 && c.Command.hitY == 3500),
+                        $"{distance}cm：箭必须在距起点 600cm 处结束，只有端点相切才命中");
                 }
             });
 
@@ -234,27 +234,57 @@ namespace GIC.Editor
                     && f.DamageTicks().Length == 0, "所有终点停在虚空边界且空洞另一端不受击");
             });
 
-            RunCase("箭雨总宽 100cm：两侧 50cm 命中，51cm 不命中", () =>
+            RunCase("箭雨宽 100cm、长 600cm：直角边界命中、越过任何一边不命中", () =>
             {
-                foreach (int offset in new[] { -51, -50, 50, 51 })
+                foreach (var (x, z, ax, az, hits) in new[]
                 {
-                    using var f = new AmberTickFixture(targetZ: 350 + offset);
-                    bool hits = Math.Abs(offset) == 50;
+                    (500, 299, 1000, 0, false), (500, 300, 1000, 0, true),
+                    (500, 400, 1000, 0, true), (500, 401, 1000, 0, false),
+                    (100, 350, 1000, 0, false), (150, 400, 1000, 0, true), // 越过起点与起点角。
+                    (750, 400, 1000, 0, true), (751, 350, 1000, 0, false), // 终点角与旧半圆内。
+                    (740, 470, 960, 280, true), (750, 525, 960, 280, false), // 斜向终点角与旧半圆内。
+                })
+                foreach (bool onTick in new[] { false, true })
+                {
+                    using var f = new AmberTickFixture(targetX: x, targetZ: z);
+                    f.Sim.TickSkillHitsEnabled = onTick;
                     var skill = f.Caster.Skills.Single(s => s.RawData?.skillID == SkillName.Amber_ArrowRain).RawData;
-                    var aim = new SkillAimPreview<UnitState>(skill, tickSkillHitsEnabled: true);
-                    Expect(aim.LineWidthMm == 1000 && aim.RangeCm == 800, "瞄准带应读取 100cm 宽和原有 800cm 射程");
-                    var forecast = f.Forecast(SkillName.Amber_ArrowRain);
+                    var aim = new SkillAimPreview<UnitState>(skill, tickSkillHitsEnabled: onTick);
+                    Expect(aim.LineWidthMm == 1000 && aim.RangeCm == 600, "瞄准带应读取 100cm 宽和 600cm 射程");
+                    var forecast = f.Forecast(SkillName.Amber_ArrowRain, aimX: ax, aimZ: az);
                     Expect(forecast.SequenceEqual(hits ? new[] { AmberTickFixture.Id(f.Target) } : Array.Empty<string>()),
-                        $"距离落箭线 {offset}cm：预判未按 100cm 总宽判定");
+                        $"目标 ({x},{z})、方向 ({ax},{az})：预判未按矩形边界判定");
                     f.Sim.ApplyEnergy(f.Caster, 30);
-                    f.Cast(SkillName.Amber_ArrowRain);
-                    var warning = f.Commands(BattleCommandType.Effect).Single(c =>
-                        c.Command.metadata == BattleCommand.EffectKindTickLineWarning).Command;
-                    Expect(warning.value == aim.LineWidthMm, "预警宽度应与瞄准和实际判定同源");
+                    f.Cast(SkillName.Amber_ArrowRain, ax, az);
+                    if (onTick)
+                    {
+                        var warning = f.Commands(BattleCommandType.Effect).Single(c =>
+                            c.Command.metadata == BattleCommand.EffectKindTickLineWarning).Command;
+                        Expect(warning.value == aim.LineWidthMm && warning.hitX == 1500 + ax * 6 && warning.hitY == 3500 + az * 6,
+                            "预警宽度和终点应与瞄准和实际判定同源");
+                    }
                     f.StepTo(31);
-                    Expect(f.DamageTicks().SequenceEqual(hits ? new[] { 22, 25, 28, 31 } : Array.Empty<int>()),
-                        $"距离落箭线 {offset}cm：实战命中范围与预判不一致");
+                    var hitTicks = onTick ? new[] { 22, 25, 28, 31 } : new[] { 0, 0, 0, 0 };
+                    Expect(f.DamageTicks().SequenceEqual(hits ? hitTicks : Array.Empty<int>()),
+                        $"目标 ({x},{z})、方向 ({ax},{az})、逐拍={onTick}：实战命中范围与预判不一致");
                 }
+            });
+
+            RunCase("固定宽度不随体型扩张；未声明宽度的近战仍检测受击圆", () =>
+            {
+                var map = RainTestMap();
+                var line = new TickSkillGeometry.Line(map, new Vector2Int(1500, 3500), new Vector2Int(1000, 0),
+                    new TickSkillGeometry.LineSpec(new SkillTimelineClip { maxRange = 600, hitDiameter = 1 }, true));
+                foreach (int radius in new[] { 175, 250, 400 })
+                    Expect(line.HitsBurstTarget(new Vector2Int(7500, 4000), radius)
+                        && !line.HitsBurstTarget(new Vector2Int(7510, 3500), radius)
+                        && !line.HitsBurstTarget(new Vector2Int(5000, 4010), radius),
+                        $"受击半径 {radius}mm 不应扩张固定矩形");
+                var melee = new TickSkillGeometry.Line(map, new Vector2Int(1500, 3500), new Vector2Int(1000, 0),
+                    new TickSkillGeometry.LineSpec(new SkillTimelineClip { maxRange = 150 }, true));
+                Expect(melee.HitsBurstTarget(new Vector2Int(3250, 3500), 250)
+                    && !melee.HitsBurstTarget(new Vector2Int(3260, 3500), 250),
+                    "未声明固定宽度的技能仍应保留端点与受击圆相切判定");
             });
 
             RunCase("箭雨表现读正确的施放拍与释放速度，尾箭不越过下一波", () =>
@@ -293,12 +323,60 @@ namespace GIC.Editor
                     "命中并拍时中间波不得再加错峰尾箭");
             });
 
+            RunCase("预警填充跟随实际首波；未确认不落地，首波后不重置", () =>
+            {
+                foreach (int rate in new[] { 500, 1000, 2000 })
+                {
+                    const int cast = 7;
+                    var clip = new SkillTimelineClip { startTime = 1.1f, hitInterval = 0.15f };
+                    var cadence = new ArrowRainVfxPlan.Cadence(clip, 4, cast, rate, 0.9f, 0.3f, 0.05f);
+                    int first = cadence.ImpactTicks[0];
+                    var start = LineWarningVfxPlan.Sample(cadence, cast, 0, int.MinValue);
+                    var half = LineWarningVfxPlan.Sample(cadence, (cast + first) * 0.5f, 0, int.MinValue);
+                    var stalled = LineWarningVfxPlan.Sample(cadence, first + 100, 0, int.MinValue);
+                    Expect(start.Charge == 0f && Mathf.Abs(half.Charge - 0.5f) < 0.00001f
+                        && start.NextImpactTick == first && stalled.Charge == LineWarningVfxPlan.UnconfirmedChargeLimit
+                        && stalled.Confirmed == 0 && stalled.Pulse == 0f,
+                        $"释放速度 {rate}：填充应线性，卡顿不能冒充命中");
+                    for (int i = 0; i < 4; i++)
+                    {
+                        int tick = cadence.ImpactTicks[i];
+                        var hit = LineWarningVfxPlan.Sample(cadence, tick, i + 1, tick);
+                        var quiet = LineWarningVfxPlan.Sample(cadence, tick + 2, i + 1, tick);
+                        Expect(hit.Charge == 1f && hit.Pulse == 1f && hit.Confirmed == i + 1
+                            && quiet.Charge == 1f && quiet.Pulse == 0f
+                            && hit.NextImpactTick == (i < 3 ? cadence.ImpactTicks[i + 1] : int.MaxValue),
+                            "只有确认波次会提亮，后续波次前不能清空红底");
+                    }
+                    var paused = LineWarningVfxPlan.Sample(cadence, (cast + first) * 0.5f, 0, int.MinValue);
+                    Expect(paused.Charge == half.Charge && paused.Urgency == half.Urgency,
+                        "表现时钟不变时预警不得自行推进");
+                }
+                var fallback = LineWarningVfxPlan.Sample(null, 0, 0, int.MinValue);
+                Expect(fallback.Charge == 1f && fallback.NextImpactTick == int.MaxValue && fallback.Pulse == 0f,
+                    "无波次资料时保留静态范围，不编造倒计时或闪光");
+                Expect(Resources.Load<Shader>("Materials/SkillLineWarning") != null, "落箭预警着色器应随 Resources 入包");
+            });
+
+            RunCase("重叠预警共享透明度预算，最近威胁突出但其余边界仍在", () =>
+            {
+                for (int count = 1; count <= 64; count++)
+                {
+                    var primary = LineWarningVfxPlan.OverlapWeights(count, true);
+                    var other = LineWarningVfxPlan.OverlapWeights(count, false);
+                    Expect(Mathf.Abs(primary.x + other.x * (count - 1) - 1f) < 0.00001f
+                        && primary.y + other.y * (count - 1) <= 1.40001f
+                        && primary.y >= other.y && other.y > 0f,
+                        $"{count} 个预警叠放时不应糊成实色块或抹掉次要边界");
+                }
+            });
+
             RunCase("箭雨落点覆盖两侧，不排成等距线、不越出虚空截断，四波可重现", () =>
             {
                 var map = RainTestMap();
                 var start = new Vector2Int(11500, 11500);
-                foreach (var delta in new[] { new Vector2Int(8000, 0), new Vector2Int(0, -8000),
-                    new Vector2Int(6400, 4800), new Vector2Int(-4800, 6400), new Vector2Int(-8000, 0) })
+                foreach (var delta in new[] { new Vector2Int(6000, 0), new Vector2Int(0, -6000),
+                    new Vector2Int(4800, 3600), new Vector2Int(-3600, 4800), new Vector2Int(-6000, 0) })
                 {
                     var axis = ((Vector2)delta).normalized;
                     var side = new Vector2(-axis.y, axis.x);
@@ -311,9 +389,9 @@ namespace GIC.Editor
                         var across = points.Select(p => Vector2.Dot(p - origin, side)).ToArray();
                         var along = points.Select(p => Vector2.Dot(p - origin, axis)).ToArray();
                         var gaps = along.Skip(1).Zip(along, (next, prior) => next - prior).ToArray();
-                        Expect(points.Length == 24 && across.All(a => Math.Abs(a) <= 0.5f)
-                            && across.Min() < -0.3f && across.Max() > 0.3f && along.All(a => a > 0f && a < 8f)
-                            && gaps.Max() > gaps.Min() * 1.5f, "八码满程每波应散落两侧，不能恢复到中心线或等间隔");
+                        Expect(points.Length == 18 && across.All(a => Math.Abs(a) <= 0.5f)
+                            && across.Min() < -0.3f && across.Max() > 0.3f && along.All(a => a > 0f && a < 6f)
+                            && gaps.Max() > gaps.Min() * 1.5f, "六格满程每波应散落两侧，不能恢复到中心线或等间隔");
                         Expect(arrows.Any(a => a.Tail > 0f) && arrows.Any(a => a.Tail == 0f)
                             && arrows.Min(a => a.Lead) < arrows.Max(a => a.Lead), "应该有主落点和错峰尾箭，且不是齐刷刷入场");
                         var again = ArrowRainVfxPlan.Scatter(map, start, start + delta, 1000, 19, wave, ArrowRainVfxPlan.DefaultDensity);
@@ -326,7 +404,7 @@ namespace GIC.Editor
                 var nearBank = new Vector2Int(11500, 11150);
                 for (int x = 11; x < 16; x++) map.SetTile(x, 10, TileType.None);
                 map.SetTile(15, 11, TileType.None);
-                var clipped = TickSkillGeometry.Trace(map, nearBank, nearBank + new Vector2Int(8000, 0));
+                var clipped = TickSkillGeometry.Trace(map, nearBank, nearBank + new Vector2Int(6000, 0));
                 var shore = ArrowRainVfxPlan.Scatter(map, nearBank, clipped, 1000, 19, 0, 100f);
                 Expect(clipped.x == 15000 && shore.Count > 0 && shore.Count <= ArrowRainVfxPlan.MaxArrowsPerWave
                     && shore.All(a => a.Position.x < 15f && map.HasTile(a.Cell.x, a.Cell.y))

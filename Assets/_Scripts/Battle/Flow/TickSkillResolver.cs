@@ -194,7 +194,7 @@ namespace GIC.Battle
                         var hits = new List<Target>();
                         if (pulse.Line.LengthMm > 0)
                             foreach (var unit in targets)
-                                if (unit.Team != cast.Team && pulse.Line.TouchesCircle(unit.After, unit.RadiusMm))
+                                if (unit.Team != cast.Team && pulse.Line.HitsBurstTarget(unit.After, unit.RadiusMm))
                                     hits.Add(unit);
                         contacts.Add((TickSkillGeometry.Fraction, cast, pulse, pulse.Line.End, hits));
                     }

@@ -53,7 +53,7 @@ namespace GIC.Battle
             if (IsLineBurst)
             {
                 foreach (var body in _bodies)
-                    if (line.TouchesCircle(body.CenterCm * 10, TickSkillGeometry.RadiusMm(body.Diameter))) hits.Add(body.Value);
+                    if (line.HitsBurstTarget(body.CenterCm * 10, TickSkillGeometry.RadiusMm(body.Diameter))) hits.Add(body.Value);
                 return (start, line.End, line.End, hits.Count > 0);
             }
 

@@ -16,12 +16,14 @@ namespace GIC.Battle
 
         internal sealed class Cadence
         {
+            internal readonly int CastTick;
             internal readonly int[] ImpactTicks;
             private readonly float _releaseTick, _leadTicks, _tailTicks;
 
             internal Cadence(SkillTimelineClip judgment, int count, int castTick, int rate, float releaseSeconds,
                 float leadSeconds, float tailSeconds)
             {
+                CastTick = castTick;
                 rate = rate > 0 ? rate : BattleMetrics.ReleaseSpeedPerMilleBase;
                 float ticksPerClipSecond = BattleMetrics.TicksPerSecond * 1000f / Mathf.Max(500, rate);
                 _releaseTick = castTick + Mathf.Max(0f, releaseSeconds) * ticksPerClipSecond;

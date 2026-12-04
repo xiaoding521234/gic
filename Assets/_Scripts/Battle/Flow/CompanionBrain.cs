@@ -1046,7 +1046,7 @@ namespace GIC.Battle
 
             // 驻位基准（CR-Move，2026-10-02 拍板「像皇室战争那样」）：偏好交战距离>0=手动覆写微调
             // 手感（**cm**——P5 行档距离域迁移）；0=**自动=攻击射程单源**（AttackRangeCmOf——
-            // 「进攻击范围即停」的连续版：安柏箭矢 800/凯亚霜袭 150/芭芭拉水球 400）
+            // 「进攻击范围即停」的连续版：安柏箭矢 600/凯亚霜袭 150/芭芭拉水球 400）
             int engageDistanceCm = profile.偏好交战距离 > 0
                 ? profile.偏好交战距离 * CellMetrics.CellSizeCm
                 : BattleHeuristics.AttackRangeCmOf(sim, unit, playerId);

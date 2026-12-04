@@ -135,6 +135,7 @@ namespace GIC.Battle
             if (_board?.Map == null || _viewRoot == null || (_rainWaves.Count == 0 && _lineWarnings.Count == 0)) return;
             // 预报只给空中轨迹；只有确认为真时，动画才能跨过地表。
             float tick = _tickSkillFlow != null ? _tickSkillFlow.PresentationTick + 1f : _rainFallbackTick;
+            UpdateLineWarnings(tick);
             _rainFallbackTick += Time.deltaTime * _playbackSpeed / BattleMetrics.TickSeconds;
             var camera = ViewCamera;
             foreach (var warning in _lineWarnings.Values)

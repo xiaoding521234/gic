@@ -56,8 +56,25 @@ namespace GIC.Battle
                 LengthMm = RTSMovementSystem.SqrtI(Squared(End - Start));
             }
 
-            internal bool TouchesCircle(Vector2Int center, int bodyRadiusMm)
-                => LengthMm > 0 && TryContact(Start - center, End - center, Spec.HitRadiusMm(bodyRadiusMm), out _);
+            internal bool HitsBurstTarget(Vector2Int center, int bodyRadiusMm)
+            {
+                if (LengthMm == 0) return false;
+                if (Spec.DiameterMm <= 0)
+                    return TryContact(Start - center, End - center, bodyRadiusMm, out _);
+
+                long halfWidth = Spec.DiameterMm / 2;
+                if (center.x < Math.Min(Start.x, End.x) - halfWidth || center.x > Math.Max(Start.x, End.x) + halfWidth
+                    || center.y < Math.Min(Start.y, End.y) - halfWidth || center.y > Math.Max(Start.y, End.y) + halfWidth)
+                    return false;
+                // 固定宽度整线按中心点判定：投影不能越过两端，横向距离不超过半宽。
+                var run = End - Start;
+                var offset = center - Start;
+                long lengthSq = Squared(run);
+                long along = (long)offset.x * run.x + (long)offset.y * run.y;
+                if (along < 0 || along > lengthSq) return false;
+                long cross = (long)offset.x * run.y - (long)offset.y * run.x;
+                return cross * cross <= halfWidth * halfWidth * lengthSq;
+            }
 
             internal FlightStep StepAt(int age)
             {

@@ -33,7 +33,7 @@ MonoBehaviour:
     hitInterval: 0.65
     projectileSpeed: 0
     hitDiameter: 0
-    maxRange: 800
+    maxRange: 600
     projectileHeight: 0.61
     cueName: 
   - trackType: 4

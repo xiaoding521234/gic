@@ -73,7 +73,7 @@ namespace GIC.Data
         /// <summary>投射物速度（厘米/秒；0=走默认值）</summary>
         public float projectileSpeed;
 
-        /// <summary>判定直径（格，1=100cm）。整线技能为固定命中总宽；0=读目标自己的受击直径。</summary>
+        /// <summary>判定直径（格，1=100cm）。整线技能为矩形的固定总宽；0=沿线检测目标自己的受击圆。</summary>
         public float hitDiameter;
 
         /// <summary>射程上限（厘米；0=用 ProjectileRule.MaxRange 默认）</summary>
