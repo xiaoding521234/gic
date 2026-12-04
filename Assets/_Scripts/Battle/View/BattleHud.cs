@@ -2217,16 +2217,16 @@ namespace GIC.Battle
             if (_deployAimUnit != 0)
             {
                 if (UpgradeConfirmationOpen || _pendingDeployRequest != 0) return false;
-                var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
+                var deployData = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
                 // 联机部署可能在拖出后、点击落点前结算。转为选分支，不能按铺场发送一个无选择的升命。
-                var upgradeTarget = FindUpgradeTarget(data);
+                var upgradeTarget = FindUpgradeTarget(deployData);
                 if (upgradeTarget != null)
                 {
-                    EnterUpgradePending(data, upgradeTarget, _playedHandCard);
+                    EnterUpgradePending(deployData, upgradeTarget, _playedHandCard);
                     return false;
                 }
-                var point = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
-                var placement = GetDeployPlacement(point, data);
+                var deployPoint = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
+                var placement = GetDeployPlacement(deployPoint, deployData);
                 if (placement != BattleTerrainRules.Placement.Allowed)
                 {
                     ShowDeployPlacementTip(placement);
@@ -2239,11 +2239,11 @@ namespace GIC.Battle
                     deployUnitName = _deployAimUnit,
                     deployCell = cell,
                     deployAtPoint = true,
-                    deployX = point.x,
-                    deployZ = point.y,
+                    deployX = deployPoint.x,
+                    deployZ = deployPoint.y,
                     deployRequestId = ++_deployRequestSequence,
                 };
-                return SubmitDeployPoint(deployAction, point);
+                return SubmitDeployPoint(deployAction, deployPoint);
             }
 
             // 使用物品分支（2026-10-16 首个可打出物品批；报障修复精确选人）：点我方单位格=使用上交

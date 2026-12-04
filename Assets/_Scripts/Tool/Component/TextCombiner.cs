@@ -102,6 +102,21 @@ namespace GIC.Tool
         }
 
         /// <summary>
+        /// 添加一个已构造好的 Entry 对象，并用指定连接符替换其前置连接符
+        /// </summary>
+        /// <param name="entry">要添加的条目</param>
+        /// <param name="leadingSeparator">前置连接符（支持\n换行）</param>
+        public void AddEntry(TextEntry entry, string leadingSeparator)
+        {
+            if (entry == null)
+            {
+                GICLog.Warn("TextCombiner.AddEntry: entry 为空，已忽略", this);
+                return;
+            }
+            AddEntry(new TextEntry(entry.localizedString, leadingSeparator));
+        }
+
+        /// <summary>
         /// 添加一个已构造好的 Entry 对象
         /// </summary>
         /// <param name="entry">要添加的条目</param>

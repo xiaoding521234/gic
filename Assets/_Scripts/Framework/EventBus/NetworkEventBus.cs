@@ -14,7 +14,6 @@ namespace GIC.Framework
         {
             get
             {
-                if (isServer) return PlayerID.Host;
                 if (_playerManager == null)
                     Wargame.Instance?.Context?.Inject(this);
                 return _playerManager;
@@ -31,7 +30,8 @@ namespace GIC.Framework
                     string id = pm.SelfPlayerID;
                     if (id != PlayerID.Offline && !string.IsNullOrEmpty(id)) return id;
                 }
-                return PlayerID.Offline;
+                // 服务端在 HandleServerConnect 之前 SelfPlayerID 仍为 Offline，此时自身即房主
+                return isServer ? PlayerID.Host : PlayerID.Offline;
             }
         }
 
