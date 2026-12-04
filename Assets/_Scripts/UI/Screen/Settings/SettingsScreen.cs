@@ -168,6 +168,7 @@ namespace GIC.UI
             InitSoundSettings();
             InitControlSettings();
             InitAccountSettings();
+            InitProfileSettings();
             InitPetSettings();
             InitBattleSettings();
             // "其它"栏 2026-08-27 起暂无条目（petClose 挪入派蒙栏）——面板保留占位
@@ -187,7 +188,8 @@ namespace GIC.UI
             if (毛玻璃动画器 != null) StartCoroutine(PlayGlassEnter(毛玻璃动画器));
 
             // 延迟一帧初始化选中效果位置
-            StartCoroutine(InitSelectPosition());
+            RefreshProfilePreview();
+            StartCoroutine(InitSelectPosition(args as string == "profile" ? 3 : 0));
         }
 
         private void InitLocalizedTexts()
@@ -205,7 +207,18 @@ namespace GIC.UI
         // ── IClosable 实现（标准关闭模板 + 公共组件退场动画） ──
         public override void Close()
         {
+            if (_profilePicker != null && _profilePicker.gameObject.activeSelf)
+            {
+                _profilePicker.Close();
+                return;
+            }
             CloseScreen(() => 毛玻璃动画器.ExitRoutine());
+        }
+
+        protected override void OnDisable()
+        {
+            if (_profilePicker != null) _profilePicker.Close();
+            base.OnDisable();
         }
     }
 }

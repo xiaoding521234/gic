@@ -73,7 +73,8 @@ namespace GIC.UI
             // 重新激活时靠此恢复完成态；切换过渡内在新面板设起始态前执行，顺序无冲突）
             SnapAllPanelsToRest();
 
-            if (startButton) startButton.gameObject.SetActive(isHost);
+            if (startButton) startButton.gameObject.SetActive(!isDisconnected);
+            if (readyToggleButton) readyToggleButton.gameObject.SetActive(isHost);
             if (addAIPlayerButton) addAIPlayerButton.gameObject.SetActive(isHost); // 增AI仅房主（2026-10-11 联机批）
             if (leaveRoomButton && _leaveRoomText != null)
             {
@@ -108,7 +109,7 @@ namespace GIC.UI
 
         void OnCreateRoomClick()
         {
-            if (_currentState == RoomState.Host || _startingHost || _joining) return;
+            if (isClosing || _currentState == RoomState.Host || _startingHost || _joining) return;
             StartCoroutine(CreateRoomWithFeedback());
         }
 
@@ -118,8 +119,7 @@ namespace GIC.UI
         /// 加入流程入口（2026-10-13 联机修复批）：列表页转等待态（隐藏列表+中央「正在加入房间…」+
         /// 禁建房；返回钮保留可点=取消加入）→ JoinRoom。失败（kcp 握手超时/丢失）经
         /// OnClientDisconnected 自动重试 MAX_JOIN_RETRIES 次，仍败回列表+Coop_JoinFailed 提示。
-        /// 注意 _joining 在 JoinRoom 同步段之后再置位——JoinRoom 内 StopHost 的清场断连回调
-        /// 会同步触发 OnClientDisconnected，提前置位会被误判为加入失败。
+        /// 先清旧连接，再置加入态；清场断连回调不得误判为本次加入失败。
         /// </summary>
         internal void StartJoinFlow(string ip, int port)
         {
@@ -133,10 +133,12 @@ namespace GIC.UI
 
         private IEnumerator JoinRoomWithFeedback()
         {
+            StopCurrentConnection();
+            _joining = true;
             SetJoiningUI(true);
             yield return null; // 先让反馈渲染一帧，再吃连接尖峰
 
-            _joining = true;
+            if (!_joining || isClosing || !isActiveAndEnabled) yield break;
             GIC.Framework.LanDebugFileLog.WriteLine($"[JoinFlow] 加入开始 → {_joinIp}:{_joinPort}（第 {_joinRetries + 1} 次尝试）");
             _network.JoinRoom(_joinIp, _joinPort);
 
@@ -167,6 +169,7 @@ namespace GIC.UI
             var scroll = ServerListScrollView;
             if (scroll != null) scroll.SetActive(!joining);
             if (createRoomButton != null) createRoomButton.interactable = !joining;
+            if (refreshServersButton != null) refreshServersButton.interactable = !joining;
             if (leaveRoomButton != null) leaveRoomButton.interactable = true; // 加入中可点=取消
 
             if (emptyRoomHintObj == null || _emptyRoomHint == null) return;
@@ -223,6 +226,7 @@ namespace GIC.UI
             if (scroll != null) scroll.SetActive(!creating);
             if (leaveRoomButton != null) leaveRoomButton.interactable = !creating;
             if (createRoomButton != null) createRoomButton.interactable = !creating;
+            if (refreshServersButton != null) refreshServersButton.interactable = !creating;
 
             if (emptyRoomHintObj == null || _emptyRoomHint == null) return;
             emptyRoomHintObj.gameObject.SetActive(true);
@@ -274,6 +278,7 @@ namespace GIC.UI
 
         void OnStartClick()
         {
+            if (_currentState == RoomState.ConnectedClient) { ToggleSelfReady(); return; }
             if (_currentState != RoomState.Host || !NetworkServer.active) return;
             if (isClosing) return; // 已在开局转场/关闭中
 
@@ -369,48 +374,10 @@ namespace GIC.UI
         private bool ValidateStartConditions()
         {
             var players = new List<PlayerInfo>(_playerManager.GetAllPlayers());
-
-            var map = GetSelectedMapConfig();
-            if (map != null && players.Count > map.spawnZones.Count)
-            {
-                ShowStartBlockedToast("Coop_PlayerLimitExceeded");
-                return false;
-            }
-
-            if (players.Where(p => p.SpawnPosition != SpawnPositionType.Random)
-                       .GroupBy(p => p.SpawnPosition).Any(g => g.Count() > 1))
-            {
-                ShowStartBlockedToast("Coop_SpawnConflict");
-                return false;
-            }
-
-            if (players.GroupBy(p => p.Color).Any(g => g.Count() > 1))
-            {
-                ShowStartBlockedToast("Coop_ColorConflict");
-                return false;
-            }
-
-            // 至少两个不在一队的玩家（2026-10-11 用户拍板「1个人的时候不能开局，需要至少两个
-            // 不在一队的玩家」——单人开局先加 AI）；>2 队防御拦（队伍下拉仅 A/B，正常不可达）
-            var teams = players.Select(p => p.Team).Distinct().ToList();
-            if (teams.Count < 2)
-            {
-                ShowStartBlockedToast("Coop_NeedTwoTeams");
-                return false;
-            }
-            if (teams.Count > 2)
-            {
-                ShowStartBlockedToast("Coop_TeamLimit");
-                return false;
-            }
-
-            if (players.Any(p => !p.IsReady))
-            {
-                ShowStartBlockedToast("Coop_NotAllReady");
-                return false;
-            }
-
-            return true;
+            string block = RoomLobbyRules.StartBlock(players, LobbyCapacity, CurrentSpawnZoneCount());
+            if (block == null) return true;
+            PopupManager.Instance?.ShowToast(new LocalizedString("UIText", block));
+            return false;
         }
 
         private void ShowStartBlockedToast(string key)

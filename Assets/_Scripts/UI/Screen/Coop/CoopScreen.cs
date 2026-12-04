@@ -137,6 +137,7 @@ namespace GIC.UI
         protected override void OnInit()
         {
             BindButtonEvents();
+            InitLobbyPresentation();
             InitBoardDropdown();
             _startBattleHandler = new StartBattleEventHandler(this);
         }
@@ -175,6 +176,7 @@ namespace GIC.UI
         protected override void OnDisable()
         {
             CancelInvoke();
+            _switchRoutine = null;
             UnbindVisibleEvents();
             base.OnDisable();          // 出栈注销+可关闭注销+PopAll 锁保险丝
         }
@@ -236,6 +238,7 @@ namespace GIC.UI
             {
                 _playerManager.OnPlayerCountChanged += OnPlayerCountChanged;
                 _playerManager.OnPlayerInfoUpdated += OnPlayerInfoUpdated;
+                _playerManager.OnSelfPlayerIDChanged += OnSelfIDChanged;
             }
             if (_roomManager != null)
             {
@@ -264,7 +267,7 @@ namespace GIC.UI
         /// ID/颜色/队伍，恒就绪）；点击 AI 行名字=移除（Kick 链既有守卫）</summary>
         private void OnAddAIPlayerClick()
         {
-            if (_currentState != RoomState.Host) return;
+            if (isClosing || _currentState != RoomState.Host) return;
             EventBusHub.Instance.Send(new AddAIPlayerRequestEvent());
         }
 
@@ -304,6 +307,7 @@ namespace GIC.UI
             {
                 _playerManager.OnPlayerCountChanged -= OnPlayerCountChanged;
                 _playerManager.OnPlayerInfoUpdated -= OnPlayerInfoUpdated;
+                _playerManager.OnSelfPlayerIDChanged -= OnSelfIDChanged;
             }
             if (_roomManager != null)
             {
@@ -327,6 +331,13 @@ namespace GIC.UI
         }
 
         #endregion
+
+        private void OnSelfIDChanged(string id)
+        {
+            if (_currentState == RoomState.DisconnectedClient) return;
+            ClearPlayerList();
+            RefreshRoomVisuals();
+        }
 
         // ==================== 嵌套事件处理器 ====================
 

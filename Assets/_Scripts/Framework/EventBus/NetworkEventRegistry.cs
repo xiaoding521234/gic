@@ -32,7 +32,8 @@ namespace GIC.Framework
                     try { return asm.GetTypes(); }
                     catch { return Type.EmptyTypes; }
                 })
-                .Where(t => t.IsClass && !t.IsAbstract && typeof(BaseEvent).IsAssignableFrom(t));
+                .Where(t => t.IsClass && !t.IsAbstract && typeof(BaseEvent).IsAssignableFrom(t))
+                .OrderBy(t => t.FullName, StringComparer.Ordinal);
 
             foreach (var type in eventTypes)
             {

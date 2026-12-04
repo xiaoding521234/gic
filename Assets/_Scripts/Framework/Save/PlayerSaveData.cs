@@ -18,6 +18,7 @@ namespace GIC.Framework
         // 基础信息
         public int saveVersion = 1;  // 存档版本号
         public string playerName = "旅行者";
+        public PlayerProfile profile = new PlayerProfile();
 
         // ========== 分区 ==========
         public SaveProgress progress = new SaveProgress();
@@ -161,6 +162,8 @@ namespace GIC.Framework
         public void EnsureValid()
         {
             playerName ??= "旅行者";
+            profile ??= new PlayerProfile();
+            profile.EnsureValid();
             progress ??= new SaveProgress();
             settings ??= new SaveSettings();
             pet ??= new SavePetSettings();

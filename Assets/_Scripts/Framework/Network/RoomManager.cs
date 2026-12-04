@@ -13,7 +13,7 @@ namespace GIC.Framework
     /// 玩家名册数据与查询在 PlayerManager（数据层），本类只做网络流程，不持有玩家数据。
     /// </summary>
     [Component]
-    public class RoomManager
+    public partial class RoomManager
     {
         private readonly SaveManager saveManager;
         private readonly PlayerManager playerManager;
@@ -121,6 +121,7 @@ namespace GIC.Framework
             EventBusHub.Instance.Subscribe<KickedFromRoomEvent>(_kickedFromRoomHandler, this);
             EventBusHub.Instance.Subscribe<SetSelfPlayerEvent>(_setSelfPlayerHandler, this);
             EventBusHub.Instance.Subscribe<SetPlayerNameRequestEvent>(_setPlayerNameHandler, this);
+            EventBusHub.Instance.Subscribe<SetPlayerProfileRequestEvent>(new SetPlayerProfileHandler(this), this);
             EventBusHub.Instance.Subscribe<UpdateRoomInfoEvent>(_updateRoomInfoHandler, this);
         }
 
@@ -140,6 +141,9 @@ namespace GIC.Framework
 
             playerManager.RegisterPlayer(playerID, playerName, GetBalancedTeam(),
                           GetNextAvailableColor(), isHost, conn.address, conn: conn);
+            if (isHost)
+                playerManager.SetPlayerProfile(playerID, PlayerProfileCatalog.Normalize(saveManager?.CurrentSave?.profile, ProfileUnits));
+            ResetReadyAndBroadcast();
 
             // 1. 告诉新客户端它自己的 PlayerID
             EventBusHub.Instance.PublishToPlayer(playerID, new SetSelfPlayerEvent { TargetPlayerID = playerID });
@@ -171,8 +175,10 @@ namespace GIC.Framework
         public void HandleServerDisconnect(NetworkConnectionToClient conn)
         {
             string playerID = conn.connectionId.ToString();
+            if (playerManager.GetPlayerInfo(playerID) == null) return;
             _battleExchange?.MarkDisconnected(playerID);
             playerManager.UnregisterPlayer(playerID);
+            ResetReadyAndBroadcast();
             EventBusHub.Instance.Send(new RemovePlayerEvent { TargetPlayerID = playerID });
         }
 
@@ -214,6 +220,7 @@ namespace GIC.Framework
         /// </summary>
         private void AddAIPlayer()
         {
+            if (IsBattleRoomLocked || playerManager.GetPlayerCount() >= RoomCapacity) return;
             int n = 1;
             while (playerManager.GetPlayerInfo("AI_" + n) != null) n++;
             string id = "AI_" + n;
@@ -222,6 +229,7 @@ namespace GIC.Framework
                 GetNextAvailableColor(), isHost: false, ipAddress: "AI", isAI: true);
 
             var info = playerManager.GetPlayerInfo(id);
+            ResetReadyAndBroadcast();
             if (info != null)
                 EventBusHub.Instance.Send(new AddPlayerEvent { PlayerInfo = info });
         }
@@ -305,14 +313,19 @@ namespace GIC.Framework
             protected readonly RoomManager _room;
             protected PlayerInfoUpdateRequestHandler(RoomManager room) => _room = room;
 
-            public bool CanHandle(T evt) => NetworkServer.active;
+            public bool CanHandle(T evt) => NetworkServer.active && !_room.IsBattleRoomLocked;
 
             public void Handle(T evt)
             {
                 string pid = GetPlayerID(evt);
+                bool ready = evt is ToggleReadyRequestEvent;
+                bool aiConfig = evt is SetAIConfigRequestEvent;
+                if (!_room.CanEdit(evt, pid, hostOnly: aiConfig, selfOnly: ready)) return;
+                if (!_room.ValidChange(evt, pid)) return;
                 GICLog.Info($"[RoomManager.{GetType().Name}] 收到请求: PlayerID={pid}");
 
                 ApplyChange(evt, pid);
+                if (!ready) _room.ResetReadyAndBroadcast();
 
                 var info = _room.playerManager.GetPlayerInfo(pid);
                 if (info != null)
@@ -363,6 +376,7 @@ namespace GIC.Framework
 
             public void Handle(KickPlayerRequestEvent e)
             {
+                if (!_room.CanEdit(e, e.TargetPlayerID, hostOnly: true) || e.TargetPlayerID == PlayerID.Host) return;
                 var info = _room.playerManager.GetPlayerInfo(e.TargetPlayerID);
                 if (info == null) return;
 
@@ -373,6 +387,7 @@ namespace GIC.Framework
                 }
 
                 _room.playerManager.UnregisterPlayer(e.TargetPlayerID);
+                _room.ResetReadyAndBroadcast();
                 EventBusHub.Instance.Send(new RemovePlayerEvent { TargetPlayerID = e.TargetPlayerID });
             }
         }
@@ -387,11 +402,12 @@ namespace GIC.Framework
 
             public void Handle(AddPlayerEvent e)
             {
+                if (e.PlayerInfo == null || string.IsNullOrEmpty(e.PlayerInfo.PlayerID)) return;
                 if (_room.playerManager.GetPlayerInfo(e.PlayerInfo.PlayerID) != null) return;
                 _room.playerManager.RegisterPlayer(e.PlayerInfo.PlayerID, e.PlayerInfo.PlayerName,
                                    e.PlayerInfo.Team, e.PlayerInfo.Color,
                                    e.PlayerInfo.IsHost, e.PlayerInfo.IPAddress,
-                                   e.PlayerInfo.IsAI); // AI 身份随入册广播同步（2026-10-12 选择器批补——原漏传=客户端行丢 AI 身份）
+                                   e.PlayerInfo.IsAI, snapshot: e.PlayerInfo);
             }
         }
 
@@ -408,7 +424,11 @@ namespace GIC.Framework
             private readonly RoomManager _room;
             public UpdatePlayerInfoHandler(RoomManager m) => _room = m;
             public bool CanHandle(UpdatePlayerInfoEvent e) => e.Source == EventSource.Network;
-            public void Handle(UpdatePlayerInfoEvent e) => _room.playerManager.UpdatePlayerInfo(e.UpdatedInfo.PlayerID, e.UpdatedInfo);
+            public void Handle(UpdatePlayerInfoEvent e)
+            {
+                if (e.UpdatedInfo != null && !string.IsNullOrEmpty(e.UpdatedInfo.PlayerID))
+                    _room.playerManager.UpdatePlayerInfo(e.UpdatedInfo.PlayerID, e.UpdatedInfo);
+            }
         }
 
         private class KickedFromRoomHandler : IEventHandler<KickedFromRoomEvent>
@@ -440,8 +460,9 @@ namespace GIC.Framework
             public void Handle(SetPlayerNameRequestEvent e)
             {
                 string pid = e.SourcePlayerID;
-                if (string.IsNullOrEmpty(pid) || pid == PlayerID.Unknown) pid = _room.playerManager.SelfPlayerID;
-                _room.playerManager.SetPlayerName(pid, e.PlayerName);
+                if (!_room.CanEdit(e, pid, selfOnly: true) || string.IsNullOrWhiteSpace(e.PlayerName)) return;
+                string name = e.PlayerName.Trim();
+                _room.playerManager.SetPlayerName(pid, name.Substring(0, System.Math.Min(name.Length, 24)));
                 var info = _room.playerManager.GetPlayerInfo(pid);
                 if (info != null)
                     EventBusHub.Instance.Send(new UpdatePlayerInfoEvent { UpdatedInfo = info });
@@ -454,7 +475,10 @@ namespace GIC.Framework
             private readonly RoomManager _room;
             public AddAIPlayerHandler(RoomManager m) => _room = m;
             public bool CanHandle(AddAIPlayerRequestEvent e) => NetworkServer.active;
-            public void Handle(AddAIPlayerRequestEvent e) => _room.AddAIPlayer();
+            public void Handle(AddAIPlayerRequestEvent e)
+            {
+                if (_room.CanEdit(e, PlayerID.Host, hostOnly: true)) _room.AddAIPlayer();
+            }
         }
 
         /// <summary>AI 玩家配置请求（2026-10-12 选择器批）：host 在 AI 行点选难度/人格——
@@ -475,7 +499,17 @@ namespace GIC.Framework
             public bool CanHandle(SetMapRequestEvent e) => NetworkServer.active;
             public void Handle(SetMapRequestEvent e)
             {
-                if (string.IsNullOrEmpty(e.MapConfigName)) return;
+                if (!_room.CanEdit(e, PlayerID.Host, hostOnly: true) || e.MapConfigName == _room.RoomMapConfigName) return;
+                var map = _room.FindRoomMap(e.MapConfigName);
+                if (map == null || map.spawnZones == null || map.spawnZones.Count < 2) return;
+                if (_room.playerManager.GetPlayerCount() > _room.CapacityFor(map)) return;
+                foreach (var player in new List<PlayerInfo>(_room.playerManager.GetAllPlayers()))
+                    if ((int)player.SpawnPosition > map.spawnZones.Count)
+                    {
+                        _room.playerManager.SetPlayerSpawnPosition(player.PlayerID, SpawnPositionType.Random);
+                        _room.BroadcastPlayer(player);
+                    }
+                _room.ResetReadyAndBroadcast();
                 EventBusHub.Instance.Send(new UpdateRoomInfoEvent { MapConfigName = e.MapConfigName });
             }
         }

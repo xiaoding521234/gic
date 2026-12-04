@@ -68,6 +68,13 @@ namespace GIC.UI
                 maxPlayers = 0;
             }
 
+            var serverView = buttonObj.GetComponent<LobbyServerView>();
+            if (serverView != null)
+            {
+                serverView.Setup(hostName, $"{ip}:{port}", currentPlayers, maxPlayers, () => JoinServer(ip, port));
+                return;
+            }
+
             if (tmp != null)
             {
                 var tc = tmp.GetComponent<TextCombiner>();
@@ -98,7 +105,7 @@ namespace GIC.UI
 
         void AutoRefreshServers()
         {
-            if (_currentState == RoomState.DisconnectedClient && !_joining)
+            if (_currentState == RoomState.DisconnectedClient && !_joining && !_startingHost)
                 RefreshServers();
         }
 
@@ -126,7 +133,7 @@ namespace GIC.UI
             bool listEmpty = !_network.FoundServers.Any();
             emptyRoomHintObj.gameObject.SetActive(listEmpty);
             if (listEmpty)
-                _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", "NoServersFound"));
+                _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", _network.IsDiscovering ? "SearchingServers" : "NoServersFound"));
         }
 
         void ClearServerList()
@@ -155,13 +162,22 @@ namespace GIC.UI
             {
                 if (_currentState != RoomState.Host || _roomManager == null) return;
                 var map = MapAt(index);
+                if (map != null && RoomLobbyRules.Capacity(map.spawnZones?.Count ?? 0, _netMgr.maxPlayers) < _playerManager.GetPlayerCount())
+                {
+                    SyncBoardDropdownToAuthority();
+                    PopupManager.Instance?.ShowToast(new LocalizedString("UIText", "Coop_PlayerLimitExceeded"));
+                    return;
+                }
                 if (map != null)
                     EventBusHub.Instance.Send(new SetMapRequestEvent { MapConfigName = map.name });
+                SyncBoardDropdownToAuthority();
                 UpdateRoomPanel();
             });
             boardDropdown.ClearOptions();
 
-            _battleMaps = new List<BattleMapConfig>(Resources.LoadAll<BattleMapConfig>("Configs"));
+            _battleMaps = Resources.LoadAll<BattleMapConfig>("Configs")
+                .Where(map => map.spawnZones != null && map.spawnZones.Count >= 2)
+                .OrderBy(map => map.name, System.StringComparer.Ordinal).ToList();
             var options = new List<string>();
             foreach (var map in _battleMaps)
                 options.Add(string.IsNullOrEmpty(map.mapName) ? map.name : map.mapName);

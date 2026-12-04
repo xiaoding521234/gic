@@ -22,6 +22,16 @@ namespace GIC.UI
         [Header("准备")]
         public Button readyButton;
         public TextCombiner readyButtonText;
+        [SerializeField] private PlayerAvatarView avatar;
+        [SerializeField] private TextCombiner playerNameText;
+        [SerializeField] private TextCombiner roleText;
+        [SerializeField] private TextCombiner aiSummary;
+        [SerializeField] private GameObject selfHighlight;
+        [SerializeField] private GameObject readyIndicator;
+        [SerializeField] private Image playerColorAccent;
+        [SerializeField] private TextCombiner spawnLabel;
+        [SerializeField] private TextCombiner colorLabel;
+        [SerializeField] private TextCombiner teamLabel;
 
         private PlayerInfo _player;
         [Autowired] private PlayerManager _playerManager;
@@ -30,8 +40,7 @@ namespace GIC.UI
 
         public string PlayerID => _player?.PlayerID;
 
-        private const int ACTION_REMIND = 1;
-        private const int ACTION_KICK = 2;
+        private const int ACTION_KICK = 1;
 
         /// <summary>出生点可选数（当前地图出生区数，Setup 传入；出生选项=Random+1..N，2026-10-11 联机批）</summary>
         private int _spawnZoneCount = 8;
@@ -54,6 +63,9 @@ namespace GIC.UI
             InitSpawnDropdown();
             InitColorDropdown();
             InitTeamDropdown();
+            spawnLabel.SetSingleEntry(new LocalizedString("UIText", "SpawnPosition"));
+            colorLabel.SetSingleEntry(new LocalizedString("UIText", "Color"));
+            teamLabel.SetSingleEntry(new LocalizedString("UIText", "Team"));
 
             RefreshUI();
             BindButtons();
@@ -73,23 +85,37 @@ namespace GIC.UI
             colorDropdown.SetValueWithoutNotify((int)_player.Color - 1);
             teamDropdown.SetValueWithoutNotify((int)_player.Team);
 
-            UpdateCaptionColor(_player.Color);
-
             RefreshUI();
+            _isInitializing = false;
+        }
+
+        public void SetSpawnZoneCount(int count)
+        {
+            count = Mathf.Clamp(count, 0, 8);
+            if (_spawnZoneCount == count) return;
+            _spawnZoneCount = count;
+            _isInitializing = true;
+            InitSpawnDropdown();
             _isInitializing = false;
         }
 
         void RefreshUI()
         {
-            readyButtonText.ClearAllEntries();
-            if (_player.IsReady)
+            avatar.Show(_player.Profile);
+            playerNameText.SetSingleEntry(_player.PlayerName);
+            roleText.SetSingleEntry(new LocalizedString("UIText", _player.IsAI ? "Coop_AISeat" : _player.IsHost ? "Coop_HostSeat" : "Coop_PlayerSeat"));
+            if (_isSelf) roleText.AddEntry(new LocalizedString("UIText", "Coop_You"), " · ");
+            selfHighlight.SetActive(_isSelf);
+            readyIndicator.SetActive(_player.IsReady || _player.IsAI);
+            playerColorAccent.color = _player.Color.ToColor();
+            readyButtonText.SetSingleEntry(new LocalizedString("UIText", _player.IsAI ? "Coop_AutoReady" : _player.IsReady ? "Coop_Ready" : "Coop_NotReady"));
+            aiSummary.gameObject.SetActive(_player.IsAI);
+            if (_player.IsAI)
             {
-                readyButtonText.AddStaticEntry("√");
+                aiSummary.SetSingleEntry(new LocalizedString("UIText", "AI_Difficulty_" + _player.AIDifficulty));
+                aiSummary.AddEntry(new LocalizedString("UIText", "AI_Persona_" + _player.AIPersona), " · ");
             }
-            else
-            {
-                readyButtonText.AddStaticEntry("×");
-            }
+            nameDropdown.gameObject.SetActive(_isHost && !_isSelf);
 
             bool canEdit = _isSelf || _isHost;
             spawnDropdown.SetInteractable(canEdit);
@@ -107,24 +133,18 @@ namespace GIC.UI
             {
                 if (_player.IsAI)
                 {
-                    // AI 行（2026-10-11 联机批）：名字下拉=AI 配置选择器（2026-10-12 选择器批扩）——
-                    // 选项 0=名字（恒显示）、1..4=难度四档、5..12=八人格、13=移除（Kick 链对空连接已有守卫）。
-                    // 难度/人格词/前缀标签=UIText 本地化（AI_Difficulty_*/AI_Persona_* 2020/2021，Id 2008~2021；
-                    // 玩家名「AI 玩家N」仍=运行时内容串先例不本地化；人格数据身份=资产名中文名不动，
-                    // 显示名按 AI_Persona_{资产名} 查表）
-                    var removeText = GetLocalizedString("Coop_RemoveAI");
-                    var difficultyLabel = GetLocalizedString("AI_Difficulty_Label");
-                    var personaLabel = GetLocalizedString("AI_Persona_Label");
+                    // 管理菜单保留稳定索引：1..4 难度、5..12 人格、13 移除。
+                    // 使用本地化引用而非预先求值的字符串，设置中切换语言后仍可刷新。
                     var nameOptions = new List<TextEntry>
                     {
-                        // 标题=名字+当前配置（行内即时可见；RefreshFromPlayerInfo 广播回刷）
-                        new TextEntry(null, $"{_player.PlayerName}（{LocalizeDifficulty(_player.AIDifficulty)}·{LocalizePersona(_player.AIPersona)}）"),
+                        // 名称、当前难度与人格在玩家卡片上独立呈现。
+                        new TextEntry(new LocalizedString("UIText", "Coop_Manage"), ""),
                     };
-                    for (int d = 0; d < AIDifficultyNames.Length; d++)
-                        nameOptions.Add(new TextEntry(null, difficultyLabel + ": " + LocalizeDifficulty((AIDifficulty)d)));
+                    for (int d = 0; d < AIDifficultyCount; d++)
+                        nameOptions.Add(new TextEntry(new LocalizedString("UIText", "AI_Difficulty_" + (AIDifficulty)d), ""));
                     for (int p = 0; p < AIPersonaNames.Length; p++)
-                        nameOptions.Add(new TextEntry(null, personaLabel + ": " + LocalizePersona(AIPersonaNames[p])));
-                    nameOptions.Add(new TextEntry(null, removeText));
+                        nameOptions.Add(new TextEntry(new LocalizedString("UIText", "AI_Persona_" + AIPersonaNames[p]), ""));
+                    nameOptions.Add(new TextEntry(new LocalizedString("UIText", "Coop_RemoveAI"), ""));
 
                     nameDropdown.SetOptionsFromEntries(nameOptions);
                     nameDropdown.SetInteractable(true);
@@ -133,14 +153,10 @@ namespace GIC.UI
                 }
                 else
                 {
-                    string remindText = GetLocalizedString("Remind");
-                    string kickText = GetLocalizedString("Kick");
-
                     var nameOptions = new List<TextEntry>
                     {
-                        new TextEntry(null, _player.PlayerName),
-                        new TextEntry(null, remindText),
-                        new TextEntry(null, kickText)
+                        new TextEntry(new LocalizedString("UIText", "Coop_Manage"), ""),
+                        new TextEntry(new LocalizedString("UIText", "Kick"), "")
                     };
                     nameDropdown.SetOptionsFromEntries(nameOptions);
                     nameDropdown.SetInteractable(true);
@@ -161,7 +177,7 @@ namespace GIC.UI
             nameDropdown.SetValueWithoutNotify(0);
         }
 
-        // 点名字行动项索引（真人行=2 踢出；AI 行=13 移除——2026-10-12 选择器批：AI 行下拉扩为配置选择器）
+        // 真人菜单仅保留实际可用的踢出；AI 菜单保持 4 难度 + 8 人格 + 移除。
         private int _kickActionIndex = ACTION_KICK;
         private const int ACTION_REMOVE_AI = 13;
 
@@ -169,29 +185,13 @@ namespace GIC.UI
         private const int AI_DIFF_BASE = 1;
         private const int AI_PERSONA_BASE = 5;
 
-        /// <summary>难度档显示名（zh-Hans 兜底值；AIDifficulty 枚举值序对齐）</summary>
-        private static readonly string[] AIDifficultyNames = { "学徒", "劲敌", "棋圣", "天理" };
+        private const int AIDifficultyCount = 4;
 
         /// <summary>人格原型名序（**数据身份**=与 Resources/Configs/AI/Persona_{名} 资产对应；
         /// OnNameActionSelected 直接发此名经网络事件；改人格资产集=同步此表+选项区索引。
-        /// 显示名走本地化 LocalizePersona，此数组不再是显示文案）</summary>
+        /// 显示名走 AI_Persona_{资产名} 本地化，此数组不是显示文案）</summary>
         private static readonly string[] AIPersonaNames =
             { "狂战士", "守城者", "经济家", "指挥官", "赌徒", "交涉家", "背叛者", "侦察家" };
-
-        /// <summary>难度档显示名（UIText AI_Difficulty_{枚举名}，Id 2008~2011；表缺键回落中文兜底）</summary>
-        private string LocalizeDifficulty(AIDifficulty d)
-        {
-            var s = GetLocalizedString("AI_Difficulty_" + d);
-            return string.IsNullOrEmpty(s) ? AIDifficultyNames[(int)d] : s;
-        }
-
-        /// <summary>人格显示名（UIText AI_Persona_{资产名}，Id 2012~2019——键源=数据身份零漂移，
-        /// 新人格=加资产+同键名加表项即可；表缺键回落资产名=zh-Hans 同值）</summary>
-        private string LocalizePersona(string personaAssetName)
-        {
-            var s = GetLocalizedString("AI_Persona_" + personaAssetName);
-            return string.IsNullOrEmpty(s) ? personaAssetName : s;
-        }
 
         void InitSpawnDropdown()
         {
@@ -201,7 +201,7 @@ namespace GIC.UI
             spawnEntries.Add(new TextEntry(randomLocalized, ""));
 
             // 出生选项数=当前地图出生区数（2026-10-11 联机批：房间选点=进局内落位 RA2 式）
-            for (int i = 1; i <= _spawnZoneCount; i++)
+            for (int i = 1; i <= Mathf.Min(8, _spawnZoneCount); i++)
             {
                 spawnEntries.Add(new TextEntry(null, i.ToString()));
             }
@@ -226,7 +226,6 @@ namespace GIC.UI
             colorDropdown.RemoveAllListeners();
             colorDropdown.AddListener(OnColorSelected);
 
-            UpdateCaptionColor(_player.Color);
         }
 
         void InitTeamDropdown()
@@ -257,7 +256,7 @@ namespace GIC.UI
                 // 未选维保持当前值（AI 行两类配置一次只动一个）
                 var difficulty = _player.AIDifficulty;
                 var persona = _player.AIPersona;
-                if (index >= AI_DIFF_BASE && index < AI_DIFF_BASE + AIDifficultyNames.Length)
+                if (index >= AI_DIFF_BASE && index < AI_DIFF_BASE + AIDifficultyCount)
                     difficulty = (AIDifficulty)(index - AI_DIFF_BASE);
                 else if (index >= AI_PERSONA_BASE)
                     persona = AIPersonaNames[index - AI_PERSONA_BASE];
@@ -267,10 +266,6 @@ namespace GIC.UI
                     AIDifficulty = difficulty,
                     AIPersona = persona,
                 });
-            }
-            else if (index == ACTION_REMIND && _kickActionIndex == ACTION_KICK)
-            {
-                GICLog.Info($"提醒玩家: {_player.PlayerName}");
             }
             else if (index == _kickActionIndex)
             {
@@ -298,8 +293,6 @@ namespace GIC.UI
             if (_isInitializing) return;
 
             var color = (PlayerColor)(index + 1);
-            UpdateCaptionColor(color);
-
             EventBusHub.Instance.Send(new SetColorRequestEvent
             {
                 TargetPlayerID = _player.PlayerID,
@@ -319,14 +312,6 @@ namespace GIC.UI
             });
         }
 
-        private void UpdateCaptionColor(PlayerColor color)
-        {
-            if (colorDropdown != null)
-            {
-                colorDropdown.SetCaptionColor(color.ToColor());
-            }
-        }
-
         void BindButtons()
         {
             readyButton.onClick.RemoveAllListeners();
@@ -336,12 +321,6 @@ namespace GIC.UI
         void OnReadyClick()
         {
             EventBusHub.Instance.Send(new ToggleReadyRequestEvent { TargetPlayerID = _player.PlayerID });
-        }
-
-        private string GetLocalizedString(string key)
-        {
-            var localizedString = new LocalizedString(TableName.UIText.ToString(), key);
-            return localizedString.GetLocalizedString();
         }
 
         void OnDestroy()

@@ -166,6 +166,18 @@ namespace GIC.Data
         }
     }
 
+    /// <summary>真人仅可更新自己的外观；服务端校验目录后广播完整名册条目。</summary>
+    public class SetPlayerProfileRequestEvent : BaseEvent
+    {
+        public PlayerProfile Profile = new PlayerProfile();
+
+        public SetPlayerProfileRequestEvent()
+        {
+            Type = GIC.Framework.EventType.OnlyHost;
+            Immediate = true;
+        }
+    }
+
     // ==================== 房间正式化事件（2026-10-11 联机批） ====================
 
     /// <summary>

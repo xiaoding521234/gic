@@ -192,6 +192,7 @@ namespace GIC.Framework
         public override void OnStartServer()
         {
             base.OnStartServer();
+            _roomManager?.ResetLobby();
             _hostStarted = true;
             CurrentPort = GetCurrentPort();
 
@@ -253,7 +254,7 @@ namespace GIC.Framework
         {
             base.OnServerConnect(conn);
 
-            if (_roomManager?.IsBattleRoomLocked == true || numPlayers >= maxPlayers)
+            if (_roomManager?.IsBattleRoomLocked == true || _playerManager.GetPlayerCount() >= (_roomManager?.RoomCapacity ?? maxPlayers))
             {
                 conn.Disconnect();
                 GICLog.Info($"[MyNetworkManager] 连接被拒绝：房间已开战或已满 ({numPlayers}/{maxPlayers})");
@@ -342,6 +343,7 @@ namespace GIC.Framework
             LanDebugFileLog.WriteLine("[OnNetworkSceneObjectsReady] 场景网络物体已激活，上报玩家名");
             string myName = _saveManager?.CurrentSave?.playerName ?? "旅行者";
             EventBusHub.Instance.Send(new SetPlayerNameRequestEvent { PlayerName = myName });
+            EventBusHub.Instance.Send(new SetPlayerProfileRequestEvent { Profile = _saveManager?.CurrentSave?.profile?.Copy() ?? new PlayerProfile() });
         }
 
         public override void OnClientDisconnect()
@@ -371,6 +373,7 @@ namespace GIC.Framework
 
         private void OnClientReceiveNetworkEvent(NetworkEventMessage msg)
         {
+            if (msg.SenderID != PlayerID.Host) return;
             var eventData = NetworkEventRegistry.Unpack(msg);
             if (eventData != null)
                 EventBusHub.Instance?.ReceiveNetworkEvent(eventData);

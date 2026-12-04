@@ -21,7 +21,7 @@ namespace GIC.UI
         private const float DiscoveryTimeout = 3f;
 
         public bool IsDiscovering => _isDiscovering;
-        public bool IsTimedOut => _isDiscovering && Time.time - _discoveryStartTime > DiscoveryTimeout;
+        public bool IsTimedOut => _isDiscovering && Time.unscaledTime - _discoveryStartTime > DiscoveryTimeout;
         public IReadOnlyDictionary<string, ServerResponse> FoundServers => _foundServers;
 
         public CoopNetworkController(MyNetworkManager networkManager, MyNetworkDiscovery discovery)
@@ -32,8 +32,9 @@ namespace GIC.UI
 
         public void StartDiscovery()
         {
+            _discovery.StopDiscovering();
             _isDiscovering = true;
-            _discoveryStartTime = Time.time;
+            _discoveryStartTime = Time.unscaledTime;
             _discovery.StartDiscovering();
         }
 
@@ -66,20 +67,18 @@ namespace GIC.UI
         public void JoinRoom(string ip, int port)
         {
             StopDiscovery();
-            _networkManager.StopHost();
             _networkManager.JoinRoom(ip, port);
         }
 
         public void LeaveRoom()
         {
             StopBroadcast();
-            _networkManager.StopHost();
+            _networkManager.LeaveBattleRoom();
         }
 
         public void DisconnectClient()
         {
-            if (NetworkClient.isConnected)
-                NetworkClient.Disconnect();
+            _networkManager.LeaveBattleRoom();
         }
 
         public void HandleServerFound(ServerResponse response)

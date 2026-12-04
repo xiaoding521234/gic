@@ -13,6 +13,7 @@ namespace GIC.Data
     {
         public string PlayerID;
         public string PlayerName;
+        public PlayerProfile Profile = new PlayerProfile();
         public TeamType Team;
         public PlayerColor Color;
         public SpawnPositionType SpawnPosition;

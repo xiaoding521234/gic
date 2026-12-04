@@ -1,0 +1,385 @@
+{
+  "description": "Original, editable Genshin-inspired uGUI controls. PNGs are exported from these vectors; no shader or SVG runtime package is required.",
+  "art": {
+    "pill_primary_normal": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_primary_hover": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_primary_pressed": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_primary_disabled": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_secondary_normal": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_secondary_hover": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_secondary_pressed": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "pill_secondary_disabled": {
+      "width": 512,
+      "height": 128,
+      "border": [
+        66,
+        12,
+        66,
+        12
+      ]
+    },
+    "field_normal": {
+      "width": 160,
+      "height": 96,
+      "border": [
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "field_hover": {
+      "width": 160,
+      "height": 96,
+      "border": [
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "field_pressed": {
+      "width": 160,
+      "height": 96,
+      "border": [
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "field_disabled": {
+      "width": 160,
+      "height": 96,
+      "border": [
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "tile_normal": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    "tile_hover": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    "tile_pressed": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    "tile_disabled": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ]
+    },
+    "panel_light": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    "panel_dark": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    "selection_border": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        30,
+        30,
+        30,
+        30
+      ]
+    },
+    "medallion": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ready_mark": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "selection_mark": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "divider": {
+      "width": 512,
+      "height": 16,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_play": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_check": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_close": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_plus": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_copy": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_refresh": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_exit": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_user": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_portrait": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_frame": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_chevron": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_room": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "icon_compass": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "header_constellation": {
+      "width": 2048,
+      "height": 192,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "backdrop": {
+      "width": 1920,
+      "height": 1080,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

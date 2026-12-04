@@ -34,6 +34,7 @@ namespace GIC.Framework
         
         [Autowired] private PlayerManager _playerManager;
         [Autowired] private SaveManager _saveManager;
+        [Autowired] private RoomManager _roomManager;
 
         void Awake()
         {
@@ -324,6 +325,7 @@ namespace GIC.Framework
 
                 // 从存档获取 Host 名称
                 HostPlayerName = _saveManager?.CurrentSave?.playerName ?? "旅行者";
+                MaxPlayers = _roomManager?.RoomCapacity ?? MaxPlayers;
 
                 var baseUri = transport.ServerUri();
                 // 将房间信息编码到 URI 查询参数中

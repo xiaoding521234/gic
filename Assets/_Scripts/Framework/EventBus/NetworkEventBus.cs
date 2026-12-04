@@ -14,6 +14,7 @@ namespace GIC.Framework
         {
             get
             {
+                if (isServer) return PlayerID.Host;
                 if (_playerManager == null)
                     Wargame.Instance?.Context?.Inject(this);
                 return _playerManager;
@@ -72,7 +73,7 @@ namespace GIC.Framework
         private void OnServerReceive(NetworkConnection conn, NetworkEventMessage msg)
         {
             var eventData = NetworkEventRegistry.Unpack(msg);
-            if (eventData == null || eventData is StartBattleEvent) return;
+            if (!IsClientRequest(eventData)) return;
 
             // 用 connectionId 修正发送者
             if (conn is NetworkConnectionToClient clientConn)
@@ -80,34 +81,17 @@ namespace GIC.Framework
             else
                 eventData.SourcePlayerID = PlayerID.Unknown;
 
-            string json = msg.Json;
-            switch (eventData.Type)
-            {
-                case EventType.All:
-                    // 广播给所有客户端 + 服务器自己
-                    foreach (var c in NetworkServer.connections.Values)
-                        c.Send(new NetworkEventMessage { EventId = msg.EventId, SenderID = msg.SenderID, Json = json });
-                    EventBusHub.Instance?.ReceiveNetworkEvent(eventData);
-                    break;
-
-                case EventType.OnlyHost:
-                    EventBusHub.Instance?.ReceiveNetworkEvent(eventData);
-                    break;
-
-                case EventType.None:
-                    // 定向发送
-                    if (!string.IsNullOrEmpty(msg.TargetID))
-                    {
-                        foreach (var c in NetworkServer.connections.Values)
-                        {
-                            if (c.connectionId.ToString() == msg.TargetID)
-                            { c.Send(msg); break; }
-                        }
-                    }
-                    EventBusHub.Instance?.ReceiveNetworkEvent(eventData);
-                    break;
-            }
+            // 路由与发送者均由服务器决定；忽略 JSON 中可伪造的 Type/Immediate/TargetID。
+            eventData.Type = EventType.OnlyHost;
+            eventData.Immediate = true;
+            EventBusHub.Instance?.ReceiveNetworkEvent(eventData);
         }
+
+        internal static bool IsClientRequest(BaseEvent e)
+            => e is SetTeamRequestEvent || e is SetColorRequestEvent || e is SetSpawnRequestEvent
+                || e is ToggleReadyRequestEvent || e is KickPlayerRequestEvent || e is SetPlayerNameRequestEvent
+                || e is SetPlayerProfileRequestEvent || e is AddAIPlayerRequestEvent || e is SetAIConfigRequestEvent
+                || e is SetMapRequestEvent || e is ClientDeckEvent || e is ClientBattleReadyEvent;
 
         #region Send
 

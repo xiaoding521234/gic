@@ -17,29 +17,29 @@ namespace GIC.UI
         private Coroutine moveCoroutine;
         private const float MOVE_DURATION = 0.2f;
 
-        private IEnumerator InitSelectPosition()
+        private IEnumerator InitSelectPosition(int index = 0)
         {
             yield return null;
 
             if (select != null && navRects.Count > 0 && navRects[0] != null)
             {
-                select.position = navRects[0].position;
-                select.sizeDelta = navRects[0].sizeDelta;
+                select.position = navRects[index].position;
+                select.sizeDelta = navRects[index].sizeDelta;
             }
 
-            currentPanelIndex = 0;
+            currentPanelIndex = index;
             for (int i = 0; i < navTexts.Count; i++)
             {
                 if (navTexts[i] != null && navTexts[i].textComponent != null)
                 {
-                    navTexts[i].textComponent.color = (i == 0) ? SELECTED_COLOR : UNSELECTED_COLOR;
+                    navTexts[i].textComponent.color = (i == index) ? SELECTED_COLOR : UNSELECTED_COLOR;
                 }
             }
             for (int i = 0; i < settingPanels.Count; i++)
             {
                 if (settingPanels[i] != null)
                 {
-                    settingPanels[i].SetActive(i == 0);
+                    settingPanels[i].SetActive(i == index);
                 }
             }
         }

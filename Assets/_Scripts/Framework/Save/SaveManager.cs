@@ -183,7 +183,11 @@ namespace GIC.Framework
             if (IsDeletionTestMode || 快速迭代期每次启动重建)
             {
                 if (IsDeletionTestMode && !_writeProtected) DeleteSaveCopiesForTesting();
-                CreateNewSave();
+                // 开发期继续重建进度，但玩家主动选择的外观不随每次启动丢失。
+                var profile = !IsDeletionTestMode
+                    ? (main == PlayerSaveFile.State.Valid ? mainData : backup == PlayerSaveFile.State.Valid ? backupData : null)?.profile
+                    : null;
+                CreateNewSave(profile);
                 return;
             }
 
@@ -210,10 +214,11 @@ namespace GIC.Framework
             DoSave();
         }
 
-        private void CreateNewSave()
+        private void CreateNewSave(PlayerProfile profile = null)
         {
             CurrentSave = new PlayerSaveData();
             CurrentSave.InitDefault();
+            CurrentSave.profile = PlayerProfileCatalog.Normalize(profile, unitConfig);
             ApplyInitialData(CurrentSave);
 
             // 建档即补全+排序（2026-09-05 回归修复）：新档终态必须与"读档+Sync"一致——配置里的未拥有

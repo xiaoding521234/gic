@@ -37,6 +37,7 @@ namespace GIC.Editor
                 VerifyEventLifecycle();
                 VerifySaveCopies();
                 VerifyConstellationRowOverflow();
+                LobbyPresentationSelfTest.Run();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);
                 Require(!frameSync.Contains("FAIL") && frameSync.Contains("PASS"), "Frame sync regression failed");

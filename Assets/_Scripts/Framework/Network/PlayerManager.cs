@@ -68,6 +68,8 @@ namespace GIC.Framework
         public void ClearPlayers()
         {
             _allPlayers.Clear();
+            _selfPlayerID = PlayerID.Offline;
+            OnPlayerCountChanged?.Invoke(0);
         }
 
         /// <summary>
@@ -75,7 +77,7 @@ namespace GIC.Framework
         /// </summary>
         public void RegisterPlayer(string playerID, string playerName, TeamType team, PlayerColor color,
                                   bool isHost, string ipAddress, bool isAI = false,
-                                  NetworkConnectionToClient conn = null)
+                                  NetworkConnectionToClient conn = null, PlayerInfo snapshot = null)
         {
             if (_allPlayers.ContainsKey(playerID))
             {
@@ -83,7 +85,7 @@ namespace GIC.Framework
                 return;
             }
 
-            var playerInfo = new PlayerInfo
+            var playerInfo = snapshot ?? new PlayerInfo
             {
                 PlayerID = playerID,
                 PlayerName = playerName,
@@ -97,6 +99,8 @@ namespace GIC.Framework
                 IsAI = isAI,
                 connectionToClient = conn
             };
+            playerInfo.Profile ??= new PlayerProfile();
+            playerInfo.connectionToClient = conn;
 
             _allPlayers[playerID] = playerInfo;
 
@@ -185,6 +189,27 @@ namespace GIC.Framework
                 GICLog.Info($"[PlayerManager] 玩家 {playerID} 设置名称: {newName}");
                 OnPlayerInfoUpdated?.Invoke(playerID, info);
             }
+        }
+
+        public void SetPlayerProfile(string playerID, PlayerProfile profile)
+        {
+            if (!_allPlayers.TryGetValue(playerID, out var info)) return;
+            info.Profile = profile?.Copy() ?? new PlayerProfile();
+            OnPlayerInfoUpdated?.Invoke(playerID, info);
+        }
+
+        /// <summary>战场配置变化后撤销真人准备，AI 始终就绪；返回需要同步的条目。</summary>
+        public List<PlayerInfo> ResetHumanReadiness()
+        {
+            var changed = new List<PlayerInfo>();
+            foreach (var info in _allPlayers.Values)
+            {
+                if (info.IsAI || !info.IsReady) continue;
+                info.IsReady = false;
+                changed.Add(info);
+            }
+            foreach (var info in changed) OnPlayerInfoUpdated?.Invoke(info.PlayerID, info);
+            return changed;
         }
 
         public void SetPlayerTeam(string playerID, TeamType team)
