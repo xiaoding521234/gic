@@ -1,0 +1,362 @@
+Assets/_Scripts/Framework/Network/MyNetworkDiscovery.cs
+  s_2b0e67680117f3::t_531842793f32aa 37,328
+Assets/_Scripts/Framework/Network/RoomManager.cs
+  s_2b0e67680117f3::t_ef4c8f7c5b2d45 178,506
+  s_2b0e67680117f3::t_531842793f32aa 16,124,144-146,181,223,232,316,321-324,328,379,390,405,410,427-431,463-465,478-481,502-505,507-512
+tools/verify-lobby-assets.py
+  s_2b0e67680117f3::t_738378d59aaac5 89-90
+  s_2b0e67680117f3::t_21c9dba94770c1 1-3,5,7,9-19,23-38,134-197,199-210
+  s_2b0e67680117f3::t_e3597f753fe736 4,6,8,20-22,39-88,91-133,198
+docs/active/55-联机界面与玩家外观改造.md
+  s_2b0e67680117f3::t_78f03c2045ec3a 15-86
+  s_2b0e67680117f3::t_01885234549af3 1-14,87-94
+Assets/_Scripts/UI/Screen/Coop/CoopNetworkController.cs
+  s_2b0e67680117f3::t_a98542fcc95390 24,37,76,81
+  s_2b0e67680117f3::t_bbf57b90d3cb47 35
+Assets/_Scripts/UI/Screen/Coop/LobbyServerView.cs
+  s_2b0e67680117f3::t_a98542fcc95390 1-29
+Assets/_Scripts/UI/Common/OrnamentButton.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_63bf079d05feaa 1-8
+Assets/_Scripts/Framework/Network/MyNetworkManager.cs
+  s_2b0e67680117f3::t_531842793f32aa 195,257,346,376
+Assets/_Scripts/UI/Screen/Settings/SettingsScreen.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 171,191-192,210-214,217-221
+  s_2b0e67680117f3::t_e880736faeffd8 222
+Assets/_Scripts/Editor/Tool/LobbyPresentationLocalization.cs
+  s_2b0e67680117f3::t_b72a7206dca547 1-102
+Assets/_Scripts/UI/Screen/Settings/SettingsScreen.Navigation.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 20,26-27,30,35,42
+Assets/_Scripts/UI/PlayerProfilePicker.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 1-146
+Assets/_Scripts/UI/Screen/Coop/LobbySeatGrid.cs
+  s_2b0e67680117f3::t_59d07570157f7d 1-24
+Assets/_Scripts/UI/CircularPortraitImage.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_02b0584752e245 1-8
+Assets/Resources/Prefabs/UI/Button/OrnamentDropdown.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_6c93fdbfa41de1 1-4
+Assets/_Scripts/Framework/Network/RoomLobbyRules.cs
+  s_2b0e67680117f3::t_531842793f32aa 22,26
+  s_2b0e67680117f3::t_925ff31766ffdf 1-21,23-25,27-39
+Assets/_Scripts/UI/Screen/Settings/SettingsScreen.Profile.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_719574600d1fc0 1-8
+Assets/Resources/Prefabs/CoopScreen/PlayerProfilePicker.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_3358534697e745 1-4
+Assets/_Scripts/Framework/EventBus/NetworkEventBus.cs
+  s_2b0e67680117f3::t_531842793f32aa 17,76,84-87,90-94
+  s_2b0e67680117f3::t_222c42b296c491 95
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.cs
+  s_2b0e67680117f3::t_f3748e8573df7e 140,241,310,335-340
+  s_2b0e67680117f3::t_ef4c8f7c5b2d45 179
+  s_2b0e67680117f3::t_54e07efeb8c479 270
+  s_2b0e67680117f3::t_ec3eff21f8eb54 341
+Assets/_Scripts/UI/CircularPortraitImage.cs
+  s_2b0e67680117f3::t_59d07570157f7d 1-45
+Assets/_Scripts/Editor/Tool/LobbyPresentationLocalization.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_81026465ca40d3 1-8
+Assets/Resources/Prefabs/UI/Button/OrnamentSecondaryButton.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_c974a29f1081ff 1-4
+Assets/_Scripts/UI/Screen/Coop/LobbyServerView.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_3dbbf21c5201fc 1-8
+Assets/Resources/Prefabs/CoopScreen/OpenSeat.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_74eefa0ae388a2 1-4
+Assets/_Scripts/Data/Event/PlayerNetworkEvents.cs
+  s_2b0e67680117f3::t_925ff31766ffdf 169-180
+Assets/_Scripts/Framework/Network/RoomManager.Lobby.cs
+  s_2b0e67680117f3::t_531842793f32aa 1,3-74
+  s_2b0e67680117f3::t_eba48c2bb16be6 2
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_2b0e67680117f3::t_d750b64ebc9cc6 40
+Assets/_Scripts/Data/Player/PlayerProfile.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_fc90efe6cacac0 1-8
+Assets/Resources/Prefabs/UI/Button/OrnamentPrimaryButton.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_40f665900be206 1-4
+Assets/_Scripts/Data/Player/PlayerInfo.cs
+  s_2b0e67680117f3::t_925ff31766ffdf 16
+Assets/_Scripts/Framework/Network/RoomLobbyRules.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_a1dc28257b4f6f 1-8
+Assets/_Scripts/Data/Player/PlayerProfile.cs
+  s_2b0e67680117f3::t_67cecb6ce9dc06 11,18,34,45,57-58,67,71-75
+  s_2b0e67680117f3::t_925ff31766ffdf 1-10,12-17,19-33,35-44,46-56,59-66,68-70,76-77
+Assets/_Scripts/Editor/Tool/LobbyPresentationSelfTest.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_03d8e2faef8083 1-8
+Assets/_Scripts/Editor/Tool/OrnamentButtonEditor.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_f4cbc65362f8a6 1-8
+Assets/_Scripts/UI/PlayerAvatarView.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_c6c5564e8ac8d2 1-8
+Assets/_Scripts/Editor/Tool/LobbyPresentationAssets.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_3db1c3d46ea310 1-8
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.PlayerList.cs
+  s_2b0e67680117f3::t_f3748e8573df7e 4-6,16-37,39-40,43-48,50-59,70-72,92,98,100-102,111,118-120,122-125,127-173,182,187-189,191-192,194
+  s_2b0e67680117f3::t_ef4c8f7c5b2d45 174-175
+  s_2b0e67680117f3::t_54e07efeb8c479 41-42
+  s_2b0e67680117f3::t_356f9faa973a70 38,49,86
+Assets/_Scripts/Framework/Network/PlayerManager.cs
+  s_2b0e67680117f3::t_925ff31766ffdf 71-72,80,88,102-103,194-213
+  s_2b0e67680117f3::t_070ba9ce503a29 214
+Assets/_Scripts/UI/ProfileOptionView.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_6b23a45d3bf302 1-8
+Assets/_Scripts/UI/Screen/Coop/LobbySeatGrid.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_0218743d584df2 1-8
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.RoomFlow.cs
+  s_2b0e67680117f3::t_bbf57b90d3cb47 122,136-137,141
+  s_2b0e67680117f3::t_54e07efeb8c479 112
+  s_2b0e67680117f3::t_f3748e8573df7e 76-77,281,377-380
+  s_2b0e67680117f3::t_eba48c2bb16be6 172,229
+Assets/_Scripts/UI/Screen/Settings/SettingsScreen.Account.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 28-30,33-34
+Assets/_Scripts/UI/Screen/Coop/PlayerRowView.cs
+  s_2b0e67680117f3::t_5fdb52c93cc6af 25-34,66-68,92-101,104-113,115-116,118,141,158,204
+  s_2b0e67680117f3::t_54e07efeb8c479 143-144,146-147,159,180,188,259
+  s_2b0e67680117f3::t_1b102edc8b6c3c 136-137,140,192
+  s_2b0e67680117f3::t_eba48c2bb16be6 43
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.Discovery.cs
+  s_2b0e67680117f3::t_bbf57b90d3cb47 165-170,173,178-180
+  s_2b0e67680117f3::t_a98542fcc95390 71-77,108,136
+Assets/_Scripts/Editor/Tool/LobbyPresentationSelfTest.cs
+  s_2b0e67680117f3::t_400653d3f9a9fe 9-10,25-27,128-130,152-256
+  s_2b0e67680117f3::t_d750b64ebc9cc6 1-8,11-24,28-127,131-151,257-264
+Assets/_Scripts/Framework/Network/RoomManager.Lobby.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_ab4f9abf09f98c 1-8
+Assets/Resources/UI/Lobby.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 6-8
+  s_2b0e67680117f3::t_859cce7b0e3029 1-5
+Assets/_Scripts/Framework/EventBus/NetworkEventRegistry.cs
+  s_2b0e67680117f3::t_d750b64ebc9cc6 35-36
+Assets/_Scripts/UI/PlayerAvatarFrameGraphic.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_22e85fff327cd3 1-8
+Assets/_Scripts/UI/PlayerAvatarFrameGraphic.cs
+  s_2b0e67680117f3::t_aa1dc993ddf9fa 32-37,39,57-58,64,66-68
+  s_2b0e67680117f3::t_59d07570157f7d 1-31,38,40-56,59-63,65,69-76
+Assets/Resources/Prefabs/CoopScreen/ProfileOption.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_19efaea6c1c1bf 1-4
+Assets/_Scripts/UI/ProfileOptionView.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 1-27
+Assets/_Scripts/UI/PlayerProfilePicker.cs.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 9-11
+  s_2b0e67680117f3::t_8874083c18d80b 1-8
+Assets/_Scripts/UI/Screen/Settings/SettingsScreen.Profile.cs
+  s_2b0e67680117f3::t_eda46a1d2e0a74 1-45
+Assets/_Scripts/UI/PlayerAvatarView.cs
+  s_2b0e67680117f3::t_67cecb6ce9dc06 15
+  s_2b0e67680117f3::t_59d07570157f7d 1-14,16-20
+Assets/_Scripts/Framework/Save/SaveManager.cs
+  s_2b0e67680117f3::t_925ff31766ffdf 186-190,217,221
+Assets/_Scripts/Framework/Save/PlayerSaveData.cs
+  s_2b0e67680117f3::t_925ff31766ffdf 21,165-166
+Assets/Resources/Prefabs/CoopScreen/PlayerAvatar.prefab.meta
+  s_2b0e67680117f3::t_ddcc7de215a17e 5-7
+  s_2b0e67680117f3::t_4d5f29d8f1db8f 1-4
+ArtSources/LobbyUI/backdrop.svg
+  s_2b0e67680117f3::t_fcd375b363ca28 1-15
+ArtSources/LobbyUI/divider.svg
+  s_2b0e67680117f3::t_a4c56f3e572c14 1-6
+ArtSources/LobbyUI/field_disabled.svg
+  s_2b0e67680117f3::t_7f2f24983c7d2d 1-5
+ArtSources/LobbyUI/field_hover.svg
+  s_2b0e67680117f3::t_3f80d7b9e8d234 1-5
+ArtSources/LobbyUI/field_normal.svg
+  s_2b0e67680117f3::t_1c80bde634522f 1-5
+ArtSources/LobbyUI/field_pressed.svg
+  s_2b0e67680117f3::t_449c0ee162b6c7 1-5
+ArtSources/LobbyUI/header_constellation.svg
+  s_2b0e67680117f3::t_f81400a61264c7 1-15
+ArtSources/LobbyUI/icon_check.svg
+  s_2b0e67680117f3::t_7df6e0e52059fd 1
+ArtSources/LobbyUI/icon_chevron.svg
+  s_2b0e67680117f3::t_78e98abd006852 1
+ArtSources/LobbyUI/icon_close.svg
+  s_2b0e67680117f3::t_4e774cadf473df 1
+ArtSources/LobbyUI/icon_compass.svg
+  s_2b0e67680117f3::t_d76a6c45de3b68 1
+ArtSources/LobbyUI/icon_copy.svg
+  s_2b0e67680117f3::t_2406c22278c3a8 1
+ArtSources/LobbyUI/icon_exit.svg
+  s_2b0e67680117f3::t_c23ab9de8e9a0f 1
+ArtSources/LobbyUI/icon_frame.svg
+  s_2b0e67680117f3::t_351fa31bac27c0 1
+ArtSources/LobbyUI/icon_play.svg
+  s_2b0e67680117f3::t_c09e0f15d4fe4a 1
+ArtSources/LobbyUI/icon_plus.svg
+  s_2b0e67680117f3::t_6d4c7e5a314ba4 1
+ArtSources/LobbyUI/icon_portrait.svg
+  s_2b0e67680117f3::t_e22286de1de03e 1
+ArtSources/LobbyUI/icon_refresh.svg
+  s_2b0e67680117f3::t_69520550c71fc5 1
+ArtSources/LobbyUI/icon_room.svg
+  s_2b0e67680117f3::t_36112f946bcced 1
+ArtSources/LobbyUI/icon_user.svg
+  s_2b0e67680117f3::t_8e2f35875e4055 1
+ArtSources/LobbyUI/manifest.json
+  s_2b0e67680117f3::t_37ef53617700f4 1-385
+ArtSources/LobbyUI/medallion.svg
+  s_2b0e67680117f3::t_20aa8412d5a43b 1-3
+ArtSources/LobbyUI/panel_dark.svg
+  s_2b0e67680117f3::t_38f13d6eb127ac 1-5
+ArtSources/LobbyUI/panel_light.svg
+  s_2b0e67680117f3::t_106ec290e8d636 1-5
+ArtSources/LobbyUI/pill_primary_disabled.svg
+  s_2b0e67680117f3::t_0ebb366ab3c1cb 1-10
+ArtSources/LobbyUI/pill_primary_hover.svg
+  s_2b0e67680117f3::t_1236d3ec224de2 1-10
+ArtSources/LobbyUI/pill_primary_normal.svg
+  s_2b0e67680117f3::t_6e43e2938e73de 1-10
+ArtSources/LobbyUI/pill_primary_pressed.svg
+  s_2b0e67680117f3::t_9c14a48e45eb34 1-10
+ArtSources/LobbyUI/pill_secondary_disabled.svg
+  s_2b0e67680117f3::t_4ab04d5eb3e1e0 1-6
+ArtSources/LobbyUI/pill_secondary_hover.svg
+  s_2b0e67680117f3::t_1aa0c89d83cda1 1-6
+ArtSources/LobbyUI/pill_secondary_normal.svg
+  s_2b0e67680117f3::t_ba4698244c9b9f 1-6
+ArtSources/LobbyUI/pill_secondary_pressed.svg
+  s_2b0e67680117f3::t_f5a6c20b483491 1-6
+ArtSources/LobbyUI/ready_mark.svg
+  s_2b0e67680117f3::t_470b68b81172bf 1-4
+ArtSources/LobbyUI/selection_border.svg
+  s_2b0e67680117f3::t_025711afbff8f9 1-5
+ArtSources/LobbyUI/selection_mark.svg
+  s_2b0e67680117f3::t_6911f67e5e97f2 1-3
+ArtSources/LobbyUI/tile_disabled.svg
+  s_2b0e67680117f3::t_b58aa376b87913 1-3
+ArtSources/LobbyUI/tile_hover.svg
+  s_2b0e67680117f3::t_a38366cd6fe78f 1-3
+ArtSources/LobbyUI/tile_normal.svg
+  s_2b0e67680117f3::t_71dbe5774b4da6 1-3
+ArtSources/LobbyUI/tile_pressed.svg
+  s_2b0e67680117f3::t_0be1f87e2472fa 1-3
+Assets/Resources/Prefabs/CoopScreen/OpenSeat.prefab
+  s_2b0e67680117f3::t_bf3a46eae2b5aa 1-553
+Assets/Resources/Prefabs/CoopScreen/PlayerAvatar.prefab
+  s_2b0e67680117f3::t_fa450016a56f86 1-196
+Assets/Resources/Prefabs/CoopScreen/PlayerProfilePicker.prefab
+  s_2b0e67680117f3::t_8778d4d756cc56 1-3281
+Assets/Resources/Prefabs/CoopScreen/PlayerRow.prefab
+  s_2b0e67680117f3::t_a649607d63d677 3,11-14,16,22,28,34-49,51-52,54,56,62,64,70,74-75,77-78,84,94-139,145,148-156,159-170,175-207,215-217,219,225,231,236-237,239-240,242,244,250,252,258,261-263,265-266,272-273,282-327,333,336-349,355,358-363,371-374,376,382,388,394,396-401,407,409,415,419-420,422-423,429,439-440,457-458,461-464,473,475,481,499,505,509-510,512-513,515,519,525-538,544-558,563-565,571,574-5906
+Assets/Resources/Prefabs/CoopScreen/ProfileOption.prefab
+  s_2b0e67680117f3::t_98707521fa2146 1-662
+Assets/Resources/Prefabs/CoopScreen/ServerButton.prefab
+  s_2b0e67680117f3::t_27c51182dfc3ac 12-15,35-38,41-42,44,46,54-84,93-629,631-632,634,636-786,792,802-848,854,857-981,989,999-1002,1010,1014-1034,1040,1044-1049,1051-1055,1057-1067
+Assets/Resources/Prefabs/UI/Button/OrnamentDropdown.prefab
+  s_2b0e67680117f3::t_ffd985aedf7374 1-1004
+Assets/Resources/Prefabs/UI/Button/OrnamentPrimaryButton.prefab
+  s_2b0e67680117f3::t_d55ec41dc9b3cc 1-481
+Assets/Resources/Prefabs/UI/Button/OrnamentSecondaryButton.prefab
+  s_2b0e67680117f3::t_db8177ad893405 1-481
+Assets/Resources/Prefabs/UIPanels/CoopScreen.prefab
+  s_2b0e67680117f3::t_7edafe536ce812 3-220,255-259,285-286,315-316,340-341,343-353,356,358,387,395-400,403,408-409,415,420-427,431-434,440,442,448,451-454,462-560,568-572,574,580,586,591-594,597-599,601,607,609,615,618-620,622,624,629-639,647-649,651,657,663,669-670,672-675,677,683,685,691-692,695-696,698-699,705-706,715,723-725,727,733,739,745,747-750,752,758,760,766,769-771,773-774,780-865,867,884-885,888-889,892,900,902,908,926-927,932,934-948,954,957-1012,1018,1021-1029,1037-1043,1049-1050,1055,1057,1060-1063,1065-1078,1084,1087-1108,1116-1118,1120,1126,1132-1133,1138-1139,1141-1154,1160,1163-1229,1235,1238-1259,1267-1270,1272,1278,1284-1285,1290,1292-1297,1303,1305,1311,1315-1316,1318-1319,1325,1335-1336,1353-1354,1357-1358,1360,1369,1371,1377,1389,1395,1401,1405-1409,1411,1415-1418,1423-1482,1487-1498,1506-1508,1510,1516,1522,1527,1530,1532-1533,1535,1541,1543,1549,1553-1554,1556-1557,1563-1564,1573,1581-1583,1585,1591,1597,1603,1610,1616,1618,1624,1628-1629,1631-1632,1638,1648,1656-1658,1660,1666,1672-1673,1678-1682,1684,1688-1689,1695,1697,1703,1707-1708,1710-1711,1717-1718,1727,1735-1737,1739,1745,1751,1756-1757,1760-1762,1764,1770,1772,1778-1779,1782-1783,1785-1786,1792-1793,1802,1810-1815,1821,1827,1833,1836-1840,1846,1848,1854,1857-1859,1861-1862,1868-1968,1976-1979,1981,1987,1993,1996,1999,2001-2006,2012,2014,2020,2024-2025,2027-2028,2034,2045,2062-2063,2065-2067,2078,2080,2086,2098,2104-2134,2142-2144,2146,2152,2158,2164-2167,2169-2174,2180,2182,2188,2192-2193,2195-2196,2202,2212,2220-2222,2224,2229-2230,2236,2241-2242,2244-2249,2255,2257,2263,2267-2268,2270-2271,2277-2278,2287,2295-2298,2300,2306,2312,2318,2320,2322-2325,2331,2333,2339,2343-2344,2346-2347,2353,2364,2381-2382,2385-2386,2388-2389,2397,2399,2405,2423-2453,2461-2464,2466,2472,2478,2484,2486-2491,2497,2499,2505,2509-2510,2512-2513,2519,2530,2547-2548,2550-2554,2563,2565,2571,2589-2619,2627-2629,2631,2637,2643,2648-2654,2656-2659,2661,2667,2669,2675,2679-2680,2682-2683,2689,2699,2707-2711,2717,2723,2729,2731-2732,2734,2736,2742,2744,2750,2753-2755,2757,2764-2774,2782-2786,2792,2798,2804-2807,2809-2810,2814,2820,2822,2828,2832-2833,2835,2842-2843,2852,2860-2862,2864,2870,2876,2882,2884-2887,2889,2895,2897,2903,2907-2908,2910-2911,2917,2927,2935-2937,2939,2945,2951,2957-2962,2964-2965,2967-2969,2975,2977,2983,2987-2988,2990-2991,2997,3007,3015-3018,3020,3026,3032,3037-3038,3040-3045,3051,3053,3059,3062-3064,3066-3067,3073-3143,3149,3152-3173,3181-3184,3186,3192,3198,3203-3204,3206-3211,3217,3219,3225,3228-3230,3232-3233,3239-3309,3315,3318-3329,3337-3340,3342,3348,3354-3355,3359-3360,3362-3367,3373,3375,3381,3384-3386,3388-3389,3395-3465,3471,3474-3485,3493-3496,3498,3504,3510,3515-3518,3520-3521,3523,3525,3531,3533,3539,3543-3544,3546-3547,3553-3554,3563,3571-3573,3575,3581,3587,3593,3595-3598,3600,3606,3608,3614,3617-3619,3622,3628-3629,3631-3635,3643-3645,3651,3657,3663,3665-3666,3670-3671,3676-3745,3751,3755-3756,3758-3759,3775,3781,3783-3786,3794-3818,3824,3829-3833,3835-3838,3840-3841,3846-3859,3865,3869-3870,3872-3873,3881-3882,3888-3889,3906-3907,3909-3911,3922,3924,3930,3948-4063,4069,4071,4073,4079,4085,4091,4093-4096,4098,4104,4107-4109,4111-4112,4118-4129,4134-4148,4154,4156-4159,4161,4166-4167,4173,4175-4178,4180,4186,4192,4197-4199,4202-4207,4212-4236,4242,4246-4247,4249-4250,4256,4266,4278,4283-4284,4287-4288,4290-4291,4299,4301,4307,4322,4325-4326,4331-4403,4409,4415,4417-4420,4422-4441,4447,4449-4450,4455-4466,4472,4474-4476,4478,4484,4490,4496,4498-4501,4503,4509,4511,4517,4520-4522,4524-4525,4531-4599,4607-4611,4617,4623,4628-4629,4631-4634,4636-4674,4682-4684,4686,4692,4698,4703-4708,4710-4711,4713,4715,4721,4723,4729,4733-4734,4736-4737,4743,4753,4761-4764,4766,4772,4778,4784,4788-4791,4797,4799,4805,4809-4810,4812-4813,4819,4830,4847-4848,4850-4853,4855,4863,4865,4871,4883,4889-4919,4927-4930,4932,4938,4944-4945,4949-4950,4952-4965,4971,4974-5055,5061,5064-5075,5083-5086,5088,5094,5100,5105-5106,5109-5113,5119,5121,5127,5130-5135,5141-5211,5217,5220-5232,5237-5252,5257-5273,5275-5276,5278-5280,5282-5284,5286,5289-5311,5313-5328,5330-5332,5334-5349,5351-5352,5354-5357,5359-5360,5362-5387,5389-5390,5392-5405,5407-5408,5410-5424,5426-5427,5429-5432,5434-5435,5437-5462,5464-5480,5482-5484,5486-5500,5502-5503,5505-5508,5510-5511,5513-5598,5600-5601,5603-5630,5632-5633,5635-5693,5695-5697,5699,5702-5711,5713-5714,5716-5726,5728-5730,5732-5750,5752-5768,5770-5772,5774-5788,5790-5791,5793-5796,5798-5924,5926-5928,5930-9814
+Assets/Resources/Prefabs/UIPanels/SettingsScreen.prefab
+  s_2b0e67680117f3::t_d758f9f7118b1a 2031-2032,2083-2087,9680,9685,18051-18988
+Assets/Resources/UI/Lobby/backdrop.png.meta
+  s_2b0e67680117f3::t_998fb9b365a255 1-133
+Assets/Resources/UI/Lobby/divider.png.meta
+  s_2b0e67680117f3::t_76d9988afcd8b2 1-133
+Assets/Resources/UI/Lobby/field_disabled.png.meta
+  s_2b0e67680117f3::t_8db73ee298dc0a 1-133
+Assets/Resources/UI/Lobby/field_hover.png.meta
+  s_2b0e67680117f3::t_418972a115f67b 1-133
+Assets/Resources/UI/Lobby/field_normal.png.meta
+  s_2b0e67680117f3::t_05e3a592033fe3 1-133
+Assets/Resources/UI/Lobby/field_pressed.png.meta
+  s_2b0e67680117f3::t_1901775cb68d83 1-133
+Assets/Resources/UI/Lobby/header_constellation.png.meta
+  s_2b0e67680117f3::t_df6022368d9059 1-133
+Assets/Resources/UI/Lobby/icon_check.png.meta
+  s_2b0e67680117f3::t_313f8f2aa8aa0c 1-133
+Assets/Resources/UI/Lobby/icon_chevron.png.meta
+  s_2b0e67680117f3::t_1cdb289c5dbe82 1-133
+Assets/Resources/UI/Lobby/icon_close.png.meta
+  s_2b0e67680117f3::t_7726a51274bf7d 1-133
+Assets/Resources/UI/Lobby/icon_compass.png.meta
+  s_2b0e67680117f3::t_78125628cb13ba 1-133
+Assets/Resources/UI/Lobby/icon_copy.png.meta
+  s_2b0e67680117f3::t_10d05f56cde6a2 1-133
+Assets/Resources/UI/Lobby/icon_exit.png.meta
+  s_2b0e67680117f3::t_96417aef9472e2 1-133
+Assets/Resources/UI/Lobby/icon_frame.png.meta
+  s_2b0e67680117f3::t_d56e79d1ea8601 1-133
+Assets/Resources/UI/Lobby/icon_play.png.meta
+  s_2b0e67680117f3::t_033531b3ae61d2 1-133
+Assets/Resources/UI/Lobby/icon_plus.png.meta
+  s_2b0e67680117f3::t_d7f6a88cb17556 1-133
+Assets/Resources/UI/Lobby/icon_portrait.png.meta
+  s_2b0e67680117f3::t_dd0cd8f819f28e 1-133
+Assets/Resources/UI/Lobby/icon_refresh.png.meta
+  s_2b0e67680117f3::t_cb7660dea64afe 1-133
+Assets/Resources/UI/Lobby/icon_room.png.meta
+  s_2b0e67680117f3::t_8755f9ba72afbc 1-133
+Assets/Resources/UI/Lobby/icon_user.png.meta
+  s_2b0e67680117f3::t_e6bfb559b5a3ed 1-133
+Assets/Resources/UI/Lobby/medallion.png.meta
+  s_2b0e67680117f3::t_fe035a18d618f9 1-133
+Assets/Resources/UI/Lobby/panel_dark.png.meta
+  s_2b0e67680117f3::t_f8fbbbe5a6fe54 1-133
+Assets/Resources/UI/Lobby/panel_light.png.meta
+  s_2b0e67680117f3::t_ede4f58e3b94cf 1-133
+Assets/Resources/UI/Lobby/pill_primary_disabled.png.meta
+  s_2b0e67680117f3::t_0584fcb650c561 1-133
+Assets/Resources/UI/Lobby/pill_primary_hover.png.meta
+  s_2b0e67680117f3::t_b3591bd6259f3a 1-133
+Assets/Resources/UI/Lobby/pill_primary_normal.png.meta
+  s_2b0e67680117f3::t_3af6bab1a6263b 1-133
+Assets/Resources/UI/Lobby/pill_primary_pressed.png.meta
+  s_2b0e67680117f3::t_b9c2e8353a727d 1-133
+Assets/Resources/UI/Lobby/pill_secondary_disabled.png.meta
+  s_2b0e67680117f3::t_befe3a4bad4a11 1-133
+Assets/Resources/UI/Lobby/pill_secondary_hover.png.meta
+  s_2b0e67680117f3::t_3391238b4eeb13 1-133
+Assets/Resources/UI/Lobby/pill_secondary_normal.png.meta
+  s_2b0e67680117f3::t_10ee328e8da1dd 1-133
+Assets/Resources/UI/Lobby/pill_secondary_pressed.png.meta
+  s_2b0e67680117f3::t_9585bf30a76f65 1-133
+Assets/Resources/UI/Lobby/ready_mark.png.meta
+  s_2b0e67680117f3::t_48325fb593f427 1-133
+Assets/Resources/UI/Lobby/selection_border.png.meta
+  s_2b0e67680117f3::t_f471722809fa4d 1-133
+Assets/Resources/UI/Lobby/selection_mark.png.meta
+  s_2b0e67680117f3::t_a4297c9dab4862 1-133
+Assets/Resources/UI/Lobby/tile_disabled.png.meta
+  s_2b0e67680117f3::t_3f140a19a17079 1-133
+Assets/Resources/UI/Lobby/tile_hover.png.meta
+  s_2b0e67680117f3::t_2362e9cb31ab9c 1-133
+Assets/Resources/UI/Lobby/tile_normal.png.meta
+  s_2b0e67680117f3::t_3611522f94e9ea 1-133
+Assets/Resources/UI/Lobby/tile_pressed.png.meta
+  s_2b0e67680117f3::t_8ca9a270bd29bb 1-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "0accde706f3ace93abf18483a0022bc8ed5b8521",
+  "prompts": {},
+  "sessions": {
+    "s_2b0e67680117f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23f55-322a-7603-b256-1975f0a27b4a",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
