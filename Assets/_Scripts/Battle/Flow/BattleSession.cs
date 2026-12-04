@@ -230,8 +230,7 @@ namespace GIC.Battle
         {
             sim = null;
             var map = msg.map;
-            if (map.width <= 0 || map.height <= 0 || map.tiles == null || map.tiles.Count != (long)map.width * map.height)
-                return false;
+            if (!map.HasValidTerrainLayout()) return false;
             // Playback may apply an older terrain command after the simulation advances.
             sim = new BattleSimState(map.Clone(), msg.seed) { LogicRoot = root, FogMode = (BattleFogMode)msg.fogMode };
             return TryBuildClientSimUnits(sim, msg);

@@ -36,10 +36,11 @@ namespace GIC.Battle
             }
         }
 
-        public static BuildingModelView Create(Transform parent, GameObject prefab, float targetWidth)
+        public static BuildingModelView Create(Transform parent, GameObject prefab, float targetWidth,
+            Material previewMaterial = null)
         {
             var view = parent.gameObject.AddComponent<BuildingModelView>();
-            var instance = Instantiate(prefab);
+            var instance = previewMaterial == null ? Instantiate(prefab) : CopyPreviewMeshes(prefab);
             instance.name = prefab.name + "_Model";
             instance.transform.position = Vector3.zero;
             instance.transform.localRotation = prefab.transform.localRotation;
@@ -73,6 +74,20 @@ namespace GIC.Battle
                 new Vector3(bounds.size.x * scale, view.DisplayHeight, bounds.size.z * scale));
             view._renderers = instance.GetComponentsInChildren<Renderer>(true);
 
+            if (previewMaterial != null)
+            {
+                foreach (var renderer in view._renderers)
+                {
+                    var materials = renderer.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++) materials[i] = previewMaterial;
+                    renderer.sharedMaterials = materials;
+                    renderer.gameObject.layer = parent.gameObject.layer;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                }
+                return view;
+            }
+
             var uniqueMaterials = new List<Material>();
             var replacements = new Dictionary<Material, Material>();
             foreach (var renderer in view._renderers)
@@ -95,6 +110,35 @@ namespace GIC.Battle
             view._materials = uniqueMaterials.ToArray();
             view.ConfigureLocalEnhancements(instance);
             return view;
+        }
+
+        // 只复制网格和节点变换，预览不会触发建筑预制体里的脚本、碰撞或阴影。
+        private static GameObject CopyPreviewMeshes(GameObject prefab)
+        {
+            var result = new GameObject(prefab.name);
+            Copy(prefab.transform, result.transform);
+            return result;
+
+            void Copy(Transform source, Transform target)
+            {
+                var filter = source.GetComponent<MeshFilter>();
+                var mesh = filter != null ? filter.sharedMesh : null;
+                if (mesh != null && source.GetComponent<MeshRenderer>() is MeshRenderer renderer && renderer.enabled)
+                {
+                    target.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    target.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new Material[mesh.subMeshCount];
+                }
+                foreach (Transform child in source)
+                {
+                    if (!child.gameObject.activeSelf || child.name == ContactShadowName) continue;
+                    var copy = new GameObject(child.name).transform;
+                    copy.SetParent(target, false);
+                    copy.localPosition = child.localPosition;
+                    copy.localRotation = child.localRotation;
+                    copy.localScale = child.localScale;
+                    Copy(child, copy);
+                }
+            }
         }
 
         private void ConfigureLocalEnhancements(GameObject instance)

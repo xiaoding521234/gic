@@ -1,6 +1,6 @@
 // BattleMapPreviewUI.cs - 房间地图预览（真实地形贴图版，2026-10-13 预览升级批）
-// 顶视 2D 小图：每格=战斗同源真实顶面贴图（TileVisualsConfig 材质变体 + BattleBoard.CellVariantIndex
-// 同款确定性哈希 → 逐格变体与战场建盘完全一致，所见即所得）；水面格=GIC/Battle/WaterFlow shader
+// 顶视小图按 100cm 区块入场；一个区块内的 25cm 地形合并到同材质几何，不独立播放。
+// 复用战场顶面贴图与水面 GIC/Battle/WaterFlow shader
 // 运行时实例（波峰高光关闭——UI 顶点无波相位意义，双层 UV 流动保留=预览水面持续流动）。
 // 入场动画：从地图中心波纹式扩散，每格 easeOutBack 从小放大到正常（过冲回落），出生点标记随波前弹出；
 // 材质/贴图缺失兜底=RA2 式平涂色块零崩溃。
@@ -52,7 +52,6 @@ namespace GIC.UI
 
         // ---- 静态缓存（房间反复开关零重建；会话级生命周期，域重载自清） ----
         private static TileVisualsConfig _visualConfig;
-        private static readonly Dictionary<Texture2D, Sprite> _spriteCache = new Dictionary<Texture2D, Sprite>();
         private static Material _waterMaterial;   // WaterFlow 运行时实例（_Highlight=0）
         private static Texture2D _backingTexture; // 底板 2×2 暗色
 
@@ -205,61 +204,48 @@ namespace GIC.UI
             _tileDelays.Clear();
             if (_map == null || _side < 1f) return;
 
-            float cellW = _side / Mathf.Max(1, _map.width);
-            float cellH = _side / Mathf.Max(1, _map.height);
             float cx = (_map.width - 1) * 0.5f;
             float cy = (_map.height - 1) * 0.5f;
+            int split = _map.TerrainSubdivision;
 
             for (int y = 0; y < _map.height; y++)
+            for (int x = 0; x < _map.width; x++)
             {
-                for (int x = 0; x < _map.width; x++)
+                var layers = new Dictionary<TileType, int>();
+                for (int j = 0; j < split; j++)
+                for (int i = 0; i < split; i++)
                 {
-                    if (!_map.HasTile(x, y)) continue; // 虚空格：无地形无格子（底板透出）
-                    var type = _map.GetTile(x, y);
-                    bool water = type == TileType.Water || type == TileType.Swamp;
-
-                    var go = new GameObject(water ? $"Water_{x}_{y}" : $"Tile_{x}_{y}", typeof(RectTransform));
-                    var rt = (RectTransform)go.transform;
-                    rt.SetParent(layer, false);
-                    rt.anchorMin = rt.anchorMax = new Vector2((x + 0.5f) / _map.width, (y + 0.5f) / _map.height);
-                    rt.anchoredPosition = Vector2.zero;
-                    rt.sizeDelta = new Vector2(cellW, cellH);
-
-                    if (water)
-                    {
-                        var mat = GetWaterMaterial();
-                        if (mat != null)
-                        {
-                            var raw = go.AddComponent<RawImage>();
-                            raw.texture = mat.mainTexture;
-                            raw.material = mat; // 双层 UV 随 _Time 流动=预览水面持续流动
-                            raw.raycastTarget = false;
-                        }
-                        else
-                        {
-                            AddFallbackCell(go, 水面色); // 材质不可达兜底：平涂色块
-                        }
-                    }
-                    else
-                    {
-                        var sprite = GetTopSprite(type, x, y);
-                        if (sprite != null)
-                        {
-                            var img = go.AddComponent<Image>();
-                            img.sprite = sprite;
-                            img.raycastTarget = false;
-                        }
-                        else
-                        {
-                            AddFallbackCell(go, TileColor(type)); // 变体/贴图不可达兜底：平涂色块
-                        }
-                    }
-
-                    rt.localScale = Vector3.zero; // 入场波纹接管初始态
-                    _tileItems.Add(rt);
-                    _tileDelays.Add(Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy)) * 波纹每格延迟秒
-                                    + WaveJitter(x, y));
+                    var type = _map.GetBaseTerrain(x * split + i, y * split + j);
+                    if (type == TileType.None) continue;
+                    layers.TryGetValue(type, out int mask);
+                    layers[type] = mask | (1 << (j * split + i));
                 }
+                if (layers.Count == 0) continue;
+
+                var chunk = new GameObject($"Chunk_{x}_{y}", typeof(RectTransform));
+                var rt = (RectTransform)chunk.transform;
+                rt.SetParent(layer, false);
+                rt.anchorMin = new Vector2((float)x / _map.width, (float)y / _map.height);
+                rt.anchorMax = new Vector2((x + 1f) / _map.width, (y + 1f) / _map.height);
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+                foreach (var patch in layers)
+                {
+                    var go = new GameObject(patch.Key.ToString(), typeof(RectTransform));
+                    var patchRect = (RectTransform)go.transform;
+                    patchRect.SetParent(rt, false);
+                    patchRect.anchorMin = Vector2.zero;
+                    patchRect.anchorMax = Vector2.one;
+                    patchRect.offsetMin = patchRect.offsetMax = Vector2.zero;
+                    var graphic = go.AddComponent<BattleMapPreviewPatch>();
+                    bool water = BattleMapData.IsWater(patch.Key);
+                    var mat = water ? GetWaterMaterial() : null;
+                    var texture = water ? mat?.mainTexture : GetTopTexture(patch.Key, x, y);
+                    graphic.Init(patch.Value, split, texture, mat, texture == null ? (Color)TileColor(patch.Key) : Color.white);
+                }
+                rt.localScale = Vector3.zero;
+                _tileItems.Add(rt);
+                _tileDelays.Add(Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy)) * 波纹每格延迟秒
+                                + WaveJitter(x, y));
             }
         }
 
@@ -269,9 +255,9 @@ namespace GIC.UI
 
         private bool MapHasAnyTile()
         {
-            for (int y = 0; y < _map.height; y++)
-                for (int x = 0; x < _map.width; x++)
-                    if (_map.HasTile(x, y)) return true;
+            for (int y = 0; y < _map.TerrainHeight; y++)
+                for (int x = 0; x < _map.TerrainWidth; x++)
+                    if (_map.HasTerrain(x, y)) return true;
             return false;
         }
 
@@ -302,22 +288,15 @@ namespace GIC.UI
 
         /// <summary>地形格顶面贴图（战斗同源）：TileVisualsConfig 变体材质 + BattleBoard.CellVariantIndex
         /// 同款确定性哈希选变体——预览逐格变体与战场建盘完全一致；Sprite 按贴图缓存（12 变体级总量）</summary>
-        private static Sprite GetTopSprite(TileType type, int x, int y)
+        private static Texture2D GetTopTexture(TileType type, int x, int y)
         {
+            if (type == TileType.Sand && VisualConfig?.手绘沙地 != null)
+                return VisualConfig.手绘沙地.GetTexture("_BaseMap") as Texture2D;
             var variants = VisualConfig != null ? VisualConfig.GetTopVariants(type) : null;
             if (variants == null || variants.Length == 0) return null;
             var mat = variants[BattleBoard.CellVariantIndex(x, y, variants.Length)];
             if (mat == null) return null;
-
-            var tex = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") as Texture2D : mat.mainTexture as Texture2D;
-            if (tex == null) return null;
-
-            if (!_spriteCache.TryGetValue(tex, out var sprite))
-            {
-                sprite = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
-                _spriteCache[tex] = sprite;
-            }
-            return sprite;
+            return mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") as Texture2D : mat.mainTexture as Texture2D;
         }
 
         /// <summary>水面材质运行时实例（GIC/Battle/WaterFlow）：波峰高光关闭（波相位取自顶点世界坐标，
@@ -346,7 +325,8 @@ namespace GIC.UI
 
         private static Color32 TileColor(TileType t) => t switch
         {
-            TileType.Grassland or TileType.Sand or TileType.Snow or TileType.Ice => 草地色,
+            TileType.Grassland or TileType.Snow or TileType.Ice => 草地色,
+            TileType.Sand => new Color32(0xB4, 0xA4, 0x6D, 0xFF),
             TileType.Plain => 平原色,
             TileType.Water or TileType.Swamp => 水面色,
             TileType.StonePath => 石路色,

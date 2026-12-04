@@ -66,6 +66,7 @@ namespace GIC.Battle
         /// <summary>阶段变化通知（P1：AI 节拍每 0.5 秒发 Selecting 驱动配额脑+HUD 幂等刷新；
         /// 终局发 Finished）</summary>
         public event Action<BattlePhase, int> OnPhaseChanged;
+        internal event Action<ActionData, bool> OnPointDeploymentResolved;
 
         private BattleSimState _sim;
         internal BattleSimState Simulation => _sim;
@@ -175,6 +176,11 @@ namespace GIC.Battle
 
             // —— tick 移动推进（P2 连续空间，蓝图 §3.3：A* 路径+圆碰撞每 tick 步进；收尾段=采集结算）——
             var beforeMove = TickSkillResolver.CaptureBeforeMove(_sim);
+            if (_sim.Map.HasFineTerrain)
+            {
+                _sim.TerrainRecovery.Advance(_sim);
+                _sim.WaterCrossings.Advance(_sim);
+            }
             var arrivals = RTSMovementSystem.AdvanceTick(_sim);
             if (arrivals != null && arrivals.Count > 0)
             {
@@ -605,7 +611,9 @@ namespace GIC.Battle
                 // 房主的断线交权命令无单位 ID，整个玩家席位失去输入权。
                 if (disconnected) _sim.SkillInputs.Cancel(action.playerId);
             }
-            _resolver.ResolveSubmittedAction(action);
+            bool applied = _resolver.ResolveSubmittedAction(action);
+            if (!IsReplay && action.actionType == ActionType.DeployUnit && action.deployRequestId != 0)
+                OnPointDeploymentResolved?.Invoke(action, applied);
         }
 
         private bool ResolveBufferedSkills()
@@ -935,6 +943,16 @@ namespace GIC.Battle
                 hash = hash * 31 + sim.Map.width;
                 hash = hash * 31 + sim.Map.height;
                 foreach (int tile in sim.Map.tiles) hash = hash * 31 + tile;
+                if (sim.Map.HasFineTerrain)
+                {
+                    for (int i = 0; i < sim.Map.terrainTiles.Count; i++)
+                    {
+                        hash = hash * 31 + sim.Map.terrainTiles[i];
+                        hash = hash * 31 + (sim.Map.HasTerrainOverlays ? sim.Map.terrainOverlays[i] : 0);
+                    }
+                    hash = sim.WaterCrossings.FoldHash(hash);
+                    hash = sim.TerrainRecovery.FoldHash(hash);
+                }
             }
 
             // F0-4/F1：RNG 状态纳入 hash——随机序列一旦分叉必须能定位到 tick

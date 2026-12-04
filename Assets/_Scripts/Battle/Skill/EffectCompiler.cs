@@ -243,7 +243,7 @@ namespace GIC.Battle
             SkillConfig.SkillData skillData, List<BattleCell> cells, float firstHitSeconds, List<BattleEffect> effects)
         {
             if (!ShouldRevealSkillLine(sim, action.unitId, skillData)) return;
-
+            cells = sim.Map.ChunksAlongTerrain(cells);
             var team = sim.GetTeamOf(action.playerId);
             sim.RevealFogCells(team, cells);
             if (cells.Count > 0)
@@ -286,12 +286,12 @@ namespace GIC.Battle
                 if (element == ElementType.Cryo && (tile == TileType.Water || tile == TileType.Swamp))
                     AppendTerrainChange(cell, TileType.ThinIce, hitSeconds, effects, terrainAtContact);
                 else if (element == ElementType.Pyro && tile == TileType.ThinIce)
-                    AppendTerrainChange(cell, TileType.Water, hitSeconds, effects, terrainAtContact);
+                    AppendTerrainChange(cell, sim.Map.MeltedTerrain(cell.x, cell.y), hitSeconds, effects, terrainAtContact);
             }
         }
 
         private static TileType ImpactTile(BattleSimState sim, BattleCell cell, Dictionary<BattleCell, TileType> terrainAtContact)
-            => terrainAtContact != null && terrainAtContact.TryGetValue(cell, out var tile) ? tile : sim.Map.GetTile(cell.x, cell.y);
+            => terrainAtContact != null && terrainAtContact.TryGetValue(cell, out var tile) ? tile : sim.Map.GetTerrain(cell.x, cell.y);
 
         private static void AppendTerrainChange(BattleCell cell, TileType tile, float hitSeconds,
             List<BattleEffect> effects, Dictionary<BattleCell, TileType> terrainAtContact)
@@ -311,7 +311,7 @@ namespace GIC.Battle
         {
             var spans = new List<TickSkillGeometry.CellSpan>();
             BuildSnapshotBurstLine(map, fromXCm, fromZCm, resolvedAim, clip, spans);
-            return CellsOf(spans);
+            return map.ChunksAlongTerrain(CellsOf(spans));
         }
 
         private static List<BattleCell> CellsOf(List<TickSkillGeometry.CellSpan> spans)
@@ -407,9 +407,11 @@ namespace GIC.Battle
             if (SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData) == ElementType.Pyro)
             {
                 var targetState = SkillHitResolver.FindUnitState(sliceSnapshot, targetUnitId);
-                var hitCell = targetCellAtHit ?? targetState?.position;
+                var hitCell = targetCellAtHit ?? (targetState == null ? (BattleCell?)null
+                    : sim.Map.TerrainCellAtCm(targetState.PosXCm(), targetState.PosZCm()));
                 if (hitCell.HasValue && ImpactTile(sim, hitCell.Value, terrainAtContact) == TileType.ThinIce)
-                    AppendTerrainChange(hitCell.Value, TileType.Water, hitSeconds, effects, terrainAtContact);
+                    AppendTerrainChange(hitCell.Value, sim.Map.MeltedTerrain(hitCell.Value.x, hitCell.Value.y),
+                        hitSeconds, effects, terrainAtContact);
             }
 
             // 反应命中登记（决策二十五：反应双方 1:1 全消耗、等层零残留——**反应命中的来袭元素

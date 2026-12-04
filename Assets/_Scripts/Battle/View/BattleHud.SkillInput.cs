@@ -191,7 +191,7 @@ namespace GIC.Battle
 
         private bool IsSkillAimTarget(SkillConfig.SkillData data, UnitState caster, UnitState target)
             => data.AllowsUnitTarget((TeamType)caster.team, target) && FogVisible(target)
-                && _board.Map.HasTile(target.position.x, target.position.y);
+                && _board.Map.GetTerrainAtCm(target.PosXCm(), target.PosZCm()) != TileType.None;
 
         private void TryQuickCastSkill(SkillButtonDef def)
         {

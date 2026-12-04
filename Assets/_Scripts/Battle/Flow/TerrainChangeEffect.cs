@@ -5,18 +5,15 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 地形变化效应（决策七十六「元素系统与地形交互」）：Host 编译层产（冰线/冰棱半径=水面→薄冰；
-    /// 火天降线域/火命中薄冰上单位/火 tick 命中=薄冰→水面），应用层 sim.Map.SetTile 真值突变
-    /// （移动 BFS/AI 预判/部署校验/瞄准预览全链自动感知——全部经 GetTile/IsPassable 单源读图），
-    /// 命令层发 TerrainChange（客户端本地 map 同步+BattleBoard 刷新该格）。
-    /// 段内同格去重由编译点各自维护（同来源线/半径天然互异；跨来源重复无害、命令幂等）。
+    /// 模拟写入一格地形，表现按 TerrainChange 命令的命中时刻刷新。
+    /// 冻结覆盖水面或沼泽，融化恢复其底材；其它新类型替换底材。
     /// </summary>
     public class TerrainChangeEffect : BattleEffect
     {
-        /// <summary>目标格</summary>
+        /// <summary>地图的地形坐标，细地形为 25cm 格，不是出生、资源或迷雾的 100cm 区块。</summary>
         public BattleCell Cell;
 
-        /// <summary>新地形（TileType int——ThinIce=冻结/Water=融化）</summary>
+        /// <summary>新地形（TileType int；薄冰融化时用原底材的值）</summary>
         public int NewTile;
 
         /// <summary>命中时刻（秒，相对片播放起点；0=立即）——WYSIWYG（决策七十六复测返修

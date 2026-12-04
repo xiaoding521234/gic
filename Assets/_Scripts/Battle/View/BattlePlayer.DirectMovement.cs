@@ -63,12 +63,20 @@ namespace GIC.Battle
                     ? (sim.CombatRevisionEnabled ? SampleTimedTrace(trace, alpha) : SampleMovementTrace(trace.Points, alpha))
                     : (Vector2)pos;
                 var world = _board.ContinuousCellToWorld(draw.x / CellMetrics.CellSizeCm, draw.y / CellMetrics.CellSizeCm);
+                bool stepping = sim.WaterCrossings.TryGetPresentation(pair.Key, out var crossing);
+                if (stepping)
+                {
+                    float start = crossing.Horizontal ? crossing.Takeoff.x : crossing.Takeoff.y;
+                    float end = crossing.Horizontal ? crossing.Landing.x : crossing.Landing.y;
+                    float t = Mathf.InverseLerp(start, end, crossing.Horizontal ? draw.x : draw.y);
+                    world.y = _board.TileTopHeight + 0.46f * t * (1f - t);
+                }
                 if (view.FormationAnchor != world) view.ApplyPosition(world);
                 view.Cell = BattleCell.FromCm(pos.x, pos.y);
-                bool moving = playing && trace != null && trace.Walked && BattleSimState.CanAct(unit)
-                    && !sim.IsCastLocked(pair.Key);
+                bool walking = trace != null && trace.Walked && BattleSimState.CanAct(unit) && !sim.IsCastLocked(pair.Key);
+                bool moving = playing && (stepping || walking);
                 view.SetMoveAnimation(moving);
-                if (moving && trace.WalkX != 0) view.SetFacing(trace.WalkX < 0);
+                if (moving && trace != null && trace.WalkX != 0) view.SetFacing(trace.WalkX < 0);
             }
         }
 

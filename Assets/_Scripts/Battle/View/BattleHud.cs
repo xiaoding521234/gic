@@ -451,6 +451,7 @@ namespace GIC.Battle
             // P4 即时制（2026-11-04）：选择倒计时已退役（RTSFlowController 无倒计时语义）——
             // OnSelectTimerExpired 订阅随超时自动确认链一并退役
             _session.OnPhaseChanged += OnPhaseChanged;
+            if (_session.Flow != null) _session.Flow.OnPointDeploymentResolved += OnPointDeploymentResolved;
 
             // 头顶 Buff 图标批（2026-10-06）接线：来源玩家色解析器（本端视角单源）+ 相机缩放源
             // （放大=半速率跟随、缩小=下限不缩）——层侧每帧/重建时消费；Bind 先于建场亦安全（懒取值）
@@ -513,6 +514,7 @@ namespace GIC.Battle
 
         private void OnDestroy()
         {
+            ClearDeployGhost();
             EndSkillVideoWarmup(false);
             if (_session != null)
             {
@@ -528,6 +530,7 @@ namespace GIC.Battle
                     _session.Player.SkillCasted -= OnSkillCastedHandler;       // P4-D CD 转圈
                 }
                 _session.OnPhaseChanged -= OnPhaseChanged;
+                if (_session.Flow != null) _session.Flow.OnPointDeploymentResolved -= OnPointDeploymentResolved;
             }
             if (_camera != null)
                 _camera.OnBoardTap -= OnBoardTap;
@@ -765,6 +768,7 @@ namespace GIC.Battle
         {
             UpdateHandCardDrag(); // 在 EventSystem 采样后更新拖拽姿态与光泽
             UpdateKeyboardSkillInput();
+            UpdateDeployGhost();
             if (_skillPaymentDirty) RefreshSkillPayments();
             RefreshBufferedSkillFeedback();
             if (_camera == null) return;
@@ -1217,8 +1221,7 @@ namespace GIC.Battle
             return local.x >= min.x && local.x <= max.x && local.y >= min.y && local.y <= max.y;
         }
 
-        /// <summary>进入部署瞄准（点手牌卡）：可选格=自己存活建筑锚并集（2026-10-23 拍板——
-        /// 核心锚建筑 3/角色 2、其它建筑锚建筑 2/角色 1；客户端粗筛，Host IsDeployCellValid 兜底）</summary>
+        /// <summary>进入连续部署；不以区块高亮或区块中心限制落点。</summary>
         private void EnterDeployAim(int unitNameValue)
         {
             if (_state != HudState.Idle) return; // 仅手牌态可起（选中单位时手牌已隐藏）
@@ -1232,37 +1235,7 @@ namespace GIC.Battle
 
             _aimCells.Clear();
             _aimRecommendedCells.Clear();
-            var snapshot = _session.Player.LatestSnapshot;
-            var deployData = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)unitNameValue) : null;
-            // 迷雾批（2026-10-17 拍板 D4）：部署碰撞预判吃迷雾滤后快照——迷雾内敌方按不存在
-            //（红格不得泄露隐藏敌人占位；地形不可行仍如实=允许泄露）
-            var fogSnapshot = FogFilteredSnapshot(snapshot);
-            // 部署锚点并集（2026-10-23 拍板「任何自己的建筑即可为锚」）：CollectDeployAnchorsFromSnapshot
-            // 镜像 Host 单源（DeployUnitExecutor.CollectDeployAnchors）——核心锚建筑 3/角色 2、
-            // 其它建筑锚建筑 2/角色 1，多锚重叠去重
-            var seen = new HashSet<BattleCell>();
-            foreach (var anchor in CollectDeployAnchorsFromSnapshot(snapshot))
-            {
-                int deployRadius = DeployUnitExecutor.DeployRadiusOf(anchor.isCore, deployData?.unitType == UnitType.Building)
-                    / CellMetrics.CellSizeCm + 1;
-                var anchorCell = BattleCell.FromCm(anchor.point.x, anchor.point.y);
-                for (int dx = -deployRadius; dx <= deployRadius; dx++)
-                for (int dy = -deployRadius; dy <= deployRadius; dy++)
-                {
-                    var c = new BattleCell(anchorCell.x + dx, anchorCell.y + dy);
-                    if (!_board.Map.HasTile(c.x, c.y)) continue;
-                    const int size = CellMetrics.CellSizeCm;
-                    int closestX = Mathf.Clamp(anchor.point.x, c.x * size, (c.x + 1) * size - 1);
-                    int closestZ = Mathf.Clamp(anchor.point.y, c.y * size, (c.y + 1) * size - 1);
-                    if (!DeployUnitExecutor.WithinDeployRadius(closestX, closestZ, anchor.point.x, anchor.point.y,
-                        anchor.isCore, deployData)) continue;
-                    if (!seen.Add(c)) continue; // 多锚半径重叠去重
-                    _aimCells.Add(c);
-                    if (CanDeployEnterPreview(c.CenterXCm, c.CenterYCm, deployData, fogSnapshot))
-                        _aimRecommendedCells.Add(c);
-                }
-            }
-            ShowAimHighlights();
+            ClearHighlights();
             ApplyStateVisibility(); // Aiming 态：取消钮现、手牌藏
             SetTip("Battle_TipAimDeploy"); // 部署专属提示（批7⑥：原复用方向瞄准键语义不符）
         }
@@ -1386,17 +1359,11 @@ namespace GIC.Battle
 
             if (_state == HudState.Aiming && _deployAimUnit != 0)
             {
-                if (TryPickBoardCm(screenPos, out var point, out bool pointOnBoard) && pointOnBoard)
+                if (TryPickBoardCm(screenPos, out var point, out _))
                 {
-                    var at = BattleCell.FromCm(point.x, point.y);
-                    if (_aimCells.Contains(at))
-                    {
-                        _pendingAimCm = point;
-                        HandleAimTap(at, null, snapshot);
-                        return;
-                    }
+                    _pendingAimCm = point;
+                    SubmitAim(BattleCell.FromCm(point.x, point.y));
                 }
-                ExitAiming();
                 return;
             }
 
@@ -1445,7 +1412,7 @@ namespace GIC.Battle
                         {
                             var landing = ClampAimLanding(tapCm);
                             var landingCell = BattleCell.FromCm(landing.x, landing.y);
-                            if (_board.Map.HasTile(landingCell.x, landingCell.y))
+                            if (_board.Map.GetTerrainAtCm(landing.x, landing.y) != TileType.None)
                             {
                                 targetCell = landingCell;
                                 _pendingAimCm = landing;
@@ -1781,6 +1748,13 @@ namespace GIC.Battle
         {
             cell = default;
             inBounds = false;
+            if (_board.Map.HasFineTerrain)
+            {
+                if (!TryPickBoardCm(screenPos, out var point, out inBounds)) return false;
+                cell = new BattleCell(BattleMapData.FloorDiv(point.x, CellMetrics.ChunkSizeCm),
+                    BattleMapData.FloorDiv(point.y, CellMetrics.ChunkSizeCm));
+                return true;
+            }
             if (!_camera.TryGetPlanePoint(screenPos, _board.TileTopHeight, out var world)) return false;
             var first = _board.WorldToCell(world);
             if (_board.Map.HasTile(first.x, first.y))
@@ -1958,6 +1932,12 @@ namespace GIC.Battle
             // 物品会话同构收口（2026-10-16 首个可打出物品批：提交成功/反悔弹回后，数量扣减由
             // ItemConsume 命令镜像驱动——卡本体恒飞回不销毁）
             bool wasDeployAim = _deployAimUnit != 0;
+            if (wasDeployAim)
+            {
+                _pendingDeployRequest = 0;
+                _rejectedDeployPoint = null;
+                ClearDeployGhost();
+            }
             bool wasItemUseAim = _itemUseAimItem != 0;
             bool wasEquipAim = _equipAimItem != 0; // 装备会话同构收口（装备批 2026-10-18）
             _deployAimUnit = 0;
@@ -2161,11 +2141,14 @@ namespace GIC.Battle
             BattleSnapshot snapshot)
         {
             var forceType = selfData != null ? selfData.normalMoveType : ForceType.Walk;
-            if (!_board.Map.IsPassable(cell.x, cell.y, forceType)) return false;
 
             int selfRadiusCm = Mathf.RoundToInt(
                 BattleMetrics.CylinderDiameterOf(selfData) * CellMetrics.CellSizeCm * 0.5f);
             int xCm = cell.CenterXCm, zCm = cell.CenterYCm;
+            if (_board.Map.HasFineTerrain
+                ? BattleTerrainRules.CheckFootprint(_board.Map, new Vector2Int(xCm, zCm), selfRadiusCm, forceType)
+                    != BattleTerrainRules.Placement.Allowed
+                : !_board.Map.IsPassable(cell.x, cell.y, forceType)) return false;
             foreach (var u in snapshot.units)
             {
                 if (u.unitId == self.unitId) continue; // 含尸体——尸体保留碰撞
@@ -2224,36 +2207,6 @@ namespace GIC.Battle
             return count < DeployUnitExecutor.MaxBuildingsPerPlayer;
         }
 
-        /// <summary>部署锚点集合镜像（Host DeployUnitExecutor.CollectDeployAnchors 快照同口径——
-        /// 2026-10-23 拍板「任何自己的建筑即可为锚」）：自己（不共享队友）存活建筑全集（含协议核心）；
-        /// 锚序=核心优先+unitId 升序。己方单位对自己恒可见（迷雾不滤己方），快照直读。
-        /// 消费方=EnterDeployAim（部署瞄准可选格并集）</summary>
-        private List<(Vector2Int point, bool isCore)> CollectDeployAnchorsFromSnapshot(BattleSnapshot snapshot)
-        {
-            var result = new List<(Vector2Int, bool)>();
-            if (snapshot == null) return result;
-            foreach (var u in snapshot.MainWorldUnits())
-            {
-                if (u.playerId != _myPlayerId || u.isCorpse != 0) continue;
-                var data = TryGetUnitData(u.unitName);
-                if (data == null || data.unitType != UnitType.Building) continue;
-                bool isCore = data.tags != null
-                    && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0;
-                result.Add((new Vector2Int(u.PosXCm(), u.PosZCm()), isCore));
-            }
-            return result;
-        }
-
-        /// <summary>HUD 用与正式结算相同的连续落点和分层碰撞规则，但只看可见单位。</summary>
-        private bool CanDeployEnterPreview(int x, int z, UnitConfig.UnitData deployData, BattleSnapshot snapshot)
-        {
-            if (snapshot == null || deployData == null) return false;
-            if (deployData.unitType == UnitType.Building
-                && (!PassesBuildingStarPreview(deployData, snapshot) || !PassesBuildingLimitPreview(deployData, snapshot)))
-                return false;
-            return DeployUnitExecutor.IsDeployPointValid(_board.Map, snapshot, _unitConfig, _myPlayerId, x, z, deployData);
-        }
-
         /// <summary>提交瞄准行动（单出口：部署/移动/直线/单位指向）。2026-09-26 起唯一调用方=
         /// 「完成选择」按钮的待定确认路径（点格只产待定金格不提交）；防线拦截（非己方/低级单位）
         /// 弹 toast 后保持瞄准态待定不变。
@@ -2263,7 +2216,7 @@ namespace GIC.Battle
             // 部署瞄准分支（B6c）：点可选格=出战上交（玩家级行动，占本秒拍行动配额）
             if (_deployAimUnit != 0)
             {
-                if (UpgradeConfirmationOpen) return false;
+                if (UpgradeConfirmationOpen || _pendingDeployRequest != 0) return false;
                 var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
                 // 联机部署可能在拖出后、点击落点前结算。转为选分支，不能按铺场发送一个无选择的升命。
                 var upgradeTarget = FindUpgradeTarget(data);
@@ -2273,9 +2226,10 @@ namespace GIC.Battle
                     return false;
                 }
                 var point = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
-                if (!CanDeployEnterPreview(point.x, point.y, data, FogFilteredSnapshot(_session.Player.LatestSnapshot)))
+                var placement = GetDeployPlacement(point, data);
+                if (placement != BattleTerrainRules.Placement.Allowed)
                 {
-                    ClearPendingAimCell();
+                    ShowDeployPlacementTip(placement);
                     return false;
                 }
                 var deployAction = new ActionData
@@ -2287,13 +2241,9 @@ namespace GIC.Battle
                     deployAtPoint = true,
                     deployX = point.x,
                     deployZ = point.y,
+                    deployRequestId = ++_deployRequestSequence,
                 };
-                // 日志先于 SubmitAction（单机局 SubmitAction 同步触发阶段流转→OnPhaseChanged→ExitAiming
-                // 清空会话字段——后打印会把出战单位读成 None，2026-10-16 日志取证勘正）
-                GICLog.Info($"[BattleHud] {_myPlayerId} 上交：出战 {(UnitName)_deployAimUnit} @ {cell}");
-                _session.SubmitAction(deployAction);
-                ExitAiming(); // 打出卡经 ExitAiming 统一飞回手牌槽（卡不消耗可重复出战——2026-10-07 返拍「不应该把我的卡销毁」）
-                return true;
+                return SubmitDeployPoint(deployAction, point);
             }
 
             // 使用物品分支（2026-10-16 首个可打出物品批；报障修复精确选人）：点我方单位格=使用上交
@@ -2632,7 +2582,7 @@ namespace GIC.Battle
             var cell = BattleCell.FromCm(xCm, zCm);
             _pendingAimCm = new Vector2Int(xCm, zCm);
             // 直线技能朝边界也能出手；判定轨道自己裁切，不因走到边缘吞掉合法方向输入。
-            return xCm >= 0 && zCm >= 0 && _board.Map.HasTile(cell.x, cell.y)
+            return _board.Map.GetTerrainAtCm(xCm, zCm) != TileType.None
                 ? cell : BattleCell.FromCm(origin.x, origin.y);
         }
 
@@ -3253,17 +3203,14 @@ namespace GIC.Battle
             cm = default;
             inBounds = false;
             if (!_camera.TryGetPlanePoint(screenPos, _board.TileTopHeight, out var world)) return false;
-            var first = _board.WorldToCell(world);
-            if (_board.Map.HasTile(first.x, first.y))
-            {
-                var surface = _board.GetSurfaceHeight(first);
-                if (surface < _board.TileTopHeight &&
-                    _camera.TryGetPlanePoint(screenPos, surface, out var refined))
-                    world = refined;
-            }
             cm = WorldToCm(world);
-            var cell = BattleCell.FromCm(cm.x, cm.y);
-            inBounds = cm.x >= 0 && cm.y >= 0 && _board.Map.HasTile(cell.x, cell.y);
+            var surface = _board.GetSurfaceHeightAtCm(cm.x, cm.y);
+            if (surface < _board.TileTopHeight && _camera.TryGetPlanePoint(screenPos, surface, out var refined))
+            {
+                var point = WorldToCm(refined);
+                if (_board.GetSurfaceHeightAtCm(point.x, point.y) == surface) cm = point;
+            }
+            inBounds = _board.Map.GetTerrainAtCm(cm.x, cm.y) != TileType.None;
             return true;
         }
 
@@ -3695,7 +3642,7 @@ namespace GIC.Battle
         private void UpdateGridEmphasis()
         {
             if (_board == null) return;
-            bool interacting = _state == HudState.Aiming
+            bool interacting = (_state == HudState.Aiming && _deployAimUnit == 0)
                 || _dragAiming
                 || _handDrag != null
                 || _hoverAimCell.HasValue;

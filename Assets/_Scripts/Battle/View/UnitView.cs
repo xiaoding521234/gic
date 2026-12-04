@@ -225,7 +225,7 @@ namespace GIC.Battle
         /// <summary>立牌面内显示高度（Create 按 avatarScale 算出；头顶行 Y 以立牌顶为基准 + 原间隙，行尺寸不变）</summary>
         private float _avatarDisplayHeight = AvatarHeight;
 
-        private const float AvatarHeight = 0.55f;
+        internal const float AvatarHeight = 0.55f;
 
         // ==================== 立牌朝向（B-S4a 方向镜像，2026-09-29 拍板③：素材统一朝右单份复用） ====================
         // 行动方向 ∈ {上,左上,左,左下} → 朝左（水平镜像），其余 → 朝右；行动后保持（待机延续朝向）；

@@ -65,31 +65,57 @@ namespace GIC.Battle
         {
             private readonly BattleMapData _map;
             private readonly ForceType _force;
+            private readonly int _radius, _size;
             private readonly (Vector2Int pos, int radius)[] _solids;
             private readonly int[] _components;
+            private readonly int[] _crossings;
+            internal readonly int Width, Height;
             internal readonly byte[] Edges;
 
             internal Graph(BattleMapData map, ForceType force, int radius, List<(Vector2Int pos, int radius, bool air)> solids)
             {
                 _map = map;
                 _force = force;
+                _radius = radius;
+                _size = map.TerrainSizeCm;
+                Width = map.TerrainWidth + (map.HasFineTerrain ? 1 : 0);
+                Height = map.TerrainHeight + (map.HasFineTerrain ? 1 : 0);
                 var expanded = new List<(Vector2Int, int)>();
                 foreach (var body in solids)
                     if (body.air == (force == ForceType.Fly)) expanded.Add((body.pos, radius + body.radius));
                 _solids = expanded.ToArray();
-                int count = map.width * map.height;
+                int count = Width * Height;
                 Edges = new byte[count];
+                if (map.HasFineTerrain && force == ForceType.Walk && radius >= _size)
+                    _crossings = new int[count * 4];
                 _components = new int[count];
                 for (int cell = 0; cell < count; cell++)
                     _components[cell] = CanStand(Center(cell)) ? -1 : 0;
                 for (int cell = 0; cell < count; cell++)
                 {
                     if (_components[cell] == 0) continue;
+                    var point = Center(cell);
                     for (int n = 0; n < Neighbors.Length; n++)
                     {
                         int neighbor = Neighbor(cell, n);
-                        if (neighbor < 0 || _components[neighbor] == 0) continue;
-                        if (CanTravel(Center(cell), Center(neighbor))) Edges[cell] |= (byte)(1 << n);
+                        if (neighbor >= 0 && _components[neighbor] != 0 && CanTravel(point, Center(neighbor)))
+                        {
+                            Edges[cell] |= (byte)(1 << n);
+                            continue;
+                        }
+                        if (_crossings == null || n >= 4) continue;
+                        var (dx, dz, _) = Neighbors[n];
+                        if (!BattleTerrainRules.TryCrossing(map, point, dx, dz, radius, radius, out var crossing)) continue;
+                        // 路点取落岸之后的第一个格线节点；运动时在精确岸边启动跨步。
+                        int x = crossing.Horizontal ? Align(crossing.Landing.x, dx) : cell % Width;
+                        int z = crossing.Horizontal ? cell / Width : Align(crossing.Landing.y, dz);
+                        if (!InBounds(x, z)) continue;
+                        int other = z * Width + x;
+                        if (_components[other] != 0 && CanTravel(point, Center(other)))
+                        {
+                            _crossings[cell * 4 + n] = other + 1;
+                            Edges[cell] |= (byte)(1 << n);
+                        }
                     }
                 }
 
@@ -116,22 +142,31 @@ namespace GIC.Battle
                 }
             }
 
-            private int Neighbor(int cell, int direction)
+            private int Align(int coordinate, int step)
+                => step > 0 ? (coordinate + _size - 1) / _size : coordinate / _size;
+
+            private bool InBounds(int x, int z) => x >= 0 && z >= 0 && x < Width && z < Height;
+
+            internal int Neighbor(int cell, int direction)
             {
+                if (_crossings != null && direction < 4 && _crossings[cell * 4 + direction] != 0)
+                    return _crossings[cell * 4 + direction] - 1;
                 var (dx, dz, _) = Neighbors[direction];
-                int x = cell % _map.width + dx, z = cell / _map.width + dz;
-                return _map.InBounds(x, z) ? z * _map.width + x : -1;
+                int x = cell % Width + dx, z = cell / Width + dz;
+                return InBounds(x, z) ? z * Width + x : -1;
             }
 
             internal Vector2Int Center(int cell)
             {
-                const int size = CellMetrics.CellSizeCm, half = CellMetrics.CellHalfCm;
-                return new Vector2Int(cell % _map.width * size + half, cell / _map.width * size + half);
+                int offset = _map.HasFineTerrain ? 0 : CellMetrics.CellHalfCm;
+                return new Vector2Int(cell % Width * _size + offset, cell / Width * _size + offset);
             }
 
             internal bool CanStand(Vector2Int point)
             {
-                if (!MovementCollision.CanStandOnTerrain(_map, _force, point)) return false;
+                if (_map.HasFineTerrain
+                    ? BattleTerrainRules.CheckFootprint(_map, point, _radius, _force) != BattleTerrainRules.Placement.Allowed
+                    : !MovementCollision.CanStandOnTerrain(_map, _force, point)) return false;
                 foreach (var body in _solids)
                     if (MovementCollision.Overlaps(point, body.pos, body.radius)) return false;
                 return true;
@@ -139,7 +174,16 @@ namespace GIC.Battle
 
             internal bool CanTravel(Vector2Int from, Vector2Int to)
             {
-                if (!MovementCollision.TerrainAllows(_map, _force, from, to)) return false;
+                if (!BattleTerrainRules.ClearSweep(_map, _force, from, to, _radius))
+                {
+                    var delta = to - from;
+                    int distance = Math.Abs(delta.x) + Math.Abs(delta.y);
+                    if (_crossings == null || distance < 2 * _radius + _size
+                        || !BattleTerrainRules.TryCrossing(_map, from, delta.x, delta.y, _radius, _radius, out var crossing)
+                        || (to.x - crossing.Landing.x) * Math.Sign(delta.x) < 0
+                        || (to.y - crossing.Landing.y) * Math.Sign(delta.y) < 0
+                        || !BattleTerrainRules.ClearSweep(_map, _force, from, to, _radius, crossing)) return false;
+                }
                 foreach (var body in _solids)
                     if (!MovementCollision.CircleAllows(from, to, body.pos, body.radius)) return false;
                 return true;
@@ -148,13 +192,13 @@ namespace GIC.Battle
             // Link off-center positions to the graph through actual clear segments, not just their cell labels.
             private int CollectLinks(Vector2Int point, bool departing, Span<int> buffer)
             {
-                var cell = BattleCell.FromCm(point.x, point.y);
+                var cell = _map.TerrainCellAtCm(point.x, point.y);
                 int count = 0;
                 for (int z = cell.y - 1; z <= cell.y + 1; z++)
                 for (int x = cell.x - 1; x <= cell.x + 1; x++)
                 {
-                    if (!_map.InBounds(x, z)) continue;
-                    int index = z * _map.width + x;
+                    if (!InBounds(x, z)) continue;
+                    int index = z * Width + x;
                     if (_components[index] == 0) continue;
                     var center = Center(index);
                     if (departing ? CanTravel(point, center) : CanTravel(center, point)) buffer[count++] = index;
@@ -195,9 +239,9 @@ namespace GIC.Battle
             private bool TryClampedRoute(Vector2Int from, Vector2Int requested, ReadOnlySpan<int> starts,
                 out int start, out int end, out Vector2Int destination)
             {
-                const int size = CellMetrics.CellSizeCm;
-                var bounded = new Vector2Int(Math.Clamp(requested.x, 0, _map.width * size - 1),
-                    Math.Clamp(requested.y, 0, _map.height * size - 1));
+                int size = _size;
+                var bounded = new Vector2Int(Math.Clamp(requested.x, 0, _map.width * CellMetrics.ChunkSizeCm - 1),
+                    Math.Clamp(requested.y, 0, _map.height * CellMetrics.ChunkSizeCm - 1));
                 start = end = -1;
                 bool found = CanStand(from);
                 destination = found ? LastLegalPoint(from, bounded) : from;
@@ -209,7 +253,8 @@ namespace GIC.Battle
                 for (int b = 0; b < _components.Length; b++)
                 {
                     if (_components[b] == 0) continue;
-                    int x = b % _map.width * size, z = b / _map.width * size;
+                    int offset = _map.HasFineTerrain ? size / 2 : 0;
+                    int x = b % Width * size - offset, z = b / Width * size - offset;
                     var near = new Vector2Int(Math.Clamp(bounded.x, x, x + size - 1), Math.Clamp(bounded.y, z, z + size - 1));
                     if (SquareDistance(bounded, near) > best) continue;
                     int link = -1;

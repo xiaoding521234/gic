@@ -254,14 +254,7 @@ namespace GIC.Battle
         /// 修复：旧实现把 Y 写死 0f（地块底面），快照自愈每秒按 0.5 落差判定漂移并把全场立牌拉回 y=0，
         /// 移动停点同样落到地下；单位站位与 CellToWorld 必须同一表面口径（§176 贴地件起算面教训）</summary>
         private Vector3 BoardCmToWorld(int xCm, int zCm)
-        {
-            var o = _board.CellToWorld(BattleCell.zero);
-            float s = 1f / CellMetrics.CellSizeCm;
-            var cell = BattleCell.FromCm(xCm, zCm);
-            return new Vector3(o.x + (xCm - BattleCell.zero.CenterXCm) * s,
-                _board.GetVisualSurfaceHeight(cell),
-                o.z + (zCm - BattleCell.zero.CenterYCm) * s);
-        }
+            => _board.ContinuousCellToWorld(xCm / (float)CellMetrics.ChunkSizeCm, zCm / (float)CellMetrics.ChunkSizeCm);
 
         /// <summary>HUD 注入血条填色解析器；单位建场时取一次，血条填充和立牌外纸边同源。
         /// 未注入时回落归属玩家色；底座独立使用归属玩家色。</summary>
@@ -934,25 +927,30 @@ namespace GIC.Battle
         private IEnumerator PlayVanishArrowLandingCoroutine(GameObject arrowGo, BattleCommand command)
         {
             if (arrowGo == null) yield break;
-            BattleCell cell;
+            int x, z;
             if (command.hitX != 0 || command.hitY != 0)
-                cell = new BattleCell(Mathf.FloorToInt(command.hitX / 1000f), Mathf.FloorToInt(command.hitY / 1000f));
+            {
+                x = BattleMapData.FloorDiv(command.hitX, 10);
+                z = BattleMapData.FloorDiv(command.hitY, 10);
+            }
             else
             {
                 // P3 cm 兼容：value=厘米 ÷100 回格（同 PlayProjectileVanishCoroutine 兜底口径）
                 var delta = SkillHitResolver.DirectionToDelta((Direction2D)command.direction);
                 int valueCells = command.value / CellMetrics.CellSizeCm;
-                cell = new BattleCell(command.cell.x + delta.x * valueCells,
+                var cell = new BattleCell(command.cell.x + delta.x * valueCells,
                     command.cell.y + delta.y * valueCells);
+                x = cell.CenterXCm;
+                z = cell.CenterYCm;
             }
-            if (_board == null || _board.Map == null || !_board.Map.HasTile(cell.x, cell.y))
+            var tile = _board?.Map?.GetTerrainAtCm(x, z) ?? TileType.None;
+            if (tile == TileType.None)
             {
                 ReleaseProjectileVisual(arrowGo); // 虚空边缘（无表面）：无落地——回池（现状消失同观感）
                 yield break;
             }
 
-            var tile = _board.Map.GetTile(cell.x, cell.y);
-            var surfaceY = _board.GetVisualSurfaceHeight(cell);
+            var surfaceY = _board.GetVisualSurfaceHeightAtCm(x, z);
             var renderer = arrowGo.GetComponent<SpriteRenderer>();
             float halfLen = renderer != null ? renderer.bounds.size.x * 0.5f : 0f;
             var baseRot = arrowGo.transform.rotation;
@@ -1294,16 +1292,17 @@ namespace GIC.Battle
             _meaningfulActionInFlight++;
             GameObject arrowGo = null;
             Vector3 to = Vector3.zero;
+            int hitX = cell.CenterXCm, hitZ = cell.CenterYCm;
             try
             {
                 if (delaySeconds > 0f)
                     yield return new WaitForSeconds(delaySeconds / _playbackSpeed);
 
-                var basePos = _board.CellToWorld(cell) + new Vector3(
-                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布), 0f,
-                    UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布));
+                hitX += Mathf.RoundToInt(UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布) * CellMetrics.ChunkSizeCm);
+                hitZ += Mathf.RoundToInt(UnityEngine.Random.Range(-箭雨格内散布, 箭雨格内散布) * CellMetrics.ChunkSizeCm);
+                var basePos = BoardCmToWorld(hitX, hitZ);
                 var from = basePos + new Vector3(0f, 箭雨起始高度, 0f);
-                to = new Vector3(basePos.x, _board.GetVisualSurfaceHeight(cell) + 0.02f, basePos.z);
+                to = basePos + Vector3.up * 0.02f;
                 // 斜落方向=沿安柏射向（2026-09-28 追拍板「斜落的方向应当根据安柏的位置来」）：起点沿射向
                 // 反方向侧移——落箭读作安柏射出的箭越过格心继续飞行坠入该格（东射=自西侧高处向东落、
                 // 北射=自南侧高处向北落，起点天然在安柏一侧）；侧移量=tan(倾斜角)×起始高度（世界倾角）；
@@ -1325,8 +1324,8 @@ namespace GIC.Battle
             if (arrowGo == null || _board == null) yield break;
             // 落地分支（决策七十六「箭矢落在水面上应当表现为沉入水下」）：水面/沼泽=沉入水下
             //（下潜+淡出，无插土无滞留）；实面（地面/薄冰）=现行插土+新增尾部弹性摇晃
-            var landTile = _board.Map != null && _board.Map.HasTile(cell.x, cell.y)
-                ? _board.Map.GetTile(cell.x, cell.y) : TileType.None;
+            var landTile = _board.Map?.GetTerrainAtCm(hitX, hitZ) ?? TileType.None;
+            if (landTile == TileType.None) { ReleaseProjectileVisual(arrowGo); yield break; }
             if (landTile == TileType.Water || landTile == TileType.Swamp)
             {
                 var sinkRenderer = arrowGo != null ? arrowGo.GetComponent<SpriteRenderer>() : null;
@@ -2495,6 +2494,12 @@ namespace GIC.Battle
                 || !_unitConfig.TryGetUnitData(name, out var d)) return true; // 无配置=按 tier 结果
             return d.unitType != UnitType.Building;
         }
+
+        internal float DeploySpriteHeight(UnitConfig.UnitData data)
+            => UnitView.AvatarHeight * (data.立牌图 != null ? 全身立牌放大倍数 : 1f) * data.额外缩放
+                * (data.unitType != UnitType.Building && UnitTierHelper.FromStars(data.starLevel) == UnitTier.Familiar
+                    ? BattleMetrics.FamiliarVisualScale : 1f)
+                / (data.立牌主体占比 > 0.05f ? Mathf.Min(data.立牌主体占比, 1.2f) : 1f);
 
         private void CreateView(UnitState state)
         {

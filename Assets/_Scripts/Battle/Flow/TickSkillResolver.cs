@@ -218,9 +218,10 @@ namespace GIC.Battle
                     if (pulse.Id == pulse.WarningId
                         && EffectCompiler.ShouldRevealSkillLine(sim, request.Action.unitId, request.Skill))
                     {
-                        sim.RevealFogCells(cast.Team, pulse.LineCells);
+                        var chunks = sim.Map.ChunksAlongTerrain(pulse.LineCells);
+                        sim.RevealFogCells(cast.Team, chunks);
                         impact.value = 1; // 仅施法队伍在真实落点拍破雾。
-                        impact.path = pulse.LineCells;
+                        impact.path = chunks;
                     }
                     commands.Add(impact);
                 }
@@ -234,7 +235,8 @@ namespace GIC.Battle
                     var unitAtHit = unit.At(contact.Fraction);
                     foreach (var effect in EffectCompiler.CompileOnHit(sim, request.Action, snapshot, request.Skill,
                         unit.Id, cast.AttackPercent, 0, fromCell, contact.Point.x / 10f, contact.Point.y / 10f, 0f,
-                        targetCellAtHit: TickSkillGeometry.CellAt(unitAtHit), terrainAtContact: terrainAtContact, firstContact: i == 0))
+                        targetCellAtHit: TickSkillGeometry.TerrainCellAt(sim.Map, unitAtHit),
+                        terrainAtContact: terrainAtContact, firstContact: i == 0))
                     {
                         if (effect is EnergyEffect energy && energy.Category == EnergyEffect.CategorySkillHitGain)
                         {

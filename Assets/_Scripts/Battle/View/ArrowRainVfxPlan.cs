@@ -91,7 +91,8 @@ namespace GIC.Battle
                     float across = sign * halfWidth * Mathf.Lerp(0.03f, 0.96f, noise.Next());
                     var point = start + run * along + side * across;
                     var cell = new BattleCell(Mathf.FloorToInt(point.x), Mathf.FloorToInt(point.y));
-                    if (!map.HasTile(cell.x, cell.y)) continue;
+                    if (map.GetTerrainAtCm(Mathf.FloorToInt(point.x * CellMetrics.ChunkSizeCm),
+                        Mathf.FloorToInt(point.y * CellMetrics.ChunkSizeCm)) == TileType.None) continue;
                     result.Add(new Sample(point, cell, result.Count == 0, ref noise));
                     break;
                 }

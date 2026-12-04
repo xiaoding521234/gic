@@ -1242,6 +1242,42 @@ MonoBehaviour:
     m_Localized: Curse
     m_Metadata:
       m_Items: []
+  - m_Id: 12100
+    m_Localized: "Tap or click to deploy"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12101
+    m_Localized: "Footprint extends outside the battlefield"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12102
+    m_Localized: "Terrain cannot support the full footprint"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12103
+    m_Localized: "Cannot build on thin ice"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12104
+    m_Localized: "Outside your buildings\u2019 deployment range"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12105
+    m_Localized: "Footprint overlaps another unit"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12106
+    m_Localized: "Not enough resources or deployment requirements not met"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12107
+    m_Localized: "Confirming placement\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12108
+    m_Localized: "Placement failed. Choose a spot and try again."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

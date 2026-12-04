@@ -181,7 +181,12 @@ namespace GIC.Battle
 
         internal static int RadiusMm(float cylinderDiameter) => Mathf.RoundToInt(cylinderDiameter * CellMm / 2f);
 
-        internal static BattleCell CellAt(Vector2Int point) => new BattleCell(FloorCell(point.x), FloorCell(point.y));
+        internal static BattleCell CellAt(Vector2Int point) => CellAt(point, CellMm);
+
+        internal static BattleCell TerrainCellAt(BattleMapData map, Vector2Int point) => CellAt(point, map.TerrainSizeCm * 10);
+
+        private static BattleCell CellAt(Vector2Int point, int size)
+            => new BattleCell(BattleMapData.FloorDiv(point.x, size), BattleMapData.FloorDiv(point.y, size));
 
         internal readonly struct CellSpan
         {
@@ -201,14 +206,15 @@ namespace GIC.Battle
             List<CellSpan> spans = null)
         {
             if (map == null) return start;
-            var cell = CellAt(start);
+            int size = map.TerrainSizeCm * 10;
+            var cell = CellAt(start, size);
             int dx = end.x - start.x, dz = end.y - start.y;
             int sx = Math.Sign(dx), sz = Math.Sign(dz);
             int ax = Math.Abs(dx), az = Math.Abs(dz);
-            int nx = sx > 0 ? (cell.x + 1) * CellMm - start.x : start.x - cell.x * CellMm;
-            int nz = sz > 0 ? (cell.y + 1) * CellMm - start.y : start.y - cell.y * CellMm;
+            int nx = sx > 0 ? (cell.x + 1) * size - start.x : start.x - cell.x * size;
+            int nz = sz > 0 ? (cell.y + 1) * size - start.y : start.y - cell.y * size;
             var entered = start;
-            while (map.HasTile(cell.x, cell.y))
+            while (map.HasTerrain(cell.x, cell.y))
             {
                 long cross = (long)nx * az - (long)nz * ax;
                 bool stepX = sx != 0 && (sz == 0 || cross <= 0);
@@ -220,13 +226,11 @@ namespace GIC.Battle
                 if (entered != next) spans?.Add(new CellSpan(cell, entered, next));
                 if (atEnd) return end;
                 entered = next;
-                if (stepX) { cell.x += sx; nx += CellMm; }
-                if (stepZ) { cell.y += sz; nz += CellMm; }
+                if (stepX) { cell.x += sx; nx += size; }
+                if (stepZ) { cell.y += sz; nz += size; }
             }
             return entered;
         }
-
-        private static int FloorCell(int mm) => mm >= 0 ? mm / CellMm : (mm + 1) / CellMm - 1;
 
         internal static Vector2Int At(Vector2Int from, Vector2Int to, int numerator, int denominator = Fraction)
             => new Vector2Int(from.x + (int)((long)(to.x - from.x) * numerator / denominator),

@@ -37,12 +37,12 @@ namespace GIC.Battle
             if (first < 0 || graph.CanTravel(from, destination))
                 return new List<Vector2IntCm> { new Vector2IntCm(destination.x, destination.y) };
 
-            int w = sim.Map.width;
+            int w = graph.Width;
             var start = new BattleCell(first % w, first / w);
             var goal = new BattleCell(last % w, last / w);
-            int goalNode = Search(sim.Map, forceType, start, goal, null, graph.Edges);
+            int goalNode = Search(sim.Map, forceType, start, goal, null, graph);
             if (goalNode < 0) return null;
-            var result = Reconstruct(goalNode);
+            var result = Reconstruct(goalNode, graph);
             // Keep the centers that the endpoint links were checked against; replacing them can cut a corner.
             if (result[0].x == from.x && result[0].z == from.y) result.RemoveAt(0);
             if (result.Count == 0 || result[result.Count - 1].x != destination.x || result[result.Count - 1].z != destination.y)
@@ -87,10 +87,10 @@ namespace GIC.Battle
         }
 
         private static int Search(BattleMapData map, ForceType forceType, BattleCell start, BattleCell goal,
-            bool[] corpseMask, byte[] checkedEdges)
+            bool[] corpseMask, BattleNavigation.Graph graph)
         {
-
-            int w = map.width, h = map.height;
+            var checkedEdges = graph?.Edges;
+            int w = graph?.Width ?? map.width, h = graph?.Height ?? map.height;
             int size = w * h;
             EnsureBuffers(size);
 
@@ -147,15 +147,18 @@ namespace GIC.Battle
                 for (int ni = 0; ni < Neighbors.Length; ni++)
                 {
                     var (dx, dy, cost) = Neighbors[ni];
-                    int nx = cx + dx, ny = cy + dy;
-                    if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-                    int nIdx = ny * w + nx;
+                    int nx = cx + dx, ny = cy + dy, nIdx;
                     if (checkedEdges != null)
                     {
                         if ((checkedEdges[current.cell] & (1 << ni)) == 0) continue;
+                        nIdx = graph.Neighbor(current.cell, ni);
+                        nx = nIdx % w; ny = nIdx / w;
+                        if (ni < 4) cost *= Math.Abs(nx - cx) + Math.Abs(ny - cy);
                     }
                     else
                     {
+                        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+                        nIdx = ny * w + nx;
                         if (!map.IsPassable(nx, ny, forceType) || corpseMask[nIdx]) continue;
                         if (dx != 0 && dy != 0 && !map.IsPassable(cx + dx, cy, forceType)
                             && !map.IsPassable(cx, cy + dy, forceType)) continue;
@@ -173,14 +176,18 @@ namespace GIC.Battle
             return goalNode;
         }
 
-        private static List<Vector2IntCm> Reconstruct(int goalNode)
+        private static List<Vector2IntCm> Reconstruct(int goalNode, BattleNavigation.Graph graph = null)
         {
             var waypoints = new List<Vector2IntCm>();
             for (int n = goalNode; n >= 0; n = _nodes[n].parentIndex)
             {
                 var node = _nodes[n];
-                waypoints.Add(new Vector2IntCm(
-                    node.x * CellMetrics.CellSizeCm + CellMetrics.CellHalfCm,
+                if (graph != null)
+                {
+                    var point = graph.Center(node.cell);
+                    waypoints.Add(new Vector2IntCm(point.x, point.y));
+                }
+                else waypoints.Add(new Vector2IntCm(node.x * CellMetrics.CellSizeCm + CellMetrics.CellHalfCm,
                     node.y * CellMetrics.CellSizeCm + CellMetrics.CellHalfCm));
             }
             waypoints.Reverse();

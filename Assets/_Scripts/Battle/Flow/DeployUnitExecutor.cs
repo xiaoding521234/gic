@@ -85,9 +85,9 @@ namespace GIC.Battle
         public static bool IsDeployCellValid(BattleSimState sim, string playerId, BattleCell cell,
             UnitConfig.UnitData deployData)
         {
-            if (!sim.Map.HasTile(cell.x, cell.y)) return false;
             if (sim.CombatSystemsEnabled)
                 return IsDeployPointValid(sim, playerId, cell.CenterXCm, cell.CenterYCm, deployData);
+            if (!sim.Map.HasTile(cell.x, cell.y)) return false;
             // 锚点层（2026-10-23 拍板）：落点须落在任一自己存活建筑锚的部署半径内——
             // 多锚并集取代旧「核心单锚」（锚序/半径=CollectDeployAnchors/DeployRadiusOf 单源；
             // P3 欧氏 cm 域：格心距平方 ≤ 半径²）
@@ -139,28 +139,12 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>部署自由落点合法（决策九十五 P3，蓝图 §3.4「拖卡出牌区→自由落点瞄准」Host 侧）：
-        /// ①欧氏锚半径内（锚=格心 cm，DeployRadiusOf cm 单源）②落点所在格可走（按部署单位常态
-        /// 移动类型）③无碰撞圆重叠（与一切在场单位〔存活+尸体〕的碰撞圆不重叠——碰撞圆=受击圆柱
-        /// 直径同源，取代旧格体积/阻挡判定链）。HUD 自由落点瞄准随 P4 接线（deployX&gt;0 分支）</summary>
+        /// <summary>按厘米验证部署圆：完整占地能站立、圆心在现有建筑锚半径内、与同层身体不重叠。</summary>
         public static bool IsDeployPointValid(BattleSimState sim, string playerId, int xCm, int zCm,
             UnitConfig.UnitData deployData)
         {
             if (sim.CombatSystemsEnabled)
-            {
-                if (!MovementCollision.CanStandOnTerrain(sim.Map, deployData?.normalMoveType ?? ForceType.Walk,
-                    new Vector2Int(xCm, zCm))) return false;
-                foreach (var kv in sim.SortedUnits())
-                {
-                    var unit = kv.Value;
-                    if (unit == null || !MovementCollision.IsBuilding(unit) || BattleSimState.IsDead(unit)
-                        || unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID != playerId) continue;
-                    var center = sim.GetPosCm(unit);
-                    if (WithinDeployRadius(xCm, zCm, center.x, center.y, BattleHeuristics.IsCore(unit), deployData))
-                        return !HasCollisionOverlap(sim, xCm, zCm, deployData);
-                }
-                return false;
-            }
+                return CheckDeployPoint(sim, playerId, new Vector2Int(xCm, zCm), deployData) == BattleTerrainRules.Placement.Allowed;
 
             var cell = BattleCell.FromCm(xCm, zCm);
             if (!sim.Map.HasTile(cell.x, cell.y)) return false;
@@ -191,6 +175,41 @@ namespace GIC.Battle
         private static ForceType CollisionPlaneOf(UnitConfig.UnitData data)
             => data?.unitType != UnitType.Building && data?.normalMoveType == ForceType.Fly ? ForceType.Fly : ForceType.Walk;
 
+        private static BattleTerrainRules.Placement CheckDeployTerrain(BattleMapData map, Vector2Int point,
+            UnitConfig.UnitData data)
+        {
+            bool building = data?.unitType == UnitType.Building;
+            var force = building ? ForceType.Walk : data?.normalMoveType ?? ForceType.Walk;
+            if (map.HasFineTerrain) return BattleTerrainRules.CheckFootprint(map, point, RadiusOf(data), force, requireStable: building);
+            return MovementCollision.CanStandOnTerrain(map, force, point)
+                ? BattleTerrainRules.Placement.Allowed : BattleTerrainRules.Placement.Unsupported;
+        }
+
+        /// <summary>部署预览与提交共用连续占地校验；界面可过滤未揭雾单位。</summary>
+        internal static BattleTerrainRules.Placement CheckDeployPoint(BattleSimState sim, string playerId,
+            Vector2Int point, UnitConfig.UnitData data, Func<Unit, bool> visible = null)
+        {
+            var terrain = CheckDeployTerrain(sim.Map, point, data);
+            if (terrain != BattleTerrainRules.Placement.Allowed) return terrain;
+            var plane = CollisionPlaneOf(data);
+            int radius = RadiusOf(data);
+            bool anchor = false, occupied = false;
+            foreach (var kv in sim.SortedUnits())
+            {
+                var unit = kv.Value;
+                if (unit == null || (visible != null && !visible(unit))) continue;
+                var center = sim.GetPosCm(unit);
+                if (!anchor && MovementCollision.IsBuilding(unit) && !BattleSimState.IsDead(unit)
+                    && unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == playerId)
+                    anchor = WithinDeployRadius(point.x, point.y, center.x, center.y, BattleHeuristics.IsCore(unit), data);
+                if (!occupied && MovementCollision.IsOnPlane(unit, plane))
+                    occupied = MovementCollision.Overlaps(point, center, radius + RTSMovementSystem.RadiusCmOf(unit));
+            }
+            if (!anchor) return BattleTerrainRules.Placement.OutsideDeployment;
+            if (occupied || sim.WaterCrossings.Occupies(point, radius, plane, visible)) return BattleTerrainRules.Placement.Occupied;
+            return BattleTerrainRules.Placement.Allowed;
+        }
+
         internal static bool WithinDeployRadius(int x, int z, int anchorX, int anchorZ, bool isCore, UnitConfig.UnitData data)
         {
             long dx = (long)x - anchorX, dz = (long)z - anchorZ;
@@ -204,7 +223,7 @@ namespace GIC.Battle
         {
             var point = new Vector2Int(x, z);
             if (data == null || config == null || snapshot == null
-                || !MovementCollision.CanStandOnTerrain(map, data.normalMoveType, point)) return false;
+                || CheckDeployTerrain(map, point, data) != BattleTerrainRules.Placement.Allowed) return false;
             var plane = CollisionPlaneOf(data);
             int radius = RadiusOf(data);
             bool hasAnchor = false;
@@ -224,7 +243,7 @@ namespace GIC.Battle
             return hasAnchor;
         }
 
-        private static int RadiusOf(UnitConfig.UnitData data)
+        internal static int RadiusOf(UnitConfig.UnitData data)
             => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(data) * CellMetrics.CellSizeCm * 0.5f);
 
         /// <summary>
@@ -545,8 +564,9 @@ namespace GIC.Battle
         /// 含尸体占用；无核心半径〔召唤锚=建筑格〕）</summary>
         private static bool CellCanHost(BattleSimState sim, string playerId, BattleCell cell, UnitConfig.UnitData data)
         {
-            if (!sim.Map.HasTile(cell.x, cell.y)) return false;
-            if (!sim.Map.IsPassable(cell.x, cell.y, data.normalMoveType)) return false;
+            var point = new Vector2Int(cell.CenterXCm, cell.CenterYCm);
+            if (CheckDeployTerrain(sim.Map, point, data) != BattleTerrainRules.Placement.Allowed
+                || sim.WaterCrossings.Occupies(point, RadiusOf(data), CollisionPlaneOf(data))) return false;
             // P6 残留审计 B2（docs/active/49）：召唤落格同步退役「格体积上限 3」，与部署/自由落点
             // 统一走碰撞圆重叠判定（蓝图 §3.2 格容量退役）。
             return !HasCollisionOverlap(sim, cell.CenterXCm, cell.CenterYCm, data);

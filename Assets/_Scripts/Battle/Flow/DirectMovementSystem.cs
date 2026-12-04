@@ -95,6 +95,8 @@ namespace GIC.Battle
                 var unit = sim.GetUnit(driver.UnitId);
                 driver.PreviousCm = sim.GetPosCm(unit);
                 driver.Moved = false;
+                if (sim.Map.HasFineTerrain && (sim.WaterCrossings.UsesMovementBudget(driver.UnitId)
+                    || sim.TerrainRecovery.UsedTick(driver.UnitId))) continue;
                 if (driver.Direction == Vector2Int.zero || !BattleSimState.CanAct(unit)
                     || sim.IsCastLocked(driver.UnitId)) continue;
 

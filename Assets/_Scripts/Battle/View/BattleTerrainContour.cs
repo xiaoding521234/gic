@@ -6,7 +6,8 @@ namespace GIC.Battle
     /// <summary>Warps the shared rendering lattice without moving the logical cell centers.</summary>
     internal sealed class BattleTerrainContour
     {
-        internal const int Steps = 4;
+        internal readonly int Steps;
+        private readonly float _worldPerTile;
         internal const float ShoreRange = 2.25f;
         private const float OutsideRange = 0.44f;
         private const float CornerCut = 0.235f;
@@ -38,27 +39,29 @@ namespace GIC.Battle
         internal BattleTerrainContour(BattleMapData map)
         {
             _map = map;
-            Width = map.width * Steps + 1;
-            Height = map.height * Steps + 1;
+            Steps = map.HasFineTerrain ? 2 : 4;
+            _worldPerTile = 1f / map.TerrainSubdivision;
+            Width = map.TerrainWidth * Steps + 1;
+            Height = map.TerrainHeight * Steps + 1;
             _points = new Vector2[Width * Height];
             _shore = new float[_points.Length];
             _outside = new float[_points.Length];
-            var knots = new Knot[(map.width + 1) * (map.height + 1)];
-            for (int z = 0; z <= map.height; z++)
-            for (int x = 0; x <= map.width; x++)
-                knots[z * (map.width + 1) + x] = MakeKnot(x, z);
+            var knots = new Knot[(map.TerrainWidth + 1) * (map.TerrainHeight + 1)];
+            for (int z = 0; z <= map.TerrainHeight; z++)
+            for (int x = 0; x <= map.TerrainWidth; x++)
+                knots[z * (map.TerrainWidth + 1) + x] = MakeKnot(x, z);
 
-            for (int z = 0; z <= map.height; z++)
-            for (int x = 0; x <= map.width; x++)
+            for (int z = 0; z <= map.TerrainHeight; z++)
+            for (int x = 0; x <= map.TerrainWidth; x++)
             {
-                int index = z * (map.width + 1) + x;
+                int index = z * (map.TerrainWidth + 1) + x;
                 _points[z * Steps * Width + x * Steps] = knots[index].Offset;
-                if (x < map.width) SetEdge(x, z, 1, 0, Horizontal(x, z), knots[index], knots[index + 1]);
-                if (z < map.height) SetEdge(x, z, 0, 1, Vertical(x, z), knots[index], knots[index + map.width + 1]);
+                if (x < map.TerrainWidth) SetEdge(x, z, 1, 0, Horizontal(x, z), knots[index], knots[index + 1]);
+                if (z < map.TerrainHeight) SetEdge(x, z, 0, 1, Vertical(x, z), knots[index], knots[index + map.TerrainWidth + 1]);
             }
 
-            for (int z = 0; z < map.height; z++)
-            for (int x = 0; x < map.width; x++)
+            for (int z = 0; z < map.TerrainHeight; z++)
+            for (int x = 0; x < map.TerrainWidth; x++)
                 FillCell(x * Steps, z * Steps);
 
             // Check both diagonals before accepting the warp, including islands and checkerboard corners.
@@ -70,20 +73,20 @@ namespace GIC.Battle
             {
                 int i = z * Width + x;
                 _points[i] = Deformed(x, z, warp);
-                _shore[i] = ShoreRange * ShoreRange;
-                _outside[i] = OutsideRange * OutsideRange;
+                _shore[i] = (ShoreRange / _worldPerTile) * (ShoreRange / _worldPerTile);
+                _outside[i] = (OutsideRange / _worldPerTile) * (OutsideRange / _worldPerTile);
             }
 
-            for (int z = 0; z <= map.height; z++)
-            for (int x = 0; x <= map.width; x++)
+            for (int z = 0; z <= map.TerrainHeight; z++)
+            for (int x = 0; x <= map.TerrainWidth; x++)
             {
-                if (x < map.width) StampEdge(x, z, 1, 0, Horizontal(x, z));
-                if (z < map.height) StampEdge(x, z, 0, 1, Vertical(x, z));
+                if (x < map.TerrainWidth) StampEdge(x, z, 1, 0, Horizontal(x, z));
+                if (z < map.TerrainHeight) StampEdge(x, z, 0, 1, Vertical(x, z));
             }
             for (int i = 0; i < _points.Length; i++)
             {
-                _shore[i] = Mathf.Sqrt(_shore[i]);
-                _outside[i] = Mathf.Sqrt(_outside[i]);
+                _shore[i] = Mathf.Sqrt(_shore[i]) * _worldPerTile;
+                _outside[i] = Mathf.Sqrt(_outside[i]) * _worldPerTile;
             }
         }
 
@@ -127,7 +130,7 @@ namespace GIC.Battle
 
         private Region RegionAt(int x, int z)
         {
-            var tile = _map.GetTile(x, z);
+            var tile = _map.GetBaseTerrain(x, z);
             if (tile == TileType.None) return Region.Void;
             return BattleTerrainSurface.IsWater(tile) ? Region.Lake : Region.Land;
         }
@@ -192,7 +195,7 @@ namespace GIC.Battle
 
         private bool HasFold(float warp)
         {
-            const float minCross = 0.12f / (Steps * Steps);
+            float minCross = 0.12f / (Steps * Steps);
             for (int z = 0; z < Height - 1; z++)
             for (int x = 0; x < Width - 1; x++)
             {
@@ -208,7 +211,7 @@ namespace GIC.Battle
         private void StampEdge(int x, int z, int dx, int dz, Boundary type)
         {
             if (type != Boundary.Shore && type != Boundary.LandRim) return;
-            float reach = (type == Boundary.Shore ? ShoreRange : OutsideRange) + MaxOffset;
+            float reach = (type == Boundary.Shore ? ShoreRange : OutsideRange) / _worldPerTile + MaxOffset;
             var destination = type == Boundary.Shore ? _shore : _outside;
             int sx = x * Steps, sz = z * Steps;
             for (int s = 0; s < Steps; s++)

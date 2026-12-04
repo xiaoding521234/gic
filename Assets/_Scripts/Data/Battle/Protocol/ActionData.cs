@@ -140,6 +140,9 @@ namespace GIC.Data
         /// <summary>显式连续落点；即使坐标是 (0,0) 也不回落 deployCell。</summary>
         public bool deployAtPoint;
 
+        /// <summary>仅用于本端把确认批的结算结果对应回一次部署交互，不参与规则判定。</summary>
+        public int deployRequestId;
+
         /// <summary>部署自由落点 X（厘米）。旧格指令未声明连续点且两轴均为零。</summary>
         public int deployX;
 

@@ -58,9 +58,13 @@ namespace GIC.Data
         public int width = 20;
         public int height = 20;
 
-        [Header("地形布局（每行一个字符串，字符数须等于宽度）")]
+        [Header("100cm 区块布局（资源与出生点尺度不变）")]
         [TextArea]
         public List<string> rows = new List<string>();
+
+        [Tooltip("25cm 地形；宽高为区块的 4 倍。空表继承区块地形。'=' 继承该点所在区块。资源仍在区块表登记。")]
+        [TextArea]
+        public List<string> terrainRows = new List<string>();
 
         [Header("资源点采集时间覆写（按格；空表=全部默认3秒）")]
         public List<ResourceNodeHarvestOverride> resourceNodeHarvestOverrides = new List<ResourceNodeHarvestOverride>();
@@ -110,6 +114,8 @@ namespace GIC.Data
                 }
             }
 
+            if (!BuildTerrain(data)) return null;
+
             data.spawnCenters.Clear();
             foreach (var zone in spawnZones)
                 data.spawnCenters.Add(zone.center);
@@ -117,6 +123,34 @@ namespace GIC.Data
             data.faction = (int)faction; // 协议携带势力：客户端 HUD 徽标等表现层取用（B7 客户端无 mapConfig 资产）
 
             return data;
+        }
+
+        private bool BuildTerrain(BattleMapData data)
+        {
+            const int split = CellMetrics.TerrainCellsPerChunk;
+            int columns = width * split, lines = height * split;
+            bool authored = terrainRows != null && terrainRows.Count != 0;
+            if (authored && terrainRows.Count != lines)
+            {
+                GICLog.Error($"[BattleMapConfig] {mapName} 细地形行数必须为 {lines}");
+                return false;
+            }
+            data.terrainTiles = new List<int>(columns * lines);
+            for (int z = 0; z < lines; z++)
+            {
+                var line = authored ? terrainRows[z] : null;
+                if (authored && line?.Length != columns)
+                {
+                    GICLog.Error($"[BattleMapConfig] {mapName} 第 {z} 行细地形必须为 {columns} 字符");
+                    return false;
+                }
+                for (int x = 0; x < columns; x++)
+                {
+                    char type = authored ? line[x] : '=';
+                    data.terrainTiles.Add(type == '=' ? data.tiles[z / split * width + x / split] : (int)CharToTile(type));
+                }
+            }
+            return true;
         }
 
         private int ResolveHarvestSeconds(int x, int y)
@@ -138,6 +172,8 @@ namespace GIC.Data
                 case 'S': return TileType.StonePath;
                 case 'D': return TileType.Dirt;
                 case 'C': return TileType.Cobblestone;
+                case 'A': return TileType.Sand;
+                case 'M': return TileType.Swamp;
                 case '.': return TileType.None; // 虚空：无地形
                 default:
                     GICLog.Warn($"[BattleMapConfig] 未知地形字符 '{c}'，按虚空处理");

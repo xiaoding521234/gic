@@ -49,27 +49,28 @@ namespace GIC.Battle
         /// 每段独立即时推送（即时制无攻速排序——行动上交即结算，蓝图 §2.4）。
         /// 胜负检查归调用方（RTSFlow 每段后自检）。
         /// </summary>
-        public void ResolveSubmittedAction(ActionData action)
+        public bool ResolveSubmittedAction(ActionData action)
         {
-            if (action == null) return;
+            if (action == null) return false;
             if (action.actionType == ActionType.SwitchCharacter)
             {
-                if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro)) return;
+                if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro)) return false;
                 if (_sim.DirectControlsEnabled)
                     ResolveDirectMovement(new ActionData { playerId = action.playerId, actionType = ActionType.Move,
                         moveContinuous = true, releaseMoveControl = true, turnNumber = action.turnNumber });
                 action = outro;
-                if (action == null) return;
+                if (action == null) return true;
             }
             if (_sim.DirectControlsEnabled && action.actionType == ActionType.Move && action.moveContinuous)
             {
                 ResolveDirectMovement(action);
-                return;
+                return true;
             }
             if (action.actionType == ActionType.BuyCard)
             {
-                if (BuyCardExecutor.TryResolve(_sim, action, out var purchase)) PushSegment(purchase);
-                return;
+                if (!BuyCardExecutor.TryResolve(_sim, action, out var purchase)) return false;
+                PushSegment(purchase);
+                return true;
             }
             int slice = _sliceCounter++;
             Segment segment;
@@ -92,10 +93,11 @@ namespace GIC.Battle
                     break;
                 default:
                     GICLog.Warn($"[BattleResolver] 即时制不支持行动类型 {action.actionType}，丢弃");
-                    return;
+                    return false;
             }
-            if (segment != null && segment.commands.Count > 0)
-                PushSegment(segment);
+            if (segment == null || segment.commands.Count == 0) return false;
+            PushSegment(segment);
+            return true;
         }
 
         private void ResolveDirectMovement(ActionData action)
@@ -916,9 +918,10 @@ namespace GIC.Battle
                 if (unit == null || BattleSimState.IsDead(unit)) continue;
                 var moveable = unit.GetUnitComponent<UnitMoveable>();
                 var moveType = moveable != null ? moveable.NormalMoveType : ForceType.Walk;
-                if (moveType == ForceType.Fly || moveType == ForceType.Amphibious) continue;
-                var pos = _sim.GetPosition(unit);
-                if (!_sim.Map.HasTile(pos.x, pos.y)) continue;
+                if (moveType == ForceType.Fly || moveType == ForceType.Amphibious || _sim.WaterCrossings.IsCrossing(unit)) continue;
+                var cm = _sim.GetPosCm(unit);
+                var pos = _sim.Map.TerrainCellAtCm(cm.x, cm.y);
+                if (!_sim.Map.HasTerrain(pos.x, pos.y)) continue;
                 var tile = EffectBeatTile(pos, terrainThisBeat, out var time);
                 if (tile.HasTag(TileTag.WaterTerrain))
                 {
@@ -999,10 +1002,12 @@ namespace GIC.Battle
                     // 光环到达时读取本段已声明的地形，由应用层统一提交。
                     if (hit.Element == ElementType.Pyro && hit.Request != null && hit.Target != null)
                     {
-                        var hitPos = _sim.GetPosition(hit.Target);
+                        var cm = _sim.GetPosCm(hit.Target);
+                        var hitPos = _sim.Map.TerrainCellAtCm(cm.x, cm.y);
                         if (EffectBeatTile(hitPos, terrainThisBeat, out _) == TileType.ThinIce)
                         {
-                            var melt = new TerrainChangeEffect(hitPos, (int)TileType.Water) { HitSeconds = hit.BeatSeconds };
+                            var melt = new TerrainChangeEffect(hitPos, (int)_sim.Map.MeltedTerrain(hitPos.x, hitPos.y))
+                                { HitSeconds = hit.BeatSeconds };
                             effects.Add(melt);
                             if (_sim.CombatSystemsEnabled)
                                 (terrainThisBeat ??= new Dictionary<BattleCell, TerrainChangeEffect>())[hitPos] = melt;
@@ -1028,7 +1033,7 @@ namespace GIC.Battle
                 return (TileType)terrain.NewTile;
             }
             time = 0f;
-            return _sim.Map.GetTile(cell.x, cell.y);
+            return _sim.Map.GetTerrain(cell.x, cell.y);
         }
 
         // ==================== 段命令发射（三段唯一出口，2026-09-23 审查 Y1 收口） ====================
@@ -1240,7 +1245,7 @@ namespace GIC.Battle
             // 即时退场，随碎裂先例立即应用）；未归零=零命令（冻结徽章秒数下一拍快照自愈）
             if (!_sim.CombatSystemsEnabled)
                 AppendElementCommands(segment, sliceIndex, ref indexInSlice, EnumerateEffects<ConsumeFreezeEffect>(effects));
-            // 地形变化（决策七十六元素×地形）：每格一条 TerrainChange——客户端本地 map SetTile+刷新该格
+            // 每个变化的地形格发一条 TerrainChange，跟随命中特效的播出时间。
             foreach (var effect in EnumerateEffects<TerrainChangeEffect>(effects))
             {
                 var terrainCommand = BattleCommand.TerrainChange(effect.TargetUnitId, effect.Cell,
@@ -1666,9 +1671,8 @@ namespace GIC.Battle
                 // 不可入——2026-10-15 报障「无法走到薄冰上」根因）。同体力/摩拉类玩家级效应先例位。
                 if (effect is TerrainChangeEffect terrain)
                 {
-                    // Host 真值突变——移动 BFS/AI 预判/部署/瞄准全链经 GetTile/IsPassable 自动感知；
-                    // 命令层 TerrainChange 在 EmitSliceCommands 发射（客户端本地 map 同步+刷冰面板）
-                    _sim.Map.SetTile(terrain.Cell.x, terrain.Cell.y, (TileType)terrain.NewTile);
+                    // 双端模拟即时应用；表现地图按命中时刻收 TerrainChange。
+                    _sim.Map.ApplyTerrainChange(terrain.Cell.x, terrain.Cell.y, (TileType)terrain.NewTile);
                     continue;
                 }
 

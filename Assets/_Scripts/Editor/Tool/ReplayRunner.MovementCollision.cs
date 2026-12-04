@@ -42,6 +42,9 @@ namespace GIC.Editor
             RunCase("同拍转角播放经过真路点，不补间穿水", VerifyTraceCorner);
             RunCase("慢速对角保持距离，硬控期间路径不偷跑", VerifyPathSpeed);
             RunCase("双端与回放逐拍一致，5 Hz 校正使用发出拍坐标", VerifyCollisionSync);
+            RunCase("25cm 窄水跨步，松开后在对岸停止且双端与回放逐拍一致", VerifyFineCrossingSync);
+            RunCase("脚下融冰与跨步两岸失效均退回原岸", VerifyFineTerrainRetreat);
+            RunCase("连续部署在厘米位置结算，失败不扣费", VerifyFineDeployment);
             return report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过").ToString();
         }
 
@@ -379,6 +382,99 @@ namespace GIC.Editor
                 string diff = DiffSegments(host.Wire.Segments, f.Wire.Segments);
                 Expect(diff.StartsWith("PASS", StringComparison.Ordinal), diff);
             }
+        }
+
+        private static void VerifyFineCrossingSync()
+        {
+            using var host = new AmberTickFixture(networked: true, fineTerrain: true);
+            using var client = new AmberTickFixture(networked: true, host: false, fineTerrain: true);
+            using var replay = new AmberTickFixture(networked: true, replay: true, fineTerrain: true);
+            Unit walker = null;
+            foreach (var f in new[] { host, client, replay })
+            {
+                var unit = f.Spawn(0, UnitName.Kaeya, 120, 400);
+                Expect(CollisionRadius(unit) == 25, "样例步行单位的半径不是 25cm");
+                for (int z = 0; z < f.Sim.Map.TerrainHeight; z++) f.Sim.Map.ApplyTerrainChange(6, z, TileType.Water);
+                if (f == host) walker = unit;
+            }
+
+            host.Hold(walker, AmberTickFixture.P1, 1000, 0);
+            bool released = false;
+            var previous = new Vector2Int(120, 400);
+            for (int tick = 1; tick <= 30; tick++)
+            {
+                Expect(StepBothTo(host.Flow, host.Wire, client.Flow, tick), $"联机未推进到 {tick}");
+                var batch = BattleJsonSerializer.Instance.Deserialize<InputBatchMessage>(
+                    BattleJsonSerializer.Instance.Serialize(host.Wire.FindBatch(tick)));
+                Expect(replay.Flow.StepReplay(batch) && SameState(host.Sim, client.Sim) && SameState(host.Sim, replay.Sim),
+                    $"细地形跨步状态在第 {tick} 拍分叉");
+                var pos = host.Sim.GetPosCm(walker);
+                Expect(pos.x - previous.x is >= 0 and <= 5 && pos.y == 400, $"第 {tick} 拍超出原移动预算或偏离跨步方向");
+                previous = pos;
+                if (!released && pos.x > 125)
+                {
+                    Expect(host.Sim.WaterCrossings.IsCrossing(walker), "手操越过发现的地形阻挡但没有跨步登记");
+                    host.Hold(walker, AmberTickFixture.P1, 0, 0, release: true);
+                    released = true;
+                }
+            }
+            Expect(released && previous == new Vector2Int(200, 400) && !host.Sim.WaterCrossings.IsCrossing(walker),
+                "松开后应走完整次跨步，并停在对岸第一个合法的圆占地位置");
+        }
+
+        private static void VerifyFineTerrainRetreat()
+        {
+            foreach (bool midStride in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(replay: true, fineTerrain: true);
+                var walker = f.Spawn(0, UnitName.Kaeya, 125, 400);
+                var map = f.Sim.Map;
+                for (int z = 0; z < map.TerrainHeight; z++)
+                for (int x = 6; x <= (midStride ? 8 : 9); x++) map.ApplyTerrainChange(x, z, TileType.Water);
+                for (int z = 15; z <= 16; z++)
+                for (int x = 6; x <= (midStride ? 8 : 9); x++)
+                    if (!midStride || x != 7) map.ApplyTerrainChange(x, z, TileType.ThinIce);
+
+                int goal = midStride ? 300 : 240;
+                f.MoveTo(walker, AmberTickFixture.P1, goal, 400);
+                for (int tick = 1; tick <= 32; tick++)
+                {
+                    f.StepTo(tick);
+                    if (midStride ? f.Sim.WaterCrossings.IsCrossing(walker) : f.Sim.GetPosCm(walker).x == goal) break;
+                }
+                Expect(midStride ? f.Sim.WaterCrossings.IsCrossing(walker) : f.Sim.GetPosCm(walker).x == goal,
+                    "融化前应当正在两段薄冰之间跨步，或站在冰桥上");
+                for (int z = 15; z <= 16; z++)
+                for (int x = 6; x <= (midStride ? 8 : 9); x++)
+                    map.ApplyTerrainChange(x, z, map.MeltedTerrain(x, z));
+                f.StepTo(f.Flow.CurrentTick + 1);
+                Expect(!f.Sim.WaterCrossings.IsCrossing(walker) && f.Sim.GetPosCm(walker) == new Vector2Int(125, 400),
+                    "融冰时不能送到更近的对岸，也不能留在水里不动");
+            }
+        }
+
+        private static void VerifyFineDeployment()
+        {
+            using var f = new AmberTickFixture(fineTerrain: true);
+            var player = AmberTickFixture.P1;
+            var name = UnitName.Hilichurl;
+            f.Sim.GainCard(player, new CardId(name), 1);
+            f.Sim.ApplyMoraDelta(player, 1000);
+            int before = f.Sim.GetMora(player), beforeCount = f.Sim.Units.Count;
+            const int x = 190, z = 62;
+            f.Sim.Map.ApplyTerrainChange(7, 2, TileType.Water);
+            var input = new ActionData { playerId = player, actionType = ActionType.DeployUnit, deployUnitName = (int)name,
+                deployAtPoint = true, deployX = x, deployZ = z, deployCell = BattleCell.FromCm(x, z), deployRequestId = 1 };
+            var confirmed = new List<(int Id, bool Applied)>();
+            f.Flow.OnPointDeploymentResolved += (action, applied) => confirmed.Add((action.deployRequestId, applied));
+            Expect(f.Flow.OnSubmitAction(input) && f.Sim.GetMora(player) == before && f.Sim.Units.Count == beforeCount
+                && confirmed.SequenceEqual(new[] { (1, false) }), "拒绝非法地形且不得扣费");
+            f.Sim.Map.ApplyTerrainChange(7, 2, TileType.Plain);
+            input.deployRequestId = 2;
+            Expect(f.Flow.OnSubmitAction(input) && f.Sim.GetMora(player) < before && f.Sim.Units.Count == beforeCount + 1
+                && confirmed.SequenceEqual(new[] { (1, false), (2, true) })
+                && f.Sim.Units.Values.Any(unit => f.Sim.GetPosCm(unit) == new Vector2Int(x, z)),
+                "合法部署必须保留厘米落点，并对这次请求发出成功结果");
         }
     }
 }

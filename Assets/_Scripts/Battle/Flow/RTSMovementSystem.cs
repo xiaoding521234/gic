@@ -135,6 +135,12 @@ namespace GIC.Battle
                     continue;
                 }
                 if (!BattleSimState.CanAct(mover.Unit) || sim.IsCastLocked(mover.UnitId)) continue;
+                if (sim.Map.HasFineTerrain && (sim.WaterCrossings.UsesMovementBudget(mover.UnitId)
+                    || sim.TerrainRecovery.UsedTick(mover.UnitId)))
+                {
+                    mover.LegLengthCm = 0;
+                    continue;
+                }
 
                 int speed = mover.Unit.GetUnitComponent<UnitStats>()?.MoveSpeed ?? BattleMetrics.DefaultMoveSpeedCm;
                 if (speed <= 0) continue;

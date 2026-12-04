@@ -10,8 +10,15 @@ namespace GIC.Data
     /// </summary>
     public static class CellMetrics
     {
-        /// <summary>格边长（厘米）</summary>
-        public const int CellSizeCm = 100;
+        /// <summary>区块边长；世界单位、旧版坐标、出生点、资源和迷雾都保持原尺度。</summary>
+        public const int ChunkSizeCm = 100;
+
+        /// <summary>地形格边长；不要用于角色、材质、视野或技能距离换算。</summary>
+        public const int TerrainSizeCm = 25;
+
+        public const int TerrainCellsPerChunk = ChunkSizeCm / TerrainSizeCm;
+
+        public const int CellSizeCm = ChunkSizeCm;
 
         /// <summary>格心偏移（厘米）=CellSizeCm/2</summary>
         public const int CellHalfCm = 50;

@@ -537,7 +537,8 @@ namespace GIC.Editor
             internal bool Exposed => Target.Buffs.Any(b => b.Type == BuffType.VisionExposed);
 
             internal AmberTickFixture(int targetX = 750, int targetZ = 350, BattleFogMode fog = BattleFogMode.None,
-                int format = ReplayHeaderLine.CurrentFormat, bool networked = false, bool host = true, bool replay = false)
+                int format = ReplayHeaderLine.CurrentFormat, bool networked = false, bool host = true, bool replay = false,
+                bool fineTerrain = false)
             {
                 _root = new GameObject("AmberTickFixture") { hideFlags = HideFlags.HideAndDontSave };
                 try
@@ -545,6 +546,9 @@ namespace GIC.Editor
                     _replay = replay;
                     var map = new BattleMapData { width = 16, height = 7 };
                     for (int i = 0; i < map.width * map.height; i++) map.tiles.Add((int)TileType.Plain);
+                    if (fineTerrain)
+                        map.terrainTiles = Enumerable.Repeat((int)TileType.Plain,
+                            map.tiles.Count * CellMetrics.TerrainCellsPerChunk * CellMetrics.TerrainCellsPerChunk).ToList();
                     ReplayPlayerLine Player(string id, TeamType team, int spawnX, int spawnY) => new ReplayPlayerLine
                     {
                         playerId = id, team = (int)team, spawnX = spawnX, spawnY = spawnY, moraIncomePercent = 100,

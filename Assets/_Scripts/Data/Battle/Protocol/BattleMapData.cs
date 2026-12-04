@@ -13,8 +13,21 @@ namespace GIC.Data
         public int width;
         public int height;
 
-        /// <summary>平铺地形类型（TileType 的 int 值，行优先：index = y * width + x）</summary>
+        /// <summary>100cm 区块原始布局（行优先）。细地图只用作区块元数据，不随游戏中地形改写。</summary>
         public List<int> tiles = new List<int>();
+
+        /// <summary>每个 100cm 区块内有 4×4 个 25cm 地形格，全图按行平铺。空表仅用于旧地图数据。</summary>
+        public List<int> terrainTiles;
+
+        /// <summary>当前覆盖层，0 表示没有覆盖；保留冰面下是水还是沼泽。</summary>
+        public List<int> terrainOverlays;
+
+        internal bool HasFineTerrain => terrainTiles != null && terrainTiles.Count != 0;
+        internal bool HasTerrainOverlays => terrainOverlays != null && terrainOverlays.Count != 0;
+        internal int TerrainSubdivision => HasFineTerrain ? CellMetrics.TerrainCellsPerChunk : 1;
+        internal int TerrainWidth => width * TerrainSubdivision;
+        internal int TerrainHeight => height * TerrainSubdivision;
+        internal int TerrainSizeCm => HasFineTerrain ? CellMetrics.TerrainSizeCm : CellMetrics.ChunkSizeCm;
 
         /// <summary>玩家出生区（3x3 石路中心格）</summary>
         public List<BattleCell> spawnCenters = new List<BattleCell>();
@@ -31,12 +44,90 @@ namespace GIC.Data
             width = width,
             height = height,
             tiles = new List<int>(tiles),
+            terrainTiles = terrainTiles == null ? null : new List<int>(terrainTiles),
+            terrainOverlays = terrainOverlays == null ? null : new List<int>(terrainOverlays),
             spawnCenters = spawnCenters == null ? null : new List<BattleCell>(spawnCenters),
             resourceNodes = resourceNodes?.ConvertAll(node => node?.Clone()),
             faction = faction,
         };
 
         public bool InBounds(int x, int y) => x >= 0 && x < width && y >= 0 && y < height;
+
+        internal bool HasValidTerrainLayout()
+        {
+            if (width <= 0 || height <= 0 || tiles == null || tiles.Count != (long)width * height) return false;
+            if (!HasFineTerrain) return !HasTerrainOverlays;
+            long count = (long)tiles.Count * TerrainSubdivision * TerrainSubdivision;
+            return terrainTiles.Count == count && (!HasTerrainOverlays || terrainOverlays.Count == count);
+        }
+
+        internal bool TerrainInBounds(int x, int z)
+            => x >= 0 && x < TerrainWidth && z >= 0 && z < TerrainHeight;
+
+        internal BattleCell TerrainCellAtCm(int x, int z)
+            => new BattleCell(FloorDiv(x, TerrainSizeCm), FloorDiv(z, TerrainSizeCm));
+
+        internal int TerrainCenterCm(int index) => index * TerrainSizeCm + TerrainSizeCm / 2;
+
+        internal List<BattleCell> ChunksAlongTerrain(IReadOnlyList<BattleCell> cells)
+        {
+            var chunks = new List<BattleCell>();
+            foreach (var cell in cells)
+            {
+                var chunk = new BattleCell(cell.x / TerrainSubdivision, cell.y / TerrainSubdivision);
+                if (chunks.Count == 0 || !chunks[chunks.Count - 1].Equals(chunk)) chunks.Add(chunk);
+            }
+            return chunks;
+        }
+
+        internal static int FloorDiv(int value, int size) => value >= 0 ? value / size : (value + 1) / size - 1;
+
+        internal TileType GetBaseTerrain(int x, int z)
+            => !HasFineTerrain ? GetTile(x, z) : TerrainInBounds(x, z)
+                ? (TileType)terrainTiles[z * TerrainWidth + x] : TileType.None;
+
+        internal TileType GetTerrain(int x, int z)
+        {
+            if (!TerrainInBounds(x, z)) return TileType.None;
+            int index = z * TerrainWidth + x;
+            int overlay = HasTerrainOverlays ? terrainOverlays[index] : 0;
+            return overlay != 0 ? (TileType)overlay : GetBaseTerrain(x, z);
+        }
+
+        internal TileType GetTerrainAtCm(int x, int z)
+        {
+            var cell = TerrainCellAtCm(x, z);
+            return GetTerrain(cell.x, cell.y);
+        }
+
+        internal bool HasTerrain(int x, int z) => GetTerrain(x, z) != TileType.None;
+
+        // 薄冰属于覆盖层。火融只移除薄冰，原来的水面/沼泽不回写成另一种地形。
+        internal TileType MeltedTerrain(int x, int z)
+            => HasFineTerrain && IsWater(GetBaseTerrain(x, z)) ? GetBaseTerrain(x, z) : TileType.Water;
+
+        internal void ApplyTerrainChange(int x, int z, TileType next)
+        {
+            if (!HasFineTerrain) { SetTile(x, z, next); return; }
+            if (!TerrainInBounds(x, z) || GetTerrain(x, z) == next) return;
+            int index = z * TerrainWidth + x;
+            if (next == TileType.ThinIce)
+            {
+                if (!IsWater(GetBaseTerrain(x, z))) return;
+                if (!HasTerrainOverlays) terrainOverlays = new List<int>(new int[terrainTiles.Count]);
+                terrainOverlays[index] = (int)next;
+            }
+            else
+            {
+                if (HasTerrainOverlays) terrainOverlays[index] = 0;
+                if (terrainTiles[index] != (int)next)
+                {
+                    terrainTiles[index] = (int)next;
+                    _baseTerrainRevision++;
+                }
+            }
+            _terrainRevision++;
+        }
 
         /// <summary>
         /// 获取地形类型；越界返回 TileType.None（2026-09-27 复审修复：原返回 Plain 属可通行型，
@@ -54,7 +145,9 @@ namespace GIC.Data
         public bool HasTile(int x, int y) => InBounds(x, y) && tiles[y * width + x] > 0;
 
         [NonSerialized] private int _terrainRevision;
+        [NonSerialized] private int _baseTerrainRevision;
         internal int TerrainRevision => _terrainRevision;
+        internal int BaseTerrainRevision => _baseTerrainRevision;
 
         [Flags]
         private enum Passability : byte { Walk = 1, Fly = 2, Water = 4 }
@@ -92,10 +185,18 @@ namespace GIC.Data
         /// 地形通行性判定（地形层）：按 ForceType 检查标签
         /// </summary>
         public bool IsPassable(int x, int y, ForceType forceType)
-        {
-            if (!HasTile(x, y)) return false; // 虚空不可通行
+            => IsPassable(GetTile(x, y), forceType);
 
-            PassabilityByTile.TryGetValue(GetTile(x, y), out var flags);
+        internal bool IsTerrainPassable(int x, int z, ForceType forceType)
+            => IsPassable(GetTerrain(x, z), forceType);
+
+        internal static bool IsWater(TileType type) => type == TileType.Water || type == TileType.Swamp;
+
+        internal static bool IsPassable(TileType type, ForceType forceType)
+        {
+            if (type == TileType.None) return false;
+
+            PassabilityByTile.TryGetValue(type, out var flags);
             switch (forceType)
             {
                 case ForceType.Walk:

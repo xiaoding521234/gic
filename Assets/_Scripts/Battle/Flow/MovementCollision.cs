@@ -20,8 +20,7 @@ namespace GIC.Battle
             => (force == ForceType.Fly) == (!IsBuilding(unit) && RTSMovementSystem.IsAirborne(unit));
 
         internal static bool CanStandOnTerrain(BattleMapData map, ForceType force, Vector2Int pos)
-            => pos.x >= 0 && pos.y >= 0 && map.IsPassable(pos.x / CellMetrics.CellSizeCm,
-                pos.y / CellMetrics.CellSizeCm, force);
+            => BattleMapData.IsPassable(map.GetTerrainAtCm(pos.x, pos.y), force);
 
         // Compare exact cell-boundary crossing times as fractions. At a shared vertex both side tiles must be open.
         internal static bool TerrainAllows(BattleMapData map, ForceType force, Vector2Int from, Vector2Int to)
@@ -107,6 +106,14 @@ namespace GIC.Battle
                     continue;
                 }
 
+                var crossingHeading = goal.HasValue ? from + heading - pos : AxisCloseTo(heading);
+                if (hit == Obstacle.Fixed && force == ForceType.Walk && sim.Map.HasFineTerrain
+                    && (crossingHeading.x == 0) != (crossingHeading.y == 0)
+                    && !BattleTerrainRules.ClearSweep(sim.Map, force, pos, end, radius)
+                    && sim.WaterCrossings.TryBegin(sim, unit, pos, crossingHeading,
+                        radius, goal.HasValue, extent - i + 1, out var crossedTo))
+                    return crossedTo;
+
                 if (hit == Obstacle.Crowd && (!goal.HasValue || !Overlaps(goal.Value, sim.GetPosCm(other),
                         radius + RTSMovementSystem.RadiusCmOf(other))))
                 {
@@ -149,11 +156,21 @@ namespace GIC.Battle
             return pos;
         }
 
-        private static Obstacle FindContact(BattleSimState sim, Unit unit, ForceType force, int radius,
-            Vector2Int from, Vector2Int to, out Unit soft, Unit ignored = null)
+        private static Vector2Int AxisCloseTo(Vector2Int heading)
+        {
+            int x = Math.Abs(heading.x), z = Math.Abs(heading.y);
+            if (x >= z * 2) return new Vector2Int(heading.x, 0);
+            if (z >= x * 2) return new Vector2Int(0, heading.y);
+            return Vector2Int.zero;
+        }
+
+        internal static Obstacle FindContact(BattleSimState sim, Unit unit, ForceType force, int radius,
+            Vector2Int from, Vector2Int to, out Unit soft, Unit ignored = null,
+            BattleTerrainRules.Crossing crossing = default)
         {
             soft = null;
-            if (!TerrainAllows(sim.Map, force, from, to)) return Obstacle.Fixed;
+            if (!BattleTerrainRules.ClearSweep(sim.Map, force, from, to, radius, crossing)
+                || sim.WaterCrossings.Blocks(unit, force, from, to, radius)) return Obstacle.Fixed;
             foreach (var pair in sim.SortedUnits())
             {
                 var other = pair.Value;
@@ -233,6 +250,7 @@ namespace GIC.Battle
         private static bool TryYield(BattleSimState sim, Unit unit, Unit other, ForceType force, int radius,
             Vector2Int from, Vector2Int stride, int weight, int otherWeight)
         {
+            if (sim.WaterCrossings.UsesMovementBudget(other.GetUnitComponent<UnitIdentity>().UnitID)) return false;
             var old = sim.GetPosCm(other);
             var moved = old + stride;
             var to = from + stride;
@@ -252,7 +270,7 @@ namespace GIC.Battle
         }
 
         internal static bool CanDisplace(BattleSimState sim, Unit unit, Vector2Int from, Vector2Int to)
-            => FindContact(sim, unit, MoveTypeOf(unit), RTSMovementSystem.RadiusCmOf(unit), from, to,
-                out _) == Obstacle.None;
+            => !sim.WaterCrossings.UsesMovementBudget(unit.GetUnitComponent<UnitIdentity>().UnitID)
+                && FindContact(sim, unit, MoveTypeOf(unit), RTSMovementSystem.RadiusCmOf(unit), from, to, out _) == Obstacle.None;
     }
 }

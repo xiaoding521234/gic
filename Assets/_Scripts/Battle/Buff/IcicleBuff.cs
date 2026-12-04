@@ -134,14 +134,21 @@ namespace GIC.Battle
             // （含无单位格；每 tick 维持——格已是薄冰自动跳过幂等；冰棱碎裂后已冻薄冰不回水=无寿命
             // 拍板③）。范围与伤害半径同源（上方欧氏判定同值 radius——格循环半径=cm÷100 桥，
             // 冰棱光环=1 格=100cm）
-            int radiusCells = radius / CellMetrics.CellSizeCm;
+            var cm = Sim.GetPosCm(owner);
+            var terrain = Sim.Map;
+            var center = terrain.TerrainCellAtCm(cm.x, cm.y);
+            int radiusCells = terrain.HasFineTerrain ? (radius + terrain.TerrainSizeCm - 1) / terrain.TerrainSizeCm
+                : radius / CellMetrics.CellSizeCm;
             for (int dx = -radiusCells; dx <= radiusCells; dx++)
             for (int dy = -radiusCells; dy <= radiusCells; dy++)
             {
-                int tx = holderPos.x + dx, ty = holderPos.y + dy;
-                if (!Sim.Map.HasTile(tx, ty)) continue;
-                var tile = Sim.Map.GetTile(tx, ty);
-                if (tile == TileType.Water || tile == TileType.Swamp)
+                int tx = center.x + dx, ty = center.y + dy;
+                if (terrain.HasFineTerrain)
+                {
+                    long x = terrain.TerrainCenterCm(tx) - cm.x, z = terrain.TerrainCenterCm(ty) - cm.y;
+                    if (x * x + z * z > (long)radius * radius) continue;
+                }
+                if (BattleMapData.IsWater(terrain.GetTerrain(tx, ty)))
                     effects.Add(new TerrainChangeEffect(new BattleCell(tx, ty), (int)TileType.ThinIce));
             }
             return effects;

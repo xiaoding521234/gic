@@ -171,10 +171,12 @@ namespace GIC.Battle
         {
             if (arrow.Done) return false;
             float contactTick = wave.ImpactTick + arrow.TailTicks;
+            int x = Mathf.FloorToInt(arrow.Sample.Position.x * CellMetrics.ChunkSizeCm);
+            int z = Mathf.FloorToInt(arrow.Sample.Position.y * CellMetrics.ChunkSizeCm);
+            float surface = _board.GetVisualSurfaceHeightAtCm(x, z) + RainSurfaceLift;
             if (!arrow.Landed && wave.Confirmed && tick >= contactTick)
             {
-                var cell = arrow.Sample.Cell;
-                var tile = _board.Map.GetTile(cell.x, cell.y);
+                var tile = _board.Map.GetTerrainAtCm(x, z);
                 if (tile == TileType.None)
                 {
                     ReleaseRainArrow(ref arrow);
@@ -185,7 +187,7 @@ namespace GIC.Battle
                 arrow.Ice = tile == TileType.ThinIce || tile == TileType.Ice;
                 arrow.Landed = true;
                 arrow.HitTick = tick;
-                arrow.Land.y = _board.GetDecalHeight(cell, RainSurfaceLift);
+                arrow.Land.y = surface;
                 arrow.Life = arrow.Wet ? 箭落沉水时长 : arrow.Sample.Linger
                     ? 箭雨入土时长 + 箭落摇晃时长 + 箭雨落地滞留 + 箭雨落地淡出
                     : Mathf.Lerp(0.46f, 0.82f, arrow.Sample.Phase);
@@ -209,7 +211,7 @@ namespace GIC.Battle
             float progress = ArrowRainVfxPlan.AirProgress(tick, arrow.LaunchTick, contactTick);
             var travel = arrow.Travel;
             var tip = new Vector3(arrow.Land.x - travel.x * (1f - progress),
-                _board.GetDecalHeight(arrow.Sample.Cell, RainSurfaceLift) + travel.y * (1f - ArrowRainVfxPlan.FallAt(progress)),
+                surface + travel.y * (1f - ArrowRainVfxPlan.FallAt(progress)),
                 arrow.Land.z - travel.z * (1f - progress));
             visible &= CanSeeRainAt(tip, allied);
             if (!SetRainVisibility(wave, ref arrow, visible)) return true;

@@ -198,7 +198,7 @@ namespace GIC.Battle
         public const int CombatSystemsFormat = 10;
         public const int SwitchOutroFormat = 16;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = SwitchOutroFormat;
+        public const int CurrentFormat = 17;
         public int formatVersion;
         public int seed;
         public string mapName;

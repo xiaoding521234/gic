@@ -154,7 +154,6 @@ namespace GIC.Battle
 
         private void AddCell(Chunk chunk, int x, int z)
         {
-            bool verge = !BattleTerrainSurface.IsMeadow(_map.GetTile(x, z));
             float halfWidth = _map.width * 0.5f, halfHeight = _map.height * 0.5f;
             float step = 1f / _density;
             for (int j = 0; j < _density; j++)
@@ -163,7 +162,17 @@ namespace GIC.Battle
                 int keyX = x * _density + i, keyZ = z * _density + j;
                 float gx = x + (i + 0.12f + 0.76f * Sample(keyX, keyZ, 1)) * step;
                 float gz = z + (j + 0.12f + 0.76f * Sample(keyX, keyZ, 2)) * step;
+                int tx = Mathf.FloorToInt(gx * _map.TerrainSubdivision), tz = Mathf.FloorToInt(gz * _map.TerrainSubdivision);
+                var type = _map.GetBaseTerrain(tx, tz);
+                bool verge = !BattleTerrainSurface.IsMeadow(type);
                 float wx = gx - halfWidth, wz = gz - halfHeight;
+                if (_map.HasFineTerrain && (!verge || type == TileType.Sand) && Sample(keyX, keyZ, 68) < 0.058f
+                    && _surface.NearWater(gx, gz, 0.25f))
+                {
+                    var root = _surface.GrassAnchor(gx, gz) - chunk.Center;
+                    AddReeds(root, new Vector2(wx, wz), keyX, keyZ);
+                }
+                if (verge && !BattleTerrainSurface.IsVerge(type)) continue;
                 float field = BattleTerrainSurface.MeadowField(wx, wz);
                 float edge = verge ? 0f : _surface.MeadowEdge(gx, gz);
                 float fringe = verge ? Mathf.SmoothStep(0f, 1f, (_surface.GrassShoulder(gx, gz) - 0.55f) / 0.45f)
@@ -186,8 +195,9 @@ namespace GIC.Battle
                     var pointing = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
                     float offset = 0.009f + 0.034f * Sample(keyX, keyZ, salt + 1);
                     // Anchor the blade to its ownership cell; only the tips are allowed to lean across it.
-                    float rx = Mathf.Clamp(gx + pointing.x * offset, x + 0.005f, x + 0.995f);
-                    float rz = Mathf.Clamp(gz + pointing.z * offset, z + 0.005f, z + 0.995f);
+                    float sub = _map.TerrainSubdivision;
+                    float rx = Mathf.Clamp(gx + pointing.x * offset, (tx + 0.005f) / sub, (tx + 0.995f) / sub);
+                    float rz = Mathf.Clamp(gz + pointing.z * offset, (tz + 0.005f) / sub, (tz + 0.995f) / sub);
                     float heightSeed = Sample(keyX, keyZ, salt + 2);
                     float height = (canopy ? Mathf.Lerp(0.22f, 0.42f, heightSeed) : Mathf.Lerp(0.085f, 0.28f, heightSeed)) * scale;
                     float width = Mathf.Lerp(0.027f, canopy ? 0.066f : 0.054f, Sample(keyX, keyZ, salt + 3));
@@ -205,6 +215,29 @@ namespace GIC.Battle
                     var root = _surface.GrassAnchor(gx, gz) - chunk.Center - Vector3.up * 0.004f;
                     AddFlower(root, new Vector2(wx, wz), angle, phase, field);
                 }
+            }
+        }
+
+        private void AddReeds(Vector3 origin, Vector2 anchor, int keyX, int keyZ)
+        {
+            // 芦苇是米制装饰，只贴干岸，不改变站位或产生碰撞。
+            float angle = Sample(keyX, keyZ, 69) * (2f * Mathf.PI);
+            for (int i = 0; i < 3; i++)
+            {
+                int salt = 70 + i * 3;
+                float yaw = angle + i * 2.4f;
+                var forward = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                float height = Mathf.Lerp(0.31f, 0.49f, Sample(keyX, keyZ, salt));
+                float phase = Sample(keyX, keyZ, salt + 1);
+                float reach = 0.082f + phase * 0.068f;
+                var root = origin - forward * 0.035f;
+                var stem = new Color32(195, Byte(phase), 16, 0);
+                var seed = new Color32(195, Byte(phase), 16, 255);
+                var tip = root + Vector3.up * (height * 0.9f) + forward * (reach * 0.9f);
+                AddBlade(_near, root, forward, height, 0.018f, reach, anchor, phase, stem, 3);
+                AddBlade(_near, tip, forward, 0.075f, 0.036f, 0.045f, anchor, phase, seed, 2);
+                AddBlade(_far, root, forward, height, 0.02f, reach, anchor, phase, stem, 1);
+                AddBlade(_far, tip, forward, 0.075f, 0.036f, 0.045f, anchor, phase, seed, 1);
             }
         }
 

@@ -94,6 +94,8 @@ namespace GIC.Battle
             DirectMovement.Release(unit);
             CancelUnitSkillInput(unit);
             if (unitId == null) return;
+            WaterCrossings.Forget(unitId);
+            TerrainRecovery.Forget(unitId);
             if (SwitchOutroEnabled) CharacterSwitch.Release(unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID, unitId);
             _castReadyTicks.Remove(unitId);
             if (SweptMovementEnabled) _activeMovers.RemoveAll(m => m.UnitId == unitId);
@@ -227,6 +229,7 @@ namespace GIC.Battle
 
         public bool IsUnitMoving(string unitId)
         {
+            if (WaterCrossings.UsesMovementBudget(unitId)) return true;
             if (DirectControlsEnabled && DirectMovement.For(GetUnit(unitId))?.Moved == true) return true;
             for (int i = 0; i < _activeMovers.Count; i++)
                 if (_activeMovers[i].UnitId == unitId) return true;
@@ -1268,6 +1271,8 @@ namespace GIC.Battle
         /// <summary>连续位置写入（tick 移动推进每步调用——格缓存自动派生，全链 GetPosition 零改动兼容）</summary>
         public void SetPosCm(Unit unit, int xCm, int zCm)
         {
+            if (Map.HasFineTerrain && Map.HasTerrainOverlays)
+                TerrainRecovery.NoteMovement(Map, unit, GetPosCm(unit), new Vector2Int(xCm, zCm));
             unit?.GetUnitComponent<UnitGridPosition>()?.SetPositionCm(xCm, zCm);
             if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
         }
@@ -1318,6 +1323,8 @@ namespace GIC.Battle
             }
         }
 
+        internal readonly BattleWaterCrossings WaterCrossings = new();
+        internal readonly BattleTerrainRecovery TerrainRecovery = new();
         private readonly Dictionary<string, MovementTrace> _movementTraces = new(StringComparer.Ordinal);
         internal MovementTrace MovementTraceOf(string id)
             => _movementTraces.TryGetValue(id, out var trace) && trace.Tick == CurrentTick ? trace : null;

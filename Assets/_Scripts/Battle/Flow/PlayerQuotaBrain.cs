@@ -456,16 +456,8 @@ namespace GIC.Battle
                         foreach (var candidate in characters)
                         {
                             if (OwnUnitOnField(sim, (UnitName)candidate.unitName)) continue;
-                            var cell = FindDeployCell(sim, candidate.data);
-                            if (cell == null) continue;
-                            return new ActionData
-                            {
-                                playerId = _playerId,
-                                actionType = ActionType.DeployUnit,
-                                deployUnitName = candidate.unitName,
-                                deployCell = cell.Value,
-                                turnNumber = turn,
-                            };
+                            var action = BuildPointDeploy(sim, turn, candidate.unitName, candidate.data);
+                            if (action != null) return action;
                         }
                         break;
                     case DeployBucket.OtherBuildings:
@@ -487,14 +479,23 @@ namespace GIC.Battle
         {
             if (!DeployUnitExecutor.PassesBuildingStarGate(sim, _playerId, data)) return null; // 星级链
             if (!DeployUnitExecutor.PassesBuildingLimit(sim, _playerId, data)) return null;     // 每种上限 3
+            return BuildPointDeploy(sim, turn, unitNameValue, data);
+        }
+
+        private ActionData BuildPointDeploy(BattleSimState sim, int turn, int unitNameValue, UnitConfig.UnitData data)
+        {
             var cell = FindDeployCell(sim, data);
-            if (cell == null) return null;
+            var point = cell.HasValue ? new Vector2Int(cell.Value.CenterXCm, cell.Value.CenterYCm) : FindFineDeployPoint(sim, data);
+            if (!point.HasValue) return null;
             return new ActionData
             {
                 playerId = _playerId,
                 actionType = ActionType.DeployUnit,
                 deployUnitName = unitNameValue,
-                deployCell = cell.Value,
+                deployCell = BattleCell.FromCm(point.Value.x, point.Value.y),
+                deployAtPoint = sim.Map.HasFineTerrain,
+                deployX = sim.Map.HasFineTerrain ? point.Value.x : 0,
+                deployZ = sim.Map.HasFineTerrain ? point.Value.y : 0,
                 turnNumber = turn,
             };
         }
@@ -726,6 +727,31 @@ namespace GIC.Battle
                                 return cell;
                         }
                     }
+                }
+            }
+            return null;
+        }
+
+        // 保留旧开局优先位；拥挤或岸边无区块中心可用时，围绕实际建筑位置按 25cm 逐环补找。
+        private Vector2Int? FindFineDeployPoint(BattleSimState sim, UnitConfig.UnitData data)
+        {
+            if (!sim.Map.HasFineTerrain) return null;
+            foreach (var pair in sim.SortedUnits())
+            {
+                var anchor = pair.Value;
+                if (!MovementCollision.IsBuilding(anchor) || BattleSimState.IsDead(anchor)
+                    || anchor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID != _playerId) continue;
+                var center = sim.GetPosCm(anchor);
+                int size = sim.Map.TerrainSizeCm;
+                int rings = DeployUnitExecutor.DeployRadiusOf(BattleHeuristics.IsCore(anchor), data.unitType == UnitType.Building) / size;
+                for (int ring = 1; ring <= rings; ring++)
+                for (int z = -ring; z <= ring; z++)
+                for (int x = -ring; x <= ring; x++)
+                {
+                    if (Math.Max(Math.Abs(x), Math.Abs(z)) != ring || x * x + z * z > rings * rings) continue;
+                    var point = center + new Vector2Int(x * size, z * size);
+                    if (DeployUnitExecutor.CheckDeployPoint(sim, _playerId, point, data) == BattleTerrainRules.Placement.Allowed)
+                        return point;
                 }
             }
             return null;

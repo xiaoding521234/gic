@@ -1223,6 +1223,42 @@ MonoBehaviour:
     m_Key: RelatedPanel_Rule
     m_Metadata:
       m_Items: []
+  - m_Id: 12100
+    m_Key: Battle_DeployValid
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12101
+    m_Key: Battle_DeployEdge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12102
+    m_Key: Battle_DeployTerrain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12103
+    m_Key: Battle_DeployIce
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12104
+    m_Key: Battle_DeployRange
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12105
+    m_Key: Battle_DeployOccupied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12106
+    m_Key: Battle_DeployUnavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12107
+    m_Key: Battle_DeployPending
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12108
+    m_Key: Battle_DeployRejected
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
