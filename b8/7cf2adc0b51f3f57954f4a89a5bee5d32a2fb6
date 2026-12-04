@@ -1,0 +1,94 @@
+Assets/_Scripts/Battle/View/BattlePlayer.TickSkills.cs
+  s_5218d8d770a878::t_6fc9488c81ccb5 83
+  s_5218d8d770a878::t_62f43994de6496 66,78
+  s_5218d8d770a878::t_4aecf432678b3b 82,128
+Assets/_Scripts/Battle/View/BattlePlayer.ArrowRain.cs
+  s_5218d8d770a878::t_4aecf432678b3b 138
+Assets/Resources/Configs/SkillTimelines/Amber_DoubleShot.asset
+  s_5218d8d770a878::t_de6ca173610b8c 36
+docs/05-行动系统.md
+  s_5218d8d770a878::t_6cba1d2a563da0 118
+  s_5218d8d770a878::t_9e1d41b87f2b76 119
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_5218d8d770a878::t_6cba1d2a563da0 283
+Assets/_Scripts/Battle/View/BattlePlayer.LineWarnings.cs.meta
+  s_5218d8d770a878::t_33ff71d0611ced 1-11
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_5218d8d770a878::t_de6ca173610b8c 213
+Assets/_Scripts/Editor/Tool/ReplayRunner.TickSkills.cs
+  s_5218d8d770a878::t_d7b1c93d9aa940 247,250,252,259-265,267-269,273-287
+  s_5218d8d770a878::t_6cba1d2a563da0 243
+  s_5218d8d770a878::t_c351953a5bd6b9 74,137,139,142,151-152,237,239,241-242,244-246,248-249,253-254,256,258,378-379,392-394,407
+  s_5218d8d770a878::t_62f43994de6496 288,326-337,339-348,350-355,358-373
+  s_5218d8d770a878::t_3b4d481deeb37e 289
+  s_5218d8d770a878::t_fdfd802396767f 338
+  s_5218d8d770a878::t_1bffc4dd8c9339 349
+  s_5218d8d770a878::t_4285ddbbf61970 356-357
+Assets/Resources/Configs/SkillTimelines/Amber_ArrowRain.asset
+  s_5218d8d770a878::t_de6ca173610b8c 36
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_5218d8d770a878::t_6cba1d2a563da0 1049
+Assets/_Scripts/Battle/Flow/SkillAimPreview.cs
+  s_5218d8d770a878::t_de6ca173610b8c 56
+Assets/_Scripts/Battle/View/BattlePlayer.LineWarnings.cs
+  s_5218d8d770a878::t_62f43994de6496 132-139
+  s_5218d8d770a878::t_80bee4fea1a40e 11-13
+  s_5218d8d770a878::t_6fc9488c81ccb5 36-38,56-61,75,191-204
+  s_5218d8d770a878::t_5a7551f7df7dc9 89-91,97
+  s_5218d8d770a878::t_8eb83251f19d62 1-10,14-35,39-55,62-74,76-88,92-96,98-131,140-182,184-185,187-190,205-254
+  s_5218d8d770a878::t_8d6e650364fb6f 183
+  s_5218d8d770a878::t_9f39bcfd39c633 186
+Assets/Resources/Materials/SkillLineWarning.shader
+  s_5218d8d770a878::t_5a7551f7df7dc9 20
+  s_5218d8d770a878::t_8eb83251f19d62 1-5,7,9-19,21-89
+  s_5218d8d770a878::t_4fd836f335526d 6
+  s_5218d8d770a878::t_6f79e6b91bfcaa 8
+docs/units/蒙德/安柏.md
+  s_5218d8d770a878::t_5a7551f7df7dc9 289
+  s_5218d8d770a878::t_6cba1d2a563da0 85,113,117-118,252,288
+  s_5218d8d770a878::t_fe85a1272e919b 115-116
+Assets/_Scripts/Battle/View/ArrowRainVfxPlan.cs
+  s_5218d8d770a878::t_8eb83251f19d62 19,26
+Assets/_Scripts/Battle/Flow/TickSkillGeometry.cs
+  s_5218d8d770a878::t_de6ca173610b8c 59-64,69-77
+  s_5218d8d770a878::t_9e1d41b87f2b76 65-68
+Assets/_Scripts/Battle/View/LineWarningVfxPlan.cs
+  s_5218d8d770a878::t_8eb83251f19d62 1-13,15,17-28,30-37,39-41,43-47
+  s_5218d8d770a878::t_5a7551f7df7dc9 42
+  s_5218d8d770a878::t_ff96bf01fe3ae0 14
+  s_5218d8d770a878::t_b79a93af230c29 16
+  s_5218d8d770a878::t_e0bf0f3da4e290 29
+  s_5218d8d770a878::t_3c6a620ebefd63 38
+Assets/_Scripts/Battle/Flow/TickSkillResolver.cs
+  s_5218d8d770a878::t_de6ca173610b8c 197
+Assets/_Scripts/Data/Battle/Skill/SkillTimelineAsset.cs
+  s_5218d8d770a878::t_de6ca173610b8c 76
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_5218d8d770a878::t_de6ca173610b8c 200
+docs/00-概述.md
+  s_5218d8d770a878::t_6cba1d2a563da0 117
+Assets/_Scripts/Battle/View/LineWarningVfxPlan.cs.meta
+  s_5218d8d770a878::t_33ff71d0611ced 1-11
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_5218d8d770a878::t_de6ca173610b8c 255,270
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_5218d8d770a878::t_de6ca173610b8c 45
+Assets/Resources/Materials/SkillLineWarning.shader.meta
+  s_5218d8d770a878::t_33ff71d0611ced 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "b87cf2adc0b51f3f57954f4a89a5bee5d32a2fb6",
+  "prompts": {},
+  "sessions": {
+    "s_5218d8d770a878": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23ecb-f248-75f2-b096-bb9bc8c2e6c8",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
