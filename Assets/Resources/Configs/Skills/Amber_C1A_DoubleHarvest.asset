@@ -48,12 +48,10 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 4
-      minConstellation: 1
       requiredTag: 0
       subType: 5
     constellationRules:
     - kind: 0
-      minConstellation: 1
       skill: {fileID: 11400000, guid: 8eaea0381581b5948b39b95386f6cc6d, type: 2}
       valueKey: 16
     costs: []

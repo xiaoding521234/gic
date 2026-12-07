@@ -6,64 +6,73 @@ namespace GIC.Battle
 {
     public partial class BattleHud
     {
-        private ConstellationUpgradeSelection _upgradeSelection;
-        private ConstellationDetailView _upgradePicker;
+        private ConstellationSelection _constellationSelection;
+        private ConstellationDetailView _constellationPicker;
 
         private Unit FindUpgradeTarget(UnitConfig.UnitData data)
             => DeployUnitExecutor.FindConstellationUpgradeTarget(_session?.Sim, _myPlayerId, data);
 
-        private bool TrySetUpgradeSelection(UnitConfig.UnitData data, Unit target)
+        private bool TrySetConstellationSelection(UnitConfig.UnitData data, Unit target)
         {
-            var selection = ConstellationUpgradeSelection.Create(data, target);
+            var selection = ConstellationSelection.Create(data, target);
             if (selection == null || (selection.RequiresChoice && _canvas == null))
             {
-                GICLog.Warn($"[BattleHud] 无法打开 {data.unitName} C{target.ConstellationLevel + 1} 升命选择");
+                GICLog.Warn($"[BattleHud] 无法准备 {data?.unitName} 的命座选择");
                 return false;
             }
 
             HideConstellationOptions(immediate: true);
-            _upgradeSelection = selection;
+            _constellationSelection = selection;
             if (selection.RequiresChoice)
-                _upgradePicker = ConstellationDetailView.ShowChoices(_canvas, data, selection.NextLevel,
+            {
+                _constellationPicker = ConstellationDetailView.ShowChoices(_canvas, data, selection.Level,
                     selection.Options, SelectConstellationOption, OnConfirmButtonClicked, ExitAiming);
-            SetTip(selection.RequiresChoice ? "Battle_TipChooseConstellation" : "Battle_TipAimUpgrade");
+                SetTip("Battle_TipChooseConstellation");
+            }
+            else SetTip(selection.Level == 0 ? "Battle_TipAimDeploy" : "Battle_TipConfirmConstellation");
             return true;
         }
 
         private bool SelectConstellationOption(int choice)
         {
-            if (CombatInputBlocked || _handDrag != null || !UpgradeConfirmationOpen
-                || !_upgradeSelection.TrySelect(choice)) return false;
-            SetTip("Battle_TipChooseConstellation");
-            return true;
+            return !CombatInputBlocked && _handDrag == null && ConstellationConfirmationOpen
+                && _constellationSelection.TrySelect(choice);
         }
 
         private void RefreshPendingUpgrade()
         {
-            if (!UpgradeConfirmationOpen || _upgradeSelection.Matches(_upgradeSelection.Target)) return;
-
-            // 联机的上一张牌可能刚在本端结算。同一角色更新到新一层，旧选择不带入；目标消失则取消。
+            if (!ConstellationConfirmationOpen || _constellationSelection.Level == 0) return;
             var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
             var target = FindUpgradeTarget(data);
-            if (target == null || target != _upgradeSelection.Target)
+            if (_constellationSelection.Matches(target)) return;
+            if (target == null || target != _constellationSelection.Target)
             {
                 ExitAiming();
                 return;
             }
-            if (target.ConstellationLevel >= ConstellationApplier.MaxConstellation)
+            if (target.ConstellationLevel >= UnitConfig.MaxConstellation)
             {
                 ShowBattleToast("Battle_ConstellationMax");
                 ExitAiming();
                 return;
             }
-            if (!TrySetUpgradeSelection(data, target)) ExitAiming();
+            if (!TrySetConstellationSelection(data, target)) ExitAiming();
+        }
+
+        private void FinishStartingConstellationSelection()
+        {
+            _constellationPicker.Dismiss(immediate: true);
+            _constellationPicker = null;
+            SetLayoutWidgetActive("confirm", false);
+            ApplyStateVisibility();
+            SetTip("Battle_TipAimDeploy");
         }
 
         private void HideConstellationOptions(bool immediate = false)
         {
-            if (_upgradePicker != null) _upgradePicker.Dismiss(immediate: immediate);
-            if (immediate) _upgradePicker = null;
-            _upgradeSelection = null;
+            if (_constellationPicker != null) _constellationPicker.Dismiss(immediate: immediate);
+            if (immediate) _constellationPicker = null;
+            _constellationSelection = null;
         }
     }
 }

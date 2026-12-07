@@ -10,28 +10,28 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d32616f6019bec45b6eb2e6a4fe45b7, type: 3}
-  m_Name: Noelle_Constellation
-  m_EditorClassIdentifier: 
+  m_Name: Barbara_C1B_DancingDroplets
+  m_EditorClassIdentifier:
   data:
-    skillID: 3012005
-    icon: {fileID: 21300000, guid: 79595858371497641a128d88edd01616, type: 3}
+    skillID: 3003008
+    icon: {fileID: 21300000, guid: 8bb8d0fca7e98104fbee44166d9149d4, type: 3}
     skillType: 4
-    "\u6280\u80FD\u6807\u7B7E": 5001
+    "\u6280\u80FD\u6807\u7B7E": 3001
     customParams:
-    - key: 72
-      value: 50
-      baseType: 11
-    - key: 73
-      value: 1
+    - key: 23
+      value: 175
       baseType: 0
-    - key: 74
-      value: 40
-      baseType: 1
     timeline: {fileID: 0}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
+    "\u52A8\u4F5C\u7247Alpha\u6253\u5305": 0
+    "\u624B\u673A\u7AEF\u52A8\u4F5C\u7247Alpha\u6253\u5305": 0
     "\u52A8\u4F5C\u7247\u7F29\u653E\u8865\u507F": 1
     "\u52A8\u4F5C\u7247\u64AD\u653E\u901F\u5EA6": 1
     "\u52A8\u4F5C\u7247\u4F4D\u7F6E\u504F\u79FB": {x: 0, y: 0}
     effects: []
+    constellationRules:
+    - kind: 0
+      skill: {fileID: 11400000, guid: 72abeef17598e3f41a8f5d0c3b4d8cc5, type: 2}
+      valueKey: 23
     costs: []

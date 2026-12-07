@@ -79,7 +79,7 @@ namespace GIC.Data
             [Header("加/改效果=编辑此列表零代码；无注册类且非空→ConfiguredSkill 通用类，docs/18 决策九 D5）")]
             public System.Collections.Generic.List<SkillEffectConfig> effects;
 
-            [Header("命座规则补丁（Talent 专用；属性、登场 Buff 和一次性授予仍配置在效果原子）")]
+            [Header("分支命座规则补丁（Talent 专用；属性、0 命登场 Buff 及物品授予配置在效果原子）")]
             public System.Collections.Generic.List<ConstellationRuleConfig> constellationRules;
 
             [Header("消耗声明（统一消耗模型，docs/30：技能消耗=数据驱动 (资源,数量) 列表——")]

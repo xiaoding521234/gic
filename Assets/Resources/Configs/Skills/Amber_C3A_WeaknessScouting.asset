@@ -32,7 +32,6 @@ MonoBehaviour:
     effects: []
     constellationRules:
     - kind: 4
-      minConstellation: 3
       buff: {fileID: 11400000, guid: cf24ddbd3a472b54eb457cb72b408a5a, type: 2}
       valueKey: 57
     costs: []

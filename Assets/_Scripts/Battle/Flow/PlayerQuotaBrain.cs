@@ -484,6 +484,9 @@ namespace GIC.Battle
 
         private ActionData BuildPointDeploy(BattleSimState sim, int turn, int unitNameValue, UnitConfig.UnitData data)
         {
+            var options = data.GetConstellationOptions(0);
+            if (options == null) return null;
+            var starting = ConstellationRules.PreferredOption(options);
             var cell = FindDeployCell(sim, data);
             var point = cell.HasValue ? new Vector2Int(cell.Value.CenterXCm, cell.Value.CenterYCm) : FindFineDeployPoint(sim, data);
             if (!point.HasValue) return null;
@@ -492,6 +495,7 @@ namespace GIC.Battle
                 playerId = _playerId,
                 actionType = ActionType.DeployUnit,
                 deployUnitName = unitNameValue,
+                constellationChoice = (int)(starting?.skill.data.skillID ?? SkillName.None),
                 deployCell = BattleCell.FromCm(point.Value.x, point.Value.y),
                 deployAtPoint = sim.Map.HasFineTerrain,
                 deployX = sim.Map.HasFineTerrain ? point.Value.x : 0,
@@ -654,10 +658,7 @@ namespace GIC.Battle
                 if (!card.IsUnit) continue;
                 if (candidates.Exists(c => c.unitName == card.value)) continue; // 同卡去重=一次只评一级
                 var data = config.GetUnitData((UnitName)card.value);
-                if (data == null || data.starLevel < 3) continue; // 升命语义=3★+（执行器同口径）
-                if (data.unitType == UnitType.Building) continue; // 建筑无命座（决策八十六⑦「升命分支对建筑不适用」
-                // ——执行器同口径已分流铺场链）。2026-10-24 观察局 T24 实证 3★ 建筑混入候选靠平票侥幸未中：
-                // 选中后会以核心格为落点走部署链烧摩拉——升命候选域排除建筑
+                if (data?.HasConstellation != true) continue;
                 candidates.Add((card.value, data));
             }
             if (candidates.Count == 0) return;
@@ -665,30 +666,15 @@ namespace GIC.Battle
 
             foreach (var candidate in candidates)
             {
-                var existing = DeployUnitExecutor.FindOwnUnitByName(sim, _playerId, (UnitName)candidate.unitName);
+                var existing = DeployUnitExecutor.FindConstellationUpgradeTarget(sim, _playerId, candidate.data);
                 if (existing == null) continue; // 未出战：归 TryBuildDeploy 部署分支（⓪ 优先），此处不辖
                 if (BattleSimState.IsDead(existing)) continue; // 尸体升命=烧配额（复苏前置投资后置批次）
-                if (existing.ConstellationLevel >= ConstellationApplier.MaxConstellation) continue; // 已满命
                 if (sim.GetMora(_playerId) < candidate.data.GetEffectiveDeployCost()) continue; // 摩拉不足先攒
-                int constellationChoice = 0;
-                int optionScore = 0;
-                if (candidate.data.HasBranchConstellation)
-                {
-                    if (existing.ConstellationChoices.Count != existing.ConstellationLevel) continue;
-                    var options = candidate.data.GetConstellationOptions(existing.ConstellationLevel + 1);
-                    if (options == null) continue;
-                    var selected = options[0];
-                    for (int i = 1; i < options.Count; i++)
-                    {
-                        var option = options[i];
-                        if (option.aiScore > selected.aiScore || (option.aiScore == selected.aiScore
-                            && option.skill.data.skillID < selected.skill.data.skillID)) selected = option;
-                    }
-                    constellationChoice = (int)selected.skill.data.skillID;
-                    optionScore = selected.aiScore;
-                }
+                var options = ConstellationRules.NextOptions(existing);
+                var selected = ConstellationRules.PreferredOption(options);
+                if (selected == null || !sim.TryGetUnitId(existing, out var targetId)) continue;
                 // AI-4：人格升命桶乘子（经济家/守城者更爱投资）；AI-5：态势升命乘子（upgradeMul=两乘已合成）
-                int upgradeScore = Mathf.RoundToInt(UpgradeConstellationScore * upgradeMul) + optionScore;
+                int upgradeScore = Mathf.RoundToInt(UpgradeConstellationScore * upgradeMul) + selected.aiScore;
                 GICLog.Info($"[配额脑] {_playerId} T{turn} 升命候选 {(UnitName)candidate.unitName}" +
                     $" C{existing.ConstellationLevel}→C{existing.ConstellationLevel + 1}" +
                     $" 分={upgradeScore}（当前最优 {tracker.BestScore}）");
@@ -697,7 +683,9 @@ namespace GIC.Battle
                     playerId = _playerId,
                     actionType = ActionType.DeployUnit,
                     deployUnitName = candidate.unitName,
-                    constellationChoice = constellationChoice,
+                    targetUnitId = targetId,
+                    constellationChoice = (int)selected.skill.data.skillID,
+                    constellationLevel = existing.ConstellationLevel + 1,
                     deployCell = sim.GetCorePosition(_playerId),
                     turnNumber = turn,
                 });

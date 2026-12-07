@@ -38,10 +38,6 @@ MonoBehaviour:
     m_Localized: Space
     m_Metadata:
       m_Items: []
-  - m_Id: 1001005
-    m_Localized: Paimon's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3001001
     m_Localized: Flying Champion
     m_Metadata:
@@ -78,10 +74,6 @@ MonoBehaviour:
     m_Localized: Cold-Blooded Strike
     m_Metadata:
       m_Items: []
-  - m_Id: 3002005
-    m_Localized: Kaeya's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3003001
     m_Localized: Shining Miracle
     m_Metadata:
@@ -92,10 +84,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003003
     m_Localized: That's What I Like
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3003005
-    m_Localized: Barbara's Constellation
     m_Metadata:
       m_Items: []
   - m_Id: 3004001
@@ -114,10 +102,6 @@ MonoBehaviour:
     m_Localized: Pulsing Witch
     m_Metadata:
       m_Items: []
-  - m_Id: 3004005
-    m_Localized: Lisa's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3006001
     m_Localized: Searing Onslaught
     m_Metadata:
@@ -132,10 +116,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3006004
     m_Localized: Judgment
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3006005
-    m_Localized: Diluc's Constellation
     m_Metadata:
       m_Items: []
   - m_Id: 3008001
@@ -154,10 +134,6 @@ MonoBehaviour:
     m_Localized: Embrace of Winds
     m_Metadata:
       m_Items: []
-  - m_Id: 3008005
-    m_Localized: Venti's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 11002001
     m_Localized: Gust Surge
     m_Metadata:
@@ -174,16 +150,8 @@ MonoBehaviour:
     m_Localized: Sweet Madame
     m_Metadata:
       m_Items: []
-  - m_Id: 11002005
-    m_Localized: Aether's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 24890562406207488
     m_Localized: Double Shot
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3001006
-    m_Localized: Amber Constellation
     m_Metadata:
       m_Items: []
   - m_Id: 3001007
@@ -230,10 +198,6 @@ MonoBehaviour:
     m_Localized: Rain-Deep Gate
     m_Metadata:
       m_Items: []
-  - m_Id: 4001004
-    m_Localized: Xingqiu Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3011001
     m_Localized: Leading Wind
     m_Metadata:
@@ -254,10 +218,6 @@ MonoBehaviour:
     m_Localized: Tailwind
     m_Metadata:
       m_Items: []
-  - m_Id: 3011006
-    m_Localized: Jean's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3012001
     m_Localized: Sweeping Time
     m_Metadata:
@@ -274,10 +234,6 @@ MonoBehaviour:
     m_Localized: Clean Sweep
     m_Metadata:
       m_Items: []
-  - m_Id: 3012005
-    m_Localized: Noelle's Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 10002001
     m_Localized: Club Swing
     m_Metadata:
@@ -292,6 +248,58 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003006
     m_Localized: Sprint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002007
+    m_Localized: "Frostdrinker"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002008
+    m_Localized: "Frost Tithe"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002009
+    m_Localized: "Rimebreaker"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002010
+    m_Localized: "Frost Refrain"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002011
+    m_Localized: "Winter Front"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002012
+    m_Localized: "Thawing Edge"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003007
+    m_Localized: "Clear Harmony"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003008
+    m_Localized: "Dancing Droplets"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003009
+    m_Localized: "Encore Beat"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003010
+    m_Localized: "Heartfelt Chorus"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003011
+    m_Localized: "Duet"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003012
+    m_Localized: "Miracle Encore"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003013
+    m_Localized: "Song Ring"
     m_Metadata:
       m_Items: []
   references:

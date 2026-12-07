@@ -12,7 +12,7 @@ namespace GIC.Data
         [InspectorName("施放时")] OnCast = 0,
         [InspectorName("每个目标命中时")] OnHit = 1,
         [InspectorName("消散时")] OnVanish = 2, // B-3 预留（投射物消散点效果——采集类技能依赖）
-        [InspectorName("登场/升命时")] OnDeploy = 3, // 命座被动（B8 批 2026-09-30 实装）：Talent 技能专用——ConstellationApplier 登场与升命时幂等重算消费，不经 EffectCompiler 施放链
+        [InspectorName("选中命座后")] OnDeploy = 3, // 仅命座选项消费，不走技能施放。
         [InspectorName("每次接触时")] OnContact = 4, // 一发或一段只触发一次；命中多个目标不重复。
     }
 
@@ -35,13 +35,11 @@ namespace GIC.Data
 
         [InspectorName("复苏")] Revive = 8,               // B-3 ②（2026-09-30 随芭芭拉闪耀奇迹接线）：目标为尸体时清除尸体态+治疗（paramKey=Heal 键按 baseType 换算；唯一复苏通道——docs/05 §5.4「血量永远0不复苏」例外条款）
 
-        [InspectorName("属性提升")] StatBoost = 9,        // B8 命座批（2026-09-30）：OnDeploy 被动属性——statType+paramKey/value（Fixed=BaseFlat/Percent=BasePercent 修改器；容量型属性〔Energy〕=直接扩上限）；minConstellation=生效命座层
-
-        [InspectorName("元能溢出转移")] EnergyOverflowTransfer = 10, // B8 命座批：OnDeploy 被动旗标——本命座层起，获得元能溢出部分转移给最近未满我方（安柏1命；ApplyEnergy 消费）
+        [InspectorName("属性提升")] StatBoost = 9,        // 选中分支的常驻属性；元能使用容量上限。
 
         [InspectorName("理智变化")] SanityChange = 11,  // 理智原子（2026-10-16 首个可打出物品批）：paramKey=None 时 value 直读（负=减少）；产出 SanityEffect 单效应（钳 -300~300，StatChange(StatKindSanity) 命令链复用歌声之环批）；首个消费方=蒲公英酒「减少10点理智」（配 condition=TargetNotHasTag(Drunkard) 表达「酒鬼角色不减少理智」）
         [InspectorName("使用手牌物品")] UseHandItem = 12, // 手牌持有 subType 子类型物品则消耗 1 个并结算其效果（目标=施放者；无持有=空产出不阻断其他原子——「如果持有」条件语义）；首个消费方=凯亚变奏冷血之剑「持有饮品会饮用1瓶」（subType=Drink）
-        [InspectorName("获得物品卡")] GrantItem = 13,      // 命座授予（2026-10-18 装备批·安柏3命兔兔伯爵）：OnDeploy 被动——命座层首次达到 minConstellation 时，所属玩家手牌获得 value 张该物品（ItemName 枚举值直读）；结算点=DeployUnitExecutor 升命跨层（ConstellationApplier.ApplyUnlockedItemGrants 单源）。**0命授予（minConstellation=0）暂无命令通道**——随首个 0命授予需求在 RegisterUnit 接线
+        [InspectorName("获得物品卡")] GrantItem = 13,      // 新选中分支时授予一次；value 为物品 ID。
     }
 
     /// <summary>
@@ -140,13 +138,9 @@ namespace GIC.Data
         /// <summary>触发的目标技能类型（TriggerSkill 用：查目标该型技能并结算——延奏→Henka 变奏）</summary>
         public SkillType targetSkillType = SkillType.Henka;
 
-        [Header("命座被动载荷（B8 批：OnDeploy 用）")]
+        [Header("命座属性（OnDeploy 用）")]
         /// <summary>提升的属性类型（StatBoost 用；容量型属性〔Energy〕=直接扩上限非 BaseFlat）</summary>
         public StatType statType = StatType.HP;
-
-        /// <summary>生效命座层（0=固有被动〔登场即有，docs/09「0命」〕；1~3=需升命到该层才生效——
-        /// ConstellationApplier 按当前命座层幂等重算，层数只增故重算=全撤后重挂）</summary>
-        public int minConstellation = 0;
 
         [Header("条件与物品载荷（2026-10-16 首个可打出物品批）")]
         /// <summary>tag 条件载荷（condition=TargetHasTag/TargetNotHasTag 用）：目标单位 tags 含/

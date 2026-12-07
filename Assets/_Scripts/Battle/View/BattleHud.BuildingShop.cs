@@ -16,7 +16,7 @@ namespace GIC.Battle
     /// +未解锁/摩拉不足灰显）+**拖卡入手牌区（下方）=购买**（拍板原文「拖入下方」——客户端预检
     /// 解锁/摩拉→SubmitAction；单机同步结算，联机到权威拍后经本地 CardGain/ItemGain 更新手牌）。
     /// 点击卡=无动作。收口=点外/换选/进瞄准（ExitAiming 同路）/阶段流转（OnPhaseChanged）/
-    /// 拖起手牌（EnterDeployAim 等 ClosePopup 同族）——全部经 CloseBuildingShop 单出口；
+    /// 拖起手牌（进入部署等 ClosePopup 同族）——全部经 CloseBuildingShop 单出口；
     /// 面板开态计入 BrowseUiOpen 聚合=单人局选择倒计时自动暂停（N0 同口径）。
     /// 卡行无滚动（当前建筑列表 ≤3 项；未来建筑增多时挂账扩展 ScrollRect）。
     /// </summary>

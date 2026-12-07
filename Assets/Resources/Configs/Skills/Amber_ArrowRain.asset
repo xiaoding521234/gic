@@ -48,7 +48,6 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
     - trigger: 1
       kind: 4
       targetFilter: 0
@@ -64,7 +63,6 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
     costs:
     - kind: 2
       item: 0

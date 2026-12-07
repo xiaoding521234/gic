@@ -10,29 +10,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d32616f6019bec45b6eb2e6a4fe45b7, type: 3}
-  m_Name: Xingqiu_Constellation
-  m_EditorClassIdentifier: 
+  m_Name: Barbara_C2B_HeartfeltChorus
+  m_EditorClassIdentifier:
   data:
-    skillID: 4001004
-    icon: {fileID: 21300000, guid: 79595858371497641a128d88edd01616, type: 3}
+    skillID: 3003010
+    icon: {fileID: 21300000, guid: 5ef5069407237b24ca3420f0fa7d98f7, type: 3}
     skillType: 4
-    "\u6280\u80FD\u6807\u7B7E": 5001
+    "\u6280\u80FD\u6807\u7B7E": 3001
     customParams:
-    - key: 45
-      value: 3
-      baseType: 0
-    - key: 46
-      value: 10
-      baseType: 0
-    - key: 47
-      value: 6
-      baseType: 0
-    - key: 48
-      value: 500
-      baseType: 0
-    - key: 49
-      value: 2
-      baseType: 0
+    - key: 96
+      value: 8
+      baseType: 2
     timeline: {fileID: 0}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
@@ -42,4 +30,8 @@ MonoBehaviour:
     "\u52A8\u4F5C\u7247\u64AD\u653E\u901F\u5EA6": 1
     "\u52A8\u4F5C\u7247\u4F4D\u7F6E\u504F\u79FB": {x: 0, y: 0}
     effects: []
+    constellationRules:
+    - kind: 12
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+      valueKey: 96
     costs: []

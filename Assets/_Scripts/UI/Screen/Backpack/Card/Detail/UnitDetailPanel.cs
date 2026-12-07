@@ -247,12 +247,14 @@ namespace GIC.UI
             for (int i = 0; i < skillsPanel.transform.childCount; i++)
                 Destroy(skillsPanel.transform.GetChild(i).gameObject);
 
-            if (unitData.skills == null || unitData.skills.Count == 0) return;
+            if (unitData.skills != null)
+                foreach (var skill in unitData.skills)
+                    AddIcon(skill?.data);
+            AddIcon(SkillIconView.ConstellationEntryFor(unitData));
 
-            for (int i = 0; i < unitData.skills.Count; i++)
+            void AddIcon(SkillConfig.SkillData skillData)
             {
-                SkillConfig.SkillData skillData = unitData.skills[i]?.data;
-                if (skillData == null) continue;
+                if (skillData == null) return;
 
                 GameObject skillViewObj = Instantiate(skillViewPrefab, skillsPanel.transform);
                 SkillIconView skillIconView = skillViewObj.GetComponent<SkillIconView>();

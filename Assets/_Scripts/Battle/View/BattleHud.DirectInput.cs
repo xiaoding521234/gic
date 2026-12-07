@@ -270,7 +270,7 @@ namespace GIC.Battle
         private void OnDisable()
         {
             InterruptCombatInput(releaseControl: true);
-            if (UpgradeConfirmationOpen) ExitAiming();
+            if (_constellationSelection != null) ExitAiming();
             HideConstellationOptions(immediate: true);
             StopHandReturn();
             if (_camera != null) _camera.SetFramingTarget(null);

@@ -38,10 +38,6 @@ MonoBehaviour:
     m_Localized: "\u7A7A\u9593"
     m_Metadata:
       m_Items: []
-  - m_Id: 1001005
-    m_Localized: "\u30D1\u30A4\u30E2\u30F3\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 3001001
     m_Localized: "\u98DB\u884C\u30C1\u30E3\u30F3\u30D4\u30AA\u30F3"
     m_Metadata:
@@ -78,10 +74,6 @@ MonoBehaviour:
     m_Localized: "\u51B7\u8840\u306E\u5263"
     m_Metadata:
       m_Items: []
-  - m_Id: 3002005
-    m_Localized: "\u30AC\u30A4\u30A2\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 3003001
     m_Localized: "\u30B7\u30E3\u30A4\u30CB\u30F3\u30B0\u30DF\u30E9\u30AF\u30EB"
     m_Metadata:
@@ -92,10 +84,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003003
     m_Localized: "\u5143\u6C17\u7206\u767A"
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3003005
-    m_Localized: "\u30D0\u30FC\u30D0\u30E9\u306E\u547D\u5EA7"
     m_Metadata:
       m_Items: []
   - m_Id: 3004001
@@ -114,10 +102,6 @@ MonoBehaviour:
     m_Localized: "\u30D1\u30EB\u30B9\u30A6\u30A3\u30C3\u30C1"
     m_Metadata:
       m_Items: []
-  - m_Id: 3004005
-    m_Localized: "\u30EA\u30B5\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 3006001
     m_Localized: "\u9006\u708E\u306E\u5203"
     m_Metadata:
@@ -132,10 +116,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3006004
     m_Localized: "\u7F6A\u7F70\u88C1\u65AD"
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3006005
-    m_Localized: "\u30C7\u30A3\u30EB\u30C3\u30AF\u306E\u547D\u5EA7"
     m_Metadata:
       m_Items: []
   - m_Id: 3008001
@@ -154,10 +134,6 @@ MonoBehaviour:
     m_Localized: "\u98A8\u306E\u62B1\u64C1"
     m_Metadata:
       m_Items: []
-  - m_Id: 3008005
-    m_Localized: "\u30A6\u30A7\u30F3\u30C6\u30A3\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 11002001
     m_Localized: "\u98A8\u6E26\u5263"
     m_Metadata:
@@ -174,16 +150,8 @@ MonoBehaviour:
     m_Localized: "\u30B9\u30A4\u30FC\u30C8\u30D5\u30E9\u30EF\u30FC\u30FB\u30C1\u30AD\u30F3"
     m_Metadata:
       m_Items: []
-  - m_Id: 11002005
-    m_Localized: "\u7A7A\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 24890562406207488
     m_Localized: "\u30C0\u30D6\u30EB\u30B7\u30E7\u30C3\u30C8"
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3001006
-    m_Localized: "\u30A2\u30F3\u30D0\u30FC\u661F\u5EA7"
     m_Metadata:
       m_Items: []
   - m_Id: 3001007
@@ -230,10 +198,6 @@ MonoBehaviour:
     m_Localized: "\u96E8\u6DF1\u9589\u9580"
     m_Metadata:
       m_Items: []
-  - m_Id: 4001004
-    m_Localized: "\u884C\u79CB\u547D\u30CE\u661F\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 3011001
     m_Localized: "\u5C0E\u304D\u306E\u98A8"
     m_Metadata:
@@ -254,10 +218,6 @@ MonoBehaviour:
     m_Localized: "\u8FFD\u3044\u98A8"
     m_Metadata:
       m_Items: []
-  - m_Id: 3011006
-    m_Localized: "\u30B8\u30F3\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 3012001
     m_Localized: "\u5927\u6383\u9664"
     m_Metadata:
@@ -274,10 +234,6 @@ MonoBehaviour:
     m_Localized: "\u6F54\u3055"
     m_Metadata:
       m_Items: []
-  - m_Id: 3012005
-    m_Localized: "\u30CE\u30A8\u30EB\u306E\u547D\u5EA7"
-    m_Metadata:
-      m_Items: []
   - m_Id: 10002001
     m_Localized: "\u68D2\u6483"
     m_Metadata:
@@ -292,6 +248,58 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003006
     m_Localized: "\u75BE\u8D70"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002007
+    m_Localized: "霜を飲む剣"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002008
+    m_Localized: "霜刃の徴収"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002009
+    m_Localized: "鎧削りの氷刃"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002010
+    m_Localized: "連なる氷の刃"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002011
+    m_Localized: "厳冬の氷陣"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002012
+    m_Localized: "砕氷の返刃"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003007
+    m_Localized: "澄み渡る和音"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003008
+    m_Localized: "踊る水しぶき"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003009
+    m_Localized: "アンコールの拍子"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003010
+    m_Localized: "心を癒やす歌"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003011
+    m_Localized: "二重唱"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003012
+    m_Localized: "奇跡のアンコール"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003013
+    m_Localized: "歌声の輪"
     m_Metadata:
       m_Items: []
   references:

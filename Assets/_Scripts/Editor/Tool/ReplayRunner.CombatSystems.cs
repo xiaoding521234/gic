@@ -25,8 +25,9 @@ namespace GIC.Editor
             run("Only switching between living controlled characters triggers the outgoing Outro", VerifySwitchOutro);
             run("Quick cast resolves range, wounded allies, and stable target ties", VerifyQuickSkillTarget);
             run("Repeat deployment binds C1, C2 and C3 from the settled state before the next snapshot", VerifyRepeatDeployConstellation);
+            run("First deployment applies its C0; sole cards select automatically and multi-card C0 requires a choice", VerifyStartingConstellation);
             run("A C branch is selectable, settles once, and cannot be reused in the next tier", VerifyThreeBranchConstellation);
-            run("Legacy upgrades keep confirm-only; buildings and low-star units still deploy", VerifyLegacyUpgradeRouting);
+            run("Upgrades require a configured branch; corpses stay dead and normal deployment is unchanged", VerifyUpgradeRouting);
             run("The instant summon uses the deployed building's actual cell", VerifyInstantSummonAnchor);
             run("The board origin is an explicit move destination", VerifyMoveToOrigin);
             run("A max-HP remainder cannot extend an unhealed soul beyond ten beats", VerifySoulDecayRemainder);
@@ -671,18 +672,19 @@ namespace GIC.Editor
         private static void VerifyRepeatDeployConstellation()
         {
             const string player = AmberTickFixture.P1;
+            foreach (var unitName in new[] { UnitName.Amber, UnitName.Kaeya, UnitName.Barbara })
             foreach (bool networked in new[] { false, true })
             {
                 using var host = new AmberTickFixture(networked: networked);
                 using var peer = networked ? new AmberTickFixture(networked: true, host: false) : null;
                 var f = peer ?? host;
-                var data = f.Caster.RawData;
+                var data = Wargame.Instance.Context.Get<UnitConfig>().GetUnitData(unitName);
                 foreach (var side in new[] { host, peer })
                 {
                     if (side == null) continue;
                     side.Sim.RemoveUnit(side.Caster);
-                    side.Spawn(1, UnitName.Amber, 1050, 350);
-                    side.Sim.GainCard(player, new CardId(UnitName.Amber), 1);
+                    if (unitName != UnitName.Kaeya) side.Spawn(1, unitName, 1050, 350);
+                    side.Sim.GainCard(player, new CardId(unitName), 1);
                     side.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
                 }
                 var priorSnapshot = f.Sim.TakeSnapshot(f.Sim.CurrentSecond);
@@ -701,48 +703,138 @@ namespace GIC.Editor
                     Expect(SameState(host.Sim, peer.Sim), "Constellation deployment diverged across peers");
                 }
 
-                Expect(FindTarget() == null, "The opponent's Amber was mistaken for an upgrade target");
+                Expect(FindTarget() == null, "The opponent's character was mistaken for an upgrade target");
                 Submit(new ActionData { playerId = player, actionType = ActionType.DeployUnit,
                     deployUnitName = (int)data.unitName, deployAtPoint = true, deployX = 195, deployZ = 50 });
                 var target = FindTarget();
                 Expect(target != null && target.ConstellationLevel == 0
-                    && priorSnapshot.units.All(u => u.playerId != player || u.unitName != nameof(UnitName.Amber)),
+                    && priorSnapshot.units.All(u => u.playerId != player || u.unitName != unitName.ToString()),
                     "The first deployment must register a C0 target before any snapshot includes it");
 
-                var optionsA = new[] { SkillName.Amber_C1A_DoubleHarvest, SkillName.Amber_C2A_FogScouting, SkillName.Amber_C3A_WeaknessScouting };
-                var optionsB = new[] { SkillName.Amber_C1B_KeenSenses, SkillName.Amber_C2B_BaronBunny, SkillName.Amber_C3B_TreasureHunt };
-                var expected = new List<int>();
-                for (int i = 0; i < optionsA.Length; i++)
+                var expected = new List<int> { unitName == UnitName.Barbara ? (int)SkillName.Barbara_C0_SongOfLife : 0 };
+                Expect(target.ConstellationChoices.SequenceEqual(expected), "Deployment did not record the C0 selection");
+                for (int i = 0; i < UnitConfig.MaxConstellation; i++)
                 {
                     int level = i + 1;
                     int mora = f.Sim.GetMora(player);
-                    var selection = ConstellationUpgradeSelection.Create(data, FindTarget());
-                    Expect(selection != null && selection.NextLevel == level && selection.RequiresChoice
-                        && selection.Options.Count == 2 && selection.Options[0].skill.data.skillID == optionsA[i]
-                        && selection.Options[1].skill.data.skillID == optionsB[i],
-                        $"C{level}: missing or incorrect A/B pair");
+                    var selection = ConstellationSelection.Create(data, FindTarget());
+                    Expect(selection != null && selection.Level == level && selection.Options.Count == 2
+                        && selection.Options.SequenceEqual(data.constellationTiers[level].options),
+                        $"{unitName} C{level}: missing or incorrect A/B pair");
+                    int a = (int)selection.Options[0].skill.data.skillID;
+                    int b = (int)selection.Options[1].skill.data.skillID;
+                    int wrong = (int)data.constellationTiers[level % UnitConfig.MaxConstellation + 1].options[0].skill.data.skillID;
                     Expect(!selection.CanConfirm && !selection.TryBuildAction(target, player, out _)
-                        && !selection.TrySelect((int)optionsA[(i + 1) % optionsA.Length]),
+                        && !selection.TrySelect(wrong),
                         $"C{level}: blank or wrong-tier choice was accepted");
 
-                    Expect(selection.TrySelect((int)optionsA[i]), "A must be selectable");
+                    Expect(selection.TrySelect(a), "A must be selectable");
                     // Canceling discards the selection. A new play of the same card must start unselected.
-                    selection = ConstellationUpgradeSelection.Create(data, target);
+                    selection = ConstellationSelection.Create(data, target);
                     Expect(!selection.CanConfirm && f.Sim.GetMora(player) == mora
                         && target.ConstellationLevel == i, "Selecting without confirming spent or retained a choice");
-                    Expect(selection.TrySelect((int)optionsB[i]) && selection.CanConfirm
+                    Expect(selection.TrySelect(b) && selection.CanConfirm
                         && !selection.TryBuildAction(f.Target, player, out _), "B must select only the original target");
                     Expect(selection.TryBuildAction(target, player, out var action), "The explicit branch could not be confirmed");
                     Submit(action);
-                    expected.Add((int)optionsB[i]);
+                    expected.Add(b);
                     var command = f.Commands(BattleCommandType.UpgradeConstellation).Last().Command;
-                    Expect(command.value == level && command.metadata == (int)optionsB[i]
+                    Expect(command.value == level && command.metadata == b
                         && target.ConstellationChoices.SequenceEqual(expected) && !selection.CanConfirm,
                         $"C{level}: upgrade did not preserve its exact choice or invalidate the stale selection");
                 }
                 Expect(f.Flow.CurrentTick < BattleMetrics.TicksPerSecond && f.Commands(BattleCommandType.Summon).Count() == 1
-                    && ConstellationUpgradeSelection.Create(data, target) == null,
+                    && ConstellationSelection.Create(data, target) == null,
                     "All three upgrades must finish before the next snapshot, without spawning extras or offering C4");
+                if (unitName == UnitName.Amber)
+                    Expect(f.Commands(BattleCommandType.EquipItem).Count(x => x.Command.value == (int)ItemName.BaronBunny) == 1,
+                        "Baron Bunny must be granted only when C2B is chosen, not again at C3");
+            }
+        }
+
+        private static void VerifyStartingConstellation()
+        {
+            const string player = AmberTickFixture.P1;
+            using var f = new AmberTickFixture(replay: true);
+            var data = Wargame.Instance.Context.Get<UnitConfig>().GetUnitData(UnitName.Barbara);
+            var start = data.constellationTiers[0];
+            var first = data.constellationTiers[1];
+            var second = data.constellationTiers[2];
+            var originalStart = start.options;
+            var originalFirst = first.options;
+            var originalSecond = second.options;
+            var alternative = ScriptableObject.CreateInstance<SkillConfig>();
+            try
+            {
+                int songId = (int)SkillName.Barbara_C0_SongOfLife;
+                var solo = ConstellationSelection.Create(data, null);
+                Expect(solo != null && solo.Level == 0 && !solo.RequiresChoice && solo.CanConfirm
+                    && solo.TryBuildAction(null, player, out var auto) && auto.constellationChoice == songId,
+                    "A lone C0 card must be selected without opening the picker");
+
+                alternative.data.skillType = SkillType.Talent;
+                alternative.data.skillID = SkillName.Kaeya_C1A_Frostdrinker;
+                alternative.data.effects = new List<SkillEffectConfig> { new SkillEffectConfig
+                {
+                    trigger = SkillEffectTrigger.OnDeploy, kind = SkillEffectKind.StatBoost,
+                    statType = StatType.MoveSpeed, value = 17,
+                } };
+                int other = (int)alternative.data.skillID;
+                var option = new UnitConfig.ConstellationOption { skill = alternative, aiScore = 11 };
+                start.options = new[] { originalStart[0], option };
+                var picker = ConstellationSelection.Create(data, null);
+                Expect(picker != null && picker.RequiresChoice && !picker.CanConfirm
+                    && !picker.TryBuildAction(null, player, out _)
+                    && ConstellationRules.PreferredOption(picker.Options) == option,
+                    "A multi-card C0 must wait for a choice; AI should pick its best option");
+
+                f.Sim.GainCard(player, new CardId(data.unitName), 1);
+                f.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
+                int mora = f.Sim.GetMora(player);
+                var deployment = new ActionData { playerId = player, actionType = ActionType.DeployUnit,
+                    deployUnitName = (int)data.unitName, deployAtPoint = true, deployX = 195, deployZ = 50 };
+                Expect(!DeployUnitExecutor.TryResolve(f.Sim, deployment, out _, out _, out _), "Blank C0 was accepted");
+                deployment.constellationChoice = (int)SkillName.Barbara_C1A_ClearHarmony;
+                Expect(!DeployUnitExecutor.TryResolve(f.Sim, deployment, out _, out _, out _)
+                    && f.Sim.GetMora(player) == mora, "Wrong-level C0 must not charge resources");
+
+                Expect(picker.TrySelect(other) && picker.TryBuildAction(null, player, out var request)
+                    && request.constellationChoice == other && request.targetUnitId == null,
+                    "C0 selection must be carried to placement, not submitted as an upgrade");
+                deployment.constellationChoice = other;
+                Expect(DeployUnitExecutor.TryResolve(f.Sim, deployment, out var summon, out _, out _)
+                    && summon.summonUnit.constellation == 0 && summon.summonUnit.constellationChoices.SequenceEqual(new[] { other }),
+                    "First deployment must carry the selected C0 in the summon snapshot");
+                var barbara = DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, player, data);
+                Expect(barbara != null && barbara.GetUnitComponent<UnitStats>().MoveSpeed == data.GetEffectiveMoveSpeed() + 17
+                    && barbara.Buffs.All(b => b.Type != BuffType.SongOfLife), "Only the selected C0 should apply");
+
+                first.options = new[] { originalFirst[0] };
+                second.options = new[] { originalSecond[0] };
+                var singleUpgrade = ConstellationSelection.Create(data, barbara);
+                int firstId = (int)first.options[0].skill.data.skillID;
+                Expect(singleUpgrade != null && !singleUpgrade.RequiresChoice && singleUpgrade.CanConfirm
+                    && singleUpgrade.TryBuildAction(barbara, player, out var action)
+                    && action.constellationChoice == firstId && action.constellationLevel == 1,
+                    "A lone upgrade card must already be selected");
+                mora = f.Sim.GetMora(player);
+                deployment.targetUnitId = AmberTickFixture.Id(barbara);
+                deployment.constellationChoice = 0;
+                deployment.constellationLevel = 1;
+                Expect(DeployUnitExecutor.TryResolve(f.Sim, deployment, out var upgrade, out _, out _)
+                    && upgrade.metadata == firstId && barbara.ConstellationChoices.SequenceEqual(new[] { other, firstId })
+                    && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
+                    "The host must resolve a lone upgrade and retain the C0 choice");
+                Expect(!DeployUnitExecutor.TryResolve(f.Sim, deployment, out _, out _, out _)
+                    && barbara.ConstellationLevel == 1 && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
+                    "A delayed C1 request must not auto-select the lone C2 card or spend again");
+            }
+            finally
+            {
+                start.options = originalStart;
+                first.options = originalFirst;
+                second.options = originalSecond;
+                UnityEngine.Object.DestroyImmediate(alternative);
             }
         }
 
@@ -751,17 +843,17 @@ namespace GIC.Editor
             using var f = new AmberTickFixture(replay: true);
             const string player = AmberTickFixture.P1;
             var data = f.Caster.RawData;
-            var tier = data.constellationTiers[0];
+            var tier = data.constellationTiers[1];
             var original = tier.options;
             var third = ScriptableObject.CreateInstance<SkillConfig>();
             try
             {
-                third.data.skillID = SkillName.Kaeya_Constellation; // Unique test branch, not a shipped upgrade.
+                third.data.skillID = SkillName.Kaeya_C1A_Frostdrinker; // Unique in this fixture's Amber tiers.
                 third.data.skillType = SkillType.Talent;
                 third.data.effects = new List<SkillEffectConfig> { new SkillEffectConfig
                 {
                     trigger = SkillEffectTrigger.OnDeploy, kind = SkillEffectKind.StatBoost,
-                    statType = StatType.MoveSpeed, value = 17, minConstellation = 1,
+                    statType = StatType.MoveSpeed, value = 17,
                 } };
                 var optionC = new UnitConfig.ConstellationOption { skill = third };
                 tier.options = new[] { original[0], original[1], optionC };
@@ -770,7 +862,7 @@ namespace GIC.Editor
                 f.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
                 int mora = f.Sim.GetMora(player), moveSpeed = f.CasterStats.MoveSpeed;
 
-                var selection = ConstellationUpgradeSelection.Create(data, f.Caster);
+                var selection = ConstellationSelection.Create(data, f.Caster);
                 Expect(selection != null && selection.Options.SequenceEqual(tier.options) && !selection.CanConfirm,
                     "The picker must expose A, B and C in config order and require an explicit choice");
                 Expect(selection.TrySelect((int)original[0].skill.data.skillID) && selection.TrySelect(c),
@@ -778,10 +870,11 @@ namespace GIC.Editor
                 Expect(selection.TryBuildAction(f.Caster, player, out var action) && action.constellationChoice == c,
                     "The third choice must travel by SkillName, not its display index");
 
-                var blank = new ActionData { playerId = player, actionType = ActionType.DeployUnit, deployUnitName = (int)data.unitName };
+                var blank = new ActionData { playerId = player, actionType = ActionType.DeployUnit,
+                    deployUnitName = (int)data.unitName, targetUnitId = f.CasterId, constellationLevel = 1 };
                 Expect(!DeployUnitExecutor.TryResolve(f.Sim, blank, out _, out _, out _), "The host accepted a blank choice");
                 tier.options = new[] { original[0], original[0], optionC };
-                Expect(ConstellationUpgradeSelection.Create(data, f.Caster) == null
+                Expect(ConstellationSelection.Create(data, f.Caster) == null
                     && !DeployUnitExecutor.TryResolve(f.Sim, action, out _, out _, out _)
                     && f.Sim.GetMora(player) == mora && f.Caster.ConstellationLevel == 0,
                     "A duplicate ID must reject the entire tier without applying effects or charging");
@@ -789,11 +882,11 @@ namespace GIC.Editor
                 tier.options = new[] { original[0], original[1], optionC };
                 Expect(DeployUnitExecutor.TryResolve(f.Sim, action, out var upgrade, out _, out _)
                     && upgrade.type == BattleCommandType.UpgradeConstellation && upgrade.metadata == c
-                    && f.Caster.ConstellationLevel == 1 && f.Caster.ConstellationChoices.SequenceEqual(new[] { c })
+                    && f.Caster.ConstellationLevel == 1 && f.Caster.ConstellationChoices.SequenceEqual(new[] { 0, c })
                     && f.CasterStats.MoveSpeed == moveSpeed + 17 && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
                     "Only C should be applied, and the host must charge for one upgrade");
 
-                var next = ConstellationUpgradeSelection.Create(data, f.Caster);
+                var next = ConstellationSelection.Create(data, f.Caster);
                 Expect(next != null && next.Options.Count == 2 && !next.TrySelect(c)
                     && !DeployUnitExecutor.TryResolve(f.Sim, action, out _, out _, out _)
                     && f.Caster.ConstellationLevel == 1 && f.Sim.GetMora(player) == mora - data.GetEffectiveDeployCost(),
@@ -806,7 +899,7 @@ namespace GIC.Editor
             }
         }
 
-        private static void VerifyLegacyUpgradeRouting()
+        private static void VerifyUpgradeRouting()
         {
             using var f = new AmberTickFixture(replay: true);
             const string player = AmberTickFixture.P1;
@@ -817,16 +910,43 @@ namespace GIC.Editor
                 "A familiar or building was routed to upgrade instead of deployment");
 
             var kaeya = f.Target;
-            kaeya.GetUnitComponent<UnitStatus>().SetStatus(StatusType.Dead, true);
+            var data = kaeya.RawData;
+            KillKitUnit(f, kaeya);
+            f.Sim.GainCard(AmberTickFixture.P2, new CardId(UnitName.Kaeya), 1);
+            f.Sim.GainCard(AmberTickFixture.P2, new CardId(ItemName.Mora), 1000);
+            int mora = f.Sim.GetMora(AmberTickFixture.P2);
             var target = DeployUnitExecutor.FindConstellationUpgradeTarget(f.Sim, AmberTickFixture.P2, kaeya.RawData);
-            var legacy = ConstellationUpgradeSelection.Create(kaeya.RawData, target);
-            Expect(target == kaeya && legacy != null && !legacy.RequiresChoice && legacy.CanConfirm
-                && legacy.TryBuildAction(kaeya, AmberTickFixture.P2, out var action) && action.constellationChoice == 0,
-                "An eligible legacy corpse should retain confirm-only upgrades");
+            var picker = ConstellationSelection.Create(kaeya.RawData, target);
+            var blank = new ActionData { playerId = AmberTickFixture.P2, actionType = ActionType.DeployUnit,
+                deployUnitName = (int)UnitName.Kaeya, targetUnitId = AmberTickFixture.Id(kaeya), constellationLevel = 1 };
+            Expect(target == kaeya && picker != null && !picker.CanConfirm
+                && !DeployUnitExecutor.TryResolve(f.Sim, blank, out _, out _, out _), "A corpse still needs a branch choice");
+            Expect(picker.TrySelect((int)SkillName.Kaeya_C1A_Frostdrinker)
+                && picker.TryBuildAction(kaeya, AmberTickFixture.P2, out blank), "Could not choose C1 for a corpse");
 
-            var incomplete = new UnitConfig.UnitData { constellationTiers = new() { new UnitConfig.ConstellationTier() } };
-            Expect(ConstellationUpgradeSelection.Create(incomplete, f.Caster) == null,
-                "Incomplete branch data must not turn into a confirm-only upgrade");
+            var tiers = kaeya.RawData.constellationTiers;
+            try
+            {
+                kaeya.RawData.constellationTiers = null;
+                Expect(ConstellationSelection.Create(kaeya.RawData, kaeya) == null
+                    && !DeployUnitExecutor.TryResolve(f.Sim, blank, out _, out _, out _)
+                    && f.Sim.GetMora(AmberTickFixture.P2) == mora && kaeya.ConstellationLevel == 0,
+                    "Missing branch data must not allow an upgrade or another deployment");
+            }
+            finally { kaeya.RawData.constellationTiers = tiers; }
+
+            Expect(DeployUnitExecutor.TryResolve(f.Sim, blank, out var upgrade, out _, out _)
+                && upgrade.type == BattleCommandType.UpgradeConstellation && BattleSimState.IsDead(kaeya)
+                && kaeya.GetUnitComponent<UnitStats>().HP == 0, "Upgrading a corpse must not revive it");
+            f.Sim.RemoveUnit(kaeya);
+            mora = f.Sim.GetMora(AmberTickFixture.P2);
+            blank.deployAtPoint = true;
+            blank.deployX = 1405;
+            blank.deployZ = 650;
+            Expect(DeployUnitExecutor.IsDeployPointValid(f.Sim, AmberTickFixture.P2, blank.deployX, blank.deployZ, data),
+                "The stale-upgrade test requires a valid deployment point");
+            Expect(!DeployUnitExecutor.TryResolve(f.Sim, blank, out _, out _, out _)
+                && f.Sim.GetMora(AmberTickFixture.P2) == mora, "A stale branch must not deploy a new character");
         }
 
         private static void VerifyInstantSummonAnchor()

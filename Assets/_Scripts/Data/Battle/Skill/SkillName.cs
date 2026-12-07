@@ -31,8 +31,6 @@ namespace GIC.Data
         [InspectorName("空间")]
         Paimon_Skill2 = 1001002,
 
-        [InspectorName("派蒙命座")]
-        Paimon_Constellation = 1001005,
         #endregion
 
 
@@ -51,9 +49,6 @@ namespace GIC.Data
 
         [InspectorName("全面侦查")]
         Amber_Scouting = 3001005,
-
-        [InspectorName("安柏命座")]
-        Amber_Constellation = 3001006,
 
         [InspectorName("一飞双采集！")]
         Amber_C1A_DoubleHarvest = 3001007,
@@ -90,8 +85,23 @@ namespace GIC.Data
         [InspectorName("冷血之剑")]
         Kaeya_ColdBloodedBlade = 3002004,
 
-        [InspectorName("凯亚命座")]
-        Kaeya_Constellation = 3002005,
+        [InspectorName("饮霜")]
+        Kaeya_C1A_Frostdrinker = 3002007,
+
+        [InspectorName("霜锋夺势")]
+        Kaeya_C1B_FrostTithe = 3002008,
+
+        [InspectorName("削甲寒棱")]
+        Kaeya_C2A_Rimebreaker = 3002009,
+
+        [InspectorName("寒棱连舞")]
+        Kaeya_C2B_FrostRefrain = 3002010,
+
+        [InspectorName("凛冬封线")]
+        Kaeya_C3A_WinterFront = 3002011,
+
+        [InspectorName("碎霜回锋")]
+        Kaeya_C3B_ThawingEdge = 3002012,
         #endregion
 
         #region 芭芭拉 (3003)
@@ -107,11 +117,29 @@ namespace GIC.Data
         [InspectorName("元气迸发")]
         Barbara_VitalityBurst = 3003003,
 
-        [InspectorName("芭芭拉命座")]
-        Barbara_Constellation = 3003005,
-
         [InspectorName("疾行")]
         Barbara_Move = 3003006,
+
+        [InspectorName("清沐和声")]
+        Barbara_C1A_ClearHarmony = 3003007,
+
+        [InspectorName("跃动水花")]
+        Barbara_C1B_DancingDroplets = 3003008,
+
+        [InspectorName("安可节拍")]
+        Barbara_C2A_EncoreBeat = 3003009,
+
+        [InspectorName("暖心歌谣")]
+        Barbara_C2B_HeartfeltChorus = 3003010,
+
+        [InspectorName("二重合唱")]
+        Barbara_C3A_Duet = 3003011,
+
+        [InspectorName("奇迹返场")]
+        Barbara_C3B_MiracleEncore = 3003012,
+
+        [InspectorName("歌声之环")]
+        Barbara_C0_SongOfLife = 3003013,
         #endregion
 
         #region 丽莎 (3004)
@@ -127,8 +155,6 @@ namespace GIC.Data
         [InspectorName("脉冲的魔女")]
         Lisa_PulsingWitch = 3004004,
 
-        [InspectorName("丽莎命座")]
-        Lisa_Constellation = 3004005,
         #endregion
 
         #region 迪卢克 (3006)
@@ -144,8 +170,6 @@ namespace GIC.Data
         [InspectorName("罪罚裁断")]
         Diluc_Judgment = 3006004,
 
-        [InspectorName("迪卢克命座")]
-        Diluc_Constellation = 3006005,
         #endregion
 
         #region 温迪 (3008)
@@ -161,8 +185,6 @@ namespace GIC.Data
         [InspectorName("绪风之拥")]
         Venti_WindEmbrace = 3008004,
 
-        [InspectorName("温迪命座")]
-        Venti_Constellation = 3008005,
         #endregion
 
         #region 琴 (3011)
@@ -181,8 +203,6 @@ namespace GIC.Data
         [InspectorName("顺风而行")]
         Jean_Tailwind = 3011005,
 
-        [InspectorName("琴命座")]
-        Jean_Constellation = 3011006,
         #endregion
 
         #region 诺艾尔 (3012)
@@ -198,8 +218,6 @@ namespace GIC.Data
         [InspectorName("干净利落")]
         Noelle_CleanSweep = 3012004,
 
-        [InspectorName("诺艾尔命座")]
-        Noelle_Constellation = 3012005,
         #endregion
 
         #region 行秋 (4001)
@@ -212,8 +230,6 @@ namespace GIC.Data
         [InspectorName("雨深闭门")]
         Xingqiu_RaindeepGate = 4001003,
 
-        [InspectorName("行秋命座")]
-        Xingqiu_Constellation = 4001004,
         #endregion
 
         #region 丘丘人 (10002)
@@ -237,8 +253,6 @@ namespace GIC.Data
         [InspectorName("甜甜花酿鸡")]
         Traveler_SweetMadame = 11002004,
 
-        [InspectorName("空命座")]
-        Traveler_Constellation = 11002005,
         #endregion
     }
 

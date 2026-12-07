@@ -17,6 +17,8 @@ namespace GIC.Data
         [InspectorName("覆盖光环元能收益")] OverrideAuraEnergy = 9,
         [InspectorName("取消光环对友方的元素附着")] DisableAuraAllyAttachment = 10,
         [InspectorName("光环命中时施加 Buff")] BuffOnAuraHit = 11,
+        [InspectorName("覆盖光环治疗比例")] OverrideAuraHeal = 12,
+        [InspectorName("覆盖碎裂治疗比例")] OverrideShatterHeal = 13,
     }
 
     /// <summary>命座对现有技能或 Buff 的有限规则补丁；数值引用当前命座资产的参数。</summary>
@@ -24,7 +26,6 @@ namespace GIC.Data
     public sealed class ConstellationRuleConfig
     {
         public ConstellationRuleKind kind;
-        [Min(1)] public int minConstellation = 1;
         [Tooltip("技能规则限定此技能；不按技能类型或角色名猜测")]
         public SkillConfig skill;
         [Tooltip("受补丁影响的 Buff；增伤条件按此状态类型匹配，其他规则按资产匹配")]

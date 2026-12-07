@@ -163,6 +163,10 @@ MonoBehaviour:
     m_Key: Battle_SkillOnCooldown
     m_Metadata:
       m_Items: []
+  - m_Id: 34736311475187730
+    m_Key: Battle_ConstellationUnavailable
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

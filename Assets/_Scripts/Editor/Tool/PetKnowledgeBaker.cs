@@ -113,19 +113,20 @@ namespace GIC.Editor
                     foreach (var s in u.skills)
                     {
                         var d = s?.data;
-                        if (d == null || (u.HasBranchConstellation && d.skillType == SkillType.Talent)) continue;
+                        if (d == null) continue;
                         AppendSkill(body, keywords, d);
                     }
                 }
-                if (u.HasBranchConstellation)
+                if (u.HasConstellation)
                 {
-                    body.Append("\n命座：重复出战后逐级选择，每级只能选一项。");
+                    body.Append("\n命座：首次出战结算 0 命，重复出战逐级提升；单卡自动选中，多卡选一项。");
                     for (int tier = 0; tier < u.constellationTiers.Count; tier++)
                     {
-                        var options = u.GetConstellationOptions(tier + 1);
+                        var options = u.GetConstellationOptions(tier);
                         if (options == null) continue;
                         for (int i = 0; i < options.Count; i++)
-                            AppendSkill(body, keywords, options[i].skill.data, $"{tier + 1}{(char)('A' + i)}");
+                            AppendSkill(body, keywords, options[i].skill.data,
+                                options.Count == 1 ? $"C{tier}" : $"{tier}{(char)('A' + i)}");
                     }
                 }
 

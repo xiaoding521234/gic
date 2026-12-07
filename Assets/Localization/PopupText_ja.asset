@@ -170,6 +170,10 @@ MonoBehaviour:
     m_Localized: "\u30B9\u30AD\u30EB\u306F\u30AF\u30FC\u30EB\u30C0\u30A6\u30F3\u4E2D"
     m_Metadata:
       m_Items: []
+  - m_Id: 34736311475187730
+    m_Localized: "このキャラクターの命ノ星座はまだ利用できません。"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -390,6 +390,18 @@ MonoBehaviour:
     m_Localized: "3命發現資源次數"
     m_Metadata:
       m_Items: []
+  - m_Id: 94
+    m_Localized: "光環半徑增加"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 95
+    m_Localized: "碎裂治療"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 96
+    m_Localized: "光環治療"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -412,18 +412,18 @@ namespace GIC.UI
             Action positionSkillPanel = null, IReadOnlyList<int> choices = null)
         {
             if (skill == null) return;
-            if (skill.skillType == SkillType.Talent && unit?.HasBranchConstellation == true)
+            if (skill.skillType == SkillType.Talent)
             {
                 var canvas = GetComponentInParent<Canvas>(true);
-                if (canvas != null)
+                if (canvas != null && unit?.HasConstellation == true)
                 {
                     // Awake 可能尚未执行：命座入口不需激活技能面板。
                     ClosePanel(immediate: true);
                     if (relatedPanelRect == null) CacheRelatedPanel();
                     sourceSkillIconView = source;
                     _constellationDetail = ConstellationDetailView.Show(canvas, unit, choices, OpenLink, ClosePanel);
-                    return;
                 }
+                return;
             }
 
             if (_constellationDetail != null) ClosePanel(immediate: true);

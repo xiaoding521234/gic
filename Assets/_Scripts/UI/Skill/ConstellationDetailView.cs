@@ -67,15 +67,15 @@ namespace GIC.UI
             view.BuildFrame(unit);
             for (int i = 0; i < unit.constellationTiers.Count; i++)
             {
-                var options = unit.GetConstellationOptions(i + 1);
-                if (options == null) continue;
+                var options = unit.GetConstellationOptions(i);
+                if (options == null || options.Count == 0) continue;
                 int selected = choices != null && i < choices.Count ? choices[i] : 0;
                 bool locked = choices != null && selected == 0;
-                var row = view.AddTier(i + 1, options.Count, locked);
+                var row = view.AddTier(i, options.Count, locked);
                 for (int n = 0; n < options.Count; n++)
                 {
                     var data = options[n].skill.data;
-                    view.BuildCard(row, data, n, locked, selected == (int)data.skillID, openLink);
+                    view.BuildCard(row, data, options.Count > 1 ? n : -1, locked, selected == (int)data.skillID, openLink);
                 }
             }
             view.Present();
@@ -394,9 +394,13 @@ namespace GIC.UI
             if (data.技能标签 != SkillTag.None)
                 Label(words, "Tag", 22f, Muted, TextAlignmentOptions.MidlineLeft)
                     .gameObject.AddComponent<TextCombiner>().SetSingleEntry(data.GetTagEntry());
-            var badge = Label(head, "Branch", 25f, active ? Gold : Muted, TextAlignmentOptions.TopRight, true);
-            badge.text = ((char)('A' + branch)).ToString();
-            badge.gameObject.AddComponent<LayoutElement>().preferredWidth = 32f;
+            TMP_Text badge = null;
+            if (branch >= 0)
+            {
+                badge = Label(head, "Branch", 25f, active ? Gold : Muted, TextAlignmentOptions.TopRight, true);
+                badge.text = ((char)('A' + branch)).ToString();
+                badge.gameObject.AddComponent<LayoutElement>().preferredWidth = 32f;
+            }
 
             var description = Label(card, "Description", 27f, Ink, TextAlignmentOptions.TopLeft);
             var binding = description.gameObject.AddComponent<TextCombiner>();
@@ -413,7 +417,7 @@ namespace GIC.UI
             return selected =>
             {
                 outline.enabled = selected;
-                badge.color = selected ? Gold : Muted;
+                if (badge != null) badge.color = selected ? Gold : Muted;
             };
         }
 

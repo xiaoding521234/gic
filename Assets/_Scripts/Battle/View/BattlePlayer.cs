@@ -1581,8 +1581,8 @@ namespace GIC.Battle
                                 state.constellation = command.value;
                                 if (command.metadata == 0) break;
                                 state.constellationChoices ??= new List<int>();
-                                int choiceIndex = command.value - 1;
-                                if (choiceIndex < 0) break;
+                                int choiceIndex = command.value;
+                                if (choiceIndex < 1) break;
                                 if (state.constellationChoices.Count == choiceIndex)
                                     state.constellationChoices.Add(command.metadata);
                                 else if (state.constellationChoices.Count > choiceIndex)

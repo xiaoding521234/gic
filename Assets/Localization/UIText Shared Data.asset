@@ -1099,10 +1099,6 @@ MonoBehaviour:
     m_Key: Battle_TipChooseConstellation
     m_Metadata:
       m_Items: []
-  - m_Id: 12037
-    m_Key: Battle_TipAimUpgrade
-    m_Metadata:
-      m_Items: []
   - m_Id: 2006
     m_Key: Coop_AddAIPlayer
     m_Metadata:
@@ -1257,6 +1253,10 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 12108
     m_Key: Battle_DeployRejected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12037
+    m_Key: Battle_TipConfirmConstellation
     m_Metadata:
       m_Items: []
   m_Metadata:

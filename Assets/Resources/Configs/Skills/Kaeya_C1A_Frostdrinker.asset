@@ -10,26 +10,20 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d32616f6019bec45b6eb2e6a4fe45b7, type: 3}
-  m_Name: Jean_Constellation
-  m_EditorClassIdentifier: 
+  m_Name: Kaeya_C1A_Frostdrinker
+  m_EditorClassIdentifier:
   data:
-    skillID: 3011006
-    icon: {fileID: 21300000, guid: 79595858371497641a128d88edd01616, type: 3}
+    skillID: 3002007
+    icon: {fileID: 21300000, guid: 22f63d14e3df3074382cf859230fa72c, type: 3}
     skillType: 4
-    "\u6280\u80FD\u6807\u7B7E": 5001
+    "\u6280\u80FD\u6807\u7B7E": 2005
     customParams:
-    - key: 66
-      value: 50
-      baseType: 0
-    - key: 67
-      value: 300
-      baseType: 0
-    - key: 68
-      value: 3
-      baseType: 0
-    - key: 69
-      value: 20
-      baseType: 1
+    - key: 24
+      value: 25
+      baseType: 11
+    - key: 25
+      value: 25
+      baseType: 11
     timeline: {fileID: 0}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
@@ -38,5 +32,13 @@ MonoBehaviour:
     "\u52A8\u4F5C\u7247\u7F29\u653E\u8865\u507F": 1
     "\u52A8\u4F5C\u7247\u64AD\u653E\u901F\u5EA6": 1
     "\u52A8\u4F5C\u7247\u4F4D\u7F6E\u504F\u79FB": {x: 0, y: 0}
-    effects: []
+    effects:
+    - trigger: 3
+      kind: 9
+      paramKey: 24
+      statType: 14
+    - trigger: 3
+      kind: 9
+      paramKey: 25
+      statType: 13
     costs: []

@@ -150,7 +150,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
     - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
     - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
-    - {fileID: 11400000, guid: 9d345cde7a4edcb498bf57c0aa6b484c, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -239,7 +238,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
     - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
     - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
-    - {fileID: 11400000, guid: 9d345cde7a4edcb498bf57c0aa6b484c, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -328,7 +326,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
     - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
     - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
-    - {fileID: 11400000, guid: 9d345cde7a4edcb498bf57c0aa6b484c, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -501,8 +498,8 @@ MonoBehaviour:
     - {fileID: 11400000, guid: e9e5c6e7c4260eb42a51774e72386953, type: 2}
     - {fileID: 11400000, guid: a34ff019f01cddd4fac70955b9f78c59, type: 2}
     - {fileID: 11400000, guid: ea2e47ef38fdbba458c888bd90d5ce89, type: 2}
-    - {fileID: 11400000, guid: 207b8434b4118b745ad2199f6d6715e9, type: 2}
     constellationTiers:
+    - options: []
     - options:
       - skill: {fileID: 11400000, guid: e2ca35c894a74b77a043d7e798471acb, type: 2}
         aiScore: 10
@@ -666,7 +663,23 @@ MonoBehaviour:
     - {fileID: 11400000, guid: feed3bd5adf1e894d90dcdd2593cd77c, type: 2}
     - {fileID: 11400000, guid: 368bd92a86e2137429d5bbbde86d4bec, type: 2}
     - {fileID: 11400000, guid: 09fd945fc29e658448759889eec2a5a1, type: 2}
-    - {fileID: 11400000, guid: 73d430792fb6bfd4cb7c3e3655c30323, type: 2}
+    constellationTiers:
+    - options: []
+    - options:
+      - skill: {fileID: 11400000, guid: 4f5f91bc931d44868904f3bc6708e159, type: 2}
+        aiScore: 8
+      - skill: {fileID: 11400000, guid: 55fc88b8204e4bbba67aec296b1c7268, type: 2}
+        aiScore: 6
+    - options:
+      - skill: {fileID: 11400000, guid: 11ac21c4a3424a2fbc5af7362481f4ca, type: 2}
+        aiScore: 8
+      - skill: {fileID: 11400000, guid: 7ae04beda290400da3a0b3acdba31bdd, type: 2}
+        aiScore: 10
+    - options:
+      - skill: {fileID: 11400000, guid: e1e439eef1d94c4890a4e2b4a6bcdd53, type: 2}
+        aiScore: 10
+      - skill: {fileID: 11400000, guid: 72f73d0c80ff41cabebb36bee2c997a7, type: 2}
+        aiScore: 8
     voices:
       onGoWar:
         clips:
@@ -829,7 +842,25 @@ MonoBehaviour:
     - {fileID: 11400000, guid: ca83fdc526b172f4c9cff95f1793d653, type: 2}
     - {fileID: 11400000, guid: 448e4aa5cac0cd54e9b07e471539ccc2, type: 2}
     - {fileID: 11400000, guid: 996101bacc2804446a3570bc5b1d4a24, type: 2}
-    - {fileID: 11400000, guid: 8cc53ff49897da34e88680e045cb81a6, type: 2}
+    constellationTiers:
+    - options:
+      - skill: {fileID: 11400000, guid: 614e7f6f48384e9f86c1cba33b3e1e8f, type: 2}
+        aiScore: 10
+    - options:
+      - skill: {fileID: 11400000, guid: 168b6f71be404c77a7077687c4639c1e, type: 2}
+        aiScore: 10
+      - skill: {fileID: 11400000, guid: 038571e5aa244651a8e647cf72eaca3b, type: 2}
+        aiScore: 7
+    - options:
+      - skill: {fileID: 11400000, guid: e8df3c4a9e764f9aaee2f97b245d7196, type: 2}
+        aiScore: 10
+      - skill: {fileID: 11400000, guid: d95e8a09036c484d85b9fd73f03ae904, type: 2}
+        aiScore: 8
+    - options:
+      - skill: {fileID: 11400000, guid: 7e95f3301c564493ba64412394b2a5ec, type: 2}
+        aiScore: 8
+      - skill: {fileID: 11400000, guid: 9584c42cfee749a780a6b03e71d1e301, type: 2}
+        aiScore: 10
     voices:
       onGoWar:
         clips:
@@ -981,7 +1012,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 1e64d178ca4aaf04f986b67734e25f30, type: 2}
     - {fileID: 11400000, guid: fd381e04091267f4982da807a2c20680, type: 2}
     - {fileID: 11400000, guid: e442efaaa30d9ee4eb87b23b13f97383, type: 2}
-    - {fileID: 11400000, guid: c5fd091cddfadfc42a10628a30fc6672, type: 2}
     voices:
       onGoWar:
         clips:
@@ -1392,7 +1422,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: ed31bae524270f443b634d1159079a47, type: 2}
     - {fileID: 11400000, guid: 74f4c352eed1bad4584cf68d7b8c6e46, type: 2}
     - {fileID: 11400000, guid: e437ca8a491f50a40a923e82ffa82236, type: 2}
-    - {fileID: 11400000, guid: ed9e37100fd3651469e29a3ccd9ed3eb, type: 2}
     voices:
       onGoWar:
         clips:
@@ -1544,7 +1573,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: ec9930e9e4643aa46a63dc22d2c1252e, type: 2}
     - {fileID: 11400000, guid: 1bb5144bf7c3e434d8f44ebb61faa351, type: 2}
     - {fileID: 11400000, guid: dd60dba92a369404a9f873b021baedb9, type: 2}
-    - {fileID: 11400000, guid: 688207940226b54429fc669af184758d, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -1662,7 +1690,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: bfa0cfe4f6be6d240b6cdd58b9b1c9b0, type: 2}
     - {fileID: 11400000, guid: 189f5f5c1f70f9a4ab4d575f02e2dc77, type: 2}
     - {fileID: 11400000, guid: d37bf3c7c99bb0d459f670fb12649763, type: 2}
-    - {fileID: 11400000, guid: ac02d34cebfda5f4980514030892cf32, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -1752,7 +1779,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
     - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
     - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
-    - {fileID: 11400000, guid: 9d345cde7a4edcb498bf57c0aa6b484c, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -1841,7 +1867,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
     - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
     - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
-    - {fileID: 11400000, guid: 9d345cde7a4edcb498bf57c0aa6b484c, type: 2}
     voices:
       onGoWar:
         clips: []

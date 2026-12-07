@@ -16,6 +16,7 @@ namespace GIC.Data
         /// 哨兵值：表示该属性未手动设置，应使用派生值
         /// </summary>
         public const int Unspecified = -64;
+        public const int MaxConstellation = 3;
 
         [System.Serializable]
         public class ConstellationOption
@@ -195,17 +196,22 @@ namespace GIC.Data
             [Header("技能（2026-09-23 独立化：SkillConfig 资产引用列表；顺序=skillIndex 语义勿重排；通用技能共享资产）")]
             public List<SkillConfig> skills = new List<SkillConfig>();
 
-            [Header("分支命座（每级 2 或 3 个 Talent 选项；空=沿用旧单体命座）")]
+            [Header("分支命座（按 0~3 命排列；每级 1~3 张，0 命可留空）")]
             public List<ConstellationTier> constellationTiers = new List<ConstellationTier>();
 
-            public bool HasBranchConstellation => constellationTiers != null && constellationTiers.Count > 0;
+            /// <summary>已配置命座等级的 3 星及以上角色。</summary>
+            public bool HasConstellation => IsCharacter && starLevel >= 3 && constellationTiers?.Count == MaxConstellation + 1;
 
-            /// <summary>按配置顺序返回当前级的合法卡片；错误配置不降级为旧单体命座。</summary>
+            /// <summary>按配置顺序返回当前级的合法卡片；未配置或配置错误时拒绝升命。</summary>
             internal IReadOnlyList<ConstellationOption> GetConstellationOptions(int level)
             {
-                if (!HasBranchConstellation || level < 1 || level > constellationTiers.Count) return null;
-                var options = constellationTiers[level - 1]?.options;
-                if (options == null || options.Length < 2 || options.Length > 3) return null;
+                if (level < 0 || level > MaxConstellation) return null;
+                if (!HasConstellation)
+                    return level == 0 && (constellationTiers == null || constellationTiers.Count == 0)
+                        ? System.Array.Empty<ConstellationOption>() : null;
+                var options = constellationTiers[level]?.options;
+                if (level == 0 && (options == null || options.Length == 0)) return System.Array.Empty<ConstellationOption>();
+                if (options == null || options.Length < 1 || options.Length > 3) return null;
                 for (int i = 0; i < options.Length; i++)
                 {
                     var config = options[i]?.skill;

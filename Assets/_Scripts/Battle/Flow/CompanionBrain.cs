@@ -879,7 +879,7 @@ namespace GIC.Battle
         /// OnCast ApplyBuff(Caster) 自身增益（寒冰之棱）；已达叠层上限（IsAtStackCap——重施加 Merge
         /// 无增益）不占行动；评分=增益常量乘爆发优先权重（伙伴脑/配额脑操魔神档共享骨架同分支）。
         /// J-2 语境评分（2026-10-04 拍板）：即将施加的光环半径内每存活敌 +SelfCastBurstPerEnemyScore
-        ///（半径=BuffType 直查 AuraRadiusOfBuffType——施放前 Buff 未在身上 AuraRadiusOf 查不到）——
+        /// （半径按将施加的 Buff 与施法者已选分支预估）——
         /// 贴敌群施放=每效果拍 tick 逐层吃满（优先于常规攻击先放）；空场施放=预载（Buff 永久非浪费）。
         /// 返回=是否产生候选（挂机修复的驻位判定消费）</summary>
         private static bool ScoreSelfCastBurst(BattleSimState sim, Unit unit, string playerId, int turn, int skillIndex,
@@ -891,11 +891,12 @@ namespace GIC.Battle
                 if (atom == null || atom.trigger != SkillEffectTrigger.OnCast) continue;
                 if (atom.kind != SkillEffectKind.ApplyBuff || atom.targetFilter != SkillEffectTargetFilter.Caster) continue;
                 // 具名感知（决策五十七）：buffAsset 引用优先按身份判已持有/光环半径；null 回落 buffType
-                var sensedBuffType = atom.buffAsset != null ? atom.buffAsset.buffType : atom.buffType;
+                var aura = atom.buffAsset != null ? atom.buffAsset : BuffConfig.OfType(atom.buffType);
                 var existing = unit.Buffs.Find(b => b != null && (atom.buffAsset != null
                     ? b.Config == atom.buffAsset : b.Type == atom.buffType));
                 if (existing != null && existing.IsAtStackCap()) return false; // 已满层：重施加无增益不占行动
-                int auraRadiusJ2 = BattleHeuristics.AuraRadiusOfBuffType(sensedBuffType);
+                int auraRadiusJ2 = ConstellationRules.BuffValue(unit, aura, ConstellationRuleKind.AddAuraRadius,
+                    aura?.AuraRadius ?? 0, add: true);
                 int enemiesInAuraJ2 = 0;
                 if (auraRadiusJ2 > 0)
                 {
@@ -1805,7 +1806,7 @@ namespace GIC.Battle
                 bool needsContact = atom.trigger is SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact;
                 if (atom.trigger != SkillEffectTrigger.OnCast && !needsContact) continue;
 
-                int radius = atom.radiusKey != SkillParamKey.None ? data.GetInt(atom.radiusKey) : 0;
+                int radius = ConstellationRules.SkillValue(caster, data, atom.radiusKey);
 
                 foreach (var kv in sim.SortedUnits())
                 {

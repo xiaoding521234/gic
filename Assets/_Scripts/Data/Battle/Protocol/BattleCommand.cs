@@ -404,11 +404,9 @@ namespace GIC.Data
             };
         }
 
-        /// <summary>命座提升（B8 批，docs/09）：3★+同名重复出战→命座+1。value=新命座层；
-        /// targetUnitId=升命单位（不生成新单位——DeployUnitExecutor 升命分支产出）；
-        /// 客户端弹「命座提升」toast（等级显示待 UI 批）</summary>
+        /// <summary>记录升命单位、提升后的等级与实际选中的分支；0 命选择随登场快照同步。</summary>
         public static BattleCommand UpgradeConstellation(string actorUnitId, string targetUnitId, int sliceIndex,
-            int indexInSlice, int newLevel, int choice = 0)
+            int indexInSlice, int newLevel, int choice)
         {
             return new BattleCommand
             {

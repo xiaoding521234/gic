@@ -497,36 +497,23 @@ namespace GIC.Battle
                     if (atom.trigger is not (SkillEffectTrigger.OnCast or SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact))
                         continue;
                     int radius = atom.radiusKey != SkillParamKey.None
-                        ? data.GetInt(atom.radiusKey, CellMetrics.CellSizeCm) : CellMetrics.CellSizeCm;
+                        ? ConstellationRules.SkillValue(unit, data, atom.radiusKey, CellMetrics.CellSizeCm) : CellMetrics.CellSizeCm;
                     if (radius > best) best = radius;
                 }
             }
             return best;
         }
 
-        /// <summary>单位光环半径（G-1 光环位置价值，docs/archive/35：持有「半径型 tick 光环」Buff
-        /// 的有效作用半径——光环挂水/挂冰引擎的贴敌驱动力来源）——**厘米**（P3 资产迁移后
-        /// BuffConfig.AuraRadius=cm〔冰棱/歌声之环=100〕，P5 起消费方欧氏 cm 比较）。
-        /// 读取=BuffConfig.AuraRadius 虚属性
-        /// 单源（2026-10-20 审查批#6：原 is-pattern 白名单退役——新光环族=BuffConfig 子类覆写，
-        /// 本口/AuraRadiusOfBuffType/客户端预估三处全通）；无光环=0（天然不消费）。
-        /// **静态基础值口径**：命座加成在 Buff 类内部结算——本原语取基础值=保守感知（命座单位感知
-        /// 半径略小于实际，贴敌判定不越界）。注意「发放」语义（2026-10-03 用户勘正）：
-        /// 闪耀奇迹=发放非转移——施加只给目标挂新实例，施法者持有不消失，光环在谁身上谁带贴敌驱动力</summary>
+        /// <summary>持有光环的有效半径（厘米）；与实际效果一致，命座取光环施加者。</summary>
         public static int AuraRadiusOf(Unit unit)
         {
             if (unit?.Buffs == null) return 0;
             foreach (var buff in unit.Buffs)
                 if (buff?.Config != null && buff.Config.AuraRadius > 0)
-                    return buff.Config.AuraRadius;
+                    return ConstellationRules.BuffValue(buff.source != null ? buff.source : unit, buff.Config,
+                        ConstellationRuleKind.AddAuraRadius, buff.Config.AuraRadius, add: true);
             return 0;
         }
-
-        /// <summary>J-2 光环 Buff 半径按 BuffType 直查（自施放爆发**施放前**预判用——Buff 尚未
-        /// 上身，AuraRadiusOf 查不到。读取=BuffConfig.AuraRadius 虚属性单源（2026-10-20 审查批#6：
-        /// switch 白名单退役）——与运行时结算同源</summary>
-        public static int AuraRadiusOfBuffType(BuffType type)
-            => BuffConfig.OfType(type)?.AuraRadius ?? 0;
 
         // ==================== AI 施放节流（决策九十五 P5-D——tick 时代无 CD 技能刷屏防线） ====================
 

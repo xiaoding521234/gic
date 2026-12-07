@@ -236,7 +236,7 @@ namespace GIC.Battle
         /// 语义换代退役）：同卡再点=收起、异卡=换内容；打出仍=拖拽专属（决策五十五）</summary>
         private void OnHandCardClicked(string key)
         {
-            if (CombatInputBlocked || UpgradeConfirmationOpen) return;
+            if (CombatInputBlocked || ConstellationConfirmationOpen) return;
             if (_handDrag != null) return;
             if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情随换卡/收卡收口（手牌态弹窗只可能来自该路径）
             HandCardSlot slot = null;
@@ -716,6 +716,7 @@ namespace GIC.Battle
             StarChain,        // 建筑星级链前置不满足
             BuildingLimit,     // 每种建筑上限 3 已满
             ConstellationMax,  // 3★+ 同名在场且已满命
+            ConstellationUnavailable,
             Mora,              // 摩拉不足（部署价/升命价）
             UnsupportedItem,   // 货币、素材等只能查看或作为资源消耗
         }
@@ -737,8 +738,14 @@ namespace GIC.Battle
                 if (!PassesBuildingStarPreview(data, snapshot)) return HandPlayBlockReason.StarChain;
                 if (!PassesBuildingLimitPreview(data, snapshot)) return HandPlayBlockReason.BuildingLimit;
             }
-            if (FindUpgradeTarget(data) is { } target && target.ConstellationLevel >= ConstellationApplier.MaxConstellation)
-                return HandPlayBlockReason.ConstellationMax;
+            if (FindUpgradeTarget(data) is { } target)
+            {
+                if (target.ConstellationLevel >= UnitConfig.MaxConstellation)
+                    return HandPlayBlockReason.ConstellationMax;
+                if (ConstellationRules.NextOptions(target) == null)
+                    return HandPlayBlockReason.ConstellationUnavailable;
+            }
+            else if (data.GetConstellationOptions(0) == null) return HandPlayBlockReason.ConstellationUnavailable;
             if ((_session?.Sim?.GetMora(_myPlayerId) ?? _myMora) < data.GetEffectiveDeployCost())
                 return HandPlayBlockReason.Mora;
             return HandPlayBlockReason.None;
@@ -756,6 +763,7 @@ namespace GIC.Battle
                 case HandPlayBlockReason.StarChain: return "Battle_TechRequired";
                 case HandPlayBlockReason.BuildingLimit: return "Battle_BuildingLimit";
                 case HandPlayBlockReason.ConstellationMax: return "Battle_ConstellationMax";
+                case HandPlayBlockReason.ConstellationUnavailable: return "Battle_ConstellationUnavailable";
                 default: return "Battle_PurchaseNoMora";
             }
         }
@@ -920,10 +928,10 @@ namespace GIC.Battle
             UiSfx.Play(UiSfxKind.ClickDing, 0.42f);
         }
 
-        /// <summary>升命卡打出=待确认态（决策五十五返拍「拖入出牌区，不应该直接上交」）：
-        /// 卡悬浮，分支命座先选卡再确认。拖回手牌区、点空白、取消钮和战斗结束统一由 ExitAiming 收口。</summary>
-        private void EnterUpgradePending(UnitConfig.UnitData data, Unit target, HandCardSlot slot)
+        /// <summary>多张命座先选卡；单张自动选中。首次出战还须选落点。</summary>
+        private void EnterCardDeployment(UnitConfig.UnitData data, Unit target, HandCardSlot slot)
         {
+            if (data == null) { FlyHandCardToSlot(slot); return; }
             ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：打出升命待确认自动切回主世界
             if (_playedHandCard != slot) SetPlayedHandCard(slot);
             _deployAimUnit = (int)data.unitName;
@@ -936,7 +944,7 @@ namespace GIC.Battle
             _aimCells.Clear();
             _aimRecommendedCells.Clear();
             ClearHighlights();
-            if (!TrySetUpgradeSelection(data, target))
+            if (!TrySetConstellationSelection(data, target))
             {
                 ExitAiming(); // 无法展示有效选项时，不能退化为无分支确认。
                 return;
@@ -950,7 +958,7 @@ namespace GIC.Battle
         {
             var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
             var target = FindUpgradeTarget(data);
-            if (!_upgradeSelection.TryBuildAction(target, _myPlayerId, out var action))
+            if (!_constellationSelection.TryBuildAction(target, _myPlayerId, out var action))
             {
                 ExitAiming();
                 return;
@@ -996,7 +1004,7 @@ namespace GIC.Battle
         private void SettleHandCardsOnRebuild()
         {
             CancelHandCardDrag();
-            if (UpgradeConfirmationOpen) ExitAiming();
+            if (_constellationSelection != null) ExitAiming();
             StopHandReturn();
             UpdateHandInsertMarker(-1);
             _handSlotsNeedSettle = false;

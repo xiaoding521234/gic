@@ -38,7 +38,6 @@ MonoBehaviour:
     effects: []
     constellationRules:
     - kind: 5
-      minConstellation: 3
       valueKey: 93
       radiusKey: 92
       intervalKey: 91

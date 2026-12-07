@@ -203,6 +203,10 @@ MonoBehaviour:
     m_Localized: "\u0423\u043C\u0435\u043D\u0438\u0435 \u043F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0436\u0430\u0435\u0442\u0441\u044F"
     m_Metadata:
       m_Items: []
+  - m_Id: 34736311475187730
+    m_Localized: "Созвездия этого персонажа пока недоступны."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

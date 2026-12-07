@@ -390,6 +390,18 @@ MonoBehaviour:
     m_Localized: C3 Discovery Charges
     m_Metadata:
       m_Items: []
+  - m_Id: 94
+    m_Localized: "Aura Radius Bonus"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 95
+    m_Localized: "Shatter Healing"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 96
+    m_Localized: "Aura Healing"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

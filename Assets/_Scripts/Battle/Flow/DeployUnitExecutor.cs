@@ -306,27 +306,19 @@ namespace GIC.Battle
             }
 
             // ==================== 升命座分支（B8 批 2026-09-30，docs/05 §5.2+docs/09）====================
-            // 3★+同名重复出战=提升命座（docs/05 §5.4：尸体也仅升命不复苏；封顶 MaxConstellation=3）——
-            // 不生成新单位、扣等同出战摩拉、占部署族配额（ActionType 仍=DeployUnit，语义由同名在场判定）。
-            // **仅角色**（建筑分支已提前分流——建筑重复部署=铺场新实例）
+            // 3★+ 角色同名在场只可升命（尸体也不复苏）；旧请求不能被当成下一命。
             var existingUnit = FindConstellationUpgradeTarget(sim, action.playerId, data);
             if (existingUnit != null)
             {
-                if (existingUnit.ConstellationLevel >= ConstellationApplier.MaxConstellation)
-                {
-                    GICLog.Info($"[DeployUnit] {unitName} 已满命（{ConstellationApplier.MaxConstellation}），升命落空");
-                    return false;
-                }
+                if (!sim.TryGetUnitId(existingUnit, out var upgradedId) || upgradedId != action.targetUnitId) return false;
                 int nextLevel = existingUnit.ConstellationLevel + 1;
-                UnitConfig.ConstellationOption selectedOption = null;
-                if (data.HasBranchConstellation)
+                if (action.constellationLevel != nextLevel) return false;
+                var options = ConstellationRules.NextOptions(existingUnit);
+                if (!ConstellationRules.TryResolveChoice(options, action.constellationChoice, out var selected)
+                    || selected == null)
                 {
-                    selectedOption = data.GetConstellationOption(nextLevel, action.constellationChoice);
-                    if (selectedOption == null || existingUnit.ConstellationChoices.Count != existingUnit.ConstellationLevel)
-                    {
-                        GICLog.Info($"[DeployUnit] {unitName} C{nextLevel} 命座选项非法或未选择（{action.constellationChoice}），升命落空");
-                        return false;
-                    }
+                    GICLog.Info($"[DeployUnit] {unitName} C{nextLevel} 无有效命座选择（{action.constellationChoice}），升命落空");
+                    return false;
                 }
                 int upgradeCost = data.GetEffectiveDeployCost();
                 if (!sim.TrySpendMora(action.playerId, upgradeCost))
@@ -334,41 +326,23 @@ namespace GIC.Battle
                     GICLog.Info($"[DeployUnit] {action.playerId} 摩拉不足（{sim.GetMora(action.playerId)}/{upgradeCost}），升命落空");
                     return false;
                 }
-                existingUnit.ConstellationLevel++;
-                if (selectedOption != null)
-                    existingUnit.ConstellationChoices.Add(action.constellationChoice);
+                int choice = (int)selected.skill.data.skillID;
+                existingUnit.ConstellationLevel = nextLevel;
+                existingUnit.ConstellationChoices.Add(choice);
                 ConstellationApplier.ApplyPassives(existingUnit); // 幂等重算（全撤→按新层重挂）
-                sim.TryGetUnitId(existingUnit, out var upgradedId);
-                if (!string.IsNullOrEmpty(upgradedId))
-                {
-                    summonCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId, 0, 0,
-                        existingUnit.ConstellationLevel, action.constellationChoice);
-                }
+                summonCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId, 0, 0, nextLevel, choice);
                 moraCommand = BattleCommand.StatChange(action.playerId, 0, 0,
                     BattleCommand.StatKindMora, -upgradeCost);
                 // 命座跨层物品授予（装备批 2026-10-18·安柏3命兔兔伯爵；同日追拍「直接装备优先」）：
-                // GrantItem 原子首次达到 minConstellation 层——**武器/配件直接装备/补充耐久到该单位**
-                //（决策八十一：已装备同物→补充既有槽，满耐久或槽满才 GainCard 入手牌）；命令层
-                // Equipped→EquipItem（客户端血条右侧图标即时出现/角标更新）/手牌→ItemGain（手牌镜像
-                // ——**耐久载荷=配置满值**，与 Host GainCard 新鲜条目一致），indexInSlice 由 ResolveDeploySegment 统一回填
-                var granted = ConstellationApplier.ApplyUnlockedItemGrants(sim, existingUnit,
-                    existingUnit.ConstellationLevel - 1, existingUnit.ConstellationLevel);
-                if (granted.Count > 0)
-                {
-                    itemGainCommands = new List<BattleCommand>();
-                    foreach (var grant in granted)
-                    {
-                        if (grant.equipped && !string.IsNullOrEmpty(upgradedId))
-                            itemGainCommands.Add(BattleCommand.EquipItem(action.playerId, upgradedId, 0, 0,
-                                grant.item, grant.slotKind, grant.slotIndex, grant.durabilityLeft));
-                        else
-                            itemGainCommands.Add(BattleCommand.ItemGain(action.playerId, 0, 0, grant.item, 1,
-                                UnitEquipment.MaxDurabilityOf((ItemName)grant.item)));
-                    }
-                }
+                itemGainCommands = GrantConstellationItems(sim, existingUnit, upgradedId, action.playerId, selected.skill.data);
                 GICLog.Info($"[DeployUnit] {action.playerId} 升命 {unitName} → C{existingUnit.ConstellationLevel}（摩拉 {upgradeCost}）");
                 return true;
             }
+
+            // 部署和升命不能因结算前战况改变而互相转换。
+            if (!string.IsNullOrEmpty(action.targetUnitId) || action.constellationLevel != 0
+                || !ConstellationRules.TryResolveChoice(data.GetConstellationOptions(0), action.constellationChoice, out var starting))
+                return false;
 
             // 落点校验双轨（决策九十五 P3，蓝图 §3.4）：deployX&gt;0=自由落点（厘米——欧氏锚+可走
             // tile+无碰撞圆重叠，HUD 自由落点瞄准 P4 接线）；=0=旧 deployCell 格轨（欧氏锚+体积/阻挡链）
@@ -408,9 +382,10 @@ namespace GIC.Battle
             }
             if (sim.LogicRoot != null)
                 unit.transform.SetParent(sim.LogicRoot, false);
-            var unitId = sim.RegisterUnit(unit, action.playerId, sim.GetTeamOf(action.playerId), deployCell);
+            var unitId = sim.RegisterUnit(unit, action.playerId, sim.GetTeamOf(action.playerId), deployCell, starting?.skill.data);
             if (hasPoint)
                 sim.SetPosCm(unit, deployXCm, deployZCm); // 自由落点连续位置（RegisterUnit 落格心，覆写为 cm 落点——半格自由站位）
+            itemGainCommands = GrantConstellationItems(sim, unit, unitId, action.playerId, starting?.skill.data);
 
             // 全量 UnitState 单一出口（2026-09-23 审查 Y3：与快照同构——登场拍附着/元能/防御
             // 等字段不缺，客户端建 view 与下一拍快照零偏差）
@@ -425,9 +400,23 @@ namespace GIC.Battle
             return true;
         }
 
+        private static List<BattleCommand> GrantConstellationItems(BattleSimState sim, Unit unit,
+            string unitId, string playerId, SkillConfig.SkillData selected)
+        {
+            if (selected?.effects == null || selected.effects.Count == 0) return null;
+            var granted = ConstellationApplier.GrantItems(sim, unit, selected);
+            if (granted.Count == 0) return null;
+            var commands = new List<BattleCommand>();
+            foreach (var grant in granted)
+                commands.Add(grant.equipped
+                    ? BattleCommand.EquipItem(playerId, unitId, 0, 0, grant.item, grant.slotKind, grant.slotIndex, grant.durabilityLeft)
+                    : BattleCommand.ItemGain(playerId, 0, 0, grant.item, 1, UnitEquipment.MaxDurabilityOf((ItemName)grant.item)));
+            return commands;
+        }
+
         /// <summary>升命结算与手牌预判同口径。局域网各端也有已结算的本地 Sim，不用等表现快照。</summary>
         internal static Unit FindConstellationUpgradeTarget(BattleSimState sim, string playerId, UnitConfig.UnitData data)
-            => sim != null && data != null && data.starLevel >= 3 && data.unitType != UnitType.Building
+            => sim != null && data != null && data.starLevel >= 3 && data.IsCharacter
                 ? FindOwnUnitByName(sim, playerId, data.unitName) : null;
 
         /// <summary>玩家场上同名单位（含尸体——升命对尸体同样生效〔docs/05 §5.4 仅升命不复苏〕；

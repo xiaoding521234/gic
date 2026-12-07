@@ -390,6 +390,18 @@ MonoBehaviour:
     m_Localized: "3命資源採取回数"
     m_Metadata:
       m_Items: []
+  - m_Id: 94
+    m_Localized: "オーラ半径加算"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 95
+    m_Localized: "砕けた時の回復量"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 96
+    m_Localized: "オーラ回復量"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

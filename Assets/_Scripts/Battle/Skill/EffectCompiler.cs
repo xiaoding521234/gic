@@ -101,7 +101,7 @@ namespace GIC.Battle
                 // 通用 case 零改动；paramKey=None 原样返回=value 直读 Fixed 兜底）
                 var compiled = ResolveItemAtom(itemData, atom);
                 if (compiled == null) continue;
-                foreach (var target in ResolveCastTargets(compiled, useAction, snapshot, drinkerState, drinkerState, null))
+                foreach (var target in ResolveCastTargets(compiled, useAction, snapshot, drinkerState, drinkerState, null, drinker))
                     CompileAtom(sim, useAction, snapshot, null, compiled, target.unitId, drinkerState,
                         0, 0, BattleCell.zero, 0f, 0f, 0f, 0f, effects, EnergyEffect.CategoryEnsoGain);
             }
@@ -149,7 +149,6 @@ namespace GIC.Battle
                 buffAsset = atom.buffAsset,
                 targetSkillType = atom.targetSkillType,
                 statType = atom.statType,
-                minConstellation = atom.minConstellation,
                 requiredTag = atom.requiredTag,
                 subType = atom.subType,
             };
@@ -326,10 +325,11 @@ namespace GIC.Battle
         private static void CompileOnCast(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
             UnitState casterState, UnitState directTarget, SkillConfig.SkillData skillData, List<BattleEffect> effects)
         {
+            var caster = sim.GetUnit(action.unitId);
             foreach (var atom in skillData.effects)
             {
                 if (atom == null || atom.trigger != SkillEffectTrigger.OnCast) continue;
-                foreach (var target in ResolveCastTargets(atom, action, snapshot, casterState, directTarget, skillData))
+                foreach (var target in ResolveCastTargets(atom, action, snapshot, casterState, directTarget, skillData, caster))
                     CompileAtom(sim, action, snapshot, skillData, atom, target.unitId, casterState,
                         0, 0, BattleCell.zero, 0f, 0f, 0f, 0f, effects, EnergyEffect.CategoryEnsoGain);
             }
@@ -339,7 +339,7 @@ namespace GIC.Battle
         /// skillData=null（物品路径）时半径不可解析，范围目标为空。</summary>
         private static IEnumerable<UnitState> ResolveCastTargets(SkillEffectConfig atom, ActionData action,
             BattleSnapshot snapshot, UnitState casterState, UnitState directTarget,
-            SkillConfig.SkillData skillData)
+            SkillConfig.SkillData skillData, Unit caster)
         {
             switch (atom.targetFilter)
             {
@@ -348,7 +348,7 @@ namespace GIC.Battle
                     break;
                 case SkillEffectTargetFilter.CasterRadiusAllies:
                 case SkillEffectTargetFilter.CasterRadiusEnemies:
-                    foreach (var target in RadiusTargets(snapshot, casterState, skillData, atom)) yield return target;
+                    foreach (var target in RadiusTargets(snapshot, casterState, skillData, atom, caster)) yield return target;
                     break;
                 case SkillEffectTargetFilter.AllAllies:
                     // 我方全体存活（元气迸发——群体治疗各按目标自身 maxHp 换算）；
@@ -373,9 +373,9 @@ namespace GIC.Battle
         }
 
         private static IEnumerable<UnitState> RadiusTargets(BattleSnapshot snapshot, UnitState caster,
-            SkillConfig.SkillData skill, SkillEffectConfig atom)
+            SkillConfig.SkillData skill, SkillEffectConfig atom, Unit source)
         {
-            long radius = atom.radiusKey != SkillParamKey.None ? skill?.GetInt(atom.radiusKey) ?? 0 : 0;
+            long radius = ConstellationRules.SkillValue(source, skill, atom.radiusKey);
             if (radius <= 0) yield break;
             bool allies = atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies;
             long x = caster.PosXCm(), z = caster.PosZCm();
@@ -428,7 +428,7 @@ namespace GIC.Battle
                 if (atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies
                     || atom.targetFilter == SkillEffectTargetFilter.CasterRadiusEnemies)
                 {
-                    foreach (var ally in RadiusTargets(sliceSnapshot, casterState, skillData, atom))
+                    foreach (var ally in RadiusTargets(sliceSnapshot, casterState, skillData, atom, sim.GetUnit(action.unitId)))
                     {
                         if (atom.kind == SkillEffectKind.AttachElement && reactedHits.Contains(ally.unitId)) continue;
                         if (CompileAtom(sim, action, sliceSnapshot, skillData, atom, ally.unitId, casterState,
@@ -620,7 +620,7 @@ namespace GIC.Battle
             foreach (var kv in sim.SortedUnits())
             {
                 var unit = kv.Value;
-                if (unit == null || unit.ConstellationLevel <= 0 || BattleSimState.IsDead(unit)) continue;
+                if (unit == null || !unit.HasSelectedConstellations || BattleSimState.IsDead(unit)) continue;
                 var identity = unit.GetUnitComponent<UnitIdentity>();
                 if (identity == null || identity.Team != attackerIdentity.Team) continue;
                 foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.TeamDamageAgainstStatus))
@@ -762,7 +762,7 @@ namespace GIC.Battle
                     // 摩拉掠夺（B-3 首个资源类原子，霜袭「每命中一个敌人掠夺其 5 摩拉」）：被掠夺方=
                     // 命中敌人的所属玩家、掠夺方=施法者玩家（璃月先例=玩家池转移）；数值引参数表
                     // （paramKey=MoraPlunder）防双源；实际量按被掠夺方池钳出（ApplyEffects）
-                    int amount = atom.paramKey != SkillParamKey.None ? skillData.GetInt(atom.paramKey, 0) : atom.value;
+                    int amount = ConstellationRules.SkillValue(attacker, skillData, atom.paramKey, atom.value);
                     if (amount > 0)
                     {
                         var targetIdentity = target.GetUnitComponent<UnitIdentity>();
@@ -915,7 +915,7 @@ namespace GIC.Battle
             SkillBaseType baseType;
             if (param != null)
             {
-                rawValue = param.value;
+                rawValue = ConstellationRules.SkillValue(attacker, skillData, paramKey, param.value);
                 baseType = param.baseType;
             }
             else

@@ -18,13 +18,13 @@ namespace GIC.Battle
 
         private void SubmitDeploymentAt(Vector2Int point)
         {
-            if (_pendingDeployRequest != 0) return;
+            if (_pendingDeployRequest != 0 || ConstellationConfirmationOpen) return;
             var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
             // 同名角色可能在选点期间登场。此时转入命座确认，不把铺场点击当成升命确认。
             var upgradeTarget = FindUpgradeTarget(data);
             if (upgradeTarget != null)
             {
-                EnterUpgradePending(data, upgradeTarget, _playedHandCard);
+                EnterCardDeployment(data, upgradeTarget, _playedHandCard);
                 return;
             }
 
@@ -35,17 +35,13 @@ namespace GIC.Battle
                 return;
             }
 
-            var action = new ActionData
-            {
-                playerId = _myPlayerId,
-                actionType = ActionType.DeployUnit,
-                deployUnitName = _deployAimUnit,
-                deployCell = BattleCell.FromCm(point.x, point.y),
-                deployAtPoint = true,
-                deployX = point.x,
-                deployZ = point.y,
-                deployRequestId = ++_deployRequestSequence,
-            };
+            if (_constellationSelection == null
+                || !_constellationSelection.TryBuildAction(null, _myPlayerId, out var action)) return;
+            action.deployCell = BattleCell.FromCm(point.x, point.y);
+            action.deployAtPoint = true;
+            action.deployX = point.x;
+            action.deployZ = point.y;
+            action.deployRequestId = ++_deployRequestSequence;
             _pendingDeployRequest = action.deployRequestId;
             _sentDeployPoint = point;
             _rejectedDeployPoint = null;
@@ -117,7 +113,7 @@ namespace GIC.Battle
 
         private void UpdateDeployGhost()
         {
-            if (_state != HudState.Aiming || _deployAimUnit == 0 || CombatInputBlocked || UpgradeConfirmationOpen
+            if (_state != HudState.Aiming || _deployAimUnit == 0 || CombatInputBlocked || ConstellationConfirmationOpen
                 || _camera == null || _board?.Map == null || BrowseUiOpen)
             {
                 if (_deployGhost != null) _deployGhost.SetActive(false);

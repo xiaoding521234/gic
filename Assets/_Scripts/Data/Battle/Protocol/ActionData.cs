@@ -82,8 +82,11 @@ namespace GIC.Data
         /// <summary>出战角色（UnitName 枚举值）</summary>
         public int deployUnitName;
 
-        /// <summary>分支命座选项（SkillName；仅同名重复出战升命时有效，0=旧单体命座）</summary>
+        /// <summary>分支命座 SkillName；首次部署选 0 命，重复出战用 targetUnitId 指定升命对象。单卡可省略。</summary>
         public int constellationChoice;
+
+        /// <summary>本次选择所属等级；首次部署为 0，升命须与结算时的下一命一致。</summary>
+        public int constellationLevel;
 
         /// <summary>部署落点</summary>
         public BattleCell deployCell;

@@ -49,8 +49,7 @@ namespace GIC.Battle
                 case BuffType.Icicle:
                     // 寒冰之棱（凛冽轮舞批）：value 通道=初始层数（ShardCount 经 paramKey 注入——
                     // 工厂按 Buff 类型解释 value 的既有先例同款，AttackUp=每层加成/寒冰之棱=初始层数）
-                    // + 施加者命座召唤增补（2026-10-08 拍板 2命/3命各+1——source 赋值后调用：
-                    // 首次注册与 Merge 的 newer 两路都已带上增补，叠层按次入账）
+                    // source 赋值后再应用本次的命座增量，首次生成和后续叠层都计入。
                     if (cfg is not IcicleBuffConfig icicleCfg) return FamilyMismatch(type, cfg);
                     var shardBuff = new IcicleBuff(icicleCfg, Mathf.Max(1, value)) { source = source };
                     shardBuff.ApplyConstellationSummonBonus();

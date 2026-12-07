@@ -47,10 +47,6 @@ MonoBehaviour:
     m_Key: Amber_Scouting
     m_Metadata:
       m_Items: []
-  - m_Id: 3001006
-    m_Key: Amber_Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3001007
     m_Key: Amber_C1A_DoubleHarvest
     m_Metadata:
@@ -91,10 +87,6 @@ MonoBehaviour:
     m_Key: Kaeya_ColdBloodedBlade
     m_Metadata:
       m_Items: []
-  - m_Id: 3002005
-    m_Key: Kaeya_Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3003001
     m_Key: Barbara_ShiningMiracle
     m_Metadata:
@@ -105,10 +97,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003003
     m_Key: Barbara_VitalityBurst
-    m_Metadata:
-      m_Items: []
-  - m_Id: 3003005
-    m_Key: Barbara_Constellation
     m_Metadata:
       m_Items: []
   - m_Id: 3003004
@@ -125,10 +113,6 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 4001003
     m_Key: Xingqiu_RaindeepGate
-    m_Metadata:
-      m_Items: []
-  - m_Id: 4001004
-    m_Key: Xingqiu_Constellation
     m_Metadata:
       m_Items: []
   - m_Id: 3
@@ -151,10 +135,6 @@ MonoBehaviour:
     m_Key: Lisa_PulsingWitch
     m_Metadata:
       m_Items: []
-  - m_Id: 3004005
-    m_Key: Lisa_Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3011001
     m_Key: Jean_LeadingWind
     m_Metadata:
@@ -175,10 +155,6 @@ MonoBehaviour:
     m_Key: Jean_Tailwind
     m_Metadata:
       m_Items: []
-  - m_Id: 3011006
-    m_Key: Jean_Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 3012001
     m_Key: Noelle_SweepingTime
     m_Metadata:
@@ -195,10 +171,6 @@ MonoBehaviour:
     m_Key: Noelle_CleanSweep
     m_Metadata:
       m_Items: []
-  - m_Id: 3012005
-    m_Key: Noelle_Constellation
-    m_Metadata:
-      m_Items: []
   - m_Id: 10002001
     m_Key: Hilichurl_Swing
     m_Metadata:
@@ -213,6 +185,58 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 3003006
     m_Key: Barbara_Move
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002007
+    m_Key: Kaeya_C1A_Frostdrinker
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002008
+    m_Key: Kaeya_C1B_FrostTithe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002009
+    m_Key: Kaeya_C2A_Rimebreaker
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002010
+    m_Key: Kaeya_C2B_FrostRefrain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002011
+    m_Key: Kaeya_C3A_WinterFront
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3002012
+    m_Key: Kaeya_C3B_ThawingEdge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003007
+    m_Key: Barbara_C1A_ClearHarmony
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003008
+    m_Key: Barbara_C1B_DancingDroplets
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003009
+    m_Key: Barbara_C2A_EncoreBeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003010
+    m_Key: Barbara_C2B_HeartfeltChorus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003011
+    m_Key: Barbara_C3A_Duet
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003012
+    m_Key: Barbara_C3B_MiracleEncore
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3003013
+    m_Key: Barbara_C0_SongOfLife
     m_Metadata:
       m_Items: []
   m_Metadata:

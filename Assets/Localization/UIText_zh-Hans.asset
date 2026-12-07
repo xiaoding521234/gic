@@ -1103,10 +1103,6 @@ MonoBehaviour:
     m_Localized: "\u70b9\u51fb\u547d\u5ea7\u5361\u9009\u4e2d\uff0c\u518d\u70b9\u4e00\u6b21\u786e\u8ba4\uff1b\u70b9\u51fb\u5176\u4ed6\u5361\u53ef\u6539\u9009"
     m_Metadata:
       m_Items: []
-  - m_Id: 12037
-    m_Localized: "\u547D\u5EA7\u63D0\u5347\u5DF2\u5C31\u7EEA\u2014\u2014\u300C\u5B8C\u6210\u9009\u62E9\u300D\u786E\u8BA4\u4E0A\u4EA4\uFF0C\u62D6\u56DE\u624B\u724C\u6216\u70B9\u7A7A\u767D\u53D6\u6D88"
-    m_Metadata:
-      m_Items: []
   - m_Id: 2006
     m_Localized: "\u589E\u52A0AI\u73A9\u5BB6"
     m_Metadata:
@@ -1261,6 +1257,10 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 12108
     m_Localized: "\u90e8\u7f72\u672a\u6210\u529f\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u843d\u70b9\u3002"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12037
+    m_Localized: "已自动选中本级唯一命座，确认后升命。"
     m_Metadata:
       m_Items: []
   references:

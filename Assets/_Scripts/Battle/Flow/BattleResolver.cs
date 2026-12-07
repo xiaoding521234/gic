@@ -389,7 +389,7 @@ namespace GIC.Battle
             foreach (var kv in _sim.SortedUnits())
             {
                 var unit = kv.Value;
-                if (unit == null || unit.ConstellationLevel <= 0) continue;
+                if (unit == null || !unit.HasSelectedConstellations) continue;
                 foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.DiscoverResource))
                 {
                     AdvanceResourceDiscovery(kv.Key, unit, rule, commands);
@@ -494,7 +494,7 @@ namespace GIC.Battle
             foreach (var kv in _sim.SortedUnits())
             {
                 var unit = kv.Value;
-                if (unit == null || unit.ConstellationLevel <= 0 || BattleSimState.IsDead(unit)) continue;
+                if (unit == null || !unit.HasSelectedConstellations || BattleSimState.IsDead(unit)) continue;
                 foreach (var rule in ConstellationRules.Of(unit, ConstellationRuleKind.NearbyEnemyBuff))
                     AppendNearbyStatusEffect(kv.Key, unit, rule, effects);
             }
@@ -1870,13 +1870,11 @@ namespace GIC.Battle
                     if (buff == null) continue;
                     buff.SourceSkillId = applyBuff.SourceSkillId; // 来源技能随 Buff 实体进注册表（快照透传）
 
-                    // 寒冰之棱溢出层预采集（2026-10-15 拍板「溢出的层数立刻破碎」）：满层再施放时
-                    // Merge 钳上限吸收不了的召唤层不再静默消失，按碎裂口径逐枚弹治疗（30% 施加者攻
-                    // ——碎裂治疗同口径）。施放前快照在场层数，吸收数=施加后−施加前
+                    // 记录施加前的层数，叠层后对超出上限的新冰棱逐枚结算碎裂治疗。
                     int icicleIncoming = 0, icicleBefore = 0;
                     if (buff is IcicleBuff)
                     {
-                        icicleIncoming = buff.Level; // 工厂产出含命座召唤增补（0命 2/2命 3/3命 4）
+                        icicleIncoming = buff.Level; // 工厂产出已经包含所选分支的增加量。
                         var existingIcicle = target.Buffs.Find(b => b is IcicleBuff);
                         icicleBefore = existingIcicle != null ? existingIcicle.Level : 0;
                     }
@@ -1903,11 +1901,7 @@ namespace GIC.Battle
                         if (overflow > 0 && state.Config is IcicleBuffConfig icicleCfg)
                         {
                             var shatterSource = _sim.GetUnit(applyBuff.SourceUnitId);
-                            var attackerStats = shatterSource != null
-                                ? shatterSource.GetUnitComponent<UnitStats>() : null;
-                            int attack = attackerStats != null ? attackerStats.Attack : 0;
-                            int healPerShard = EffectCompiler.ApplyHealEfficiency(shatterSource, target,
-                                Mathf.FloorToInt(attack * icicleCfg.碎裂治疗百分比 / 100f));
+                            int healPerShard = IcicleBuff.ShatterHealPerShard(shatterSource, target, icicleCfg);
                             if (healPerShard > 0)
                             {
                                 _sim.ApplyHeal(target, healPerShard * overflow);
@@ -2056,25 +2050,14 @@ namespace GIC.Battle
                     {
                         if (!appliedEnergy.Add(cost.MergeKey())) continue;
                         _sim.ApplyEnergy(_sim.GetUnit(cost.TargetUnitId), cost.Delta);
-                        // 消耗落地同拍碎裂判定（2026-10-15 拍板「施放冰棱若立刻过阈应当立刻破碎」）：
-                        // 扣除后仍严格过阈（3命满能施放：100−40=60 > 50%）→ 本段刚挂上的冰棱立刻碎裂；
-                        // 扣除后回落阈值下（≤90 施放→残留 ≤50）零动作——与获能路径共用 TryShatter 单源
+                        // 消耗落地后也按剩余元能判断碎裂，与获能共用同一规则。
                         CollectIcicleShatter(_sim.GetUnit(cost.TargetUnitId));
                     }
                 if (energyGains != null)
                     foreach (var gain in energyGains)
                     {
                         if (!appliedEnergy.Add(gain.MergeKey())) continue;
-                        // 溢出转移（B8 批，安柏1命）：状态层转移后回传事实→补发转移效应命令（独立类别，
-                        // 客户端到点跳接收方元能；发射层 MergeEnergyCommands 后续统一合并）
-                        _sim.ApplyEnergy(_sim.GetUnit(gain.TargetUnitId), gain.Delta,
-                            out var overflowReceiver, out var overflowAmount);
-                        if (overflowAmount > 0 && !string.IsNullOrEmpty(overflowReceiver))
-                        {
-                            effects.Add(new EnergyEffect(overflowReceiver, overflowAmount,
-                                EnergyEffect.CategoryOverflowTransfer));
-                            CollectIcicleShatter(_sim.GetUnit(overflowReceiver)); // 溢出接收方元能已内联写入——同拍碎裂判定
-                        }
+                        _sim.ApplyEnergy(_sim.GetUnit(gain.TargetUnitId), gain.Delta);
                         CollectIcicleShatter(_sim.GetUnit(gain.TargetUnitId)); // 元能>50% 立刻碎裂（复测拍板①）
                         _buildingEffects.CollectEnergySummon(_sim.GetUnit(gain.TargetUnitId), gain.HitSeconds); // 元能引擎过阈即召（追记四）
                     }

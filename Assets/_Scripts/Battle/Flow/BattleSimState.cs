@@ -938,7 +938,8 @@ namespace GIC.Battle
         /// <summary>
         /// 注册逻辑单位（分配 unitId 并写入身份/位置）
         /// </summary>
-        public string RegisterUnit(Unit unit, string playerId, TeamType team, BattleCell position)
+        public string RegisterUnit(Unit unit, string playerId, TeamType team, BattleCell position,
+            SkillConfig.SkillData startingConstellation = null)
         {
             string unitId = $"U{_nextUnitId++}";
             unit.GetUnitComponent<UnitIdentity>()?.SetIdentity(unitId, playerId, team);
@@ -959,9 +960,14 @@ namespace GIC.Battle
             unit.DeployedSecond = BattleSecond;
             if (unit.RawData?.建筑效果 == BuildingEffectKind.PeriodicSummon)
                 unit.PeriodicSummonAnchorTick = CurrentTick;
-            // 命座登场 Buff 授予（B8 批：0命固有被动的 Buff 形态——芭芭拉「获得歌声之环」，
-            // OnDeploy[ApplyBuff] 原子；随后的 BuildUnitState 携带 buffs，客户端零额外命令）
-            ConstellationApplier.ApplyDeployBuffs(this, unit);
+            // 卡牌部署传入已验证的选择；脚本召唤没有交互，按确定性的默认偏好选卡。
+            startingConstellation ??= ConstellationRules.PreferredOption(unit.RawData?.GetConstellationOptions(0))?.skill.data;
+            if (startingConstellation != null)
+            {
+                unit.ConstellationChoices[0] = (int)startingConstellation.skillID;
+                ConstellationApplier.ApplyPassives(unit);
+                ConstellationApplier.ApplyStartingBuffs(this, unit, startingConstellation);
+            }
             return unitId;
         }
 
@@ -1476,61 +1482,14 @@ namespace GIC.Battle
             stats.SetStatStruct(StatType.HP, hp);
         }
 
-        /// <summary>
-        /// 应用元能变化（B6a：正=获取——移动+10/战技至少1次命中+10；负=技能消耗。
-        /// 上限=UnitConfig baseEnergy（GetEffectiveEnergy）+命座容量加成（SetStatRange 直扩）；消耗值=技能条目 EnergyCost。
-        /// 溢出转移（B8 命座批，安柏1命）：delta>0 且目标带 EnergyOverflowPassive 且溢出——自身只留
-        /// 装得下的部分，溢出转移给切比雪夫最近未满元能我方存活角色（同距 unitId 升序；全满则无效果）；
-        /// 接收方经 out 回传给调用方（BattleResolver 转移效应命令），本层不做二次转移（单跳）。
-        /// </summary>
+        /// <summary>元能按当前容量钳位；倒下角色和有元能上限的建筑也可获能。</summary>
         public void ApplyEnergy(Unit target, int delta)
         {
-            ApplyEnergy(target, delta, out _, out _);
-        }
-
-        /// <summary>带溢出转移的元能应用（见上——overflowReceiverId/overflowAmount 回传转移事实）。
-        /// **元能通则（决策八十六批D 拍板 #8，docs/45 §5；2026-10-24 追记四修订）**：一切**加元能**
-        /// 对**无元能上限**的建筑一律无效（能量应用段统一过滤单源；建筑无元能条 baseEnergy=0）；
-        /// **有元能上限的建筑（骑士团总部 EnergySummon 元能引擎 baseEnergy=120）照常受能**——
-        /// 芭芭拉歌声之环 tick 等外部充能由此接入（推翻旧「一律无效」口径）；对倒下角色照常生效
-        /// （tick 含尸体先例维持——眷属/建筑无尸体，倒下=伙伴/魔神）。负增量（消耗）不受此滤
-        /// ——建筑无技能无消耗路径，防御性放行。**溢出转移候选域维持排除建筑**（安柏1命单跳
-        /// 接收方=「角色」设计未变，且转移写入不经本方法直改 stats——留排除免直改旁路）</summary>
-        public void ApplyEnergy(Unit target, int delta, out string overflowReceiverId, out int overflowAmount)
-        {
-            overflowReceiverId = null;
-            overflowAmount = 0;
             if (target == null) return;
             var stats = target.GetUnitComponent<UnitStats>();
             if (stats == null) return;
             var energy = stats.GetStatStruct(StatType.Energy);
-            if (delta > 0 && BattleHeuristics.IsBuilding(target) && energy.Max <= 0)
-                return; // 拍板 #8 修订版：加元能对「无元能上限」建筑不生效；元能建筑（骑士团总部）照常受能
-
-            if (delta > 0 && target.EnergyOverflowPassive)
-            {
-                int room = energy.Max - energy.Value;
-                if (delta > room) // 溢出：自身留满，余量转移（room≤0=已满全额转移）
-                {
-                    overflowAmount = delta - System.Math.Max(0, room);
-                    if (room > 0)
-                    {
-                        energy.Add(room);
-                        stats.SetStatStruct(StatType.Energy, energy);
-                    }
-                    var ally = FindNearestNonFullEnergyAlly(target);
-                    if (ally != null && TryGetUnitId(ally, out var allyId))
-                    {
-                        overflowReceiverId = allyId;
-                        var allyStats = ally.GetUnitComponent<UnitStats>();
-                        var allyEnergy = allyStats.GetStatStruct(StatType.Energy);
-                        allyEnergy.Add(overflowAmount); // 单跳：接收方不再转移
-                        allyStats.SetStatStruct(StatType.Energy, allyEnergy);
-                    }
-                    else overflowAmount = 0; // 我方全满则无效果（安柏1命描述口径）
-                    return;
-                }
-            }
+            if (delta > 0 && BattleHeuristics.IsBuilding(target) && energy.Max <= 0) return;
 
             energy.Add(delta);
             stats.SetStatStruct(StatType.Energy, energy);
@@ -1546,41 +1505,6 @@ namespace GIC.Battle
             var sanity = stats.GetStatStruct(StatType.Sanity);
             sanity.Add(delta);
             stats.SetStatStruct(StatType.Sanity, sanity);
-        }
-
-        /// <summary>欧氏距离最近、元能未满的我方存活角色（不含自身；同距 unitId 升序——
-        /// 安柏1命溢出转移的接收方判定；尸体不算「角色」；**建筑排除（决策八十六拍板 #8——
-        /// 溢出转移候选域=非建筑单位，自然排除〔建筑 baseEnergy=0 恒「满」〕之外显式单源）**）。
-        /// 决策九十五欧氏迁移（蓝图 §3.1）：切比雪夫→平方欧氏（全整数零开方，确定性纪律）</summary>
-        private Unit FindNearestNonFullEnergyAlly(Unit self)
-        {
-            var selfPos = GetPosition(self);
-            var selfIdentity = self.GetUnitComponent<UnitIdentity>();
-            if (selfIdentity == null) return null;
-            Unit best = null;
-            long bestDist = long.MaxValue;
-            string bestId = null;
-            foreach (var kv in SortedUnits())
-            {
-                var candidate = kv.Value;
-                if (candidate == self || BattleSimState.IsDead(candidate)) continue;
-                if (BattleHeuristics.IsBuilding(candidate)) continue; // 拍板 #8：候选域排除建筑
-                var identity = candidate.GetUnitComponent<UnitIdentity>();
-                if (identity == null || identity.Team != selfIdentity.Team) continue;
-                var stats = candidate.GetUnitComponent<UnitStats>();
-                if (stats == null) continue;
-                var energy = stats.GetStatStruct(StatType.Energy);
-                if (energy.Value >= energy.Max) continue; // 已满不接收
-                long dist = GetPosition(candidate).SquaredEuclideanCmTo(selfPos); // 欧氏平方单源（决策九十五迁移）
-                if (dist < bestDist || (dist == bestDist && bestId != null
-                    && string.CompareOrdinal(kv.Key, bestId) < 0))
-                {
-                    best = candidate;
-                    bestDist = dist;
-                    bestId = kv.Key;
-                }
-            }
-            return best;
         }
 
         /// <summary>元能是否够施放（门槛=技能消耗值而非上限——延奏类不满即可放）。

@@ -335,6 +335,15 @@ namespace GIC.Data
 
         [InspectorName("3命发现资源次数")]
         C3DiscoveryCharges = 93,
+
+        [InspectorName("光环半径增加")]
+        AuraRadiusBonus = 94,
+
+        [InspectorName("碎裂治疗")]
+        ShatterHealPercent = 95,
+
+        [InspectorName("光环治疗")]
+        AuraHealPercent = 96,
     }
 
     /// <summary>

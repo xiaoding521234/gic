@@ -26,39 +26,93 @@ namespace GIC.Battle
         internal static IEnumerable<Rule> Of(Unit unit, ConstellationRuleKind kind)
             => Of(unit?.RawData, unit?.ConstellationLevel ?? 0, unit?.ConstellationChoices, kind);
 
+        /// <summary>战斗界面、AI 和权威结算共用的升命入口；已选等级与稳定 ID 必须逐级对齐。</summary>
+        internal static IReadOnlyList<UnitConfig.ConstellationOption> NextOptions(Unit unit)
+        {
+            if (unit?.RawData == null) return null;
+            int level = unit.ConstellationLevel;
+            if (level < 0 || level >= UnitConfig.MaxConstellation || unit.ConstellationChoices.Count != level + 1)
+                return null;
+            for (int i = 0; i <= level; i++)
+            {
+                var options = unit.RawData.GetConstellationOptions(i);
+                int id = unit.ConstellationChoices[i];
+                if (!TryResolveChoice(options, id, out var selected) || (id == 0 && selected != null)) return null;
+            }
+            return unit.RawData.GetConstellationOptions(level + 1);
+        }
+
+        /// <summary>没卡只接受空选择；一张时可省略选择；多张时必须提交本级卡片的 ID。</summary>
+        internal static bool TryResolveChoice(IReadOnlyList<UnitConfig.ConstellationOption> options, int requested,
+            out UnitConfig.ConstellationOption selected)
+        {
+            selected = null;
+            if (options == null) return false;
+            if (requested == 0)
+            {
+                if (options.Count == 1) selected = options[0];
+                return options.Count <= 1;
+            }
+            foreach (var option in options)
+                if ((int)option.skill.data.skillID == requested)
+                {
+                    selected = option;
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>AI 和无交互的脚本召唤使用确定性的分支偏好。</summary>
+        internal static UnitConfig.ConstellationOption PreferredOption(IReadOnlyList<UnitConfig.ConstellationOption> options)
+        {
+            if (options == null || options.Count == 0) return null;
+            var best = options[0];
+            for (int i = 1; i < options.Count; i++)
+            {
+                var option = options[i];
+                if (option.aiScore > best.aiScore || (option.aiScore == best.aiScore
+                    && option.skill.data.skillID < best.skill.data.skillID)) best = option;
+            }
+            return best;
+        }
+
+        internal static IEnumerable<SkillConfig.SkillData> Selected(UnitConfig.UnitData unit, int level,
+            IReadOnlyList<int> choices)
+        {
+            if (unit?.HasConstellation != true || choices == null || level < 0 || level > UnitConfig.MaxConstellation
+                || choices.Count != level + 1) yield break;
+            for (int i = 0; i <= level; i++)
+            {
+                if (choices[i] == 0) continue;
+                var skill = unit.GetConstellationOption(i, choices[i])?.skill.data;
+                if (skill != null) yield return skill;
+            }
+        }
+
         private static IEnumerable<Rule> Of(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
             ConstellationRuleKind kind)
         {
-            if (unit == null || level <= 0) yield break;
-            if (unit.HasBranchConstellation)
+            foreach (var data in Selected(unit, level, choices))
             {
-                if (choices == null) yield break;
-                for (int i = 0; i < choices.Count && i < level; i++)
-                {
-                    var data = unit.GetConstellationOption(i + 1, choices[i])?.skill?.data;
-                    if (data?.constellationRules == null) continue;
-                    foreach (var rule in data.constellationRules)
-                        if (rule != null && rule.kind == kind && rule.minConstellation <= level)
-                            yield return new Rule(data, rule);
-                }
-                yield break;
-            }
-
-            if (unit.skills == null) yield break;
-            foreach (var talent in unit.skills)
-            {
-                var data = talent?.data;
-                if (data == null || data.skillType != SkillType.Talent || data.constellationRules == null) continue;
+                if (data.constellationRules == null) continue;
                 foreach (var rule in data.constellationRules)
-                    if (rule != null && rule.kind == kind && rule.minConstellation <= level)
+                    if (rule != null && rule.kind == kind)
                         yield return new Rule(data, rule);
             }
+        }
+
+        internal static int SkillValue(Unit unit, SkillConfig.SkillData skill, SkillParamKey key, int fallback = 0)
+        {
+            if (key == SkillParamKey.None || skill == null) return fallback;
+            var original = skill.GetInt(key, fallback);
+            return TrySkillRule(unit, skill, ConstellationRuleKind.OverrideSkillParam, out var rule, key)
+                ? rule.Value(original) : original;
         }
 
         internal static bool TrySkillRule(Unit unit, SkillConfig.SkillData skill, ConstellationRuleKind kind,
             out Rule result, SkillParamKey param = SkillParamKey.None)
         {
-            if (skill != null && unit != null && unit.ConstellationLevel > 0)
+            if (skill != null && unit != null)
                 foreach (var rule in Of(unit, kind))
                     if (rule.Config.skill != null && rule.Config.skill.data == skill
                         && (param == SkillParamKey.None || rule.Config.valueKey == param))
@@ -76,7 +130,7 @@ namespace GIC.Battle
         internal static int BuffValue(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
             BuffConfig buff, ConstellationRuleKind kind, int value, bool add)
         {
-            if (buff == null || level <= 0) return value;
+            if (buff == null) return value;
             foreach (var rule in Of(unit, level, choices, kind))
             {
                 if (rule.Config.buff != buff) continue;
@@ -88,7 +142,7 @@ namespace GIC.Battle
 
         internal static bool TryBuffRule(Unit unit, BuffConfig buff, ConstellationRuleKind kind, out Rule result)
         {
-            if (buff != null && unit != null && unit.ConstellationLevel > 0)
+            if (buff != null && unit != null)
                 foreach (var rule in Of(unit, kind))
                     if (rule.Config.buff == buff)
                     {

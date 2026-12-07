@@ -10,32 +10,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7d32616f6019bec45b6eb2e6a4fe45b7, type: 3}
-  m_Name: Lisa_Constellation
-  m_EditorClassIdentifier: 
+  m_Name: Barbara_C1A_ClearHarmony
+  m_EditorClassIdentifier:
   data:
-    skillID: 3004005
-    icon: {fileID: 21300000, guid: 79595858371497641a128d88edd01616, type: 3}
+    skillID: 3003007
+    icon: {fileID: 21300000, guid: 655cf550a20fa8e45b1059d1739168b2, type: 3}
     skillType: 4
-    "\u6280\u80FD\u6807\u7B7E": 5001
+    "\u6280\u80FD\u6807\u7B7E": 5008
     customParams:
-    - key: 52
-      value: 200
+    - key: 94
+      value: 50
       baseType: 0
-    - key: 53
-      value: 20
-      baseType: 1
-    - key: 54
-      value: 2
-      baseType: 0
-    - key: 55
-      value: 10
-      baseType: 0
-    - key: 56
-      value: 2
-      baseType: 0
-    - key: 57
-      value: 60
-      baseType: 11
     timeline: {fileID: 0}
     "\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
     "\u624B\u673A\u7AEF\u52A8\u4F5C\u89C6\u9891": {fileID: 0}
@@ -45,4 +30,10 @@ MonoBehaviour:
     "\u52A8\u4F5C\u7247\u64AD\u653E\u901F\u5EA6": 1
     "\u52A8\u4F5C\u7247\u4F4D\u7F6E\u504F\u79FB": {x: 0, y: 0}
     effects: []
+    constellationRules:
+    - kind: 6
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
+      valueKey: 94
+    - kind: 10
+      buff: {fileID: 11400000, guid: a8b007a906853054db7032d97fd82850, type: 2}
     costs: []

@@ -60,10 +60,7 @@ namespace GIC.Battle
                 {
                     var data = skill?.RawData;
                     if (data == null || data.skillType != SkillType.Move) continue;
-                    int count = data.GetInt(SkillParamKey.CollectCount, 0);
-                    if (ConstellationRules.TrySkillRule(unit, data, ConstellationRuleKind.OverrideSkillParam,
-                            out var rule, SkillParamKey.CollectCount))
-                        count = rule.Value(count);
+                    int count = ConstellationRules.SkillValue(unit, data, SkillParamKey.CollectCount);
                     if (count <= 0) return default;
                     return new CollectParams(count,
                         data.GetInt(SkillParamKey.CollectEnergyGain, 0),

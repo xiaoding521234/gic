@@ -408,7 +408,7 @@ namespace GIC.Battle
                 item.ConstText.text = level.ToString();
             }
 
-            if (level >= ConstellationApplier.MaxConstellation)
+            if (level >= UnitConfig.MaxConstellation)
             {
                 // 满命=彩色持续变化（2026-10-08 拍板：仅背景渐变，命座数字保持静态色）——
                 // unscaled 驱动（暂停时仍流转，纯观感）

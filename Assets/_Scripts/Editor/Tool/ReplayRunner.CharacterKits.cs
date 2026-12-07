@@ -29,12 +29,16 @@ namespace GIC.Editor
             }
 
             RunCase("自由移动与面板数值单源", VerifyBenchmarkMoveAndDescriptions);
+            RunCase("三位角色仅使用独立分支配置", VerifyBranchCatalog);
             RunCase("安柏命座规则", VerifyAmberRules);
             RunCase("协奏触发全面侦查，只暴露范围内存活敌人", VerifyAmberExposure);
             RunCase("迷雾侦查只暴露受击敌人，揭雾只分享给施放队伍", VerifyAmberLineExposure);
             RunCase("霜袭保留施放快照，伤害与冻结地形均止于射程或虚空", VerifyFrostgnawLine);
+            RunCase("凯亚一命续航与掠夺互斥", VerifyKaeyaFrostTithe);
             RunCase("凯亚冰棱施放、命座与碎裂", VerifyKaeyaAuraRules);
+            RunCase("凯亚两种碎裂共用治疗规则", VerifyKaeyaShatterBranch);
             RunCase("水球射程和虚空边界、范围伤害与单次接触治疗", VerifyBarbaraWaterball);
+            RunCase("跃动水花只扩大接触治疗半径", VerifyBarbaraHealingRadius);
             RunCase("水球预判不读取迷雾内拦截者", VerifyBarbaraWaterballFog);
             RunCase("支援 AI 不为打空的水球计治疗，能判断尸体接触", VerifyBarbaraHealAim);
             RunCase("芭芭拉歌声之环、存活目标与尸体复苏", VerifyBarbaraAuraAndRevive);
@@ -46,6 +50,44 @@ namespace GIC.Editor
 
         private static SkillConfig.SkillData KitSkill(Unit unit, SkillName skill)
             => unit.Skills.Single(s => s.RawData.skillID == skill).RawData;
+
+        private static void VerifyBranchCatalog()
+        {
+            var config = GIC.Framework.Wargame.Instance.Context.Get<UnitConfig>();
+            var options = new HashSet<SkillName>();
+            foreach (var data in config.unitDataList)
+            {
+                Expect(data.skills == null || data.skills.All(s => s?.data?.skillType != SkillType.Talent),
+                    $"{data.unitName}：命座不应占用普通技能槽");
+                if (!data.HasConstellation) continue;
+                for (int tier = 0; tier <= UnitConfig.MaxConstellation; tier++)
+                {
+                    var branches = data.GetConstellationOptions(tier);
+                    Expect(branches != null, $"{data.unitName} C{tier}：分支引用不完整或 ID 重复");
+                    foreach (var option in branches)
+                        Expect(options.Add(option.skill.data.skillID), $"分支 ID 重复：{option.skill.data.skillID}");
+                }
+            }
+            foreach (var name in new[] { UnitName.Amber, UnitName.Kaeya, UnitName.Barbara })
+                Expect(config.GetUnitData(name).HasConstellation, $"{name} 必须配置三个命座等级");
+        }
+
+        private static void ChooseKitBranches(AmberTickFixture f, Unit unit, params SkillName[] branches)
+        {
+            string player = unit.GetUnitComponent<UnitIdentity>().OwnerPlayerID;
+            var name = unit.RawData.unitName;
+            f.Sim.GainCard(player, new CardId(name), 1);
+            f.Sim.GainCard(player, new CardId(ItemName.Mora), 1000);
+            foreach (var choice in branches)
+            {
+                var action = new ActionData { playerId = player, actionType = ActionType.DeployUnit,
+                    deployUnitName = (int)name, targetUnitId = AmberTickFixture.Id(unit),
+                    constellationChoice = (int)choice, constellationLevel = unit.ConstellationLevel + 1 };
+                Expect(DeployUnitExecutor.TryResolve(f.Sim, action, out var command, out _, out _)
+                    && command.type == BattleCommandType.UpgradeConstellation && command.metadata == (int)choice,
+                    $"{name} 无法通过部署结算选择 {choice}");
+            }
+        }
 
         private static void VerifyBenchmarkMoveAndDescriptions()
         {
@@ -85,7 +127,7 @@ namespace GIC.Editor
             unit.ConstellationLevel = 1;
             unit.ConstellationChoices.Add((int)SkillName.Amber_C1A_DoubleHarvest);
             Expect(MoveExecutor.CollectParamsOf(unit).count == 2, "1A 没有修正快速采集次数");
-            var opt = unit.RawData.GetConstellationOption(1, unit.ConstellationChoices[0]).skill.data;
+            var opt = unit.RawData.GetConstellationOption(1, unit.ConstellationChoices[1]).skill.data;
             var rule = opt.constellationRules.Single();
             var configuredSkill = rule.skill;
             try
@@ -98,7 +140,7 @@ namespace GIC.Editor
             Expect(move.GetInt(SkillParamKey.CollectCount) == 1, "命座规则不能改写基础技能资产");
 
             unit.ConstellationLevel = 3;
-            unit.ConstellationChoices[0] = (int)SkillName.Amber_C1B_KeenSenses;
+            unit.ConstellationChoices[1] = (int)SkillName.Amber_C1B_KeenSenses;
             unit.ConstellationChoices.Add((int)SkillName.Amber_C2A_FogScouting);
             unit.ConstellationChoices.Add((int)SkillName.Amber_C3A_WeaknessScouting);
             Expect(EffectCompiler.ShouldRevealSkillLine(f.Sim, f.CasterId, KitSkill(unit, SkillName.Amber_ArrowRain))
@@ -111,7 +153,7 @@ namespace GIC.Editor
             var target = f.Sim.BuildUnitState(AmberTickFixture.Id(f.Target), f.Target);
             Expect(EffectCompiler.ResolveTeamDamageBonus(f.Sim, f.CasterId, target) == 50, "3A 增伤未消费暴露状态");
 
-            unit.ConstellationChoices[2] = (int)SkillName.Amber_C3B_TreasureHunt;
+            unit.ConstellationChoices[3] = (int)SkillName.Amber_C3B_TreasureHunt;
             f.StepTo(2);
             int discoveryTick = 2 + 9 * BattleMetrics.TicksPerSecond;
             Expect(f.Sim.ResourceDiscoveryNextTick(f.CasterId) == discoveryTick, "3B 首次周期必须从激活时起计");
@@ -138,20 +180,27 @@ namespace GIC.Editor
             KillKitUnit(f, corpse);
             string soulId = SpawnKitSoul(f, corpse, AmberTickFixture.P2, TeamType.B);
 
-            f.Sim.ApplyEnergy(f.Caster, 20);
-            f.Cast(SkillName.Amber_Sharpshooter, targetUnitId: f.CasterId);
+            SwitchIntoAmber(f, friend);
             var exposure = f.Commands(BattleCommandType.ApplyBuff).Select(x => x.Command)
                 .Where(c => c.buffType == (int)BuffType.VisionExposed).ToArray();
             Expect(exposure.Select(c => c.targetUnitId).OrderBy(x => x, StringComparer.Ordinal)
                     .SequenceEqual(new[] { AmberTickFixture.Id(f.Target), AmberTickFixture.Id(near) }
                         .OrderBy(x => x, StringComparer.Ordinal)),
                 $"仅真圆内存活敌人可暴露，实际：{string.Join(",", exposure.Select(c => c.targetUnitId))}");
-            Expect(f.Caster.Buffs.Any(b => b.Type == BuffType.AttackUp) && exposure.All(c => c.actorUnitId == f.CasterId
+            Expect(f.Caster.Buffs.Any(b => b.Type == BuffType.MoveSpeedUp) && exposure.All(c => c.actorUnitId == f.CasterId
                     && c.metadata == (int)SkillName.Amber_Scouting && c.buffTurns == 3),
-                "协奏仍正常加攻，暴露来源与 3 秒时长应来自被协安柏及变奏资产");
+                "凯亚延奏仍正常加速，暴露来源与 3 秒时长应来自被协安柏及变奏资产");
             Expect(f.Exposed && BattleSimState.IsExposed(near)
                 && new[] { f.Caster, friend, teammate, outside, diagonal, corpse, f.Sim.GetUnit(soulId) }
                     .All(u => !BattleSimState.IsExposed(u)), "不应给自己、同队其他玩家、范围外单位、尸体或灵魂上暴露");
+        }
+
+        private static void SwitchIntoAmber(AmberTickFixture f, Unit outgoingKaeya)
+        {
+            f.Sim.ApplyEnergy(outgoingKaeya, 10);
+            foreach (var target in new[] { AmberTickFixture.Id(outgoingKaeya), f.CasterId })
+                Expect(f.Flow.OnSubmitAction(new ActionData { playerId = AmberTickFixture.P1,
+                    actionType = ActionType.SwitchCharacter, targetUnitId = target }), "切换未受理");
         }
 
         private static void VerifyAmberLineExposure()
@@ -305,6 +354,27 @@ namespace GIC.Editor
             }
         }
 
+        private static void VerifyKaeyaFrostTithe()
+        {
+            foreach (bool plunder in new[] { false, true })
+            {
+                using var f = new AmberTickFixture(targetX: 275);
+                f.Sim.SetPosCm(f.Caster, 150, 550);
+                var kaeya = f.Spawn(0, UnitName.Kaeya, 150, 350);
+                ChooseKitBranches(f, kaeya, plunder ? SkillName.Kaeya_C1B_FrostTithe : SkillName.Kaeya_C1A_Frostdrinker);
+                var stats = kaeya.GetUnitComponent<UnitStats>();
+                int bonus = plunder ? 0 : 25;
+                Expect(stats.HealEfficiency == kaeya.RawData.GetEffectiveHealEfficiency() + bonus
+                    && stats.LifeSteal == kaeya.RawData.GetEffectiveLifeSteal() + bonus, "只能获得选中分支的常驻属性");
+                f.Sim.GainCard(AmberTickFixture.P2, new CardId(ItemName.Mora), 20);
+                int mora = f.Sim.GetMora(AmberTickFixture.P2);
+                f.Cast(SkillName.Kaeya_Frostgnaw, caster: kaeya);
+                Expect(f.DamageTicks().Length == 1 && f.Sim.GetMora(AmberTickFixture.P2) == mora - (plunder ? 10 : 5)
+                    && KitSkill(kaeya, SkillName.Kaeya_Frostgnaw).GetInt(SkillParamKey.MoraPlunder) == 5,
+                    "只有霜锋夺势加倍掠夺，不得修改原技能资产");
+            }
+        }
+
         private static void VerifyKaeyaAuraRules()
         {
             foreach (bool dies in new[] { false, true })
@@ -313,17 +383,13 @@ namespace GIC.Editor
                 var kaeya = f.Spawn(0, UnitName.Kaeya, 250, 350);
                 var stats = kaeya.GetUnitComponent<UnitStats>();
                 var cfg = BuffConfig.OfType(BuffType.Icicle);
-                for (int level = 0; level <= 3; level++)
-                {
-                    kaeya.ConstellationLevel = level;
-                    var shards = BuffFactory.Create(BuffType.Icicle, 1, kaeya, 2, buffKey: cfg.name);
-                    Expect(shards.Level == (level <= 1 ? 2 : level + 1) && !shards.RemoveOnHolderDeath,
-                        $"凯亚 {level} 命冰棱施加层数/倒下保留");
-                }
-                stats.SetCapacityValue(StatType.Energy, 80);
+                ChooseKitBranches(f, kaeya, SkillName.Kaeya_C1A_Frostdrinker, SkillName.Kaeya_C2A_Rimebreaker,
+                    SkillName.Kaeya_C3A_WinterFront);
+                f.Sim.ApplyEnergy(kaeya, 40);
                 f.Cast(SkillName.Kaeya_GlacialWaltz, caster: kaeya);
-                Expect(kaeya.Buffs.Any(b => b.Config == cfg && b.Level == 4) && stats.Energy == 40,
-                    "实战自施放应上 4 层，元能恰好等于阈值不能碎裂");
+                Expect(kaeya.Buffs.Any(b => b.Config == cfg && b.Level == 2) && stats.Energy == 0,
+                    "未选寒棱连舞时只生成两层；未选碎霜回锋时元能上限不变");
+                f.Sim.ApplyEnergy(kaeya, 20); // 恰好等于 50%，等待外部获能再碎裂。
                 if (dies)
                 {
                     f.Sim.ApplyDamage(kaeya, stats.HP - 1);
@@ -331,55 +397,115 @@ namespace GIC.Editor
                     Expect(BattleSimState.IsDead(kaeya) && kaeya.Buffs.Any(b => b.Config == cfg), "凯亚倒下必须保留冰棱");
                 }
                 else f.Sim.ApplyDamage(kaeya, 500);
-                f.Spawn(0, UnitName.Barbara, 250, 450); // 光环给凯亚加能，但不伤害 200cm 外敌人。
+                f.Spawn(0, UnitName.Barbara, 250, 450); // 只给凯亚加能，敌人不在歌声之环内。
                 f.StepTo(2 * BattleMetrics.TicksPerSecond);
                 string id = AmberTickFixture.Id(kaeya);
-                Expect(f.DamageTicks().Length == 4 && f.Target.Buffs.Any(b => b.Config?.name == BuffKeys.DefenseDown),
-                    "冰棱 3 命扩大至 200cm，2 命附加效果应随有效命中触发");
+                Expect(f.DamageTicks().Length == 2 && f.Target.Buffs.Any(b => b.Config?.name == BuffKeys.DefenseDown),
+                    "凛冬封线扩大半径；只有削甲寒棱给每层命中附加减防");
                 Expect(kaeya.Buffs.All(b => b.Config != cfg) && f.Commands(BattleCommandType.RemoveBuff)
                         .Any(c => c.Command.targetUnitId == id && c.Command.buffKey == cfg.name)
-                    && stats.Energy == 45 && (dies ? stats.HP == 0 : stats.HP > 1500),
+                    && stats.Energy == 25 && (dies ? stats.HP == 0 : stats.HP > 1500),
                     "歌声之环使冰棱过阈碎裂，凯亚倒下时只碎不回复");
             }
         }
 
-        private static void VerifyBarbaraAuraAndRevive()
+        private static void VerifyKaeyaShatterBranch()
         {
             using var f = new AmberTickFixture();
-            var barbara = f.Spawn(0, UnitName.Barbara, 350, 350);
-            var cfg = BuffConfig.OfType(BuffType.SongOfLife);
-            var ring = barbara.Buffs.Single(b => b.Config == cfg);
-            Expect(ring.Level == 1 && ring.RemoveOnHolderDeath, "零命登场歌声之环应在持有者倒下时移除");
-            f.Sim.ApplyEnergy(barbara, 100);
-            f.Cast(SkillName.Barbara_ShiningMiracle, caster: barbara, targetUnitId: f.CasterId);
-            var transferred = f.Caster.Buffs.Single(b => b.Config == cfg);
-            Expect(transferred.OnEffectBeat().OfType<PendingAuraHit>().Any(e => e.Target == f.Caster && e.Request == null),
-                "零命歌声之环对存活友军附水");
-            Expect(barbara.Buffs.Contains(ring) && !f.Commands(BattleCommandType.Revive).Any()
-                && barbara.GetUnitComponent<UnitStats>().Energy == 0, "对活体应额外施环，不移动原环或复苏");
-            barbara.ConstellationLevel = 3;
-            transferred.Merge(BuffFactory.Create(BuffType.SongOfLife, 1, barbara, buffKey: cfg.name));
-            var effects = transferred.OnEffectBeat();
-            Expect(transferred.Level == 2 && effects.OfType<EnergyEffect>().Count(e =>
-                    e.TargetUnitId == AmberTickFixture.Id(barbara) && e.Delta == 10) == 2
-                && effects.OfType<PendingAuraHit>().All(e => e.Request != null),
-                "转给队友的环必须从施加者读取半径、元能、层数与免附着");
-
+            var kaeya = f.Spawn(0, UnitName.Kaeya, 250, 350);
+            var cfg = BuffConfig.OfType(BuffType.Icicle);
+            var stats = kaeya.GetUnitComponent<UnitStats>();
+            stats.SetBaseValue(StatType.Attack, 100);
+            f.Sim.ApplyDamage(kaeya, 500);
+            ChooseKitBranches(f, kaeya, SkillName.Kaeya_C1B_FrostTithe, SkillName.Kaeya_C2B_FrostRefrain,
+                SkillName.Kaeya_C3B_ThawingEdge);
+            f.Sim.ApplyEnergy(kaeya, 80);
+            ConstellationApplier.ApplyPassives(kaeya);
+            Expect(stats.Energy == 80 && stats.GetStatStruct(StatType.Energy).Max == 80,
+                "幂等重算不应暂时降低上限或截掉已获得的元能");
+            f.Cast(SkillName.Kaeya_GlacialWaltz, caster: kaeya);
+            Expect(stats.Energy == 40 && kaeya.Buffs.Single(b => b.Config == cfg).Level == 3
+                && BattleHeuristics.AuraRadiusOf(kaeya) == 100
+                && !ConstellationRules.TryBuffRule(kaeya, cfg, ConstellationRuleKind.BuffOnAuraHit, out _),
+                "寒棱连舞只增加施放层数，不读取同级减防或另一个三命的半径");
             f.StepTo(BattleMetrics.BurstCooldownTicks);
-            f.Sim.SetPosCm(f.Target, 100, 350);
-            f.Sim.ApplyDamage(f.Caster, f.CasterStats.HP - 1);
-            f.Cast(SkillName.Kaeya_Frostgnaw, caster: f.Target, playerId: AmberTickFixture.P2);
-            Expect(BattleSimState.IsDead(f.Caster) && f.Caster.Buffs.All(b => b.Config != cfg)
-                && f.Commands(BattleCommandType.RemoveBuff).Any(c => c.Command.targetUnitId == f.CasterId
-                    && c.Command.buffKey == cfg.name), "持环者倒下必须卸环");
-            var soul = f.Sim.GetLinkedSoul(f.CasterId);
-            Expect(soul != null, "倒下后应有可归体的灵魂");
-            string soulId = AmberTickFixture.Id(soul);
-            f.Sim.ApplyEnergy(barbara, 100);
-            f.Cast(SkillName.Barbara_ShiningMiracle, caster: barbara, targetUnitId: f.CasterId);
-            Expect(f.Commands(BattleCommandType.Revive).Single().Command.targetUnitId == f.CasterId
-                && !BattleSimState.IsDead(f.Caster) && f.CasterStats.HP == 800 && f.Sim.GetUnit(soulId) == null
-                && f.Caster.Buffs.All(b => b.Config != cfg), "复苏应按资产恢复生命并清除灵魂，但不附送歌声之环");
+            f.Cast(SkillName.Kaeya_GlacialWaltz, caster: kaeya);
+            Expect(kaeya.Buffs.Single(b => b.Config == cfg).Level == 4 && stats.HP == 1650
+                && f.Commands(BattleCommandType.Heal).Count(e => e.Command.value == 75) == 2,
+                "溢出的两枚冰棱应各回 75 点；保留上限内四层");
+            f.Sim.ApplyEnergy(kaeya, 41);
+            Expect(IcicleBuff.TryShatter(f.Sim, kaeya, out int perShard, out _, out _) && perShard == 75
+                && stats.HP == 1950 && kaeya.Buffs.All(b => b.Config != cfg),
+                "过阈碎裂应使用相同的治疗比例并移除冰棱");
+        }
+
+        private static void VerifyBarbaraHealingRadius()
+        {
+            using var f = new AmberTickFixture(targetX: 400);
+            var barbara = f.Spawn(0, UnitName.Barbara, 150, 350);
+            var outside = f.Spawn(0, UnitName.Kaeya, 150, 526);
+            f.Sim.SetPosCm(f.Caster, 150, 525);
+            f.Sim.ApplyDamage(f.Caster, 400);
+            f.Sim.ApplyDamage(outside, 400);
+            ChooseKitBranches(f, barbara, SkillName.Barbara_C1B_DancingDroplets);
+            f.Cast(SkillName.Barbara_WaterSerenade, caster: barbara);
+            Expect(f.CasterStats.HP == 1900 && outside.GetUnitComponent<UnitStats>().HP == 1600
+                && f.Commands(BattleCommandType.Heal).Count(e => e.Command.targetUnitId == f.CasterId) == 1,
+                "水球接触仍只触发一次治疗，175cm 内外边界不能扩大伤害或给范围外回血");
+            Expect(BattleHeuristics.SupportRadiusOf(barbara) == 175 && BattleHeuristics.AuraRadiusOf(barbara) == 100,
+                "只有水球治疗提半径，AI 与结算同口径，歌声之环不继承另一选项");
+        }
+
+        private static void VerifyBarbaraAuraAndRevive()
+        {
+            foreach (bool strongerRevive in new[] { false, true })
+            {
+                using var f = new AmberTickFixture();
+                var barbara = f.Spawn(0, UnitName.Barbara, 250, 450);
+                var cfg = BuffConfig.OfType(BuffType.SongOfLife);
+                var ring = barbara.Buffs.Single(b => b.Config == cfg);
+                Expect(ring.Level == 1 && ring.RemoveOnHolderDeath
+                    && ring.SourceSkillId == (int)SkillName.Barbara_C0_SongOfLife,
+                    "唯一的 0 命应当在登场时生效，且记录能力来源");
+                f.Sim.ApplyEnergy(barbara, 100);
+                f.Cast(SkillName.Barbara_ShiningMiracle, caster: barbara, targetUnitId: f.CasterId);
+                var teammateRing = f.Caster.Buffs.Single(b => b.Config == cfg);
+                Expect(teammateRing.OnEffectBeat().OfType<PendingAuraHit>().Any(e => e.Target == f.Caster && e.Request == null),
+                    "未选清沐和声时对存活友军附水");
+                Expect(barbara.Buffs.Contains(ring) && !f.Commands(BattleCommandType.Revive).Any()
+                    && barbara.GetUnitComponent<UnitStats>().Energy == 0, "对活体应额外施环，不移动原环或复苏");
+                ChooseKitBranches(f, barbara, SkillName.Barbara_C1A_ClearHarmony,
+                    strongerRevive ? SkillName.Barbara_C2B_HeartfeltChorus : SkillName.Barbara_C2A_EncoreBeat,
+                    strongerRevive ? SkillName.Barbara_C3B_MiracleEncore : SkillName.Barbara_C3A_Duet);
+                Expect(ring.Level == 1 && teammateRing.Level == 1, "升命不重新授予或叠加歌声之环");
+                teammateRing.Merge(BuffFactory.Create(BuffType.SongOfLife, 1, barbara, buffKey: cfg.name));
+                var effects = teammateRing.OnEffectBeat();
+                int layers = strongerRevive ? 1 : 2;
+                var energy = effects.OfType<EnergyEffect>().Where(e => e.TargetUnitId == AmberTickFixture.Id(barbara)).ToArray();
+                var heals = effects.OfType<HealEffect>().Where(e => e.TargetUnitId == AmberTickFixture.Id(barbara)).ToArray();
+                Expect(teammateRing.Level == layers && energy.Length == layers && heals.Length == layers
+                    && energy.All(e => e.Delta == (strongerRevive ? 5 : 8))
+                    && heals.All(e => e.Amount == (strongerRevive ? 160 : 100))
+                    && effects.OfType<PendingAuraHit>().All(e => e.Request != null),
+                    "队友身上的环取施加者分支；治疗和充能互斥，叠层必须重复施加");
+
+                f.StepTo(BattleMetrics.BurstCooldownTicks);
+                f.Sim.SetPosCm(f.Target, 100, 350);
+                f.Sim.ApplyDamage(f.Caster, f.CasterStats.HP - 1);
+                f.Cast(SkillName.Kaeya_Frostgnaw, caster: f.Target, playerId: AmberTickFixture.P2);
+                Expect(BattleSimState.IsDead(f.Caster) && f.Caster.Buffs.All(b => b.Config != cfg)
+                    && f.Commands(BattleCommandType.RemoveBuff).Any(c => c.Command.targetUnitId == f.CasterId
+                        && c.Command.buffKey == cfg.name), "持环者倒下必须卸环");
+                var soul = f.Sim.GetLinkedSoul(f.CasterId);
+                Expect(soul != null, "倒下后应有可归体的灵魂");
+                string soulId = AmberTickFixture.Id(soul);
+                f.Sim.ApplyEnergy(barbara, 100);
+                f.Cast(SkillName.Barbara_ShiningMiracle, caster: barbara, targetUnitId: f.CasterId);
+                Expect(f.Commands(BattleCommandType.Revive).Single().Command.targetUnitId == f.CasterId
+                    && !BattleSimState.IsDead(f.Caster) && f.CasterStats.HP == (strongerRevive ? 1300 : 800)
+                    && f.Sim.GetUnit(soulId) == null && f.Caster.Buffs.All(b => b.Config != cfg),
+                    "只在选中奇迹返场时提高复苏生命，且不附送歌声之环");
+            }
         }
 
         private static void VerifyTargetedCastAdmission()
@@ -424,8 +550,7 @@ namespace GIC.Editor
                         (int)SkillName.Amber_C2B_BaronBunny, (int)SkillName.Amber_C3A_WeaknessScouting });
                     if (exposed)
                     {
-                        f.Sim.ApplyEnergy(f.Caster, 20);
-                        f.Cast(SkillName.Amber_Sharpshooter, targetUnitId: f.CasterId);
+                        SwitchIntoAmber(f, f.Spawn(0, UnitName.Kaeya, 150, 550));
                         Expect(f.Exposed, "增伤夹具必须先通过变奏给敌人施加暴露");
                     }
                     if (aura == BuffType.Icicle)

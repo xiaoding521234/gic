@@ -48,7 +48,7 @@
 1. **技能语境 Buff**（AttackUp/MoveSpeedUp/DefenseDown/SongOfLife/Icicle）：
    技能资产 ApplyBuffEffect 实参 **> BuffConfig 默认值**——同一种 Buff 不同技能施放数值不同（原神口径，现状语义不变）。
 2. **反应语境 Buff**（Burn/Freeze，无技能语境）：**BuffConfig 即真源**。
-3. 命座成长（C 系参数）维持既有 `SourceConstellation` 技能参数通道——基础值=BuffConfig，命座增量=技能参数，两层正交不冲突。
+3. Buff 基础值取 `BuffConfig`；命座修正只读取施加者已选 Talent 分支的规则与参数。
 
 ### 2.3 运行时链（改动面）
 

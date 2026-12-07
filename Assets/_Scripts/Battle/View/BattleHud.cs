@@ -385,9 +385,10 @@ namespace GIC.Battle
         private bool SeatEliminated => _session?.IsLocalPlayerEliminated == true;
         private BattlePhase CurrentHudPhase => _session?.Phase ?? BattlePhase.Idle;
         private bool PlayerCanParticipate => BattleHudStatus.CanParticipate(CurrentHudPhase, SeatEliminated, _battleResult);
-        private bool UpgradeConfirmationOpen => _state == HudState.Aiming && _upgradeSelection != null;
-        private bool CanConfirmUpgrade => PlayerCanParticipate && !_layoutEditing && UpgradeConfirmationOpen
-            && _handDrag == null && _upgradeSelection.CanConfirm;
+        private bool ConstellationConfirmationOpen => _state == HudState.Aiming && _constellationSelection != null
+            && (_constellationSelection.Level > 0 || _constellationPicker != null);
+        private bool CanConfirmConstellation => PlayerCanParticipate && !_layoutEditing && ConstellationConfirmationOpen
+            && _handDrag == null && _constellationSelection.CanConfirm;
 
         /// <summary>技能侧栏或独立命座层打开期间，延续浏览态输入门控。</summary>
         private bool PopupOpen => _skillDetailView != null && _skillDetailView.IsOpen;
@@ -753,14 +754,12 @@ namespace GIC.Battle
             UpdateAimFxAnimation(); // 瞄准增强动画推进（2026-10-15：箭头 chevron 滚动+光柱呼吸）
             UpdateSelectMarkerFog(); // 迷雾批 2026-10-17：选中的敌方单位走进迷雾——选中弧光随隐
 
-            // P4 即时制（决策九十五蓝图 §2.4）：会话级收尾驱动——完成选择按钮显隐收窄=升命待确认态
-            //（EnterUpgradePending 专用确认载体——选择阶段常显/瞄准待定确认语义已随即放退役）；
-            // 技能键 CD 转圈+剩余秒数（P4-D，选中单位战技/爆发键逐帧驱动）
+            // 命座选择期间才显示完成按钮；进入部署选点后仍由棋盘确定落点。
             if (_session == null) return;
             RefreshPendingUpgrade();
-            SetLayoutWidgetActive("confirm", UpgradeConfirmationOpen);
+            SetLayoutWidgetActive("confirm", ConstellationConfirmationOpen);
             if (_confirmButton != null)
-                _confirmButton.interactable = CanConfirmUpgrade;
+                _confirmButton.interactable = CanConfirmConstellation;
             UpdateSkillCooldowns(); // P4-D：技能键 CD 转圈+秒数（转圈数据源=SkillCasted 事件+快照校准）
         }
 
@@ -1118,13 +1117,7 @@ namespace GIC.Battle
         {
             var data = _unitConfig?.GetUnitData((UnitName)unitNameValue);
             var target = FindUpgradeTarget(data);
-            if (target != null)
-            {
-                EnterUpgradePending(data, target, slot);
-                return;
-            }
-            SetPlayedHandCard(slot); // 打出态：卡留在松手位悬浮（部署瞄准期随取随拖）
-            EnterDeployAim(unitNameValue);
+            EnterCardDeployment(data, target, slot);
         }
 
         /// <summary>手牌货币物品牌卡数量刷新（B6d：体力/摩拉数量=局内持有，快照/命令增量时随资源链调用；
@@ -1219,25 +1212,6 @@ namespace GIC.Battle
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
                     canvasRt, Input.mousePosition, null, out var local)) return false;
             return local.x >= min.x && local.x <= max.x && local.y >= min.y && local.y <= max.y;
-        }
-
-        /// <summary>进入连续部署；不以区块高亮或区块中心限制落点。</summary>
-        private void EnterDeployAim(int unitNameValue)
-        {
-            if (_state != HudState.Idle) return; // 仅手牌态可起（选中单位时手牌已隐藏）
-            ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：起部署瞄准自动切回主世界
-            _deployAimUnit = unitNameValue;
-            _state = HudState.Aiming;
-            _aimDef = null;
-            _pendingAimCell = null; // 新会话待定清零（高亮 quad 重建，材质无残留）
-            ClosePopup();
-            CloseHandCardDetail(); // 部署瞄准视线让位（点非可选格/拖回=反悔弹回）
-
-            _aimCells.Clear();
-            _aimRecommendedCells.Clear();
-            ClearHighlights();
-            ApplyStateVisibility(); // Aiming 态：取消钮现、手牌藏
-            SetTip("Battle_TipAimDeploy"); // 部署专属提示（批7⑥：原复用方向瞄准键语义不符）
         }
 
         /// <summary>进入使用物品瞄准（拖出可打出物品牌，2026-10-16 首个可打出物品批）：可选格=我方
@@ -1343,7 +1317,7 @@ namespace GIC.Battle
         private void OnBoardTap(Vector2 screenPos)
         {
             if (CombatInputBlocked || _dragAiming || _keyboardSkillDef != null) return;
-            if (UpgradeConfirmationOpen) { ExitAiming(); return; }
+            if (ConstellationConfirmationOpen) { ExitAiming(); return; }
             if (_camera == null || _board == null || _board.Map == null) return;
             if (HandCardDetailOpen)
             {
@@ -3022,10 +2996,12 @@ namespace GIC.Battle
             ExitAiming();
         }
 
-        /// <summary>只确认当前升命会话；不会锁住之后的出牌。</summary>
+        /// <summary>0 命确认后进入选点；升命确认后直接提交。</summary>
         private void OnConfirmButtonClicked()
         {
-            if (CanConfirmUpgrade && !CombatInputBlocked) SubmitPlayedUpgrade();
+            if (!CanConfirmConstellation || CombatInputBlocked) return;
+            if (_constellationSelection.Level == 0) FinishStartingConstellationSelection();
+            else SubmitPlayedUpgrade();
         }
 
         // ==================== 可选格高亮 + 选中标记（世界层） ====================

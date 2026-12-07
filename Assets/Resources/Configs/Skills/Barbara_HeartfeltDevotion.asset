@@ -42,7 +42,6 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
     costs:
     - kind: 1
       item: 0

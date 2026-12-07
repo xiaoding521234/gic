@@ -16,7 +16,7 @@ namespace GIC.Data
         [FormerlySerializedAs("每回合治疗百分比")]
         public int 每拍治疗百分比 = 5;
 
-        [Header("基础元能获取（0命；2命起=C2EnergyGain 命座技能参数取代——决策七十二调换+复用丽莎同键）")]
+        [Header("基础元能获取（每层每次）")]
         public int 基础元能获取 = 5;
 
         [Header("每 2 秒理智恢复（每层一枚，命令按目标合并总值）")]
@@ -30,8 +30,7 @@ namespace GIC.Data
         public bool attachAllies = true;
         public bool removeOnHolderDeath = true;
 
-        /// <summary>光环半径单源（2026-10-20 审查批#6）：AuraRadiusOf/AuraRadiusOfBuffType/
-        /// BattleHud.SelfCastAuraRadiusOf 三消费方同源读</summary>
+        /// <summary>供结算与预估共用的基础半径。</summary>
         public override int AuraRadius => 作用半径;
 
         /// <summary>关联描述占位符解析（{AuraDamagePercent} 等——数值=本资产字段单源，金色高亮由构建层统一）</summary>

@@ -46,7 +46,7 @@ namespace GIC.Data
         /// ConstellationApplier 结算，本字段=展示/升命门控/B7 联机同源真源）</summary>
         public int constellation;
 
-        /// <summary>各级已选分支命座技能 ID（SkillName；空=旧命座或尚未选择）</summary>
+        /// <summary>按等级下标记录已选 SkillName；下标 0 的值为 0 表示没有登场命座。</summary>
         public List<int> constellationChoices = new List<int>();
 
         /// <summary>元能当前值/上限（B6a；上限=UnitConfig baseEnergy，爆发门槛=技能条目 EnergyCost）</summary>

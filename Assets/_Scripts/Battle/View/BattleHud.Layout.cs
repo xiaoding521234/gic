@@ -204,7 +204,7 @@ namespace GIC.Battle
         private void ApplyStateVisibility()
         {
             bool acting = _state == HudState.UnitSelected || _state == HudState.Aiming;
-            bool showSkills = acting && !UpgradeConfirmationOpen;
+            bool showSkills = acting && !ConstellationConfirmationOpen;
             foreach (var key in SkillDiscKeys)
                 SetLayoutWidgetActive(key, showSkills);
             SetLayoutWidgetActive("move", showSkills);

@@ -411,6 +411,18 @@ MonoBehaviour:
     m_Localized: "Число сборов C3"
     m_Metadata:
       m_Items: []
+  - m_Id: 94
+    m_Localized: "Прибавка к радиусу ауры"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 95
+    m_Localized: "Лечение при разрушении"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 96
+    m_Localized: "Лечение ауры"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

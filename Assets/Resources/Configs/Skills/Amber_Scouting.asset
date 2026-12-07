@@ -45,7 +45,6 @@ MonoBehaviour:
       buffAsset: {fileID: 11400000, guid: cf24ddbd3a472b54eb457cb72b408a5a, type: 2}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
       requiredTag: 0
       subType: 5
     costs: []

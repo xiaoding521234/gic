@@ -1117,11 +1117,6 @@ MonoBehaviour:
     m_Localized: "Select a constellation card, then tap it again to confirm. Tap another card to change your choice."
     m_Metadata:
       m_Items: []
-  - m_Id: 12037
-    m_Localized: "Constellation upgrade ready \u2014 press Confirm to commit, drag
-      the card back or tap empty space to cancel"
-    m_Metadata:
-      m_Items: []
   - m_Id: 2006
     m_Localized: Add AI Player
     m_Metadata:
@@ -1276,6 +1271,10 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 12108
     m_Localized: "Placement failed. Choose a spot and try again."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12037
+    m_Localized: "The only option is selected. Confirm to upgrade."
     m_Metadata:
       m_Items: []
   references:

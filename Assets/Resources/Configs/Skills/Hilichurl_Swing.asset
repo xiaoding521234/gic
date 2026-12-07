@@ -48,7 +48,6 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
       requiredTag: 0
       subType: 5
     - trigger: 1
@@ -66,7 +65,6 @@ MonoBehaviour:
       buffAsset: {fileID: 0}
       targetSkillType: 7
       statType: 0
-      minConstellation: 0
       requiredTag: 0
       subType: 5
     costs:

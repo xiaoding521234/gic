@@ -32,6 +32,20 @@ namespace GIC.UI
 
         public SkillDetailView skillDetailView;
 
+        private static SkillConfig.SkillData _constellationEntry;
+
+        /// <summary>命座入口只供展示，不占角色技能索引，也不作为技能进入结算。</summary>
+        internal static SkillConfig.SkillData ConstellationEntryFor(UnitConfig.UnitData unit)
+        {
+            if (unit?.HasConstellation != true) return null;
+            return _constellationEntry ??= new SkillConfig.SkillData
+            {
+                icon = Resources.Load<Sprite>("UI/Skills/constellation"),
+                skillType = SkillType.Talent,
+                技能标签 = SkillTag.Constellation,
+            };
+        }
+
         /// <summary>底面空槽轨道暗化系数（2026-10-06 拍板「消耗键底面按资源百分比自下而上填色」；
         /// 同日目检「太暗，亮一点点」0.3→0.4）：底板由实心元素色改为暗元素色轨道+进度填充件双层——
         /// 满进度时填充件整圆盖住轨道，视觉与旧版实心底板恒等；进度不足时上方露出暗轨=「空缺」一眼可辨</summary>

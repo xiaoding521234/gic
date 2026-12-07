@@ -387,6 +387,18 @@ MonoBehaviour:
     m_Key: C3DiscoveryCharges
     m_Metadata:
       m_Items: []
+  - m_Id: 94
+    m_Key: AuraRadiusBonus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 95
+    m_Key: ShatterHealPercent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 96
+    m_Key: AuraHealPercent
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

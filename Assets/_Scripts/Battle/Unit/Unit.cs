@@ -32,27 +32,19 @@ namespace GIC.Battle
             return _lastSkillCastTicks != null && _lastSkillCastTicks.TryGetValue(slot, out tick);
         }
 
-        // ==================== 命座（B8 批 2026-09-30，docs/09：0命=固有被动、1-3命=重复出战升命） ====================
+        // ==================== 分支命座 ====================
 
-        /// <summary>命座等级（0~3；3★+同名重复出战提升、封顶 MaxConstellation=3；尸体照升〔docs/05 §5.4〕
-        /// ——ConstellationApplier 登场/升命时按层幂等重算被动；快照 BuildUnitState 携带）</summary>
+        /// <summary>命座等级（0~3）；只在成功选择当前级分支后提升。</summary>
         public int ConstellationLevel;
 
-        /// <summary>各级已选分支技能 ID（SkillName；同级互斥，顺序与命座等级一致）</summary>
-        public readonly List<int> ConstellationChoices = new();
+        /// <summary>下标即命座等级；下标 0 的值为 0 表示没有登场命座。</summary>
+        public readonly List<int> ConstellationChoices = new() { 0 };
 
-        public bool HasConstellationChoice(SkillName skillId)
-        {
-            return ConstellationChoices.Contains((int)skillId);
-        }
+        internal bool HasSelectedConstellations => ConstellationLevel > 0 || ConstellationChoices[0] != 0;
 
         /// <summary>命座被动属性修改器（ConstellationApplier 重算时全撤全挂的登记表——升命单调增，
         /// 重算=先 RemoveModifier 全撤再按层重挂；Energy 容量走 SetStatRange 不入此表）</summary>
         public readonly List<StatModifier> ConstellationModifiers = new();
-
-        /// <summary>元能溢出转移被动（安柏1命 OnDeploy[EnergyOverflowTransfer] 注册——ApplyEnergy 消费：
-        /// 获取元能溢出部分转移给切比雪夫最近未满我方〔同距 unitId 升序〕）</summary>
-        public bool EnergyOverflowPassive;
 
         /// <summary>操控层级覆盖星（-1=无覆盖读 RawData.starLevel；试招沙盒置 5=魔神档玩家全手操——
         /// 仅改操控分档（TierOf 唯一消费方），数值回落公式仍读原星=数值原味；Unit 为运行时实例

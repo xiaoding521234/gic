@@ -171,6 +171,10 @@ MonoBehaviour:
     m_Localized: Skill on cooldown
     m_Metadata:
       m_Items: []
+  - m_Id: 34736311475187730
+    m_Localized: "Constellations are not available for this character."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

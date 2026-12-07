@@ -4,8 +4,7 @@ namespace GIC.Data
 {
 
 
-    /// <summary>寒冰之棱配置（凯亚凛冽轮舞光环——永久、倒下仍生效；**上限/半径常驻资产值**
-    /// ——2026-10-08 拍板「上限改为4（不再依靠命座）」，命座只经 C2/C3ShardBonus 增补每次施放的召唤量）</summary>
+    /// <summary>寒冰之棱基础配置；叠层上限固定，半径与碎裂治疗可由已选分支修正。</summary>
     [CreateAssetMenu(fileName = "Buff_Icicle", menuName = "Game/BuffConfig 寒冰之棱")]
     public class IcicleBuffConfig : BuffConfig
     {
@@ -27,7 +26,7 @@ namespace GIC.Data
         /// <summary>光环半径单源（2026-10-20 审查批#6）：三消费方同源读</summary>
         public override int AuraRadius => 作用半径;
 
-        [Header("叠层上限（常驻——2026-10-08 拍板不再依靠命座；旧 C2/C3StackLimit 通道退役）")]
+        [Header("叠层上限（固定）")]
         public int 基础叠层上限 = 4;
 
         /// <summary>关联描述占位符解析（{AuraDamagePercent} 等——数值=本资产字段单源，金色高亮由构建层统一）</summary>
