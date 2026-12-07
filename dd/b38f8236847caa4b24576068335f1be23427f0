@@ -1,0 +1,22 @@
+Assets/_Scripts/Pet/PetInGameHostController.cs
+  s_66768acd30bb93::t_745e072b3bdfa4 97,231,445,535,538-539
+  s_66768acd30bb93::t_8558b392029596 5,232-234,300,533-534,536-537,540,544
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_66768acd30bb93::t_785aea0c95f5a6 247
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ddb38f8236847caa4b24576068335f1be23427f0",
+  "prompts": {},
+  "sessions": {
+    "s_66768acd30bb93": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24e5e-741c-71b1-8802-90784c31d946",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
