@@ -1,0 +1,317 @@
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_51075a2de58b65::t_39deb2c2228f8b 407,409
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 194-239
+  s_51075a2de58b65::t_b7c81e92aebe4d 240-245
+Assets/_Scripts/Battle/Buff/IcicleBuff.cs
+  s_51075a2de58b65::t_1f0f90c0a5c048 10-11,27,62,80,134,156,168-176
+  s_51075a2de58b65::t_813a3cd7b945ba 177
+Assets/Resources/Configs/Skills/Barbara_C1B_DancingDroplets.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 2,6-8
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 194-239
+  s_51075a2de58b65::t_b7c81e92aebe4d 240-245
+docs/units/蒙德/芭芭拉.md
+  s_51075a2de58b65::t_f18847ff7cf553 99,152,154-155,157-159,167
+  s_51075a2de58b65::t_166528bb8a7e95 156,161
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterKits.cs
+  s_51075a2de58b65::t_39deb2c2228f8b 464
+  s_51075a2de58b65::t_4f6fdae0f89614 32,37,39,41,54-62,64-83,86-91,204,357-377,386-388,390-392,400,403-404,407,412,415-430,432-463,465-466,470-508
+  s_51075a2de58b65::t_78286164eb39d3 63,130,143,156,467-469
+  s_51075a2de58b65::t_2d34b0e596c0b4 183,190,192,198-203,553
+  s_51075a2de58b65::t_9fb5d8b87ea63e 84-85
+  s_51075a2de58b65::t_069d5a30788049 205
+Assets/_Scripts/Data/Battle/Protocol/BattleSnapshot.cs
+  s_51075a2de58b65::t_39deb2c2228f8b 49
+Assets/Resources/Configs/Skills/Barbara_C3A_Duet.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 13-14,16-17,19,21,27-28,33-36
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_51075a2de58b65::t_1edf1389981bef 882,894,898-899,1809
+Assets/Resources/Configs/Skills/Kaeya_C1B_FrostTithe.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+"Assets/Localization/SkillName Shared Data.asset"
+  s_51075a2de58b65::t_e99838a9998f86 246-297
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatSystems.cs
+  s_51075a2de58b65::t_2d34b0e596c0b4 943-945,947
+  s_51075a2de58b65::t_7d0debeeb38620 30,675,681,686-687,706,711,716,723-725,728,731,736,740,742,749-752,851,856,902,914-917,920,922-930,932-942,948-949
+  s_51075a2de58b65::t_9996e428490392 755-761,763-764,766-812,814-816,819,821-822,824,827,831-835,837
+  s_51075a2de58b65::t_3fbcee52a7e96a 913,946
+  s_51075a2de58b65::t_78286164eb39d3 28,714-715,720-722,726,733,747,846,865,873,877,885,889,919,931
+  s_51075a2de58b65::t_9fb5d8b87ea63e 762,765,813,817-818,820,823,825-826,828-830,836,874,921
+  s_51075a2de58b65::t_b27f35d64fdbb0 753-754
+Assets/Localization/PopupText_zh-TW.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 173-176
+Assets/Resources/Configs/Skills/Kaeya_C3B_ThawingEdge.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-44
+docs/17-代码架构指南.md
+  s_51075a2de58b65::t_f18847ff7cf553 207,210,218
+  s_51075a2de58b65::t_166528bb8a7e95 208
+Assets/Resources/Configs/Skills/Kaeya_C1A_Frostdrinker.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-44
+Assets/_Scripts/Data/Battle/Skill/SkillEffectConfig.cs
+  s_51075a2de58b65::t_8e15e0e786a106 15,38,42,141
+Assets/Resources/Configs/Skills/Barbara_C0_SongOfLife.asset.meta
+  s_51075a2de58b65::t_b7c81e92aebe4d 2,6-8
+Assets/Resources/Configs/Skills/Barbara_C0_SongOfLife.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 13-14,16-17,20
+Assets/_Scripts/Data/Battle/Skill/ConstellationRuleConfig.cs
+  s_51075a2de58b65::t_a7f93f54e79517 20-21
+docs/39-Buff配置化技术设计.md
+  s_51075a2de58b65::t_f18847ff7cf553 51
+Assets/Localization/SkillParamName_zh-Hans.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 393-404
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_51075a2de58b65::t_a7deea6ca32da5 1873
+  s_51075a2de58b65::t_995c982b54c11d 1877,1904,2053,2060
+  s_51075a2de58b65::t_5dc7d42978d3ad 392,497
+Assets/Localization/UIText_zh-Hans.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 1262-1263
+  s_51075a2de58b65::t_4cbb201186dd6a 1264-1265
+Assets/Resources/Configs/Skills/Kaeya_C2A_Rimebreaker.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 13-14,16-17,19,24-25,30-33
+docs/05-行动系统.md
+  s_51075a2de58b65::t_f18847ff7cf553 71-73,76-77,150
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_51075a2de58b65::t_cdda2013a4c256 201
+docs/19b-派蒙知识库FAQ.md
+  s_51075a2de58b65::t_166528bb8a7e95 38
+Assets/_Scripts/Data/Battle/Buff/SongOfLifeBuffConfig.cs
+  s_51075a2de58b65::t_39deb2c2228f8b 19,33
+Assets/_Scripts/Battle/Flow/ConstellationApplier.cs
+  s_51075a2de58b65::t_5ca5410de61a57 8,11,19,22,30-31,33,38-42,45-46,49-53,56-62,64-65,89,93-94,97-98,103,105-106,108,157,165
+  s_51075a2de58b65::t_8df6383b4d9d77 37,66,68-81
+"Assets/Localization/UIText Shared Data.asset"
+  s_51075a2de58b65::t_e99838a9998f86 1258-1259
+  s_51075a2de58b65::t_cdc5b668dddd05 1260-1261
+Assets/Localization/SkillParamName_ja.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 393-404
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_51075a2de58b65::t_1ae73502db4aa0 1584-1585
+Assets/Localization/SkillDescription_en.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 269-274
+  s_51075a2de58b65::t_1d1d3b815dc2f6 223-268
+Assets/_Scripts/Battle/Flow/DeployUnitExecutor.cs
+  s_51075a2de58b65::t_9fb5d8b87ea63e 309,315,343
+  s_51075a2de58b65::t_8df6383b4d9d77 313,317-318,329,331,333,337,342,344-346,385,388,403-414
+  s_51075a2de58b65::t_a7f93f54e79517 316,320-321,330,419
+  s_51075a2de58b65::t_0f7c5e9eeed739 415-416
+Assets/Localization/SkillDescription_ja.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 193-238
+  s_51075a2de58b65::t_b7c81e92aebe4d 239-244
+Assets/_Scripts/Battle/Unit/Unit.cs
+  s_51075a2de58b65::t_6b79d729a493e7 40-41
+  s_51075a2de58b65::t_cdda2013a4c256 35,37
+  s_51075a2de58b65::t_5dc7d42978d3ad 43
+Assets/Resources/Configs/Skills/Barbara_C2B_HeartfeltChorus.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/_Scripts/UI/Skill/SKillIconView.cs
+  s_51075a2de58b65::t_cdda2013a4c256 35-48
+Assets/_Scripts/Data/Battle/Buff/IcicleBuffConfig.cs
+  s_51075a2de58b65::t_39deb2c2228f8b 7,29
+Assets/_Scripts/Battle/View/BattleHud.DeployPreview.cs
+  s_51075a2de58b65::t_1ae73502db4aa0 27,38-44,116
+  s_51075a2de58b65::t_3fbcee52a7e96a 21
+Assets/StreamingAssets/pet_knowledge.json
+  s_51075a2de58b65::t_e99838a9998f86 166,198-211,241-256,284,286,387,389,419,421,448,450,1077
+  s_51075a2de58b65::t_7fb3f916516bf5 47,49,74,76,101,103,474,476,500,502
+Assets/Localization/PopupText_zh-Hans.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 173-176
+Assets/Resources/Configs/Skills/Barbara_C1A_ClearHarmony.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 2,6-8
+Assets/Localization/UIText_en.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 1276-1277
+  s_51075a2de58b65::t_f3275a51ea9316 1278-1279
+Assets/_Scripts/Battle/Flow/MoveExecutor.cs
+  s_51075a2de58b65::t_8e15e0e786a106 63
+docs/units/蒙德/丽莎.md
+  s_51075a2de58b65::t_f18847ff7cf553 171
+Assets/Localization/UIText_zh-TW.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 1254-1255
+  s_51075a2de58b65::t_5d6c41d7e0c62a 1256-1257
+"Assets/Localization/PopupText Shared Data.asset"
+  s_51075a2de58b65::t_e99838a9998f86 166-167
+  s_51075a2de58b65::t_898668f2122e9d 168-169
+Assets/Resources/Configs/Skills/Barbara_C3A_Duet.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/_Scripts/Battle/View/BattleOverheadBars.cs
+  s_51075a2de58b65::t_8e15e0e786a106 411
+Assets/_Scripts/Data/Battle/Skill/SkillName.cs
+  s_51075a2de58b65::t_1d1d3b815dc2f6 88-104,122-139
+  s_51075a2de58b65::t_b7c81e92aebe4d 140-142
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_51075a2de58b65::t_5dc7d42978d3ad 623
+  s_51075a2de58b65::t_1edf1389981bef 104,328,332,342,351,376,378,431,765,918
+Assets/Localization/PopupText_ru.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 206-209
+docs/active/54-标杆角色配置与文案.md
+  s_51075a2de58b65::t_166528bb8a7e95 3,14
+  s_51075a2de58b65::t_f18847ff7cf553 22
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_51075a2de58b65::t_1ae73502db4aa0 388-391,757,760,762,1120,1320,2999,3002-3004
+Assets/Localization/UIText_ja.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 1264-1265
+  s_51075a2de58b65::t_1382fb3bb44b7f 1266-1267
+Assets/Localization/SkillParamName_en.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 393-404
+Assets/Resources/Configs/Skills/Barbara_C1B_DancingDroplets.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-37
+Assets/Localization/PopupText_en.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 174-177
+Assets/Resources/Configs/Skills/Kaeya_C2B_FrostRefrain.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-37
+Assets/_Scripts/Data/Battle/Skill/SkillParamKey.cs
+  s_51075a2de58b65::t_21cdeefee40566 338-346
+docs/units/璃月/行秋.md
+  s_51075a2de58b65::t_f18847ff7cf553 113
+Assets/_Scripts/Battle/View/ConstellationSelection.cs
+  s_51075a2de58b65::t_9fb5d8b87ea63e 64
+  s_51075a2de58b65::t_49ccaa1214fcd3 6,12,14,17-18,22-24,27,29-33,36-37,54-56,62
+Assets/Localization/SkillParamName_zh-TW.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 393-404
+Assets/_Scripts/Battle/View/BattleHud.BuildingShop.cs
+  s_51075a2de58b65::t_821cb49347c614 19
+Assets/Resources/Configs/Skills/Barbara_C2A_EncoreBeat.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 2,6-8
+Assets/Resources/Configs/Skills/Barbara_C1A_ClearHarmony.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 13-14,16-17,19,21-22,33-38
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_51075a2de58b65::t_995c982b54c11d 1485,1492
+  s_51075a2de58b65::t_8df6383b4d9d77 941-942,963-970
+Assets/_Scripts/UI/Skill/ConstellationDetailView.cs
+  s_51075a2de58b65::t_821cb49347c614 397-403,420
+  s_51075a2de58b65::t_5dc7d42978d3ad 70-71,74,78
+Assets/_Scripts/Battle/Flow/ConstellationRules.cs
+  s_51075a2de58b65::t_a7f93f54e79517 29-33,35,42,77-81,88-90,92-95,97,99,104-110
+  s_51075a2de58b65::t_6b79d729a493e7 34,36-41,43-47,49-51,53-57,59-60,62-74,76,82-87,115,133,145
+  s_51075a2de58b65::t_134055ce474673 111
+"Assets/Localization/SkillDescription Shared Data.asset"
+  s_51075a2de58b65::t_e99838a9998f86 190-241
+Assets/_Scripts/Battle/View/BattleHud.PassivePanel.cs
+  s_51075a2de58b65::t_cdda2013a4c256 17,79-80
+Assets/Resources/Configs/UnitConfig.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 502,667,846-848
+  s_51075a2de58b65::t_1d1d3b815dc2f6 666,668-682,845,849-863
+Assets/Localization/SkillName_zh-TW.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 301-302
+  s_51075a2de58b65::t_1d1d3b815dc2f6 253-300,303-304
+Assets/Resources/Configs/Skills/Kaeya_C3A_WinterFront.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/Resources/Configs/Skills/Barbara_C3B_MiracleEncore.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/_Scripts/Editor/UnitConfigEditor.cs
+  s_51075a2de58b65::t_5dc7d42978d3ad 889-890
+  s_51075a2de58b65::t_8e15e0e786a106 793,856,879,888
+Assets/Localization/UIText_ru.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 1372-1373
+  s_51075a2de58b65::t_9de72c5f95ce48 1374-1375
+docs/00-概述.md
+  s_51075a2de58b65::t_a7deea6ca32da5 29,119
+Assets/Resources/Configs/Skills/Kaeya_C2A_Rimebreaker.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/Resources/Configs/Skills/Barbara_C3B_MiracleEncore.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-37
+Assets/_Scripts/Editor/Tool/PetKnowledgeBaker.cs
+  s_51075a2de58b65::t_cdda2013a4c256 116,120
+  s_51075a2de58b65::t_5dc7d42978d3ad 122,125,128-129
+Assets/Resources/Configs/Skills/Kaeya_C2B_FrostRefrain.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/_Scripts/UI/Skill/SkillDetailView.cs
+  s_51075a2de58b65::t_cdda2013a4c256 415,418,426
+Assets/_Scripts/Battle/View/BattleHud.Layout.cs
+  s_51075a2de58b65::t_1ae73502db4aa0 207
+docs/units/蒙德/诺艾尔.md
+  s_51075a2de58b65::t_f18847ff7cf553 115
+Assets/Resources/Configs/Skills/Barbara_C2B_HeartfeltChorus.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-37
+"Assets/Localization/SkillParamName Shared Data.asset"
+  s_51075a2de58b65::t_e99838a9998f86 390-401
+Assets/_Scripts/Data/Battle/Skill/SkillConfig.cs
+  s_51075a2de58b65::t_5dc7d42978d3ad 82
+Assets/Localization/SkillName_en.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 301-302
+  s_51075a2de58b65::t_1d1d3b815dc2f6 253-300,303-304
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_51075a2de58b65::t_cdda2013a4c256 661,669,673,677,687
+  s_51075a2de58b65::t_9fb5d8b87ea63e 688
+  s_51075a2de58b65::t_5dc7d42978d3ad 487-489,498,674-675,686
+Assets/Localization/SkillDescription_ru.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 309-354
+  s_51075a2de58b65::t_b7c81e92aebe4d 355-360
+Assets/Localization/SkillName_ru.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 260-307,310-311
+  s_51075a2de58b65::t_b7c81e92aebe4d 308-309
+docs/09-命座系统.md
+  s_51075a2de58b65::t_a7deea6ca32da5 12,32-33
+  s_51075a2de58b65::t_166528bb8a7e95 3,7,10,13,19,24,28,30-31,34
+  s_51075a2de58b65::t_f18847ff7cf553 8,56-60
+Assets/Resources/Configs/Skills/Kaeya_C1B_FrostTithe.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 13-14,16-17,19,21,33-36
+Assets/_Scripts/Battle/Buff/BuffFactory.cs
+  s_51075a2de58b65::t_a7deea6ca32da5 52
+Assets/Localization/SkillName_zh-Hans.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 301-302
+  s_51075a2de58b65::t_1d1d3b815dc2f6 253-300,303-304
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_51075a2de58b65::t_cdda2013a4c256 719,741-747,766
+  s_51075a2de58b65::t_1ae73502db4aa0 239,748,931-932,934,947,961,1007
+Assets/Localization/PopupText_ja.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 173-176
+docs/units/蒙德/琴.md
+  s_51075a2de58b65::t_f18847ff7cf553 132
+Assets/_Scripts/Data/Battle/Protocol/ActionData.cs
+  s_51075a2de58b65::t_9fb5d8b87ea63e 88-89
+  s_51075a2de58b65::t_6b79d729a493e7 85
+  s_51075a2de58b65::t_5116355a9ee41f 90
+Assets/_Scripts/Data/Battle/Unit/UnitConfig.cs
+  s_51075a2de58b65::t_a7f93f54e79517 19,202,205
+  s_51075a2de58b65::t_6b79d729a493e7 199,203,208-214
+Assets/_Scripts/UI/Screen/Backpack/Card/Detail/UnitDetailPanel.cs
+  s_51075a2de58b65::t_cdda2013a4c256 250-253,255,257
+Assets/Localization/SkillParamName_ru.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 414-425
+docs/active/50-帧同步联机架构设计与实施计划.md
+  s_51075a2de58b65::t_166528bb8a7e95 284
+Assets/Localization/SkillName_ja.asset
+  s_51075a2de58b65::t_b7c81e92aebe4d 301-302
+  s_51075a2de58b65::t_1d1d3b815dc2f6 253-300,303-304
+Assets/_Scripts/Battle/Flow/BattleHeuristics.cs
+  s_51075a2de58b65::t_1edf1389981bef 500,507,513-514
+Assets/Resources/Configs/Skills/Barbara_C2A_EncoreBeat.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 13-14,16-17,19,21-22,33-36
+Assets/Resources/Configs/Skills/Kaeya_C3A_WinterFront.asset
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-37
+Assets/_Scripts/Battle/View/BattleHud.Constellation.cs
+  s_51075a2de58b65::t_a7f93f54e79517 53
+  s_51075a2de58b65::t_39deb2c2228f8b 66
+  s_51075a2de58b65::t_49ccaa1214fcd3 9-10,15,17,20,25,27-28,30-32,38-39,44,47-48,59-65,67-68,73-75
+docs/units/蒙德/凯亚.md
+  s_51075a2de58b65::t_f18847ff7cf553 97,156,158-162,164,170,172,177-178
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_51075a2de58b65::t_cdda2013a4c256 45
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_51075a2de58b65::t_1ae73502db4aa0 273
+Assets/_Scripts/Battle/Skill/SkillFactory.cs
+  s_51075a2de58b65::t_8e15e0e786a106 34
+Assets/Resources/Configs/Skills/Kaeya_C3B_ThawingEdge.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+Assets/_Scripts/Battle/Buff/SongOfLifeBuff.cs
+  s_51075a2de58b65::t_1f0f90c0a5c048 9-10,22,62-65,111,124,135-137
+Assets/Resources/Configs/Skills/Kaeya_C1A_Frostdrinker.asset.meta
+  s_51075a2de58b65::t_1d1d3b815dc2f6 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b8efe4a0957b8dd17048e36b664e96e8b3d95814",
+  "prompts": {},
+  "sessions": {
+    "s_51075a2de58b65": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f03-dedb-7473-b714-7d7d367c89b8",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
