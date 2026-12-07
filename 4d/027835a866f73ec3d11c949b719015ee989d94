@@ -1,0 +1,37 @@
+docs/00-概述.md
+  s_811bb7a6869e3b::t_71431a217f1422 23,79-80
+docs/03-战场与资源.md
+  s_811bb7a6869e3b::t_961d09d3018515 41
+  s_811bb7a6869e3b::t_71431a217f1422 40,42-45,49-51,55,60-62
+docs/active/48-战斗画面商业级增强路线图.md
+  s_811bb7a6869e3b::t_961d09d3018515 93,240
+  s_811bb7a6869e3b::t_6733cc62a5f6a8 3,88,90-92,231,237-239,241,252
+docs/active/56-星落湖细地形与连续部署.md
+  s_811bb7a6869e3b::t_961d09d3018515 36,43
+  s_811bb7a6869e3b::t_c6311d3a6f915c 11,23-32,40-42,44-48,50-52,54,56,60-64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d027835a866f73ec3d11c949b719015ee989d94",
+  "prompts": {},
+  "sessions": {
+    "s_811bb7a6869e3b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24080-24ac-70c2-8246-34e7a5c21cab",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6733cc62a5f6a8": 9,
+    "t_71431a217f1422": 9,
+    "t_785aea0c95f5a6": 8,
+    "t_961d09d3018515": 9,
+    "t_987a0e00ac26c8": 8,
+    "t_bcef9dc8d55d10": 8,
+    "t_c6311d3a6f915c": 9
+  }
+}
