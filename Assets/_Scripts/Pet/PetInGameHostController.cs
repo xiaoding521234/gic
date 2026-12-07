@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using GIC.Framework;
+using GIC.UI;
 
 namespace GIC.Pet
 {
@@ -93,6 +94,7 @@ namespace GIC.Pet
         private RenderTexture _rt;
         private RawImage _screenImage;          // 全屏显示层（raycastTarget 恒 false）
         private Canvas _canvas;            // 画中画 Canvas（对话 UI 接线用）
+        private GraphicRaycaster _petRaycaster;
         private Image _eventBlocker;             // 全屏透明事件挡板（raycastTarget 动态=命中状态）
         private float worldPerPixel;      // 相机平面世界单位 / 屏幕像素（k=H/Screen.height）
         private Vector2Int _lastScreenSize;
@@ -226,8 +228,10 @@ namespace GIC.Pet
 
         // ==================== IGestureSurface（docs/24 §4.4，P4） ====================
 
-        /// <summary>退场中（Disappear 播放期+播完冻结期）不收新指针（旧 interactFrozen 守卫）</summary>
-        public bool Enabled => behaviorCtrl == null || !behaviorCtrl.IsExiting;
+        /// <summary>联机界面覆盖派蒙、或派蒙退场时，不收新指针。</summary>
+        public bool Enabled => !LobbyCoversPet && (behaviorCtrl == null || !behaviorCtrl.IsExiting);
+
+        private static bool LobbyCoversPet => UIManager.Instance != null && UIManager.Instance.IsOpen(Screens.Coop);
 
         /// <summary>桌宠挡板/输入条自身即 UI（raycastTarget 动态开关），不豁免则永远收不到自己的指针</summary>
         public bool BypassUIGate => true;
@@ -293,7 +297,7 @@ namespace GIC.Pet
         private void OnPetPointerBegan(PointerEvent e)
         {
             _chatClosedByThisPress = false;
-            if (behaviorCtrl != null && behaviorCtrl.IsExiting) return;
+            if (!Enabled) return;
             if (_pinching) return; // 捏合中不计链不关对话（旧：整段 dragPollFrame 被 _pinching 跳过）
 
             bool modelHit = GetHitState(e.Position);
@@ -438,6 +442,7 @@ namespace GIC.Pet
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 500; // 悬浮层：高于常规 UI（弹窗走更高/独立层如需遮挡再调）
             _canvas = canvas;
+            _petRaycaster = canvasGo.GetComponent<GraphicRaycaster>();
             // ConstantPixelSize：RawImage 直接以屏幕像素铺满（全屏 RT 1:1 显示，无缩放损失）
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
@@ -525,10 +530,18 @@ namespace GIC.Pet
         void Update()
         {
             resolutionChangedFrame();
+            // 联机是专注全屏界面：临时移走画中画及其点击挡板，不改派蒙形态或保存的位置。
+            bool covered = LobbyCoversPet;
+            if (_canvas != null && _canvas.enabled == covered)
+            {
+                if (covered && _chatUI != null && _chatUI.IsInputVisible) _chatUI.CloseChat();
+                _canvas.enabled = !covered;
+                _petRaycaster.enabled = !covered;
+            }
             // 退场中（热切换/退场的 Disappear 播放期+播完冻结期）交互全冻结——Enabled=false 让 hub
             // 不派发新手势；在途识别器逐帧强制取消（防退场起手瞬间按住升级成拖拽"抓住正在退场的模型"，
             // 2026-08-28 用户要求"播完就杀"配套）
-            bool interactFrozen = behaviorCtrl != null && behaviorCtrl.IsExiting;
+            bool interactFrozen = covered || (behaviorCtrl != null && behaviorCtrl.IsExiting);
             bool modelHit = !interactFrozen && GetHitState(Input.mousePosition);
             RebakeHitMeshFrame();
             ScaleSmoothFrame();

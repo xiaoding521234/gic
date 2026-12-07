@@ -244,7 +244,7 @@ namespace GIC.Battle
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var pl in roster)
             {
-                if (pl == null || string.IsNullOrEmpty(pl.PlayerId) || pl.MoraIncomePercent <= 0
+                if (pl == null || string.IsNullOrEmpty(pl.PlayerId) || pl.MoraIncomePercent <= 0 || !pl.Team.IsBattleTeam()
                     || !seen.Add(pl.PlayerId)) return false;
                 pl.RegisterIn(sim);
             }
