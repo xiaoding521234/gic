@@ -1,0 +1,41 @@
+Assets/_Scripts/Battle/View/BattleHud.DeployPreview.cs
+  s_811bb7a6869e3b::t_28b846b70a5b85 19,21-48,54,81
+Assets/_Scripts/Framework/EventBus/NetworkEventBus.cs
+  s_811bb7a6869e3b::t_28b846b70a5b85 14,19-22,26-28
+  s_811bb7a6869e3b::t_8d38bfa2f81520 29
+Assets/_Scripts/Editor/Tool/LobbyPresentationSelfTest.cs
+  s_811bb7a6869e3b::t_2cc1c8516a00a7 23,117-130
+  s_811bb7a6869e3b::t_8c01315c9ef160 131-132
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_811bb7a6869e3b::t_2cc1c8516a00a7 7,41,75-81,83-93,95-108
+  s_811bb7a6869e3b::t_53c9e75a3611eb 82,94
+  s_811bb7a6869e3b::t_91e7ed1d7f7c7a 109-110
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_811bb7a6869e3b::t_28b846b70a5b85 1363,2207
+Assets/_Scripts/Data/Battle/Skill/SkillConfig.cs
+  s_811bb7a6869e3b::t_28b846b70a5b85 201,203,207
+Assets/_Scripts/UI/Skill/SkillDetailView.cs
+  s_811bb7a6869e3b::t_28b846b70a5b85 462,469-477
+  s_811bb7a6869e3b::t_ab5225fc69331e 478-479
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84474b3132c913c5ebcb406b0f316df1110cc95d",
+  "prompts": {},
+  "sessions": {
+    "s_811bb7a6869e3b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24080-24ac-70c2-8246-34e7a5c21cab",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_28b846b70a5b85": 3,
+    "t_2cc1c8516a00a7": 3,
+    "t_53c9e75a3611eb": 3
+  }
+}
