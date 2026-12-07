@@ -458,19 +458,23 @@ namespace GIC.UI
             skillName.ClearAllEntries();
             skillName.AddEntry(skillData.skillID.GetEntry());
 
-            // 技能描述
-            // 先设置处理器（AddEntry 内部会同步触发 RefreshString → UpdateDisplay，必须在之前设置）
             var displayParams = SkillDescriptionBuilder.DisplayParameters(skillData);
-            skillDescription.textProcessor = (text) => SkillDescriptionBuilder.Build(text, displayParams);
-            skillDescription.ClearAllEntries();
-            bool isOutro = skillData.skillType == SkillType.Enso;
-            if (isOutro)
-                skillDescription.AddEntry(new LocalizedString(TableName.UIText.ToString(), "Battle_EnsoSwitchHint"));
-            skillDescription.AddEntry(skillData.GetDescriptionEntry(), isOutro ? "\n\n" : "");
+            BindDescription(skillDescription, skillData, displayParams);
 
             this.sourceSkillIconView = sourceSkillIconView;
             SetParamDisplay(displayParams);
             RefreshLayout();
+        }
+
+        internal static void BindDescription(TextCombiner description, SkillConfig.SkillData skill, SkillParam[] displayParams)
+        {
+            // 语言回调可能在 AddEntry 内同步执行，先接好参数替换再绑定文本。
+            description.textProcessor = text => SkillDescriptionBuilder.Build(text, displayParams);
+            description.ClearAllEntries();
+            bool isOutro = skill.skillType == SkillType.Enso;
+            if (isOutro)
+                description.AddEntry(new LocalizedString(TableName.UIText.ToString(), "Battle_EnsoSwitchHint"));
+            description.AddEntry(skill.GetDescriptionEntry(isOutro ? "\n\n" : ""));
         }
 
         private void SetParamDisplay(SkillParam[] displayParams)

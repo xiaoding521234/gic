@@ -4,6 +4,7 @@ using System.IO;
 using GIC.Battle;
 using GIC.Data;
 using GIC.Framework;
+using GIC.Tool;
 using GIC.UI;
 using UnityEditor;
 using UnityEngine;
@@ -37,6 +38,7 @@ namespace GIC.Editor
                 VerifyEventLifecycle();
                 VerifySaveCopies();
                 VerifyConstellationRowOverflow();
+                VerifySkillDescriptionBinding();
                 LobbyPresentationSelfTest.Run();
                 BattleTerrainGeometrySelfTest.Run();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
@@ -67,6 +69,42 @@ namespace GIC.Editor
             {
                 Debug.LogError($"[GIC.Verify] FAIL {e}");
                 return false;
+            }
+        }
+
+        private static void VerifySkillDescriptionBinding()
+        {
+            var root = new GameObject("SkillDescriptionBindingCheck") { hideFlags = HideFlags.HideAndDontSave };
+            root.SetActive(false);
+            var description = root.AddComponent<TextCombiner>();
+            try
+            {
+                var skill = new SkillConfig.SkillData { skillID = SkillName.Kaeya_HiddenStrength, skillType = SkillType.Enso };
+                var parameters = new[] { new SkillParam(SkillParamKey.Damage, 42, SkillBaseType.Fixed) };
+                SkillDetailView.BindDescription(description, skill, parameters);
+                Require(description.entries.Count == 2
+                    && description.entries[0].localizedString.TableReference.TableCollectionName == TableName.UIText.ToString()
+                    && description.entries[0].localizedString.TableEntryReference.Key == "Battle_EnsoSwitchHint"
+                    && IsDescription(description.entries[1], "\n\n"),
+                    "Outro details must show the localized switch hint followed by the skill description.");
+                Require(description.textProcessor("{Damage}") == "<color=#FFD700>42</color>",
+                    "Skill detail binding lost its parameter formatter.");
+
+                skill.skillType = SkillType.Normal;
+                skill.skillID = SkillName.Kaeya_Frostgnaw;
+                SkillDetailView.BindDescription(description, skill, parameters);
+                Require(description.entries.Count == 1 && IsDescription(description.entries[0], ""),
+                    "Opening a regular skill after an outro must clear the hint and its separator.");
+
+                bool IsDescription(TextEntry entry, string separator)
+                    => entry.localizedString.TableReference.TableCollectionName == TableName.SkillDescription.ToString()
+                        && entry.localizedString.TableEntryReference.Key == skill.skillID.ToString()
+                        && entry.leadingSeparator == separator;
+            }
+            finally
+            {
+                description.ClearAllEntries();
+                UnityEngine.Object.DestroyImmediate(root);
             }
         }
 

@@ -16,16 +16,42 @@ namespace GIC.Battle
         private Vector2Int _sentDeployPoint;
         private Vector2Int? _rejectedDeployPoint;
 
-        private bool SubmitDeployPoint(ActionData action, Vector2Int point)
+        private void SubmitDeploymentAt(Vector2Int point)
         {
+            if (_pendingDeployRequest != 0) return;
+            var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
+            // 同名角色可能在选点期间登场。此时转入命座确认，不把铺场点击当成升命确认。
+            var upgradeTarget = FindUpgradeTarget(data);
+            if (upgradeTarget != null)
+            {
+                EnterUpgradePending(data, upgradeTarget, _playedHandCard);
+                return;
+            }
+
+            var placement = GetDeployPlacement(point, data);
+            if (placement != BattleTerrainRules.Placement.Allowed)
+            {
+                ShowDeployPlacementTip(placement);
+                return;
+            }
+
+            var action = new ActionData
+            {
+                playerId = _myPlayerId,
+                actionType = ActionType.DeployUnit,
+                deployUnitName = _deployAimUnit,
+                deployCell = BattleCell.FromCm(point.x, point.y),
+                deployAtPoint = true,
+                deployX = point.x,
+                deployZ = point.y,
+                deployRequestId = ++_deployRequestSequence,
+            };
             _pendingDeployRequest = action.deployRequestId;
             _sentDeployPoint = point;
             _rejectedDeployPoint = null;
             _deployReplyDeadline = _session.Flow.CurrentTick + BattleMetrics.MaxInputLeadTicks + BattleMetrics.TicksPerSecond;
             SetDeployTip("Battle_DeployPending");
-            if (_session.SubmitAction(action)) return true;
-            RejectDeployPoint();
-            return false;
+            if (!_session.SubmitAction(action)) RejectDeployPoint();
         }
 
         private void OnPointDeploymentResolved(ActionData action, bool applied)
@@ -52,7 +78,7 @@ namespace GIC.Battle
         {
             var snapshot = _session?.Player?.LatestSnapshot;
             if (data == null) return BattleTerrainRules.Placement.Unavailable;
-            var sim = _session.Sim;
+            var sim = _session?.Sim;
             if (sim != null)
             {
                 if (sim.GetMora(_myPlayerId) < data.GetEffectiveDeployCost()

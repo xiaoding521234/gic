@@ -20,6 +20,7 @@ namespace GIC.Editor
             VerifyRules();
             VerifyProfiles();
             VerifyRosterSnapshots();
+            VerifySenderIdentity();
             VerifyRequestBoundary();
             VerifyPrefabs();
             VerifyControlStyles();
@@ -111,6 +112,22 @@ namespace GIC.Editor
                 && !NetworkEventBus.IsClientRequest(new SetSelfPlayerEvent())
                 && !NetworkEventBus.IsClientRequest(new KickedFromRoomEvent())
                 && !NetworkEventBus.IsClientRequest(new StartBattleEvent()), "Client could forge server-owned lobby state.");
+        }
+
+        private static void VerifySenderIdentity()
+        {
+            foreach (string assigned in new[] { null, "", PlayerID.Offline, "17", PlayerID.Host })
+            {
+                var sender = NetworkEventBus.ResolveSelfConnectionId(server: true, assignedId: assigned);
+                var message = NetworkEventRegistry.Pack(new UpdateRoomInfoEvent(), sender);
+                Require(message.SenderID == PlayerID.Host && NetworkEventRegistry.Unpack(message)?.SourcePlayerID == PlayerID.Host,
+                    "Host room messages must carry the Host ID even before seat assignment or after switching roles.");
+            }
+            Require(NetworkEventBus.ResolveSelfConnectionId(false, null) == PlayerID.Offline
+                && NetworkEventBus.ResolveSelfConnectionId(false, "") == PlayerID.Offline
+                && NetworkEventBus.ResolveSelfConnectionId(false, PlayerID.Offline) == PlayerID.Offline
+                && NetworkEventBus.ResolveSelfConnectionId(false, "17") == "17",
+                "Client sender must use the assigned seat, or remain offline while waiting for it.");
         }
 
         internal static void VerifyPrefabs()

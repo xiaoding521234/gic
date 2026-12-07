@@ -1360,10 +1360,7 @@ namespace GIC.Battle
             if (_state == HudState.Aiming && _deployAimUnit != 0)
             {
                 if (TryPickBoardCm(screenPos, out var point, out _))
-                {
-                    _pendingAimCm = point;
-                    SubmitAim(BattleCell.FromCm(point.x, point.y));
-                }
+                    SubmitDeploymentAt(point);
                 return;
             }
 
@@ -2207,45 +2204,9 @@ namespace GIC.Battle
             return count < DeployUnitExecutor.MaxBuildingsPerPlayer;
         }
 
-        /// <summary>提交瞄准行动（单出口：部署/移动/直线/单位指向）。2026-09-26 起唯一调用方=
-        /// 「完成选择」按钮的待定确认路径（点格只产待定金格不提交）；防线拦截（非己方/低级单位）
-        /// 弹 toast 后保持瞄准态待定不变。
-        /// 返回值（完成选择定死拍板）：true=已成功上交（调用方置定死）；false=防线拦截未上交（勿定死）</summary>
+        /// <summary>提交物品、装备、移动或技能瞄准；部署使用独立的厘米坐标入口。</summary>
         private bool SubmitAim(BattleCell cell)
         {
-            // 部署瞄准分支（B6c）：点可选格=出战上交（玩家级行动，占本秒拍行动配额）
-            if (_deployAimUnit != 0)
-            {
-                if (UpgradeConfirmationOpen || _pendingDeployRequest != 0) return false;
-                var deployData = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
-                // 联机部署可能在拖出后、点击落点前结算。转为选分支，不能按铺场发送一个无选择的升命。
-                var upgradeTarget = FindUpgradeTarget(deployData);
-                if (upgradeTarget != null)
-                {
-                    EnterUpgradePending(deployData, upgradeTarget, _playedHandCard);
-                    return false;
-                }
-                var deployPoint = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
-                var placement = GetDeployPlacement(deployPoint, deployData);
-                if (placement != BattleTerrainRules.Placement.Allowed)
-                {
-                    ShowDeployPlacementTip(placement);
-                    return false;
-                }
-                var deployAction = new ActionData
-                {
-                    playerId = _myPlayerId,
-                    actionType = ActionType.DeployUnit,
-                    deployUnitName = _deployAimUnit,
-                    deployCell = cell,
-                    deployAtPoint = true,
-                    deployX = deployPoint.x,
-                    deployZ = deployPoint.y,
-                    deployRequestId = ++_deployRequestSequence,
-                };
-                return SubmitDeployPoint(deployAction, deployPoint);
-            }
-
             // 使用物品分支（2026-10-16 首个可打出物品批；报障修复精确选人）：点我方单位格=使用上交
             //（玩家级行动占配额、不耗体力——docs/05 §5.0）；目标=延奏同构精确选择——ResolvePendingTarget
             //（点格轮换/precise 立牌直选的待定目标）优先，FindUnitAt 按域找仅作残留回落；建筑不可饮用

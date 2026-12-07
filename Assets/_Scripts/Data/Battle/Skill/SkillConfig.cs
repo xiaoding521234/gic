@@ -198,13 +198,13 @@ namespace GIC.Data
             }
 
             /// <summary>
-            /// 获取技能描述的 Entry（用于 TextCombiner）
+            /// 获取技能描述的 Entry，可声明与上一段文字之间的连接符。
             /// </summary>
-            public TextEntry GetDescriptionEntry()
+            public TextEntry GetDescriptionEntry(string leadingSeparator = "")
             {
                 // 使用 SkillDescription 表，Key 为 skillID 的字符串
                 var localizedString = new LocalizedString(TableName.SkillDescription.ToString(), skillID.ToString());
-                return new TextEntry(localizedString, "");
+                return new TextEntry(localizedString, leadingSeparator);
             }
 
             #endregion

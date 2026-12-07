@@ -10,30 +10,22 @@ namespace GIC.Framework
     {
         // 懒注入（与 GameScene 的 Awake 顺序无保证，首次使用时注入）
         [Autowired] private PlayerManager _playerManager;
-        private PlayerManager PlayerManagerRef
-        {
-            get
-            {
-                if (_playerManager == null)
-                    Wargame.Instance?.Context?.Inject(this);
-                return _playerManager;
-            }
-        }
 
+        /// <summary>服务端发送的房间事件始终使用房主 ID，客户端使用房主分配的 ID。</summary>
         public string SelfConnectionId
         {
             get
             {
-                var pm = PlayerManagerRef;
-                if (pm != null)
-                {
-                    string id = pm.SelfPlayerID;
-                    if (id != PlayerID.Offline && !string.IsNullOrEmpty(id)) return id;
-                }
-                // 服务端在 HandleServerConnect 之前 SelfPlayerID 仍为 Offline，此时自身即房主
-                return isServer ? PlayerID.Host : PlayerID.Offline;
+                bool server = isServer;
+                if (!server && _playerManager == null)
+                    Wargame.Instance?.Context?.Inject(this);
+                return ResolveSelfConnectionId(server, _playerManager?.SelfPlayerID);
             }
         }
+
+        // 客户端校验消息的发送者为 Host。开房首包也不能依赖尚未更新的本地玩家 ID。
+        internal static string ResolveSelfConnectionId(bool server, string assignedId)
+            => server ? PlayerID.Host : string.IsNullOrEmpty(assignedId) ? PlayerID.Offline : assignedId;
 
         private void Awake()
         {
