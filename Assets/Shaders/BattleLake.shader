@@ -72,10 +72,13 @@ Shader "GIC/Battle/Painted Lake"
                 float t = _Time.y * _WaveSpeed;
                 float a = t + dot(v.uv, float2(2.3, 1.9));
                 float b = t * 1.37 + dot(v.uv, float2(-1.3, 3.1));
-                // The 1.5 peak bound and the wave phase are shared by water, ice and Board decals.
-                float wave = sin(a) + 0.5 * sin(b);
-                float3 p = v.positionOS + float3(0, wave * _WaveAmplitude, 0);
-                float2 grad = (float2(2.3, 1.9) * cos(a) + float2(-0.65, 1.55) * cos(b)) * _WaveAmplitude;
+                // Ground and water share the shoreline vertices. Fade displacement to zero there.
+                // Keep the optical waves moving on the shoal even where the mesh stops moving.
+                float shoreFade = smoothstep(0.0, 0.62, v.paint.x);
+                float wave = (sin(a) + 0.5 * sin(b)) * _WaveAmplitude;
+                float3 p = v.positionOS + float3(0, wave * shoreFade, 0);
+                float2 grad = (float2(2.3, 1.9) * cos(a) + float2(-0.65, 1.55) * cos(b))
+                    * _WaveAmplitude * lerp(0.30, 1.0, shoreFade);
                 o.positionCS = TransformObjectToHClip(p);
                 o.uv = v.uv;
                 o.paint = v.paint;
@@ -104,7 +107,7 @@ Shader "GIC/Battle/Painted Lake"
                 }
 
                 half shore = i.paint.x;
-                half depth = i.paint.w;
+                half depth = saturate(i.paint.w + smoothstep(0.04h, 0.78h, shore) * (b.b - 0.5h) * 0.16h);
                 half marsh = i.paint.y;
                 half4 water = lerp(_ShallowColor, _MidColor, smoothstep(0.045h, 0.58h, depth));
                 water = lerp(water, _DeepColor, smoothstep(0.46h, 1.0h, depth));
@@ -113,10 +116,10 @@ Shader "GIC/Battle/Painted Lake"
 
                 // Two samples of one packed texture drive the water. No opaque/depth copy or reflection camera.
                 half shoal = 1.0h - smoothstep(0.14h, 0.72h, depth);
-                half caustic = max(a.r * (0.24h + b.r * 0.72h), b.r * (0.14h + a.b * 0.34h));
-                half causticLight = smoothstep(0.18h, 0.75h, caustic) * shoal * (1.0h - 0.57h * marsh) * _Caustics;
-                water.rgb += causticLight * _FoamColor.rgb * half3(0.21h, 0.35h, 0.25h);
-                water.a += causticLight * 0.12h;
+                half caustic = max(a.r * (0.32h + b.r * 0.68h), b.r * (0.24h + a.b * 0.45h));
+                half causticLight = smoothstep(0.16h, 0.68h, caustic) * shoal * (1.0h - 0.57h * marsh) * _Caustics;
+                water.rgb += causticLight * _FoamColor.rgb * half3(0.24h, 0.37h, 0.27h);
+                water.a += causticLight * 0.10h;
 
                 half3 view = normalize(i.viewDir);
                 half3 normal = normalize(i.normal + half3(a.b - b.b, 0.0h, a.b + b.b - 1.0h) * 0.14h);
@@ -126,7 +129,7 @@ Shader "GIC/Battle/Painted Lake"
                 half horizon = 1.0h - smoothstep(0.37h, 0.96h, reflected.y);
                 half clouds = smoothstep(0.43h, 0.76h, b.b * 0.73h + a.b * 0.27h);
                 half3 sky = lerp(_SkyZenith.rgb, _SkyHorizon.rgb, saturate(horizon * 0.57h + clouds * 0.44h));
-                half mirror = (0.08h + clouds * 0.13h + 0.70h * fresnel) * _Reflection * (0.74h + depth * 0.26h);
+                half mirror = (0.05h + clouds * 0.16h + 0.70h * fresnel) * _Reflection * (0.70h + depth * 0.30h);
                 water.rgb = lerp(water.rgb, sky, mirror);
 
                 half sunward = saturate(dot(reflected, GicTerrainSun));
@@ -137,7 +140,7 @@ Shader "GIC/Battle/Painted Lake"
                     glint * _Highlight * (1.0h - marsh * 0.6h));
 
                 // Break the shoreline into a narrow intermittent crest and a softer wash, not a white grid border.
-                half front = 0.036h + 0.106h * (a.b * b.b);
+                half front = 0.052h + 0.114h * (a.b * b.b);
                 half aa = max(0.009h, fwidth(shore) * 0.75h);
                 half crest = 1.0h - smoothstep(0.010h, 0.037h + aa, abs(shore - front));
                 crest *= smoothstep(0.28h, 0.68h, b.b * 0.86h + a.g * 0.47h);
@@ -145,7 +148,9 @@ Shader "GIC/Battle/Painted Lake"
                     * smoothstep(0.27h, 0.63h, a.b * b.b + a.g * 0.42h);
                 half foam = (crest * 0.75h + wash * 0.21h) * _Foam * (1.0h - marsh * 0.55h);
                 water.rgb = lerp(water.rgb, _FoamColor.rgb, saturate(foam));
-                water.a = saturate(water.a + foam * 0.30h + mirror * 0.26h);
+                // Let the sand show through the film at the waterline. No abrupt alpha/rock-wall seam.
+                water.a = saturate(water.a + foam * 0.30h + mirror * 0.26h)
+                    * smoothstep(0.0h, 0.115h, shore);
                 return water;
             }
             ENDHLSL

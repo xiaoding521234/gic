@@ -37,11 +37,11 @@ Material:
     - _Caustics: 0.84
     - _Foam: 0.70
     m_Colors:
-    - _ShallowColor: {r: 0.29, g: 0.76, b: 0.66, a: 0.36}
-    - _MidColor: {r: 0.105, g: 0.60, b: 0.69, a: 0.72}
-    - _DeepColor: {r: 0.085, g: 0.345, b: 0.55, a: 0.985}
+    - _ShallowColor: {r: 0.24, g: 0.78, b: 0.70, a: 0.40}
+    - _MidColor: {r: 0.10, g: 0.62, b: 0.73, a: 0.80}
+    - _DeepColor: {r: 0.085, g: 0.39, b: 0.57, a: 0.985}
     - _SwampColor: {r: 0.321569, g: 0.498039, b: 0.411765, a: 1}
     - _FoamColor: {r: 0.84, g: 0.97, b: 0.94, a: 1}
-    - _SkyZenith: {r: 0.27, g: 0.61, b: 0.86, a: 1}
+    - _SkyZenith: {r: 0.27, g: 0.65, b: 0.91, a: 1}
     - _SkyHorizon: {r: 0.82, g: 0.92, b: 0.99, a: 1}
   m_BuildTextureStacks: []

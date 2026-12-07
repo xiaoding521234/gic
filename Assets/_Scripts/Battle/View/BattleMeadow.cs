@@ -46,14 +46,15 @@ namespace GIC.Battle
             internal void Apply(Mesh mesh, float tileHeight)
             {
                 mesh.Clear();
+                mesh.indexFormat = Positions.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                 mesh.SetVertices(Positions);
                 mesh.SetNormals(Normals);
                 mesh.SetUVs(0, Wind);
                 mesh.SetColors(Paint);
                 mesh.SetTriangles(Triangles, 0, false);
                 // 固定块边界保留长草斜伸与顶点风摆余量；揭雾不改变 LOD 参考点。
-                mesh.bounds = new Bounds(new Vector3(0f, tileHeight + 0.21f, 0f),
-                    new Vector3(ChunkSize + 1.24f, 0.72f, ChunkSize + 1.24f));
+                mesh.bounds = new Bounds(new Vector3(0f, tileHeight + 0.20f, 0f),
+                    new Vector3(ChunkSize + 1.24f, 1.12f, ChunkSize + 1.24f));
                 Positions.Clear(); Normals.Clear(); Wind.Clear(); Paint.Clear(); Triangles.Clear();
             }
         }
@@ -154,37 +155,36 @@ namespace GIC.Battle
 
         private void AddCell(Chunk chunk, int x, int z)
         {
-            float halfWidth = _map.width * 0.5f, halfHeight = _map.height * 0.5f;
             float step = 1f / _density;
+            int sub = _map.TerrainSubdivision;
             for (int j = 0; j < _density; j++)
             for (int i = 0; i < _density; i++)
             {
                 int keyX = x * _density + i, keyZ = z * _density + j;
                 float gx = x + (i + 0.12f + 0.76f * Sample(keyX, keyZ, 1)) * step;
                 float gz = z + (j + 0.12f + 0.76f * Sample(keyX, keyZ, 2)) * step;
-                int tx = Mathf.FloorToInt(gx * _map.TerrainSubdivision), tz = Mathf.FloorToInt(gz * _map.TerrainSubdivision);
-                var type = _map.GetBaseTerrain(tx, tz);
-                bool verge = !BattleTerrainSurface.IsMeadow(type);
-                float wx = gx - halfWidth, wz = gz - halfHeight;
-                if (_map.HasFineTerrain && (!verge || type == TileType.Sand) && Sample(keyX, keyZ, 68) < 0.058f
-                    && _surface.NearWater(gx, gz, 0.25f))
+                var tile = _map.GetBaseTerrain(Mathf.FloorToInt(gx * sub), Mathf.FloorToInt(gz * sub));
+                if (!BattleTerrainSurface.IsLand(tile)) continue;
+                var point = _surface.SampleGround(gx, gz, out float grass, out float shore);
+                var anchor = new Vector2(point.x, point.z);
+                float field = BattleTerrainSurface.MeadowField(point.x, point.z);
+                float fringe = Mathf.SmoothStep(0f, 1f, (grass - 0.17f) / 0.66f);
+                float dry = Mathf.SmoothStep(0f, 1f, (shore - 0.045f) / 0.24f);
+                if (shore > 0.13f && shore < 0.52f && grass < 0.82f && Sample(keyX, keyZ, 100) < 0.036f)
                 {
-                    var root = _surface.GrassAnchor(gx, gz) - chunk.Center;
-                    AddReeds(root, new Vector2(wx, wz), keyX, keyZ);
+                    AddRockCluster(point, chunk.Center, keyX, keyZ, shore);
+                    continue;
                 }
-                if (verge && !BattleTerrainSurface.IsVerge(type)) continue;
-                float field = BattleTerrainSurface.MeadowField(wx, wz);
-                float edge = verge ? 0f : _surface.MeadowEdge(gx, gz);
-                float fringe = verge ? Mathf.SmoothStep(0f, 1f, (_surface.GrassShoulder(gx, gz) - 0.55f) / 0.45f)
-                    : Mathf.SmoothStep(0f, 1f, (edge - 0.045f) / 0.24f);
-                float coverage = (verge ? 0.29f : Mathf.Lerp(0.33f, 0.90f, field)) * fringe;
+                if (_map.HasFineTerrain && (tile == TileType.Sand || fringe > 0.20f)
+                    && shore > 0.095f && shore < 0.41f && Sample(keyX, keyZ, 68) < 0.12f * field)
+                    AddReeds(point - chunk.Center, anchor, keyX, keyZ);
+                float coverage = Mathf.Lerp(0.29f, 0.88f, field) * fringe * dry;
                 if (Sample(keyX, keyZ, 3) >= coverage) continue;
 
-                float scale = verge ? Mathf.Lerp(0.25f, 0.54f, fringe)
-                    : Mathf.Lerp(0.72f, 1.20f, field) * Mathf.Lerp(0.42f, 1f, fringe);
+                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe);
                 float phase = Sample(keyX, keyZ, 5);
                 float angle = Sample(keyX, keyZ, 4) * (2f * Mathf.PI);
-                int count = verge ? 2 : field > 0.75f ? 4 : 3;
+                int count = fringe < 0.75f ? 2 : field > 0.75f ? 4 : 3;
                 for (int blade = 0; blade < count; blade++)
                 {
                     int salt = blade * 8 + 11;
@@ -194,26 +194,80 @@ namespace GIC.Battle
                         : angle + blade * 2.40f + Sample(keyX, keyZ, salt) * 0.7f;
                     var pointing = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
                     float offset = 0.009f + 0.034f * Sample(keyX, keyZ, salt + 1);
-                    // Anchor the blade to its ownership cell; only the tips are allowed to lean across it.
-                    float sub = _map.TerrainSubdivision;
-                    float rx = Mathf.Clamp(gx + pointing.x * offset, (tx + 0.005f) / sub, (tx + 0.995f) / sub);
-                    float rz = Mathf.Clamp(gz + pointing.z * offset, (tz + 0.005f) / sub, (tz + 0.995f) / sub);
+                    // 根部可以越过细格；迷雾所有权仍按米制区块。
+                    float rx = Mathf.Clamp(gx + pointing.x * offset, x + 0.0001f, x + 0.9999f);
+                    float rz = Mathf.Clamp(gz + pointing.z * offset, z + 0.0001f, z + 0.9999f);
+                    var root = point;
+                    if (BattleTerrainSurface.IsLand(_map.GetBaseTerrain(Mathf.FloorToInt(rx * sub), Mathf.FloorToInt(rz * sub))))
+                        root = _surface.SampleGround(rx, rz, out _, out _);
                     float heightSeed = Sample(keyX, keyZ, salt + 2);
                     float height = (canopy ? Mathf.Lerp(0.22f, 0.42f, heightSeed) : Mathf.Lerp(0.085f, 0.28f, heightSeed)) * scale;
                     float width = Mathf.Lerp(0.027f, canopy ? 0.066f : 0.054f, Sample(keyX, keyZ, salt + 3));
                     width *= Mathf.Lerp(0.66f, 1f, fringe);
                     float reach = height * Mathf.Lerp(0.46f, 0.85f, Sample(keyX, keyZ, salt + 4));
-                    var anchor = new Vector2(wx, wz);
-                    var root = _surface.GrassAnchor(rx, rz) - chunk.Center - Vector3.up * 0.004f;
+                    root -= chunk.Center + Vector3.up * 0.004f;
                     var paint = new Color32(Byte(field), Byte(Sample(keyX, keyZ, salt + 5)), Byte(phase), 0);
                     AddBlade(_near, root, pointing, height, width, reach, anchor, phase, paint, canopy ? 3 : 2);
                     if (canopy) AddBlade(_far, root, pointing, height * 0.86f, width * 1.32f, reach, anchor, phase, paint, 1);
                 }
 
-                if (field > 0.56f && edge > 0.38f && Sample(keyX, keyZ, 60) < 0.018f)
+                if (field > 0.56f && fringe > 0.90f && shore > 0.38f && Sample(keyX, keyZ, 60) < 0.018f)
+                    AddFlower(point - chunk.Center - Vector3.up * 0.004f, anchor, angle, phase, field);
+            }
+        }
+
+        private void AddRockCluster(Vector3 point, Vector3 center, int x, int z, float shore)
+        {
+            float halfWidth = _map.width * 0.5f, halfHeight = _map.height * 0.5f;
+            float angle = Sample(x, z, 101) * 2f * Mathf.PI;
+            var along = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+            float radius = Mathf.Min(shore * 0.73f, Mathf.Lerp(0.08f, 0.23f, Sample(x, z, 102)));
+            for (int k = 0; k < 3; k++)
+            {
+                var p = point + along * ((k == 0 ? 0f : k == 1 ? -1.2f : 1.4f) * radius);
+                if (!_surface.TrySampleWorld(p.x + halfWidth, p.z + halfHeight, out p.y, out _, out bool water) || water) continue;
+                float r = radius * (k == 0 ? 1f : k == 1 ? 0.57f : 0.41f);
+                float yaw = angle + k * 1.39f;
+                var anchor = new Vector2(p.x, p.z);
+                var root = p - center - Vector3.up * (0.018f + r * 0.27f);
+                float profile = Mathf.Lerp(0.65f, 0.93f, Sample(x, z, 103 + k));
+                var top = root + new Vector3(0.25f * r, profile * r, -0.18f * r);
+                for (int side = 0; side < 6; side++)
                 {
-                    var root = _surface.GrassAnchor(gx, gz) - chunk.Center - Vector3.up * 0.004f;
-                    AddFlower(root, new Vector2(wx, wz), angle, phase, field);
+                    var a = Foot(side);
+                    var b = Foot((side + 1) % 6);
+                    var crown = Crown(a, side);
+                    var next = Crown(b, (side + 1) % 6);
+                    Face(a, crown, b, side);
+                    Face(b, crown, next, side);
+                    Face(crown, top, next, side + 7);
+                }
+
+                Vector3 Foot(int side)
+                {
+                    float t = yaw + side * (Mathf.PI / 3f);
+                    float girth = r * Mathf.Lerp(0.74f, 1.12f, Sample(x, z, 109 + side + k * 6));
+                    return root + new Vector3(girth * Mathf.Cos(t), 0f, girth * Mathf.Sin(t) * 0.77f);
+                }
+
+                Vector3 Crown(Vector3 foot, int side) => Vector3.Lerp(foot, top, 0.55f)
+                    + Vector3.up * (r * Mathf.Lerp(0.12f, 0.24f, Sample(x, z, 155 + side + k * 6)));
+
+                void Face(Vector3 a, Vector3 b, Vector3 c, int side)
+                {
+                    var n = Vector3.Cross(b - a, c - a).normalized;
+                    var color = new Color32(0, Byte(Sample(x, z, 127 + side + k * 14)), 0, 24);
+                    Add(_near);
+                    Add(_far);
+
+                    void Add(Geometry mesh)
+                    {
+                        int first = mesh.Count;
+                        mesh.Vertex(a, n, anchor, 0f, 0f, color);
+                        mesh.Vertex(b, n, anchor, 0f, 0f, color);
+                        mesh.Vertex(c, n, anchor, 0f, 0f, color);
+                        mesh.Triangle(first, first + 1, first + 2);
+                    }
                 }
             }
         }
@@ -222,17 +276,17 @@ namespace GIC.Battle
         {
             // 芦苇是米制装饰，只贴干岸，不改变站位或产生碰撞。
             float angle = Sample(keyX, keyZ, 69) * (2f * Mathf.PI);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 5; i++)
             {
                 int salt = 70 + i * 3;
                 float yaw = angle + i * 2.4f;
                 var forward = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
-                float height = Mathf.Lerp(0.31f, 0.49f, Sample(keyX, keyZ, salt));
+                float height = Mathf.Lerp(0.23f, 0.47f, Sample(keyX, keyZ, salt));
                 float phase = Sample(keyX, keyZ, salt + 1);
                 float reach = 0.082f + phase * 0.068f;
                 var root = origin - forward * 0.035f;
                 var stem = new Color32(195, Byte(phase), 16, 0);
-                var seed = new Color32(195, Byte(phase), 16, 255);
+                var seed = new Color32(195, Byte(phase), 255, 255);
                 var tip = root + Vector3.up * (height * 0.9f) + forward * (reach * 0.9f);
                 AddBlade(_near, root, forward, height, 0.018f, reach, anchor, phase, stem, 3);
                 AddBlade(_near, tip, forward, 0.075f, 0.036f, 0.045f, anchor, phase, seed, 2);

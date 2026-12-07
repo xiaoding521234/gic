@@ -70,7 +70,13 @@ Shader "GIC/Battle/Curved Meadow"
                 leaf *= lerp(0.86h, 1.06h, sun * 0.67h + v.paint.g * 0.33h);
                 half3 petal = lerp(_PetalColor.rgb, _LilacColor.rgb, step(0.64h, v.paint.a));
                 petal = lerp(petal, _PollenColor.rgb, step(0.89h, v.paint.a));
-                o.color = lerp(leaf, petal, step(0.2h, v.paint.a));
+                half3 reedSeed = lerp(half3(0.74h, 0.63h, 0.36h), half3(0.99h, 0.91h, 0.67h),
+                    saturate(v.wind.z * 0.67h + sun * 0.37h));
+                petal = lerp(petal, reedSeed, step(0.99h, v.paint.b));
+                half stone = step(0.06h, v.paint.a) * (1.0h - step(0.15h, v.paint.a));
+                half stoneTone = saturate(sun * 0.91h + v.paint.g * 0.16h);
+                half3 granite = lerp(half3(0.48h, 0.53h, 0.56h), half3(0.85h, 0.84h, 0.77h), stoneTone);
+                o.color = lerp(lerp(leaf, petal, step(0.2h, v.paint.a)), granite, stone);
                 return o;
             }
 

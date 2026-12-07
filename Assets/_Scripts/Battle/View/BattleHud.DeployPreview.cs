@@ -148,10 +148,12 @@ namespace GIC.Battle
                 _deployModelMaterial.color = new Color(allowed ? 0.40f : 1f, allowed ? 0.91f : 0.43f,
                     allowed ? 0.70f : 0.37f, 0.44f);
             var world = CmToWorld(point.x, point.y);
-            // 贴合岸上判定平面，红圈压水时仍能完整读出占地。
+            // 预览仍是原来的 XZ 圆，仅抬高面片避免被岸坡切掉。
             world.y = _board.GetVisualSurfaceHeightAtCm(point.x, point.y) + 0.02f;
             _deployGhost.transform.position = world;
-            _deployFootprint.transform.localPosition = Vector3.up * (Mathf.Max(0f, _board.TileTopHeight - world.y) + 0.015f);
+            float radius = DeployUnitExecutor.RadiusOf(data) / (float)CellMetrics.ChunkSizeCm;
+            float footprintY = _board.GetFootprintHeight(world.x, world.z, radius * 1.07f);
+            _deployFootprint.transform.localPosition = Vector3.up * (Mathf.Max(0f, footprintY - world.y) + 0.015f);
             _deployGhost.SetActive(true);
         }
 

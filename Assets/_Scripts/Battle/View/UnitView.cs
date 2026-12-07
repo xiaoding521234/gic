@@ -694,18 +694,31 @@ namespace GIC.Battle
         /// <summary>权威世界位（最近一次 ApplyPosition）——连续空间下单位可停在任意 cm 点，
         /// 队形偏移必须以此锚点叠加，不得回落到格心（2026-11-05 闪烁修复）</summary>
         public Vector3 FormationAnchor { get; private set; }
+        private Func<float, float, float, float> _sampleFootprintHeight;
+
+        internal void BindFootprintHeight(Func<float, float, float, float> sample) => _sampleFootprintHeight = sample;
 
         public void ApplyPosition(Vector3 worldPosition)
         {
             FormationAnchor = worldPosition;
-            transform.position = worldPosition;
+            PlaceAt(worldPosition);
         }
 
         /// <summary>队形偏移叠加（仅渲染位移，不改权威锚点）——同格多立牌的错开展示；
         /// 锚点=单位真实站位，静止于格内任意点时不会被拉回格心</summary>
         public void ApplyFormationOffset(Vector3 offset)
         {
-            transform.position = FormationAnchor + offset;
+            PlaceAt(FormationAnchor + offset);
+        }
+
+        private void PlaceAt(Vector3 world)
+        {
+            transform.position = world;
+            if (_sampleFootprintHeight == null || _baseDisc == null || _baseDiscOutline == null) return;
+            float y = _sampleFootprintHeight(world.x, world.z, _cylinderDiameter * 0.535f);
+            float lift = Mathf.Max(0f, y - world.y);
+            _baseDisc.localPosition = Vector3.up * (lift + 0.02f);
+            _baseDiscOutline.localPosition = Vector3.up * (lift + 0.019f);
         }
 
         /// <summary>尸体灰显；停止动作，以待机姿势留场。</summary>

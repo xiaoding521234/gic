@@ -8,8 +8,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战场棋盘：按 BattleMapData 实例化 3D 格子（有厚度地块）并做格↔世界坐标换算。
-    /// 棋盘平面 = XZ（Y 向上），斜俯视正交相机呈现。
+    /// 战场棋盘：在 XZ 平面做格↔世界坐标换算，Y 仅用于场景表现。
     /// </summary>
     public class BattleBoard : MonoBehaviour
     {
@@ -25,9 +24,9 @@ namespace GIC.Battle
         [SerializeField] private TileVisualsConfig _tileVisuals;
 
         [Header("表面高度")]
-        [Tooltip("地面格顶面高度（单位站此高度）")]
+        [Tooltip("陆地表现的基准高度，不参与地形或碰撞判定")]
         [SerializeField] private float _tileTopHeight = 0.5f;
-        [Tooltip("水面格顶面高度（水面相对下沉）")]
+        [Tooltip("水面表现高程，不参与地形或碰撞判定")]
         [SerializeField] private float _waterSurfaceHeight = 0.36f;
 
         [Header("水面")]
@@ -87,8 +86,13 @@ namespace GIC.Battle
 
         public BattleMapData Map { get; private set; }
 
-        /// <summary>地面格顶面高度（板面点击拾取的视差修正初判平面高度，docs/14 §86）</summary>
+        /// <summary>战场基准面；老地图拾取和场外坐标换算的回退面。</summary>
         public float TileTopHeight => _tileTopHeight;
+        internal bool UsesPaintedSurface => _paintedTerrain != null;
+        internal int SurfaceRevision { get; private set; }
+        internal float OverlayPlane => _paintedTerrain == null ? _tileTopHeight : Mathf.Max(_paintedTerrain.HighestGround,
+            _paintedTerrain.WaterLevel + GetWaterWaveMaxHeight() + 薄冰抬升);
+        private float WaterRenderHeight => _paintedTerrain?.WaterLevel ?? _waterSurfaceHeight;
 
         private Transform _tilesRoot;
 
@@ -99,6 +103,7 @@ namespace GIC.Battle
         private Transform _terrainRoot;
         private BattleTerrainSurface _paintedTerrain;
         private BattleMeadow _meadow;
+        private Material _flatFallbackWater;
         private bool _baseTerrainDirty, _buildDecor;
         private Func<int, int, bool> _includeDecorCell;
 
@@ -156,6 +161,7 @@ namespace GIC.Battle
             DestroyBoardObject(_shoreMaterial);
             DestroyBoardObject(_shoreTexture);
             DestroyBoardObject(_gridMaterial);
+            DestroyBoardObject(_flatFallbackWater);
         }
 
         private static void DestroyBoardObject(UnityEngine.Object item)
@@ -209,6 +215,7 @@ namespace GIC.Battle
 
             RebuildTerrainGeometry(map);
             RebuildThinIceSurface();
+            SurfaceRevision++;
             RebuildResourceNodes(map.resourceNodes);
         }
 
@@ -216,6 +223,7 @@ namespace GIC.Battle
         {
             _meadow?.Dispose();
             _meadow = null;
+            _paintedTerrain = null;
             foreach (var mesh in _terrainMeshes) DestroyBoardObject(mesh);
             _terrainMeshes.Clear();
             if (_terrainRoot == null) return;
@@ -235,13 +243,24 @@ namespace GIC.Battle
 
             bool painted = HasPaintedMaterials;
             _paintedTerrain = painted || map.HasFineTerrain
-                ? new BattleTerrainSurface(map, _tileTopHeight, _waterSurfaceHeight, GetWaterWaveMaxHeight()) : null;
-            if (_paintedTerrain == null && _tileVisuals != null && _tileVisuals.使用手绘地形)
+                ? new BattleTerrainSurface(map, _tileTopHeight, _waterSurfaceHeight) : null;
+            if (!painted && _tileVisuals != null && _tileVisuals.使用手绘地形)
                 GIC.Framework.GICLog.Warn("[BattleBoard] 手绘地形材质未配齐，使用旧地形。");
             if (_paintedTerrain != null)
             {
-                var ground = _paintedTerrain.BuildGround(_terrainRoot, GroundMaterials(painted));
-                if (ground != null) _terrainMeshes.Add(ground);
+                var ground = _paintedTerrain.BuildGroundMesh(painted ? _tileVisuals.连续地表 : null, FallbackGroundMaterial, out var materials);
+                if (ground != null)
+                {
+                    var go = new GameObject("PaintedTerrain") { layer = _terrainRoot.gameObject.layer };
+                    go.transform.SetParent(_terrainRoot, false);
+                    go.AddComponent<MeshFilter>().sharedMesh = ground;
+                    var renderer = go.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials = materials;
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                    ground.UploadMeshData(true);
+                    _terrainMeshes.Add(ground);
+                }
             }
             else
             {
@@ -253,22 +272,13 @@ namespace GIC.Battle
             if (_buildDecor) RebuildGrassDecor(_includeDecorCell, null);
         }
 
-        private Material[] GroundMaterials(bool painted)
+        private Material FallbackGroundMaterial(TileType type)
         {
-            if (painted) return new[] { _tileVisuals.手绘草地, _tileVisuals.手绘石砖, _tileVisuals.手绘圆石,
-                _tileVisuals.手绘土地, _tileVisuals.手绘岩岸, _tileVisuals.手绘沙地, _tileVisuals.手绘雪地,
-                _tileVisuals.手绘冰地, _tileVisuals.手绘湖床 };
-            return new[] { Top(TileType.Grassland), Top(TileType.StonePath), Top(TileType.Cobblestone),
-                Top(TileType.Dirt), Top(TileType.Cobblestone), Top(TileType.Sand), Top(TileType.Snow),
-                Top(TileType.Ice), Top(TileType.Dirt) };
-
-            Material Top(TileType type)
-            {
-                var variants = _tileVisuals?.GetTopVariants(type);
-                if (variants != null && variants.Length > 0 && variants[0] != null) return variants[0];
-                var materials = GetTilePrefab(type)?.GetComponentInChildren<MeshRenderer>()?.sharedMaterials;
-                return materials != null && materials.Length > 1 ? materials[1] : null;
-            }
+            if (IsWaterLikeTile(type)) type = TileType.Dirt;
+            var variants = _tileVisuals?.GetTopVariants(type);
+            if (variants != null && variants.Length > 0 && variants[0] != null) return variants[0];
+            var materials = GetTilePrefab(type)?.GetComponentInChildren<MeshRenderer>()?.sharedMaterials;
+            return materials != null && materials.Length > 1 ? materials[1] : null;
         }
 
         private void BuildLegacyTiles(BattleMapData map)
@@ -416,12 +426,7 @@ namespace GIC.Battle
 
             var rootGo = new GameObject($"ResourceNode_{node.cell.x}_{node.cell.y}");
             rootGo.transform.SetParent(_tilesRoot, false);
-            // **堆放地块表面**（2026-10-27 返修二真根因）：TileBottomPosition=预制体底面中心（y=0），
-            // 地块是厚 _tileTopHeight(0.5) 的 3D 块——首版堆从底面起算=整堆埋进地形块内部，
-            // 相机全图渲染四堆窗金像素=0、用户两轮「完全未看见」（灰盒版同错故从未可见）；
-            // 草簇能见=GetSurfaceHeight 贴表面先例。抬升走 _tileTopHeight 序列化值（勿写死 0.5 双源）
-            rootGo.transform.localPosition = TileBottomPosition(node.cell.x, node.cell.y)
-                + new Vector3(0f, _tileTopHeight, 0f);
+            rootGo.transform.localPosition = CellToWorld(node.cell);
             BattleViewFactory.SetMainWorldLayer(rootGo); // 地脉视角自动隐藏（子件层随根同步见 SpawnMoraChunk）
             int count = Mathf.Clamp(node.remainingCharges, 0, MoraChunkLayout.Length);
             for (int i = 0; i < count; i++)
@@ -504,10 +509,14 @@ namespace GIC.Battle
 
         private void Update()
         {
+            bool changed = _baseTerrainDirty || _thinIceDirty;
             if (_baseTerrainDirty)
             {
                 _baseTerrainDirty = false;
                 RebuildTerrainGeometry(DisplayedTerrain);
+                if (_activeTerrainDimension == BattleDimension.MainWorld)
+                    foreach (var entry in _resourceNodeViews)
+                        if (entry.Value != null) entry.Value.transform.localPosition = CellToWorld(entry.Key);
                 if (_activeTerrainDimension == BattleDimension.MainWorld && _fogCells != null)
                 {
                     if (_missionFog) RebuildMissionFog(_fogCells);
@@ -519,6 +528,7 @@ namespace GIC.Battle
                 _thinIceDirty = false;
                 RebuildThinIceSurface();
             }
+            if (changed) SurfaceRevision++;
         }
 
         // ==================== 迷雾（2026-10-17 迷雾批，docs/active/44） ====================
@@ -630,13 +640,12 @@ namespace GIC.Battle
             foreach (var cell in cells)
             {
                 if (!Map.HasFineTerrain && !Map.HasTile(cell.x, cell.y)) continue; // 虚空格不盖
-                float h = (Map.HasFineTerrain ? Mathf.Max(_tileTopHeight, _waterSurfaceHeight + GetWaterWaveMaxHeight() + 薄冰抬升)
-                    : GetVisualSurfaceHeight(cell)) + 迷雾面抬升;
                 if (_paintedTerrain != null)
                 {
-                    AddPaintedFogCell(verts, uvs, tris, cell, h, false);
+                    AddPaintedFogCell(verts, uvs, tris, cell, 迷雾面抬升, false);
                     continue;
                 }
+                float h = GetVisualSurfaceHeight(cell) + 迷雾面抬升;
                 // 与水面同锚（角点=格界；a=(x0,z0) b=(x1,z0) c=(x1,z1) d=(x0,z1)，绕向法线朝上）
                 float x0 = cell.x - halfW, x1 = cell.x + 1f - halfW;
                 float z0 = cell.y - halfH, z1 = cell.y + 1f - halfH;
@@ -648,7 +657,7 @@ namespace GIC.Battle
                 uvs.Add(new Vector2(1f, 1f)); uvs.Add(new Vector2(0f, 1f));
                 tris.AddRange(new[] { d, c, b, d, b, a });
             }
-            if (verts.Count == 0)
+            if (tris.Count == 0)
             {
                 SetFogOverlayActive(false);
                 return;
@@ -688,7 +697,7 @@ namespace GIC.Battle
                 if (!Map.InBounds(cell.x, cell.y)) continue;
                 if (_paintedTerrain != null)
                 {
-                    AddPaintedFogCell(verts, uvs, tris, cell, 混沌盖高, true);
+                    AddPaintedFogCell(verts, uvs, tris, cell, Mathf.Max(混沌盖高, OverlayPlane + 0.005f), true);
                     continue;
                 }
                 float x0 = cell.x - halfW - 混沌盖外扩, x1 = cell.x + 1f - halfW + 混沌盖外扩;
@@ -731,7 +740,7 @@ namespace GIC.Battle
         }
 
         private void AddPaintedFogCell(List<Vector3> verts, List<Vector2> uvs, List<int> tris, BattleCell cell,
-            float height, bool lid)
+            float heightOrLift, bool lid)
         {
             int n = _paintedTerrain.Steps * Map.TerrainSubdivision;
             int x0 = cell.x * n, z0 = cell.y * n, start = verts.Count;
@@ -740,13 +749,17 @@ namespace GIC.Battle
             for (int i = 0; i <= n; i++)
             {
                 float u = (float)i / n, v = (float)j / n;
-                var p = _paintedTerrain.LatticePosition(x0 + i, z0 + j, height);
+                int x = x0 + i, z = z0 + j;
+                float height = lid ? heightOrLift : PaintedOverlayAtLattice(x, z) + heightOrLift;
+                var p = _paintedTerrain.LatticePosition(x, z, height);
                 verts.Add(p + new Vector3((u * 2f - 1f) * expand, 0f, (v * 2f - 1f) * expand));
                 uvs.Add(new Vector2(u, v));
             }
             for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
+                if (!lid && TerrainSourceTile((x0 + i) / _paintedTerrain.Steps, (z0 + j) / _paintedTerrain.Steps) == TileType.None)
+                    continue;
                 int a = start + j * (n + 1) + i;
                 tris.Add(a); tris.Add(a + n + 2); tris.Add(a + 1);
                 tris.Add(a); tris.Add(a + n + 1); tris.Add(a + n + 2);
@@ -765,6 +778,13 @@ namespace GIC.Battle
                 var pa = verts[a]; var pb = verts[b];
                 AddFogQuad(verts, uvs, tris, new Vector3(pa.x, 0f, pa.z), new Vector3(pb.x, 0f, pb.z), pb, pa);
             }
+        }
+
+        private float PaintedOverlayAtLattice(int x, int z)
+        {
+            float shore = _paintedTerrain.ShoreDistance(x, z);
+            float water = WaterRenderHeight + GetWaterWaveMaxHeight() * BattleTerrainSurface.WaveFade(shore) + 薄冰抬升;
+            return Mathf.Max(_paintedTerrain.GroundHeight(x, z), water);
         }
 
         /// <summary>混沌盖单面追加（a=左下 b=右下 c=右上 d=左上；绕向 a→c→b / a→d→c=法线朝观察者
@@ -851,12 +871,12 @@ namespace GIC.Battle
                 meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
                 meshRenderer.receiveShadows = false;
             }
-            FillSurfaceMesh(_thinIceMesh, cells, _waterSurfaceHeight + 薄冰抬升, true);
+            FillSurfaceMesh(_thinIceMesh, cells, WaterRenderHeight + 薄冰抬升, true);
             _thinIceSurface.SetActive(true);
         }
 
         /// <summary>焊接面 mesh 构建（水面/薄冰面板共用——相邻格共享角点焊接、细分加密波浪平滑；
-        /// height=面片基准高度〔水面=_waterSurfaceHeight、薄冰=+抬升——波场位移由 shader 同公式
+        /// height=面片基准高度〔水面=WaterRenderHeight、薄冰=+抬升——波场位移由 shader 同公式
         /// 施加，与基准高度无关〕）</summary>
         private void FillSurfaceMesh(Mesh mesh, List<BattleCell> cells, float height, bool ice = false)
         {
@@ -941,7 +961,7 @@ namespace GIC.Battle
             var material = GetWaterSurfaceMaterial();
             if (cells.Count == 0 || material == null) return;
             var surfaceMesh = new Mesh { name = "BattleWaterSurface" };
-            FillSurfaceMesh(surfaceMesh, cells, _waterSurfaceHeight);
+            FillSurfaceMesh(surfaceMesh, cells, WaterRenderHeight);
             surfaceMesh.UploadMeshData(true);
             _terrainMeshes.Add(surfaceMesh);
 
@@ -969,7 +989,15 @@ namespace GIC.Battle
             var waterRenderer = _waterTilePrefab.GetComponent<MeshRenderer>();
             if (waterRenderer == null) return null;
             var materials = waterRenderer.sharedMaterials;
-            return materials.Length > 1 ? materials[1] : null;
+            var material = materials.Length > 1 ? materials[1] : null;
+            if (_paintedTerrain == null || material == null || !material.HasProperty("_WaveAmplitude")) return material;
+            // 原版预览水材质没有贴岸衰减。细格回退时只在战场复制并关闭几何位移。
+            if (_flatFallbackWater == null)
+            {
+                _flatFallbackWater = new Material(material);
+                _flatFallbackWater.SetFloat("_WaveAmplitude", 0f);
+            }
+            return _flatFallbackWater;
         }
 
         // ==================== 岸线过渡带（2026-11-10 画面增强批 A 组） ====================
@@ -1205,6 +1233,13 @@ namespace GIC.Battle
             }
 
             if (verts.Count == 0) return;
+            if (_paintedTerrain != null)
+                for (int i = 0; i < verts.Count; i++)
+                {
+                    var p = verts[i];
+                    p.y = RenderSurfaceAt(p.x + halfW, p.z + halfH, true) + 格线抬升;
+                    verts[i] = p;
+                }
 
             var mesh = new Mesh { name = "BattleGridLines" };
             mesh.SetVertices(verts);
@@ -1271,26 +1306,53 @@ namespace GIC.Battle
         private static float WaterWavePeak(Material material) => material != null && material.HasProperty("_WaveAmplitude")
             ? 1.5f * Mathf.Abs(material.GetFloat("_WaveAmplitude")) : 0.03f;
 
-        /// <summary>表面贴片高度（瞄准高亮/选中标记等贴在表面上的小面片单出口）：
-        /// 视觉表面 + 抬升量（z-fighting 静态余量，调用方定）。水/沼格视觉表面已含波峰带
-        /// （波浪水面高至 表面+波峰带，贴片抬升不够会被波峰盖过「贴片到水面下」，2026-09-26 报障）</summary>
+        /// <summary>区块贴片高度，覆盖区块的面片不会被视觉坡面切断。</summary>
         public float GetDecalHeight(BattleCell cell, float lift)
         {
-            return GetVisualSurfaceHeight(cell) + lift;
+            return GetFootprintHeight(cell.x + 0.5f - Map.width * 0.5f, cell.y + 0.5f - Map.height * 0.5f, 0.65f) + lift;
         }
 
-        /// <summary>视觉表面高度（世界层视觉件站位单出口）：水/沼格=名义表面+波峰带+贴面余量——
-        /// 单位立牌/底座圆盘/投射物路径/贴片等贴水视觉件抬过波峰带，防波浪穿模（2026-09-26 拍板
-        /// 「底座圆盘也改」）；薄冰格同口径（冰面同波场起伏=冰上件须同过波峰带，决策七十六）；
-        /// 拾取（GetSurfaceHeight）与 Host 判定仍用名义表面，波峰带纯视觉</summary>
+        /// <summary>显示面高度，供站位、贴片、弹道表现使用；不参与模拟判定。</summary>
         public float GetVisualSurfaceHeight(BattleCell cell)
             => GetVisualSurfaceHeightAtCm(cell.CenterXCm, cell.CenterYCm);
 
         internal float GetVisualSurfaceHeightAtCm(int x, int z)
+            => RenderSurfaceAt(x / (float)CellMetrics.ChunkSizeCm, z / (float)CellMetrics.ChunkSizeCm, true);
+
+        internal float GetVisualSurfaceHeightAtWorld(float x, float z)
+            => RenderSurfaceAt(x + Map.width * 0.5f, z + Map.height * 0.5f, true);
+
+        internal float GetFootprintHeight(float x, float z, float radius)
         {
-            var tile = DisplayedTerrain?.GetTerrainAtCm(x, z) ?? TileType.None;
+            float gx = x + Map.width * 0.5f, gz = z + Map.height * 0.5f;
+            float height = RenderSurfaceAt(gx, gz, true);
+            if (_paintedTerrain == null || radius <= 0f) return height;
+            if (radius > 1f) return OverlayPlane;
+            const float diagonal = 0.7071068f;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                float r = sign * radius;
+                height = Mathf.Max(height, RenderSurfaceAt(gx + r, gz, true));
+                height = Mathf.Max(height, RenderSurfaceAt(gx, gz + r, true));
+                height = Mathf.Max(height, RenderSurfaceAt(gx + diagonal * r, gz + diagonal * radius, true));
+                height = Mathf.Max(height, RenderSurfaceAt(gx + diagonal * r, gz - diagonal * radius, true));
+            }
+            return height;
+        }
+
+        private float RenderSurfaceAt(float gx, float gz, bool waveClearance)
+        {
+            var tile = DisplayedTerrain?.GetTerrainAtCm(Mathf.FloorToInt(gx * CellMetrics.ChunkSizeCm + 0.001f),
+                Mathf.FloorToInt(gz * CellMetrics.ChunkSizeCm + 0.001f)) ?? TileType.None;
+            float ice = tile == TileType.ThinIce ? 薄冰抬升 : 0f;
+            if (_paintedTerrain != null && _paintedTerrain.TrySampleWorld(gx, gz, out float ground, out float shore, out bool lake))
+            {
+                if (!lake) return ground;
+                float clearance = waveClearance ? GetWaterWaveMaxHeight() * BattleTerrainSurface.WaveFade(shore) : 0f;
+                return WaterRenderHeight + ice + clearance;
+            }
             if (!IsWaterLikeTile(tile)) return _tileTopHeight;
-            return _waterSurfaceHeight + (tile == TileType.ThinIce ? 薄冰抬升 : 0f) + GetWaterWaveMaxHeight() + 0.01f;
+            return WaterRenderHeight + ice + (waveClearance ? GetWaterWaveMaxHeight() + 0.01f : 0f);
         }
 
         private GameObject GetTilePrefab(TileType tileType)
@@ -1375,7 +1437,7 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 格中心的世界坐标（地块底面基准 Y=0；视觉表面高度——水格含波峰带，§89 第五轮）
+        /// 区块中心的世界坐标，Y 取显示面。
         /// </summary>
         public Vector3 CellToWorld(BattleCell cell)
         {
@@ -1394,9 +1456,7 @@ namespace GIC.Battle
         {
             float x = gx - Map.width / 2f;
             float z = gy - Map.height / 2f;
-            float y = GetVisualSurfaceHeightAtCm(Mathf.FloorToInt(gx * CellMetrics.ChunkSizeCm + 0.001f),
-                Mathf.FloorToInt(gy * CellMetrics.ChunkSizeCm + 0.001f));
-            return new Vector3(x, y, z);
+            return new Vector3(x, RenderSurfaceAt(gx, gy, true), z);
         }
 
         /// <summary>
@@ -1406,11 +1466,16 @@ namespace GIC.Battle
             => GetSurfaceHeightAtCm(cell.CenterXCm, cell.CenterYCm);
 
         internal float GetSurfaceHeightAtCm(int x, int z)
+            => RenderSurfaceAt(x / (float)CellMetrics.ChunkSizeCm, z / (float)CellMetrics.ChunkSizeCm, false);
+
+        internal bool TryPickPaintedTerrain(Ray ray, out Vector3 point)
         {
-            var tile = DisplayedTerrain?.GetTerrainAtCm(x, z) ?? TileType.None;
-            if (BattleMapData.IsWater(tile)) return _waterSurfaceHeight;
-            if (tile == TileType.ThinIce) return _waterSurfaceHeight + 薄冰抬升;
-            return _tileTopHeight;
+            point = default;
+            if (_paintedTerrain == null) return false;
+            var local = new Ray(transform.InverseTransformPoint(ray.origin), transform.InverseTransformVector(ray.direction));
+            if (!_paintedTerrain.TryPick(local, out var hit)) return false;
+            point = transform.TransformPoint(hit);
+            return true;
         }
 
         /// <summary>

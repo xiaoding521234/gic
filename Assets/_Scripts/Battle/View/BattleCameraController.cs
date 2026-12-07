@@ -336,12 +336,17 @@ namespace GIC.Battle
         public bool TryGetPlanePoint(Vector3 screenPos, float planeHeight, out Vector3 point)
         {
             point = default;
-            if (_camera == null) return false;
-            var ray = _camera.ScreenPointToRay(screenPos);
+            if (!TryGetScreenRay(screenPos, out var ray)) return false;
             var plane = new Plane(Vector3.up, Vector3.up * planeHeight);
             if (!plane.Raycast(ray, out float enter) || enter <= 0f) return false;
             point = ray.GetPoint(enter);
             return true;
+        }
+
+        internal bool TryGetScreenRay(Vector3 screenPos, out Ray ray)
+        {
+            ray = _camera != null ? _camera.ScreenPointToRay(screenPos) : default;
+            return _camera != null;
         }
 
         /// <summary>屏幕点射线与棋盘平面（y=0，地块底面）的交点（相机平移抓取沿用，B6）。

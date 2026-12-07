@@ -430,10 +430,27 @@ namespace GIC.Battle
                 AnimateLeyLineWisps();
         }
 
+        private int _shownSurfaceRevision;
+
         private void LateUpdate()
         {
+            RefreshUnitGrounding();
             UpdateMovementVisuals();
             UpdateArrowRain(); // 同拍地形与伤害命令已处理，再播放落箭反馈。
+        }
+
+        private void RefreshUnitGrounding()
+        {
+            if (_board == null || _shownSurfaceRevision == _board.SurfaceRevision) return;
+            _shownSurfaceRevision = _board.SurfaceRevision;
+            foreach (var view in _views.Values)
+            {
+                if (view == null || _activeMovePlayback.Contains(view.UnitId)) continue;
+                // 静止立牌与建筑不等下一次收到坐标快照，只贴合新显示面，不挪 XZ。
+                var at = view.FormationAnchor;
+                at.y = _board.GetVisualSurfaceHeightAtWorld(at.x, at.z);
+                view.ApplyPosition(at);
+            }
         }
 
         // ==================== 地脉维度视角（决策九十一，2026-10-25）：切换 + 阴间滤镜 ====================
@@ -2579,6 +2596,7 @@ namespace GIC.Battle
                 (useFullBody ? 全身立牌放大倍数 : 1f) * unitScale * tierVisualScale, idleVideo, hoverHeight,
                 state.cylinderDiameter, standForward, buildingModel, buildingModelWidth,
                 idleContentRatio, attackStand, paperdollAction); // per-unit 受击圆柱直径（协议核心批：快照真源与 Host 判定同源——眷属快照已解析为 0.35）；立牌前移（俯视立牌格心视觉补偿）；主体占比（2026-11-09 尺寸归一化）；攻击立牌图+程序化动作（2026-11-09 低成本眷属表现）
+            if (_board.UsesPaintedSurface) view.BindFootprintHeight(_board.GetFootprintHeight);
             view.SetVideoStartupMetrics(_videoStartupMetrics);
             view.OwnerPlayerId = state.playerId; // 归属身份（2026-10-15 血条三色批：三色模式按自己/队友/敌分档判定）
             view.OwnerTeam = team;

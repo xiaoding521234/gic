@@ -28,26 +28,18 @@ namespace GIC.Data
         [Tooltip("水面材质（GIC/Battle/WaterFlow）：房间地图预览等 UI 侧运行时渲染水面用（Resources 可达）；"
                  + "战斗侧水面仍由水地块 prefab 材质槽 1 携带——两处应指向同一资产，改水面材质时同步此引用")]
         public Material 水面材质;
+        [Tooltip("房间预览用的沙地贴图载体，战斗地面由连续混合材质绘制。")]
+        public Material 手绘沙地;
 
         [Header("星落湖地形（仅战斗场景；关闭时回退原地块、岸线和草簇）")]
         public bool 使用手绘地形;
-        public Material 手绘草地;
-        public Material 手绘石砖;
-        public Material 手绘圆石;
-        public Material 手绘土地;
-        public Material 手绘岩岸;
-        public Material 手绘沙地;
-        public Material 手绘雪地;
-        public Material 手绘冰地;
-        public Material 手绘湖床;
+        public Material 连续地表;
         public Material 手绘湖水;
         public Material 手绘草叶;
-        [Tooltip("每格每轴的植被候选数；会按草甸疏密、岸线和道路筛选。0 仅保留草地表面。")]
+        [Tooltip("每米每轴的植被候选数；会按草甸疏密、岸线和道路筛选。0 仅保留草地表面。")]
         [Range(0, 10)] public int 草甸采样密度 = 8;
 
-        internal bool HasPaintedTerrain => 使用手绘地形 && 手绘草地 != null && 手绘石砖 != null
-            && 手绘圆石 != null && 手绘土地 != null && 手绘岩岸 != null && 手绘沙地 != null
-            && 手绘雪地 != null && 手绘冰地 != null && 手绘湖床 != null && 手绘湖水 != null && 手绘草叶 != null;
+        internal bool HasPaintedTerrain => 使用手绘地形 && 连续地表 != null && 手绘湖水 != null;
 
         [Header("草簇装饰（立牌式面向玩家，随机铺满草地格；材质=GIC/Battle/GrassSway 顶点摆动）")]
         [Tooltip("草簇材质变体（各挂不同草簇贴图；空=不铺草簇）")]

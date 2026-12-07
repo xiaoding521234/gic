@@ -1735,12 +1735,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>板面点击拾取（视差修正，2026-09-26 报障根因，docs/14 §86）：玩家视觉点击面=
-        /// 地块顶面（草顶 TileTopHeight=0.5/水顶更低，瞄准高亮 quad 再抬 0.03），若按 y=0 底面
-        /// 平面交点取格，交点沿视线向远端漂 h/tan(射线俯角)≈0.2~0.6 格（越靠屏幕上方射线越平
-        /// 漂得越多）——点在推荐格（尤其远处格）上半部会被解析进屏幕上方邻格，邻格不在可选集=
-        /// 「点了空白」取消瞄准。修正：先按顶面高度平面交射线初判格；水面格再按其真实表面
-        /// 高度交一次收敛（表面高度仅两档，二次即稳）。相机平移抓取仍走 y=0 平面（同面差值恒定）。</summary>
+        /// <summary>先按显示面校正视差，再将 XZ 投回棋盘；视觉坡度不参与逻辑查询。</summary>
         private bool TryPickBoardCell(Vector2 screenPos, out BattleCell cell, out bool inBounds)
         {
             cell = default;
@@ -1752,15 +1747,7 @@ namespace GIC.Battle
                     BattleMapData.FloorDiv(point.y, CellMetrics.ChunkSizeCm));
                 return true;
             }
-            if (!_camera.TryGetPlanePoint(screenPos, _board.TileTopHeight, out var world)) return false;
-            var first = _board.WorldToCell(world);
-            if (_board.Map.HasTile(first.x, first.y))
-            {
-                var surface = _board.GetSurfaceHeight(first);
-                if (surface < _board.TileTopHeight &&
-                    _camera.TryGetPlanePoint(screenPos, surface, out var refined))
-                    world = refined;
-            }
+            if (!TryProjectOntoBoard(screenPos, out var world)) return false;
             cell = _board.WorldToCell(world);
             inBounds = _board.Map.HasTile(cell.x, cell.y);
             return true;
@@ -3117,9 +3104,11 @@ namespace GIC.Battle
             _aimRadiusBlockMaterial ??= BattleViewFactory.CreateTransparentUnlitMaterial(Palette.瞄准推荐色);
             var disc = BattleViewFactory.CreateDisc(_highlightRoot, "AimRadiusBlock", _aimRadiusBlockMaterial);
             var world = _board.CellToWorld(center);
-            disc.transform.position = new Vector3(world.x, _board.GetDecalHeight(center, 0.03f), world.z);
+            float radius = radiusCm / (float)CellMetrics.CellSizeCm;
+            world.y = _board.GetFootprintHeight(world.x, world.z, radius) + 0.03f;
+            disc.transform.position = world;
             disc.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            float diameter = 2f * radiusCm / CellMetrics.CellSizeCm;
+            float diameter = 2f * radius;
             disc.transform.localScale = new Vector3(diameter, diameter, 1f);
             disc.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimRadiusBlockSortingOrder;
             _aimRadiusBlock = disc;
@@ -3157,21 +3146,31 @@ namespace GIC.Battle
                 Mathf.RoundToInt((world.z - o.z) * s + BattleCell.zero.CenterYCm));
         }
 
-        /// <summary>板面拾取 cm 连续点（P4-C 自由角：点击/悬停的精确落点——与 TryPickBoardCell 同
-        /// 投影链〔TileTopHeight 平面+水面精化〕，出 cm 域+所在格有效性）</summary>
+        /// <summary>部署与自由瞄准共用的连续厘米落点。</summary>
         private bool TryPickBoardCm(Vector2 screenPos, out Vector2Int cm, out bool inBounds)
         {
             cm = default;
             inBounds = false;
-            if (!_camera.TryGetPlanePoint(screenPos, _board.TileTopHeight, out var world)) return false;
+            if (!TryProjectOntoBoard(screenPos, out var world)) return false;
             cm = WorldToCm(world);
+            inBounds = _board.Map.GetTerrainAtCm(cm.x, cm.y) != TileType.None;
+            return true;
+        }
+
+        private bool TryProjectOntoBoard(Vector2 screenPos, out Vector3 world)
+        {
+            if (_board.UsesPaintedSurface && _camera.TryGetScreenRay(screenPos, out var ray)
+                && _board.TryPickPaintedTerrain(ray, out world)) return true;
+            // 保留场外落点用于钳边，以及旧地块在水面上的视差修正。
+            if (!_camera.TryGetPlanePoint(screenPos, _board.TileTopHeight, out world)) return false;
+            if (_board.UsesPaintedSurface) return true;
+            var cm = WorldToCm(world);
             var surface = _board.GetSurfaceHeightAtCm(cm.x, cm.y);
             if (surface < _board.TileTopHeight && _camera.TryGetPlanePoint(screenPos, surface, out var refined))
             {
                 var point = WorldToCm(refined);
-                if (_board.GetSurfaceHeightAtCm(point.x, point.y) == surface) cm = point;
+                if (_board.GetSurfaceHeightAtCm(point.x, point.y) == surface) world = refined;
             }
-            inBounds = _board.Map.GetTerrainAtCm(cm.x, cm.y) != TileType.None;
             return true;
         }
 
@@ -3202,7 +3201,7 @@ namespace GIC.Battle
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null) return;
             var data = GetSelectedSkillData(_aimDef);
-            float y = _board.TileTopHeight + 0.03f; // 与瞄准贴片同高（草顶上方恒高于水面波峰）
+            float y = _board.OverlayPlane + 0.03f;
 
             // 射程与落点半径：移动=不限距（无环；落点圈=受击圆柱半径）；技能=时轮射程 cm+AoE 真圆；
             // LineBurst（整线迸发）=伤害域为线段，无落点金圈
@@ -3321,7 +3320,7 @@ namespace GIC.Battle
             float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
             var rot = Quaternion.Euler(90f, 0f, 0f) * Quaternion.Euler(0f, 0f, -yaw); // 平铺后绕法线旋（同旧带）
             float mid = (bandStart + bandEnd) * 0.5f;
-            float bandY = _board.TileTopHeight + 0.03f;
+            float bandY = _board.OverlayPlane + 0.03f;
             _aimBandEndWorld = new Vector3(from.x + dir.x * bandEnd, bandY, from.z + dir.y * bandEnd);
             _aimBandMaterial.mainTextureScale = new Vector2(bandLen, 1f); // 1 节 chevron/格
             _aimBandLine.transform.position = new Vector3(from.x + dir.x * mid, bandY, from.z + dir.y * mid);
@@ -3334,8 +3333,8 @@ namespace GIC.Battle
             {
                 var impact = isLine ? AimMmToWorld(_aimLineTrace.Impact) : toWorld;
                 var discPoint = new Vector2(impact.x, impact.z);
-                var discCell = _board.WorldToCell(new Vector3(discPoint.x, 0f, discPoint.y));
-                var discPos = new Vector3(discPoint.x, _board.GetDecalHeight(discCell, 0.03f), discPoint.y);
+                float y = _board.GetFootprintHeight(discPoint.x, discPoint.y, _aimLandingRadiusWorld) + 0.03f;
+                var discPos = new Vector3(discPoint.x, y, discPoint.y);
                 _aimLandingDisc.transform.position = discPos;
                 _aimLandingOutline.transform.position = discPos;
                 _aimLandingDisc.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);

@@ -3,15 +3,14 @@ using UnityEngine;
 
 namespace GIC.Battle
 {
-    /// <summary>Warps the shared rendering lattice without moving the logical cell centers.</summary>
+    /// <summary>在平面内弯曲共有轮廓，不移动逻辑格中心。</summary>
     internal sealed class BattleTerrainContour
     {
         internal readonly int Steps;
         private readonly float _worldPerTile;
         internal const float ShoreRange = 2.25f;
-        private const float OutsideRange = 0.44f;
         private const float CornerCut = 0.235f;
-        private const float MaxOffset = 0.39f;
+        internal const float MaxOffset = 0.39f;
 
         private enum Boundary : byte { None, Shore, LandRim, LakeRim }
         private enum Region : byte { Void, Land, Lake }
@@ -34,7 +33,6 @@ namespace GIC.Battle
         internal readonly int Width, Height;
         private readonly Vector2[] _points;
         private readonly float[] _shore;
-        private readonly float[] _outside;
 
         internal BattleTerrainContour(BattleMapData map)
         {
@@ -45,7 +43,6 @@ namespace GIC.Battle
             Height = map.TerrainHeight * Steps + 1;
             _points = new Vector2[Width * Height];
             _shore = new float[_points.Length];
-            _outside = new float[_points.Length];
             var knots = new Knot[(map.TerrainWidth + 1) * (map.TerrainHeight + 1)];
             for (int z = 0; z <= map.TerrainHeight; z++)
             for (int x = 0; x <= map.TerrainWidth; x++)
@@ -74,7 +71,6 @@ namespace GIC.Battle
                 int i = z * Width + x;
                 _points[i] = Deformed(x, z, warp);
                 _shore[i] = (ShoreRange / _worldPerTile) * (ShoreRange / _worldPerTile);
-                _outside[i] = (OutsideRange / _worldPerTile) * (OutsideRange / _worldPerTile);
             }
 
             for (int z = 0; z <= map.TerrainHeight; z++)
@@ -84,15 +80,11 @@ namespace GIC.Battle
                 if (z < map.TerrainHeight) StampEdge(x, z, 0, 1, Vertical(x, z));
             }
             for (int i = 0; i < _points.Length; i++)
-            {
                 _shore[i] = Mathf.Sqrt(_shore[i]) * _worldPerTile;
-                _outside[i] = Mathf.Sqrt(_outside[i]) * _worldPerTile;
-            }
         }
 
         internal Vector2 Point(int x, int z) => _points[z * Width + x];
         internal float Shore(int x, int z) => _shore[z * Width + x];
-        internal float Outside(int x, int z) => _outside[z * Width + x];
 
         private Knot MakeKnot(int x, int z)
         {
@@ -210,9 +202,8 @@ namespace GIC.Battle
 
         private void StampEdge(int x, int z, int dx, int dz, Boundary type)
         {
-            if (type != Boundary.Shore && type != Boundary.LandRim) return;
-            float reach = (type == Boundary.Shore ? ShoreRange : OutsideRange) / _worldPerTile + MaxOffset;
-            var destination = type == Boundary.Shore ? _shore : _outside;
+            if (type != Boundary.Shore) return;
+            float reach = ShoreRange / _worldPerTile + MaxOffset;
             int sx = x * Steps, sz = z * Steps;
             for (int s = 0; s < Steps; s++)
             {
@@ -230,7 +221,7 @@ namespace GIC.Battle
                     int index = j * Width + i;
                     var delta = _points[index] - a;
                     var projection = ab * Mathf.Clamp01(Vector2.Dot(delta, ab) * invLength);
-                    destination[index] = Mathf.Min(destination[index], (delta - projection).sqrMagnitude);
+                    _shore[index] = Mathf.Min(_shore[index], (delta - projection).sqrMagnitude);
                 }
             }
         }

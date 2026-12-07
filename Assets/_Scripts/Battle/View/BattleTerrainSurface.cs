@@ -6,68 +6,78 @@ using UnityEngine.Rendering;
 
 namespace GIC.Battle
 {
-    // 几何与颜色通道只服务表现层，逻辑格与判定高度由 BattleBoard 提供。
+    /// <summary>岸坡、湖床和绘制权重只服务表现层，不写回地图或碰撞。</summary>
     internal sealed class BattleTerrainSurface
     {
         internal int Steps => _contour.Steps;
-        private readonly float _worldPerTile;
-        private const float ShallowBedDepth = 0.061f;
-        private const float DeepBedDepth = 0.255f;
         private const float ShelfWidth = 1.65f;
-
-        private enum Face { Meadow, Flagstone, Cobble, Earth, Bank, Sand, Snow, Frost, Bed, Count }
+        private const float ShoreSlopeWidth = 0.82f;
+        // 与 Painted Lake 的岸边波幅衰减一致。浪在坡脚收平，不需要水边挡墙。
+        private const float WaveFadeWidth = 0.62f;
+        private const byte Land = 1, Lake = 2;
         private readonly BattleMapData _map;
-        private readonly float _halfWidth;
-        private readonly float _halfHeight;
-        private readonly float _top;
-        private readonly float _water;
-        private readonly float _bankDrop;
-        private readonly float _shallowDepth;
-        private readonly int _latticeWidth;
+        private readonly float _worldPerTile, _halfWidth, _halfHeight;
         private readonly BattleTerrainContour _contour;
         private readonly float[] _heights;
-        private readonly List<Vector3> _positions = new List<Vector3>();
-        private readonly List<Vector3> _normals = new List<Vector3>();
-        private readonly List<Vector4> _paint = new List<Vector4>();
-        private readonly List<int>[] _faces = new List<int>[(int)Face.Count];
+        private readonly Vector4[] _low, _high;
+        internal float HighestGround { get; }
+        internal float WaterLevel { get; }
 
-        internal BattleTerrainSurface(BattleMapData map, float top, float water, float waterWavePeak = 0.03f)
+        internal BattleTerrainSurface(BattleMapData map, float landLevel, float waterLevel)
         {
             _map = map;
             _worldPerTile = 1f / map.TerrainSubdivision;
             _halfWidth = map.width * 0.5f;
             _halfHeight = map.height * 0.5f;
-            _top = top;
-            _water = water;
-            _bankDrop = Mathf.Min(0.11f, Mathf.Max(0f, top - water - waterWavePeak - 0.017f));
-            _shallowDepth = Mathf.Max(ShallowBedDepth, waterWavePeak + 0.018f);
+            WaterLevel = Mathf.Min(landLevel, waterLevel);
             _contour = new BattleTerrainContour(map);
-            _latticeWidth = _contour.Width;
-            _heights = new float[_latticeWidth * _contour.Height];
-            for (int z = 0; z < _contour.Height; z++)
-            for (int x = 0; x < _latticeWidth; x++)
+            _low = new Vector4[_contour.Width * _contour.Height];
+            _high = new Vector4[_low.Length];
+            _heights = new float[_low.Length];
+            var usage = new byte[_low.Length];
+            for (int z = 0; z < map.TerrainHeight; z++)
+            for (int x = 0; x < map.TerrainWidth; x++)
             {
-                int index = z * _latticeWidth + x;
-                if (x % Steps == Steps / 2 && z % Steps == Steps / 2)
-                {
-                    _heights[index] = _top;
-                    continue;
-                }
-                var p = _contour.Point(x, z);
-                float shore = 1f - Mathf.SmoothStep(0f, 1f, _contour.Shore(x, z) / 0.36f);
-                float rim = 1f - Mathf.SmoothStep(0f, 1f, _contour.Outside(x, z) / 0.30f);
-                float bank = _bankDrop * (0.86f + 0.14f * Mathf.Sin((p.x * 2.28f + p.y * 2.13f) * _worldPerTile));
-                _heights[index] = _top - Mathf.Max(bank * shore, 0.065f * rim);
+                var type = map.GetBaseTerrain(x, z);
+                if (type == TileType.None) continue;
+                byte region = IsWater(type) ? Lake : Land;
+                for (int j = 0; j <= Steps; j++)
+                for (int i = 0; i <= Steps; i++) usage[Index(x * Steps + i, z * Steps + j)] |= region;
             }
+
+            var brush = new BattleGroundPaint(map);
+            float highest = landLevel;
+            for (int z = 0; z < _contour.Height; z++)
+            for (int x = 0; x < _contour.Width; x++)
+            {
+                int index = Index(x, z);
+                if (usage[index] == 0) { _heights[index] = landLevel; continue; }
+                var p = LatticePosition(x, z, 0f);
+                brush.Sample(p.x, p.z, out _low[index], out _high[index]);
+                float shore = usage[index] == (Land | Lake) ? 0f : _contour.Shore(x, z);
+                bool underWater = usage[index] == Lake;
+                // 细格没有画沙的地方也有断续的冲刷带；草丛读取的同样是这份最终权重。
+                float scallop = 0.08f * Mathf.Sin(p.x * 4.1f + p.z * 3.8f) + 0.045f * Mathf.Sin(p.z * 8.6f - p.x * 6.9f);
+                float exposedSand = 1f - Mathf.SmoothStep(0f, 1f, (shore + scallop - 0.035f) / 0.35f);
+                float sandFromGrass = _low[index].x * exposedSand * 0.83f;
+                _low[index].x -= sandFromGrass;
+                _low[index].z += sandFromGrass;
+                _high[index].w = underWater ? -shore : shore;
+                // 陆地连成缓坡，湾底沿同一条线下沉。别把每个 25cm 格的中心钉成一个坡顶。
+                float upland = Mathf.Max(WaterLevel, landLevel + 0.125f * MeadowField(p.x + 2.5f, p.z - 1.8f) - 0.055f);
+                float rise = Mathf.SmoothStep(0f, 1f, shore / ShoreSlopeWidth);
+                float depth = 0.25f * Mathf.SmoothStep(0f, 1f, shore / 1.42f);
+                float y = underWater ? WaterLevel - depth : Mathf.Lerp(WaterLevel, upland, rise);
+                _heights[index] = y;
+                highest = Mathf.Max(highest, y);
+            }
+            HighestGround = highest;
         }
 
-        internal static bool IsMeadow(TileType tile) => tile == TileType.Grassland || tile == TileType.Plain;
+        internal static bool IsWater(TileType tile) => BattleMapData.IsWater(tile) || tile == TileType.ThinIce;
 
-        internal static bool IsWater(TileType tile) => tile == TileType.Water || tile == TileType.Swamp || tile == TileType.ThinIce;
+        internal static bool IsLand(TileType tile) => tile != TileType.None && !IsWater(tile);
 
-        private static bool IsLand(TileType tile) => tile != TileType.None && !IsWater(tile);
-
-        // Continuous color field shared with BattleTerrainCommon.hlsl for density and paint.
         internal static float MeadowField(float x, float z)
         {
             return Mathf.Clamp01(0.53f + 0.25f * Mathf.Sin(x * 0.57f + z * 0.31f + 0.42f * Mathf.Sin(z * 0.7f))
@@ -84,44 +94,15 @@ namespace GIC.Battle
             }
         }
 
-        internal float MeadowEdge(float gx, float gz)
-        {
-            float limit = 0.48f / _worldPerTile;
-            gx /= _worldPerTile; gz /= _worldPerTile;
-            float nearest = limit * limit;
-            for (int z = Mathf.FloorToInt(gz - limit); z <= Mathf.FloorToInt(gz + limit); z++)
-            for (int x = Mathf.FloorToInt(gx - limit); x <= Mathf.FloorToInt(gx + limit); x++)
-                if (!IsMeadow(_map.GetBaseTerrain(x, z))) nearest = Mathf.Min(nearest, RectDistanceSquared(gx, gz, x, z));
-            return Mathf.Sqrt(nearest) * _worldPerTile;
-        }
-
         internal bool CanGrowMeadow(int x, int z)
         {
             if (!_map.InBounds(x, z)) return false;
             int stride = _map.TerrainSubdivision;
             for (int j = z * stride; j < (z + 1) * stride; j++)
             for (int i = x * stride; i < (x + 1) * stride; i++)
-            {
-                var tile = _map.GetBaseTerrain(i, j);
-                if (IsMeadow(tile) || IsVerge(tile) || (_map.HasFineTerrain && tile == TileType.Sand)) return true;
-            }
+                if (IsLand(_map.GetBaseTerrain(i, j))) return true;
             return false;
         }
-
-        internal static bool IsVerge(TileType tile) => tile == TileType.StonePath || tile == TileType.Cobblestone || tile == TileType.Dirt;
-
-        internal bool NearWater(float gx, float gz, float distance)
-        {
-            gx /= _worldPerTile; gz /= _worldPerTile;
-            float r = distance / _worldPerTile;
-            for (int z = Mathf.FloorToInt(gz - r); z <= Mathf.FloorToInt(gz + r); z++)
-            for (int x = Mathf.FloorToInt(gx - r); x <= Mathf.FloorToInt(gx + r); x++)
-                if (IsWater(_map.GetBaseTerrain(x, z)) && RectDistanceSquared(gx, gz, x, z) < r * r) return true;
-            return false;
-        }
-
-        internal float GrassShoulder(float gx, float gz) => Shoulder(gx / _worldPerTile, gz / _worldPerTile,
-            TileType.Grassland, Mathf.Lerp(0.32f, 0.71f, ShoulderWave(gx, gz)) / _worldPerTile);
 
         internal Vector3 LatticePosition(int x, int z, float height)
         {
@@ -129,31 +110,128 @@ namespace GIC.Battle
             return new Vector3(p.x * _worldPerTile - _halfWidth, height, p.y * _worldPerTile - _halfHeight);
         }
 
-        private float TopHeight(int x, int z) => _heights[z * _latticeWidth + x];
+        private int Index(int x, int z) => z * _contour.Width + x;
 
-        internal float BedHeight(int x, int z) => _water - Mathf.Lerp(_shallowDepth, Mathf.Max(_shallowDepth, DeepBedDepth), Depth01(x, z));
+        internal float GroundHeight(int x, int z) => _heights[Index(x, z)];
 
-        private float Depth01(int x, int z) => Mathf.SmoothStep(0f, 1f, _contour.Shore(x, z) / ShelfWidth);
+        internal float ShoreDistance(int x, int z) => Mathf.Abs(_high[Index(x, z)].w);
 
-        internal Vector3 GrassAnchor(float gx, float gz)
+        internal static float WaveFade(float shore) => Mathf.SmoothStep(0f, 1f, shore / WaveFadeWidth);
+
+        // 米制候选点与地面三角形用同一个映射及权重；草丛密度不再按所属格的枚举跳变。
+        internal Vector3 SampleGround(float gx, float gz, out float grass, out float shore)
         {
             float sx = gx * Steps / _worldPerTile, sz = gz * Steps / _worldPerTile;
-            int ix = Mathf.Clamp(Mathf.FloorToInt(sx), 0, _latticeWidth - 2);
-            int iz = Mathf.Clamp(Mathf.FloorToInt(sz), 0, _contour.Height - 2);
-            float u = sx - ix, v = sz - iz;
-            var a = LatticePosition(ix, iz, TopHeight(ix, iz));
-            var c = LatticePosition(ix + 1, iz + 1, TopHeight(ix + 1, iz + 1));
-            // Use the same triangle and diagonal as the ground mesh, so blades never float on a bevel.
-            if (u >= v)
-                return a * (1f - u) + LatticePosition(ix + 1, iz, TopHeight(ix + 1, iz)) * (u - v) + c * v;
-            return a * (1f - v) + LatticePosition(ix, iz + 1, TopHeight(ix, iz + 1)) * (v - u) + c * u;
+            int x = Mathf.Clamp(Mathf.FloorToInt(sx), 0, _contour.Width - 2);
+            int z = Mathf.Clamp(Mathf.FloorToInt(sz), 0, _contour.Height - 2);
+            float u = Mathf.Clamp01(sx - x), v = Mathf.Clamp01(sz - z);
+            int bx = u >= v ? x + 1 : x;
+            int bz = u >= v ? z : z + 1;
+            float a = 1f - Mathf.Max(u, v), b = Mathf.Abs(u - v), c = Mathf.Min(u, v);
+            int ia = Index(x, z), ib = Index(bx, bz), ic = Index(x + 1, z + 1);
+            grass = _low[ia].x * a + _low[ib].x * b + _low[ic].x * c;
+            shore = Mathf.Abs(_high[ia].w * a + _high[ib].w * b + _high[ic].w * c);
+            var p = _contour.Point(x, z) * a + _contour.Point(bx, bz) * b + _contour.Point(x + 1, z + 1) * c;
+            return new Vector3(p.x * _worldPerTile - _halfWidth, _heights[ia] * a + _heights[ib] * b + _heights[ic] * c,
+                p.y * _worldPerTile - _halfHeight);
+        }
+
+        // 单位和鼠标从实际的 XZ 取样，不做岸线的横向弯曲。反查附近面片只用于贴合画面。
+        internal bool TrySampleWorld(float gx, float gz, out float ground, out float shore, out bool water)
+        {
+            var p = new Vector2(gx / _worldPerTile, gz / _worldPerTile);
+            int x0 = Mathf.FloorToInt(p.x * Steps), z0 = Mathf.FloorToInt(p.y * Steps);
+            if (Sample(x0, z0, out ground, out shore, out water)) return true;
+            int reach = Mathf.CeilToInt(BattleTerrainContour.MaxOffset * Steps);
+            for (int z = z0 - reach; z <= z0 + reach; z++)
+            for (int x = x0 - reach; x <= x0 + reach; x++)
+                if ((x != x0 || z != z0) && Sample(x, z, out ground, out shore, out water)) return true;
+            return false;
+
+            bool Sample(int x, int z, out float y, out float d, out bool isWater)
+            {
+                y = d = 0f;
+                isWater = false;
+                if (x < 0 || z < 0 || x >= _contour.Width - 1 || z >= _contour.Height - 1) return false;
+                var tile = _map.GetBaseTerrain(x / Steps, z / Steps);
+                if (tile == TileType.None) return false;
+                var a = _contour.Point(x, z);
+                var c = _contour.Point(x + 1, z + 1) - a;
+                var offset = p - a;
+                bool east = Cross(c, offset) <= 0f;
+                int bx = east ? x + 1 : x, bz = east ? z : z + 1;
+                var b = _contour.Point(bx, bz) - a;
+                float scale = 1f / Cross(b, c);
+                float wb = Cross(offset, c) * scale, wc = Cross(b, offset) * scale;
+                float wa = 1f - wb - wc;
+                const float tolerance = -1e-4f;
+                if (wa < tolerance || wb < tolerance || wc < tolerance) return false;
+                int ia = Index(x, z), ib = Index(bx, bz), ic = Index(x + 1, z + 1);
+                y = _heights[ia] * wa + _heights[ib] * wb + _heights[ic] * wc;
+                d = Mathf.Abs(_high[ia].w * wa + _high[ib].w * wb + _high[ic].w * wc);
+                isWater = IsWater(tile);
+                return true;
+            }
+        }
+
+        private static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
+
+        // 交显示面只解决屏幕视差。返回的 XZ 仍交给 Board 按未弯曲的厘米逻辑坐标查询。
+        internal bool TryPick(Ray localRay, out Vector3 point)
+        {
+            point = default;
+            if (localRay.direction.y >= -1e-4f) return false;
+            float entry = Mathf.Max(0f, (HighestGround - localRay.origin.y) / localRay.direction.y);
+            float exit = (WaterLevel - localRay.origin.y) / localRay.direction.y;
+            if (exit < entry) return false;
+            var near = localRay.GetPoint(entry);
+            var far = localRay.GetPoint(exit);
+            float factor = Steps / _worldPerTile;
+            float pad = BattleTerrainContour.MaxOffset * Steps;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(near.x, far.x) + _halfWidth) * factor - pad));
+            int x1 = Mathf.Min(_contour.Width - 2, Mathf.FloorToInt((Mathf.Max(near.x, far.x) + _halfWidth) * factor + pad));
+            int z0 = Mathf.Max(0, Mathf.FloorToInt((Mathf.Min(near.z, far.z) + _halfHeight) * factor - pad));
+            int z1 = Mathf.Min(_contour.Height - 2, Mathf.FloorToInt((Mathf.Max(near.z, far.z) + _halfHeight) * factor + pad));
+            float closest = float.PositiveInfinity;
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                var tile = _map.GetBaseTerrain(x / Steps, z / Steps);
+                if (tile == TileType.None) continue;
+                bool lake = IsWater(tile);
+                var a = Vertex(x, z, lake);
+                var c = Vertex(x + 1, z + 1, lake);
+                CheckTriangle(a, c, Vertex(x + 1, z, lake));
+                CheckTriangle(a, Vertex(x, z + 1, lake), c);
+            }
+            if (float.IsPositiveInfinity(closest)) return false;
+            point = localRay.GetPoint(closest);
+            return true;
+
+            Vector3 Vertex(int x, int z, bool lake) => LatticePosition(x, z, lake ? WaterLevel : GroundHeight(x, z));
+
+            void CheckTriangle(Vector3 a, Vector3 b, Vector3 c)
+            {
+                var e = b - a;
+                var f = c - a;
+                var p = Vector3.Cross(localRay.direction, f);
+                float det = Vector3.Dot(e, p);
+                if (det < 1e-7f) return;
+                var s = localRay.origin - a;
+                float u = Vector3.Dot(s, p) / det;
+                if (u < -1e-5f || u > 1.00001f) return;
+                var q = Vector3.Cross(s, e);
+                float v = Vector3.Dot(localRay.direction, q) / det;
+                if (v < -1e-5f || u + v > 1.00001f) return;
+                float t = Vector3.Dot(f, q) / det;
+                if (t >= 0f && t < closest) closest = t;
+            }
         }
 
         internal Vector4 LakePaint(int subX, int subZ, Func<int, int, TileType> iceSource)
         {
             float gx = (float)subX / Steps, gz = (float)subZ / Steps;
-            float shore = _contour.Shore(subX, subZ);
-            float iceRim = 1f;
+            float shore = ShoreDistance(subX, subZ);
             int sx = Mathf.FloorToInt(gx - 0.5f), sz = Mathf.FloorToInt(gz - 0.5f);
             float swamp = 0f, weight = 0f;
             for (int j = sz; j <= sz + 1; j++)
@@ -161,268 +239,115 @@ namespace GIC.Battle
             {
                 var tile = _map.GetBaseTerrain(i, j);
                 if (!IsWater(tile)) continue;
-                // Bilinear weights across water/marsh cells; no color jump on the grid edge.
                 float w = Mathf.Max(0f, 1f - Mathf.Abs(gx - i - 0.5f)) * Mathf.Max(0f, 1f - Mathf.Abs(gz - j - 0.5f));
                 weight += w;
                 if (tile == TileType.Swamp) swamp += w;
             }
+            float iceRimSq = 1f;
             if (iceSource != null)
             {
                 int x = Mathf.FloorToInt(gx), z = Mathf.FloorToInt(gz);
-                for (int j = z - 1; j <= z + 1 && iceRim > 0f; j++)
-                for (int i = x - 1; i <= x + 1 && iceRim > 0f; i++)
-                    if (iceSource(i, j) != TileType.ThinIce)
-                        iceRim = Mathf.Min(iceRim, Mathf.Sqrt(RectDistanceSquared(gx, gz, i, j)));
+                for (int j = z - 1; j <= z + 1 && iceRimSq > 0f; j++)
+                for (int i = x - 1; i <= x + 1 && iceRimSq > 0f; i++)
+                {
+                    if (iceSource(i, j) == TileType.ThinIce) continue;
+                    float dx = Mathf.Max(0f, Mathf.Max(i - gx, gx - i - 1f));
+                    float dz = Mathf.Max(0f, Mathf.Max(j - gz, gz - j - 1f));
+                    iceRimSq = Mathf.Min(iceRimSq, dx * dx + dz * dz);
+                }
             }
-            return new Vector4(shore, weight > 0f ? swamp / weight : 0f, iceRim * _worldPerTile, Depth01(subX, subZ));
+            return new Vector4(shore, weight > 0f ? swamp / weight : 0f,
+                Mathf.Sqrt(iceRimSq) * _worldPerTile, Mathf.SmoothStep(0f, 1f, shore / ShelfWidth));
         }
 
         #region Ground mesh
 
-        internal Mesh BuildGround(Transform parent, Material[] materials)
+        internal Mesh BuildGroundMesh(Material blended, Func<TileType, Material> fallback, out Material[] drawMaterials)
         {
-            for (int i = 0; i < _faces.Length; i++) _faces[i] = new List<int>();
+            var positions = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
+            var low = new List<Vector4>();
+            var high = new List<Vector4>();
+            var indices = new int[_low.Length];
+            var materials = new List<Material>();
+            var faces = new List<List<int>>();
+            var fallbackSlots = new Dictionary<TileType, int>();
+            if (blended != null)
+            {
+                materials.Add(blended);
+                faces.Add(new List<int>());
+            }
             for (int z = 0; z < _map.TerrainHeight; z++)
             for (int x = 0; x < _map.TerrainWidth; x++)
             {
                 TileType tile = _map.GetBaseTerrain(x, z);
                 if (tile == TileType.None) continue;
-                if (IsWater(tile))
+                var triangles = faces[blended != null ? 0 : FallbackSlot(tile)];
+                int sx = x * Steps, sz = z * Steps;
+                for (int j = sz; j < sz + Steps; j++)
+                for (int i = sx; i < sx + Steps; i++)
                 {
-                    AddBed(x, z);
-                    continue;
+                    int a = Corner(i, j), b = Corner(i + 1, j), c = Corner(i + 1, j + 1), d = Corner(i, j + 1);
+                    triangles.Add(a); triangles.Add(c); triangles.Add(b);
+                    triangles.Add(a); triangles.Add(d); triangles.Add(c);
                 }
-                AddTop(x, z, FaceOf(tile));
-                AddBank(x, z, x, z - 1, 1, 0);
-                AddBank(x + 1, z, x + 1, z, 0, 1);
-                AddBank(x + 1, z + 1, x, z + 1, -1, 0);
-                AddBank(x, z + 1, x - 1, z, 0, -1);
             }
-            if (_positions.Count == 0) return null;
-
-            var active = new List<Material>(materials.Length);
-            var mesh = new Mesh { name = "Painted Battle Terrain", indexFormat = _positions.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            mesh.SetVertices(_positions);
-            mesh.SetNormals(_normals);
-            mesh.SetUVs(1, _paint);
-            var uv = new List<Vector2>(_positions.Count);
-            foreach (var p in _positions) uv.Add(new Vector2(p.x, p.z));
+            drawMaterials = materials.ToArray();
+            if (positions.Count == 0) return null;
+            var mesh = new Mesh { name = "Battle Painted Ground", indexFormat = positions.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+            mesh.SetVertices(positions);
+            mesh.SetNormals(normals);
             mesh.SetUVs(0, uv);
-            int submeshes = 0;
-            foreach (var indices in _faces)
-                if (indices.Count > 0) submeshes++;
-            mesh.subMeshCount = submeshes;
-            for (int i = 0; i < _faces.Length; i++)
+            if (blended != null)
             {
-                if (_faces[i].Count == 0) continue;
-                mesh.SetTriangles(_faces[i], active.Count, false);
-                active.Add(materials[i]);
+                mesh.SetUVs(1, low);
+                mesh.SetUVs(2, high);
             }
+            mesh.subMeshCount = materials.Count;
+            for (int i = 0; i < faces.Count; i++) mesh.SetTriangles(faces[i], i, false);
             mesh.RecalculateBounds();
-            // Release staging lists; the shoreline sampler stays alive for water, ice and meadow.
-            _positions.Clear(); _positions.Capacity = 0;
-            _normals.Clear(); _normals.Capacity = 0;
-            _paint.Clear(); _paint.Capacity = 0;
-            Array.Clear(_faces, 0, _faces.Length);
-
-            var go = new GameObject("PaintedTerrain");
-            go.transform.SetParent(parent, false);
-            go.layer = parent.gameObject.layer;
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var renderer = go.AddComponent<MeshRenderer>();
-            renderer.sharedMaterials = active.ToArray();
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            mesh.UploadMeshData(true);
             return mesh;
-        }
 
-        private static Face FaceOf(TileType tile)
-        {
-            switch (tile)
+            int Corner(int x, int z)
             {
-                case TileType.StonePath: return Face.Flagstone;
-                case TileType.Cobblestone: return Face.Cobble;
-                case TileType.Dirt: return Face.Earth;
-                case TileType.Sand: return Face.Sand;
-                case TileType.Snow: return Face.Snow;
-                case TileType.Ice: return Face.Frost;
-                default: return Face.Meadow;
+                int index = Index(x, z);
+                if (indices[index] != 0) return indices[index] - 1;
+                int next = positions.Count;
+                indices[index] = next + 1;
+                var p = LatticePosition(x, z, _heights[index]);
+                positions.Add(p);
+                normals.Add(GroundNormal(x, z));
+                uv.Add(new Vector2(p.x, p.z));
+                if (blended != null) { low.Add(_low[index]); high.Add(_high[index]); }
+                return next;
             }
-        }
 
-        private void AddTop(int x, int z, Face face)
-        {
-            int start = _positions.Count;
-            for (int j = 0; j <= Steps; j++)
-            for (int i = 0; i <= Steps; i++)
+            int FallbackSlot(TileType tile)
             {
-                int sx = x * Steps + i, sz = z * Steps + j;
-                float gx = (float)sx / Steps, gz = (float)sz / Steps;
-                float y = TopHeight(sx, sz);
-                float wet = 1f - Mathf.Clamp01(_contour.Shore(sx, sz) / 0.70f);
-                float shoulder = 0f, track = 0f;
-                if (face == Face.Flagstone || face == Face.Cobble || face == Face.Earth)
-                    shoulder = GrassShoulder(gx * _worldPerTile, gz * _worldPerTile);
-                if (face == Face.Cobble)
-                    track = Shoulder(gx, gz, TileType.Dirt, Mathf.Lerp(0.25f, 0.48f, ShoulderWave(gx * _worldPerTile, gz * _worldPerTile)) / _worldPerTile);
-                // W > 0 使用侧壁投影；W < 0 表示圆石间的土色，不影响顶面的 UV。
-                AddVertex(LatticePosition(sx, sz, y), SurfaceNormal(sx, sz),
-                    new Vector4(wet, shoulder, Mathf.Clamp01((_top - y) * 12f), -track));
-            }
-            for (int j = 0; j < Steps; j++)
-            for (int i = 0; i < Steps; i++)
-            {
-                int a = start + j * (Steps + 1) + i;
-                AddQuad(face, a, a + 1, a + Steps + 2, a + Steps + 1);
-            }
-        }
-
-        private Vector3 SurfaceNormal(int x, int z)
-        {
-            int x0 = Mathf.Max(x - 1, 0), x1 = Mathf.Min(x + 1, _latticeWidth - 1);
-            int z0 = Mathf.Max(z - 1, 0), z1 = Mathf.Min(z + 1, _contour.Height - 1);
-            var tangent = LatticePosition(x1, z, TopHeight(x1, z)) - LatticePosition(x0, z, TopHeight(x0, z));
-            var bitangent = LatticePosition(x, z1, TopHeight(x, z1)) - LatticePosition(x, z0, TopHeight(x, z0));
-            return Vector3.Cross(bitangent, tangent).normalized;
-        }
-
-        private void AddBank(int x, int z, int acrossX, int acrossZ, int dx, int dz)
-        {
-            var outside = _map.GetBaseTerrain(acrossX, acrossZ);
-            if (IsLand(outside)) return;
-            bool shore = IsWater(outside);
-            int sx = x * Steps, sz = z * Steps;
-            for (int s = 0; s < Steps; s++)
-            {
-                int ax = sx + dx * s, az = sz + dz * s, bx = ax + dx, bz = az + dz;
-                var topA = LatticePosition(ax, az, TopHeight(ax, az));
-                var topB = LatticePosition(bx, bz, TopHeight(bx, bz));
-                var bottomA = LatticePosition(ax, az, shore ? BedHeight(ax, az) : 0f);
-                var bottomB = LatticePosition(bx, bz, shore ? BedHeight(bx, bz) : 0f);
-                var normal = Vector3.Cross(topA - bottomA, topB - topA).normalized;
-                float wet = shore ? 1f : 0f;
-                int a = _positions.Count;
-                AddVertex(bottomA, normal, new Vector4(wet, 0f, 1f, 1f));
-                AddVertex(bottomB, normal, new Vector4(wet, 0f, 1f, 1f));
-                AddVertex(topB, normal, new Vector4(wet, 0f, 0f, 1f));
-                AddVertex(topA, normal, new Vector4(wet, 0f, 0f, 1f));
-                AddQuad(Face.Bank, a, a + 1, a + 2, a + 3);
-            }
-            if (shore) AddShoreStones(x, z, dx, dz, acrossX, acrossZ);
-        }
-
-        private void AddBed(int x, int z)
-        {
-            int start = _positions.Count;
-            for (int j = 0; j <= Steps; j++)
-            for (int i = 0; i <= Steps; i++)
-            {
-                int sx = x * Steps + i, sz = z * Steps + j;
-                float depth = Depth01(sx, sz);
-                AddVertex(LatticePosition(sx, sz, BedHeight(sx, sz)), Vector3.up, new Vector4(depth * 0.82f, 0f, depth * 0.70f, 0f));
-            }
-            for (int j = 0; j < Steps; j++)
-            for (int i = 0; i < Steps; i++)
-            {
-                int a = start + j * (Steps + 1) + i;
-                AddQuad(Face.Bed, a, a + 1, a + Steps + 2, a + Steps + 1);
-            }
-        }
-
-        private void AddShoreStones(int x, int z, int dx, int dz, int acrossX, int acrossZ)
-        {
-            int nx = dz, nz = -dx;
-            int salt = nx * 13 + nz * 29;
-            // 以每米岸线控制石子密度，细分不能让每段岸线多出四倍石子。
-            if (Hash01(x, z, 35 + salt) > 0.64f * _worldPerTile) return;
-            int count = 2 + (int)(Hash01(x, z, 91 + salt) * 3f);
-            for (int index = 0; index < count; index++)
-            {
-                float t = 0.20f + index * (0.60f / count) + Hash01(x, z, salt + index * 5 + 100) * 0.12f;
-                float radius = 0.043f + Hash01(x, z, salt + index * 5 + 101) * 0.092f;
-                float inset = radius * 1.25f + 0.042f + Hash01(x, z, salt + index * 5 + 102) * 0.18f;
-                float gx = Mathf.Clamp(x + t * dx + nx * inset / _worldPerTile, acrossX + 0.04f, acrossX + 0.96f);
-                float gz = Mathf.Clamp(z + t * dz + nz * inset / _worldPerTile, acrossZ + 0.04f, acrossZ + 0.96f);
-                var center = BedAnchor(gx, gz) - Vector3.up * 0.009f;
-                var tip = center + new Vector3(radius * 0.13f, 0.017f + radius * 0.71f, -radius * 0.15f);
-                float rotation = Hash01(x, z, salt + index * 5 + 103) * 6.28f;
-                for (int k = 0; k < 5; k++)
+                if (fallbackSlots.TryGetValue(tile, out int slot)) return slot;
+                var material = fallback(tile);
+                slot = materials.IndexOf(material);
+                if (slot < 0)
                 {
-                    float u = rotation + k * (2f * Mathf.PI / 5f), v = u + 2f * Mathf.PI / 5f;
-                    var a = center + new Vector3(Mathf.Cos(u) * radius, 0f, Mathf.Sin(u) * radius * 0.72f);
-                    var b = center + new Vector3(Mathf.Cos(v) * radius, 0f, Mathf.Sin(v) * radius * 0.72f);
-                    int first = _positions.Count;
-                    var normal = Vector3.Cross(tip - a, b - a).normalized;
-                    var paint = new Vector4(0.38f, 0f, 0.05f, 0f);
-                    AddVertex(a, normal, paint);
-                    AddVertex(tip, normal, paint);
-                    AddVertex(b, normal, paint);
-                    _faces[(int)Face.Bank].Add(first);
-                    _faces[(int)Face.Bank].Add(first + 1);
-                    _faces[(int)Face.Bank].Add(first + 2);
+                    slot = materials.Count;
+                    materials.Add(material);
+                    faces.Add(new List<int>());
                 }
+                fallbackSlots.Add(tile, slot);
+                return slot;
             }
         }
 
-        private Vector3 BedAnchor(float gx, float gz)
+        private Vector3 GroundNormal(int x, int z)
         {
-            float sx = gx * Steps, sz = gz * Steps;
-            int x = Mathf.FloorToInt(sx), z = Mathf.FloorToInt(sz);
-            float u = sx - x, v = sz - z;
-            var a = At(x, z); var c = At(x + 1, z + 1);
-            return u >= v ? a * (1f - u) + At(x + 1, z) * (u - v) + c * v
-                : a * (1f - v) + At(x, z + 1) * (v - u) + c * u;
+            int x0 = Mathf.Max(0, x - 1), x1 = Mathf.Min(_contour.Width - 1, x + 1);
+            int z0 = Mathf.Max(0, z - 1), z1 = Mathf.Min(_contour.Height - 1, z + 1);
+            return Vector3.Cross(At(x, z1) - At(x, z0), At(x1, z) - At(x0, z)).normalized;
 
-            Vector3 At(int ix, int iz) => LatticePosition(ix, iz, BedHeight(ix, iz));
-        }
-
-        private void AddVertex(Vector3 position, Vector3 normal, Vector4 paint)
-        {
-            _positions.Add(position);
-            _normals.Add(normal);
-            _paint.Add(paint);
-        }
-
-        private void AddQuad(Face face, int a, int b, int c, int d)
-        {
-            var indices = _faces[(int)face];
-            indices.Add(a); indices.Add(c); indices.Add(b);
-            indices.Add(a); indices.Add(d); indices.Add(c);
+            Vector3 At(int i, int j) => LatticePosition(i, j, GroundHeight(i, j));
         }
 
         #endregion
-
-        private static float ShoulderWave(float gx, float gz) => 0.5f + 0.29f * Mathf.Sin(gx * 2.34f - gz * 1.8f)
-            + 0.21f * Mathf.Sin(gz * 4.1f + gx * 3.38f);
-
-        // 两侧都临草/土时叠加强度，圆化视觉上的道路转角；直边不受沿线同类格的数量影响。
-        private float Shoulder(float gx, float gz, TileType target, float width)
-        {
-            float across = 0f, along = 0f, nearest = 0f;
-            for (int z = Mathf.FloorToInt(gz - width); z <= Mathf.FloorToInt(gz + width); z++)
-            for (int x = Mathf.FloorToInt(gx - width); x <= Mathf.FloorToInt(gx + width); x++)
-            {
-                var tile = _map.GetBaseTerrain(x, z);
-                if (target == TileType.Grassland ? !IsMeadow(tile) : tile != target) continue;
-                float dx = Mathf.Max(0f, Mathf.Max(x - gx, gx - x - 1f));
-                float dz = Mathf.Max(0f, Mathf.Max(z - gz, gz - z - 1f));
-                float sum = dx + dz;
-                if (sum <= 0.00001f) return 1f;
-                float influence = 1f - Mathf.Clamp01(Mathf.Sqrt(dx * dx + dz * dz) / width);
-                float weighted = influence / sum;
-                across = Mathf.Max(across, weighted * dx);
-                along = Mathf.Max(along, weighted * dz);
-                nearest = Mathf.Max(nearest, influence);
-            }
-            return Mathf.Max(nearest, 1f - (1f - across) * (1f - along));
-        }
-
-        private static float RectDistanceSquared(float gx, float gz, int x, int z)
-        {
-            float dx = Mathf.Max(0f, Mathf.Max(x - gx, gx - x - 1f));
-            float dz = Mathf.Max(0f, Mathf.Max(z - gz, gz - z - 1f));
-            return dx * dx + dz * dz;
-        }
     }
 }

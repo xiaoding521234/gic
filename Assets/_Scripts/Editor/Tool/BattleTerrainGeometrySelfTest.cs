@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GIC.Battle;
 using GIC.Data;
 using UnityEditor;
@@ -18,8 +19,9 @@ namespace GIC.Editor
             VerifyStarfellScale(map);
             VerifyFineRules();
             VerifyJunctions();
-            VerifySurfaceMaterials();
-            Debug.Log("[GIC.Terrain] PASS: contour, shared shoreline, fixed centers, depth, and top materials.");
+            VerifyPaintBlend();
+            VerifyPaintedMesh(map, VerifySurfaceMaterials());
+            Debug.Log("[GIC.Terrain] PASS: 连续材质、岸坡与水线、视觉拾取、米制尺寸及细地形玩法。");
         }
 
         internal static void VerifyStarfellScale(BattleMapData map)
@@ -56,11 +58,10 @@ namespace GIC.Editor
         {
             const float ground = 0.5f;
             const float water = 0.36f;
-            const float peak = 0.0255f;
             var contour = new BattleTerrainContour(map);
-            var surface = new BattleTerrainSurface(map, ground, water, peak);
+            var surface = new BattleTerrainSurface(map, ground, water);
             int n = contour.Steps, scale = map.TerrainSubdivision;
-            float maxDepth = 0f, largestTurn = 0f;
+            float maxDepth = 0f, largestTurn = 0f, highest = water;
             for (int z = 0; z < contour.Height; z++)
             for (int x = 0; x < contour.Width; x++)
             {
@@ -69,8 +70,22 @@ namespace GIC.Editor
                 float shift = (p - logical).sqrMagnitude;
                 Require(shift <= 0.391f * 0.391f, "Warp exceeds the visual border allowance.");
                 if (x % n == n / 2 && z % n == n / 2)
-                    Require(shift < 1e-10f && surface.GrassAnchor(logical.x / scale, logical.y / scale).y == ground,
-                        "A logical cell center moved or lost its nominal ground height.");
+                {
+                    Require(shift < 1e-10f, "The rendering surface moved a logical cell centre in XZ.");
+                    var tile = map.GetBaseTerrain(x / n, z / n);
+                    if (tile != TileType.None)
+                    {
+                        var at = surface.SampleGround(logical.x / scale, logical.y / scale, out _, out var shore);
+                        Require(surface.TrySampleWorld(logical.x / scale, logical.y / scale, out float y, out float d, out bool lake)
+                            && lake == BattleTerrainSurface.IsWater(tile) && Mathf.Abs(y - at.y) < 1e-5f && Mathf.Abs(d - shore) < 1e-5f,
+                            "Position and vegetation sampling must agree with the selected mesh triangle.");
+                        highest = Mathf.Max(highest, at.y);
+                        if (lake) at.y = water;
+                        var dir = new Vector3(0.12f, -1f, 0.7f).normalized;
+                        Require(surface.TryPick(new Ray(at - dir * 4f, dir), out var hit) && (hit - at).sqrMagnitude < 1e-8f,
+                            "A projected click drifted from its XZ position.");
+                    }
+                }
                 if (x % n == 0 && z % n == 0 && contour.Shore(x, z) < 1e-5f)
                     largestTurn = Mathf.Max(largestTurn, shift);
 
@@ -87,14 +102,29 @@ namespace GIC.Editor
                     VerifyShoreEdge(x, z, 1, 0, map.GetBaseTerrain(x / n, z / n - 1), map.GetBaseTerrain(x / n, z / n));
                 if (z + 1 < contour.Height && x % n == 0)
                     VerifyShoreEdge(x, z, 0, 1, map.GetBaseTerrain(x / n - 1, z / n), map.GetBaseTerrain(x / n, z / n));
-                if (BattleTerrainSurface.IsWater(map.GetBaseTerrain(x / n, z / n)))
-                    maxDepth = Mathf.Max(maxDepth, surface.LakePaint(x, z, null).w);
+                if (TouchesWater(x, z))
+                {
+                    var paint = surface.LakePaint(x, z, null);
+                    maxDepth = Mathf.Max(maxDepth, paint.w);
+                    Require(surface.GroundHeight(x, z) <= water - BattleTerrainSurface.WaveFade(paint.x) * 0.0255f + 1e-5f,
+                        "A wave trough can pass below the bed.");
+                }
+            }
+
+            bool TouchesWater(int x, int z)
+            {
+                int x0 = (x - 1) / n, z0 = (z - 1) / n;
+                for (int j = z0; j <= z / n; j++)
+                for (int i = x0; i <= x / n; i++)
+                    if (BattleTerrainSurface.IsWater(map.GetBaseTerrain(i, j))) return true;
+                return false;
             }
 
             if (isStarfell)
             {
                 Require(largestTurn > 0.20f * 0.20f, "Starfell Lake is still showing its square shoreline.");
                 Require(maxDepth > 0.8f, "Starfell Lake has lost its deeper basin.");
+                Require(highest > ground + 0.025f, "Starfell has lost its inland relief.");
             }
 
             void VerifyShoreEdge(int x, int z, int dx, int dz, TileType before, TileType after)
@@ -106,11 +136,10 @@ namespace GIC.Editor
                     int ix = x + dx * s, iz = z + dz * s;
                     var paint = surface.LakePaint(ix, iz, null);
                     Require(paint.x < 1e-5f && paint.w < 1e-5f, "Foam/depth field does not follow the shared shore.");
-                    var top = surface.GrassAnchor((float)ix / (n * scale), (float)iz / (n * scale));
+                    var top = surface.SampleGround((float)ix / (n * scale), (float)iz / (n * scale), out _, out _);
                     var level = surface.LatticePosition(ix, iz, water);
-                    Require(top.x == level.x && top.z == level.z, "Ground and lake edge coordinates disagree.");
-                    Require(top.y > water + peak && surface.BedHeight(ix, iz) < water - peak,
-                        "A wave could expose a gap above or below the shoreline wall.");
+                    Require((top - level).sqrMagnitude < 1e-10f && BattleTerrainSurface.WaveFade(paint.x) < 1e-6f,
+                        "Dry bank, submerged bed and water must meet with no vertical wall or animated seam.");
                 }
             }
         }
@@ -169,32 +198,93 @@ namespace GIC.Editor
                 spans.ConvertAll(s => s.Cell)).Count == 1, "Skill tracing is fine-grained but fog remains block-grained.");
         }
 
-        private static void VerifySurfaceMaterials()
+        internal static void VerifyPaintBlend()
+        {
+            var map = new BattleMapData { width = 4, height = 4, terrainTiles = new List<int>() };
+            for (int i = 0; i < map.width * map.height; i++) map.tiles.Add((int)TileType.Grassland);
+            for (int z = 0; z < map.TerrainHeight; z++)
+            for (int x = 0; x < map.TerrainWidth; x++)
+                map.terrainTiles.Add((int)(x < 6 ? TileType.Grassland : x < 10 ? TileType.Dirt : TileType.Sand));
+            var brush = new BattleGroundPaint(map);
+            float min = 1f, max = 0f;
+            for (int i = -12; i <= 12; i++)
+            {
+                float z = i * 0.09f;
+                brush.Sample(-0.5001f, z, out var a, out _);
+                brush.Sample(-0.4999f, z, out var b, out _);
+                Require(a.x > 0.03f && a.y > 0.03f && b.x > 0.03f && b.y > 0.03f && Mathf.Abs(a.x - b.x) < 0.004f,
+                    "Grass and dirt still meet along a one-sided step.");
+                min = Mathf.Min(min, a.x);
+                max = Mathf.Max(max, a.x);
+                brush.Sample(0.50f, z, out var c, out _);
+                Require(c.y > 0.03f && c.z > 0.03f, "Dirt and sand did not blend across their shared edge.");
+            }
+            Require(max - min > 0.3f, "The blurred boundary still tracks a straight grid line.");
+            brush.Sample(-1.25f, 0f, out var meadow, out _);
+            brush.Sample(0f, 0f, out var earth, out _);
+            brush.Sample(1.25f, 0f, out var sand, out _);
+            Require(meadow.x == 1f && earth.y == 1f && sand.z == 1f, "Large surfaces lost their material identity.");
+            var coast = map.Clone();
+            for (int i = 0; i < coast.terrainTiles.Count; i++)
+                if (coast.terrainTiles[i] == (int)TileType.Dirt) coast.terrainTiles[i] = (int)TileType.Sand;
+            var shore = new BattleGroundPaint(coast);
+            shore.Sample(-0.501f, 0.36f, out var bank, out _);
+            shore.Sample(-0.499f, 0.36f, out var beach, out _);
+            Require(bank.z > 0.04f && beach.x > 0.04f && Mathf.Abs(bank.x - beach.x) < 0.02f,
+                "The visible grass-to-sand boundary does not blend both ways.");
+            map.ApplyTerrainChange(3, 8, TileType.Sand);
+            var changed = new BattleGroundPaint(map);
+            changed.Sample(-1.125f, 0.125f, out var patch, out _);
+            Require(patch.z > 0.10f && map.GetBaseTerrain(2, 8) == TileType.Grassland,
+                "A single terrain edit must repaint the fringe without changing its logical neighbours.");
+        }
+
+        internal static void VerifyPaintedMesh(BattleMapData map, Material material)
+        {
+            var surface = new BattleTerrainSurface(map, 0.5f, 0.36f);
+            var mesh = surface.BuildGroundMesh(material, null, out var materials);
+            Require(mesh != null, "Starfell has no painted ground.");
+            try
+            {
+                int width = map.TerrainWidth * surface.Steps + 1;
+                int height = map.TerrainHeight * surface.Steps + 1;
+                Require(mesh.vertexCount == width * height && mesh.subMeshCount == 1 && materials[0] == material,
+                    "Starfell terrain is not welded into one continuously shaded surface.");
+                Require(Mathf.Abs(mesh.bounds.size.x - map.width) < 0.25f && Mathf.Abs(mesh.bounds.size.z - map.height) < 0.25f,
+                    "Increasing terrain precision changed the physical map size.");
+                var positions = mesh.vertices;
+                var uv = mesh.uv;
+                var low = new List<Vector4>(); mesh.GetUVs(1, low);
+                var high = new List<Vector4>(); mesh.GetUVs(2, high);
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    Require(uv[i].x == positions[i].x && uv[i].y == positions[i].z, "A texture restarted at a tile boundary.");
+                    var a = low[i]; var b = high[i];
+                    Require(Mathf.Abs(a.x + a.y + a.z + a.w + b.x + b.y + b.z - 1f) < 1e-5f,
+                        "Material coverage turned into a dark seam.");
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(mesh); }
+        }
+
+        private static Material VerifySurfaceMaterials()
         {
             var config = Resources.Load<TileVisualsConfig>("Configs/TileVisualsConfig");
             Require(config != null && config.HasPaintedTerrain, "The painted terrain material set is not active.");
-            var grass = VerifyTop(config.手绘草地, "battle_grass_top_v2.png");
-            VerifyTop(config.手绘石砖, "battle_brick_top_v3.png");
-            var soil = VerifyTop(config.手绘土地, "battle_dirt_top_v2.png");
-            foreach (var material in new[] { config.手绘石砖, config.手绘土地, config.手绘圆石 })
-            {
-                Require(material.GetTexture("_MeadowMap") == grass && material.GetFloat("_Verge") == 1f,
-                    "A shoulder must use the same grass texture as the meadow.");
-                Require(Mathf.Approximately(material.GetFloat("_MeadowScale"), config.手绘草地.GetFloat("_PaintScale")),
-                    "Grass UV scale differs across a transition.");
-            }
-            Require(config.手绘圆石.GetTexture("_DirtMap") == soil && config.手绘圆石.GetFloat("_DirtShoulder") == 1f
-                && Mathf.Approximately(config.手绘圆石.GetFloat("_DirtScale"), config.手绘土地.GetFloat("_PaintScale")),
-                "Stone-to-dirt transition should use the same dirt texture and scale.");
-            Require(config.手绘岩岸.GetFloat("_SourceTop") == 0f, "Bank faces must not use screenshot top textures.");
+            var material = config.连续地表;
+            VerifyTop(material, "Meadow", "battle_grass_top_v2.png", 0.62f);
+            VerifyTop(material, "Earth", "battle_dirt_top_v2.png", 0.74f);
+            VerifyTop(material, "Sand", "stellarlake_silt_mask.png", 0.56f);
+            VerifyTop(material, "Flagstone", "battle_brick_top_v3.png", 0.69f);
+            VerifyTop(material, "Cobble", "stellarlake_cobble_mask.png", 0.46f);
+            return material;
         }
 
-        private static Texture2D VerifyTop(Material material, string file)
+        private static void VerifyTop(Material material, string layer, string file, float repeatsPerMetre)
         {
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Battle/Textures/" + file);
-            Require(texture != null && material.GetTexture("_BaseMap") == texture && material.GetFloat("_SourceTop") == 1f,
-                "Incorrect source top texture: " + file);
-            return texture;
+            Require(texture != null && material.GetTexture($"_{layer}Map") == texture
+                && Mathf.Approximately(material.GetFloat($"_{layer}Scale"), repeatsPerMetre), "Incorrect metre-based material: " + layer);
         }
 
         private static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;

@@ -69,7 +69,9 @@ namespace GIC.Battle
                     float start = crossing.Horizontal ? crossing.Takeoff.x : crossing.Takeoff.y;
                     float end = crossing.Horizontal ? crossing.Landing.x : crossing.Landing.y;
                     float t = Mathf.InverseLerp(start, end, crossing.Horizontal ? draw.x : draw.y);
-                    world.y = _board.TileTopHeight + 0.46f * t * (1f - t);
+                    float takeoff = _board.GetVisualSurfaceHeightAtCm(crossing.Takeoff.x, crossing.Takeoff.y);
+                    float landing = _board.GetVisualSurfaceHeightAtCm(crossing.Landing.x, crossing.Landing.y);
+                    world.y = Mathf.Max(world.y, Mathf.Lerp(takeoff, landing, t) + 0.46f * t * (1f - t));
                 }
                 if (view.FormationAnchor != world) view.ApplyPosition(world);
                 view.Cell = BattleCell.FromCm(pos.x, pos.y);
