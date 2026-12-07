@@ -1,0 +1,105 @@
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteBrush.cs.meta
+  s_811bb7a6869e3b::t_37a88fe38c8f3e 1-11
+Assets/_Scripts/Battle/View/BattleMeadow.cs
+  s_811bb7a6869e3b::t_dfee370883ebc8 28,34,39,55,61,171,176-179,190-192,218-219,308,313-314,318,325-326,332,336-338
+  s_811bb7a6869e3b::t_61d5f5cc54d8fe 181,227,232-233,275-277
+Assets/_Scripts/Data/Battle/Board/BattleTerrainArt.cs.meta
+  s_811bb7a6869e3b::t_e0bb12236ad133 1-11
+Assets/_Scripts/Editor/Tool/BattleTerrainPalettePreview.cs.meta
+  s_811bb7a6869e3b::t_37a88fe38c8f3e 1-11
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteWindow.cs
+  s_811bb7a6869e3b::t_cfb0dec212019d 1-19,28-35,38-86,88-126,128-225,227-230,233-243,250-254,273-463,466-469
+  s_811bb7a6869e3b::t_e7d0058433471d 20-27,36-37,226,231-232,244-245,255-272,464-465
+  s_811bb7a6869e3b::t_b52c60c07c7e8f 87,127,246-249
+Assets/_Scripts/Data/Battle/Board/BattleTerrainArt.cs
+  s_811bb7a6869e3b::t_e0bb12236ad133 1-8,10-19,21-32,36-37,39-47,50-91
+  s_811bb7a6869e3b::t_61d5f5cc54d8fe 9,20,33-35,38,48-49
+Assets/Art/Battle/StarfellTerrainArt.asset
+  s_811bb7a6869e3b::t_077332fc72c05b 1-4337
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteWindow.cs.meta
+  s_811bb7a6869e3b::t_37a88fe38c8f3e 1-11
+Assets/Shaders/BattleGroundBlend.shader
+  s_811bb7a6869e3b::t_dedaefab9bb82e 10,16,44,46,56-57,67-68,78-79,92,105-114,120-121,123
+Assets/Shaders/BattleLake.shader
+  s_811bb7a6869e3b::t_dedaefab9bb82e 58,68,87,118
+Assets/Art/Battle/Materials/StarfellGroundBlend.mat
+  s_811bb7a6869e3b::t_fd1b0757e6d215 46-49,57
+Assets/Resources/Configs/BattleMap_FirstMap.asset
+  s_811bb7a6869e3b::t_fd1b0757e6d215 97
+Assets/Art/Battle/StarfellTerrainArt.asset.meta
+  s_811bb7a6869e3b::t_0aa3f97ccc49ad 1-8
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteBrush.cs
+  s_811bb7a6869e3b::t_fbf6ba22b6adf7 1-53
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteSelfTest.cs
+  s_811bb7a6869e3b::t_e863a122549fa9 1-170
+Assets/_Scripts/Editor/Tool/BattleTerrainGeometrySelfTest.cs
+  s_811bb7a6869e3b::t_e863a122549fa9 16-17,24-29,247,249,264-268,272-275,278,293-297
+tools/bake-terrain-masks.py
+  s_811bb7a6869e3b::t_fd1b0757e6d215 4,154-172,202-207
+Assets/_Scripts/Battle/View/BattleGroundPaint.cs
+  s_811bb7a6869e3b::t_61d5f5cc54d8fe 13-14,81-84,113,131-135,140,147
+  s_811bb7a6869e3b::t_99f8d62e53513f 12,18,20-33,41-42,44-62,79,91,112,114-130,136-139,141-146,148-159
+Assets/_Scripts/Battle/View/BattleBoard.cs
+  s_811bb7a6869e3b::t_b52c60c07c7e8f 933,949
+  s_811bb7a6869e3b::t_9e285754130d6e 107-108,121,184-186,228-229,254,895,930-932,934,946-948,950
+Assets/Shaders/BattleMeadow.shader
+  s_811bb7a6869e3b::t_dedaefab9bb82e 44,72
+  s_811bb7a6869e3b::t_61d5f5cc54d8fe 80
+Assets/Art/Battle/Textures/stellarlake_geology_mask.png.meta
+  s_811bb7a6869e3b::t_0aa3f97ccc49ad 1-38
+docs/active/56-星落湖细地形与连续部署.md
+  s_811bb7a6869e3b::t_83ba48d3b2e631 29-40,44
+Assets/_Scripts/Editor/Tool/BattleTerrainPaletteSelfTest.cs.meta
+  s_811bb7a6869e3b::t_37a88fe38c8f3e 1-11
+Assets/Shaders/BattleTerrainCommon.hlsl
+  s_811bb7a6869e3b::t_dedaefab9bb82e 14-19
+Assets/_Scripts/Data/Battle/Board/BattleMapConfig.cs
+  s_811bb7a6869e3b::t_e0bb12236ad133 69-71
+Assets/_Scripts/Battle/View/BattleTerrainSurface.cs
+  s_811bb7a6869e3b::t_61d5f5cc54d8fe 76,95-102,290
+  s_811bb7a6869e3b::t_9e285754130d6e 23,27-28,38-43,56,64-72,141-142,147-149,160-162,302-303,338-339,356-361
+Assets/_Scripts/UI/Screen/Battle/BattleScreen.cs
+  s_811bb7a6869e3b::t_9e285754130d6e 125-126
+Assets/_Scripts/Editor/Tool/BattleTerrainPalettePreview.cs
+  s_811bb7a6869e3b::t_fbf6ba22b6adf7 1-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "925c68794388949c80f3d1d1cf26a9ffda25adcc",
+  "prompts": {},
+  "sessions": {
+    "s_811bb7a6869e3b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24080-24ac-70c2-8246-34e7a5c21cab",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_046bd4ec11b49d": 7,
+    "t_077332fc72c05b": 8,
+    "t_0aa3f97ccc49ad": 8,
+    "t_37a88fe38c8f3e": 8,
+    "t_4a7aa91d84bf9e": 7,
+    "t_4c1fe158a7f75e": 7,
+    "t_61d5f5cc54d8fe": 8,
+    "t_775eff032b7596": 7,
+    "t_83ba48d3b2e631": 8,
+    "t_99f8d62e53513f": 8,
+    "t_9e285754130d6e": 8,
+    "t_a72456e5d6b603": 7,
+    "t_b52c60c07c7e8f": 8,
+    "t_cfb0dec212019d": 8,
+    "t_d3aacbc71a8940": 8,
+    "t_dedaefab9bb82e": 8,
+    "t_dfee370883ebc8": 8,
+    "t_e0bb12236ad133": 8,
+    "t_e7d0058433471d": 8,
+    "t_e863a122549fa9": 8,
+    "t_fbf6ba22b6adf7": 8,
+    "t_fd1b0757e6d215": 8
+  }
+}
