@@ -198,13 +198,13 @@ namespace GIC.Framework
             OnPlayerInfoUpdated?.Invoke(playerID, info);
         }
 
-        /// <summary>战场配置变化后撤销真人准备，AI 始终就绪；返回需要同步的条目。</summary>
+        /// <summary>战场配置变化后撤销来宾准备；返回需要同步的条目。</summary>
         public List<PlayerInfo> ResetHumanReadiness()
         {
             var changed = new List<PlayerInfo>();
             foreach (var info in _allPlayers.Values)
             {
-                if (info.IsAI || !info.IsReady) continue;
+                if (!RoomLobbyRules.RequiresReady(info) || !info.IsReady) continue;
                 info.IsReady = false;
                 changed.Add(info);
             }
@@ -268,7 +268,7 @@ namespace GIC.Framework
 
         public void ToggleReady(string playerID)
         {
-            if (_allPlayers.TryGetValue(playerID, out var info))
+            if (_allPlayers.TryGetValue(playerID, out var info) && RoomLobbyRules.RequiresReady(info))
             {
                 info.IsReady = !info.IsReady;
                 _allPlayers[playerID] = info;
@@ -298,7 +298,8 @@ namespace GIC.Framework
             var info2 = GetPlayerInfo(playerID2);
 
             if (info1 == null || info2 == null) return false;
-            return info1.Team == info2.Team;
+            return info1.Team == info2.Team
+                && (info1.Team != TeamType.Independent || playerID1 == playerID2);
         }
 
         public bool IsEnemy(string playerID1, string playerID2)

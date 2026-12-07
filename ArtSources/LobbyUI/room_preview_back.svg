@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300" viewBox="0 0 600 300">
+<defs>
+<linearGradient id="atlas" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#253048" stop-opacity="1"/><stop offset="0.58" stop-color="#3c4e69" stop-opacity="1"/><stop offset="1" stop-color="#28334b" stop-opacity="1"/></linearGradient>
+</defs>
+<rect width="600" height="300" fill="url(#atlas)"/>
+<g fill="none" stroke="#c4d5e9" stroke-opacity=".14">
+ <rect x="10" y="10" width="580" height="280"/>
+ <path d="M0 150h600m-300-150v300M16 195 150 62m303 176L585 106" stroke-dasharray="3 7"/>
+ <path d="M23 109h123m-123 120h123m309-69h115m-115 56h115"/>
+</g>
+<g fill="none" stroke="#cdbf97" stroke-opacity=".52" stroke-width="1.5">
+ <path d="M15 38V15h24m522 0h24v23m0 224v23h-24m-522 0H15v-23"/>
+ <path d="M170 19h260m-260 262h260" stroke-opacity=".17"/>
+</g>
+<g transform="translate(513 115)">
+ <circle r="32" fill="none" stroke="#b2c2e1" stroke-opacity=".46"/>
+ <circle r="25" fill="none" stroke="#b2c2e1" stroke-opacity=".24" stroke-dasharray="1 5"/>
+ <path d="M0-36v7m0 58v7m-36-36h7m58 0h7M-17-17l34 34m0-34-34 34" stroke="#a5b8d8" stroke-opacity=".62"/>
+ <path d="M0-23l5 18 18 5-18 5-5 18-5-18-18-5 18-5Z" fill="#a5b8d8"/>
+ <path d="M0-23v23l-5-5Zm23 23H0l5 5ZM0 23V0l-5 5Zm-23-23H0l-5-5Z" fill="#f3e5bd"/>
+ <circle r="3" fill="#34435c"/>
+</g>
+</svg>

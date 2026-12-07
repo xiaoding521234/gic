@@ -44,6 +44,8 @@ namespace GIC.UI
             if (oldState == newState && _switchRoutine != null) return;
 
             _currentState = newState;
+            if (oldState != newState && newState == RoomState.DisconnectedClient)
+                ResetBattlefieldView(leaveRoom: true);
 
             // 视图切换（列表↔房间）走过渡动画；同态刷新/关闭中/开局转场中（isClosing）即时刷新
             bool panelSwitch = (oldState == RoomState.DisconnectedClient)
@@ -73,33 +75,24 @@ namespace GIC.UI
             // 重新激活时靠此恢复完成态；切换过渡内在新面板设起始态前执行，顺序无冲突）
             SnapAllPanelsToRest();
 
-            if (startButton) startButton.gameObject.SetActive(!isDisconnected);
-            if (readyToggleButton) readyToggleButton.gameObject.SetActive(isHost);
+            if (startButton) startButton.gameObject.SetActive(isHost);
+            if (readyToggleButton) readyToggleButton.gameObject.SetActive(_currentState == RoomState.ConnectedClient);
             if (addAIPlayerButton) addAIPlayerButton.gameObject.SetActive(isHost); // 增AI仅房主（2026-10-11 联机批）
-            if (leaveRoomButton && _leaveRoomText != null)
-            {
-                if (isDisconnected)
-                    _leaveRoomText.SetSingleEntry(new LocalizedString("UIText", "Back"));
-                else
-                    _leaveRoomText.SetSingleEntry(new LocalizedString("UIText", "LeaveRoom"));
-            }
+            screenTitle.SetSingleEntry(new LocalizedString("UIText", isDisconnected ? "Coop_RoomBrowser" : "Room"));
             if (createRoomButton) createRoomButton.gameObject.SetActive(isDisconnected);
 
             // 地图下拉权威化（2026-10-11 联机批）：仅 host 可选图；下拉选中同步权威名
             if (boardDropdown) boardDropdown.interactable = isHost;
-
-            if (_roomTitle != null)
-            {
-                _roomTitle.SetSingleEntry(isHost
-                    ? new LocalizedString("UIText", "MyRoom")
-                    : new LocalizedString("UIText", "OpponentRoom"));
-            }
 
             if (!isDisconnected)
             {
                 SyncBoardDropdownToAuthority();
                 UpdateRoomPanel();
                 RefreshRoomVisuals();
+            }
+            else
+            {
+                ResetBattlefieldView();
             }
         }
 
@@ -175,7 +168,7 @@ namespace GIC.UI
             if (emptyRoomHintObj == null || _emptyRoomHint == null) return;
             emptyRoomHintObj.gameObject.SetActive(true);
             _emptyRoomHint.SetSingleEntry(new LocalizedString("UIText",
-                joining ? "Coop_JoiningRoom" : "SearchingServers"));
+                joining ? "Coop_JoiningRoom" : "Coop_ScanRooms"));
         }
 
         private void CancelJoin()
@@ -231,7 +224,7 @@ namespace GIC.UI
             if (emptyRoomHintObj == null || _emptyRoomHint == null) return;
             emptyRoomHintObj.gameObject.SetActive(true);
             _emptyRoomHint.SetSingleEntry(new LocalizedString("UIText",
-                creating ? "CreatingRoom" : "SearchingServers"));
+                creating ? "CreatingRoom" : "Coop_ScanRooms"));
         }
 
         /// <summary>房间列表滚动视图（ServerListScroll）：从 serverListContent 向上解析所属 ScrollRect——
@@ -278,7 +271,6 @@ namespace GIC.UI
 
         void OnStartClick()
         {
-            if (_currentState == RoomState.ConnectedClient) { ToggleSelfReady(); return; }
             if (_currentState != RoomState.Host || !NetworkServer.active) return;
             if (isClosing) return; // 已在开局转场/关闭中
 
@@ -294,7 +286,7 @@ namespace GIC.UI
                 config.MatchId = System.Guid.NewGuid().ToString("N");
                 if (_roomManager?.TryBeginBattleExchange(config.MatchId, remotePlayers) != true)
                 {
-                    ShowStartBlockedToast("Coop_NotAllReady");
+                    PopupManager.Instance?.ShowToast(new LocalizedString("UIText", "Coop_LaunchRosterChanged"));
                     return;
                 }
                 EventBusHub.Instance.SendToPlayers(remotePlayers, new StartBattleEvent
@@ -326,7 +318,8 @@ namespace GIC.UI
                 return;
             }
             if (string.IsNullOrEmpty(evt.MatchId) || evt.Players == null || evt.Players.Count < 2
-                || evt.Players.Any(p => p == null || string.IsNullOrEmpty(p.PlayerId) || p.MoraIncomePercent <= 0))
+                || evt.Players.Any(p => p == null || string.IsNullOrEmpty(p.PlayerId) || p.MoraIncomePercent <= 0
+                    || !p.Team.IsBattleTeam()))
             {
                 GICLog.Warn("[CoopScreen] 开局配置不完整；联机请使用同一版本");
                 return;
@@ -367,8 +360,7 @@ namespace GIC.UI
         /// <summary>
         /// 开局就绪校验（2026-10-11 联机批重写；B7 LAN 全员就绪门扩展，2026-09-13 用户拍板加轻提示）：
         /// 人数超地图出生区上限 / 出生点冲突（Random 不参与，运行期落位不算冲突） / 颜色冲突 /
-        /// **至少两名不同队伍的玩家**（1 人不能开局；队伍下拉仅 A/B，>2 队防御性拦） /
-        /// 有真人未准备（AI 恒就绪）——任一未过弹 PopupText 轻提示说明原因。
+        /// 至少两支实际队伍（每名独立玩家自成一队）/ 来宾未准备（房主和 AI 不参与）——轻提示说明原因。
         /// 校验序=结构性问题（容量→出生点→颜色→队伍）先于状态问题（准备）。
         /// </summary>
         private bool ValidateStartConditions()
@@ -379,9 +371,6 @@ namespace GIC.UI
             PopupManager.Instance?.ShowToast(new LocalizedString("UIText", block));
             return false;
         }
-
-        private void ShowStartBlockedToast(string key)
-            => PopupManager.Instance.ShowToast(new LocalizedString(TableName.PopupText.ToString(), key));
 
         /// <summary>
         /// 开局转场（本机局拆线，联机保留连接）：

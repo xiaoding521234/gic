@@ -39,7 +39,8 @@ namespace GIC.Editor
             foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { ArtDirectory }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (path.EndsWith("/backdrop.png") || path.EndsWith("/header_constellation.png")) continue;
+                if (path.EndsWith("/backdrop.png") || path.EndsWith("/header_constellation.png")
+                    || path.EndsWith("/room_header.png") || path.EndsWith("/room_stardust.png")) continue;
                 var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 if (texture != null && !included.Contains(texture)) missing.Add(texture);
             }

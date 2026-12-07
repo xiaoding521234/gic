@@ -4,6 +4,7 @@ using UnityEngine.Localization;
 using UnityEngine.UI;
 using System.Collections.Generic;
 using System.Linq;
+using GIC.Battle;
 using GIC.Framework;
 using GIC.Data;
 using GIC.Tool;
@@ -27,8 +28,13 @@ namespace GIC.UI
         [SerializeField] private TextCombiner profileButtonText;
         [SerializeField] private Button refreshServersButton;
         [SerializeField] private TextCombiner refreshServersText;
+        [SerializeField] private LobbySeatSettings seatSettings;
+        [SerializeField] private LobbySeatActions seatActions;
+
         private readonly Dictionary<string, PlayerRowView> _playerRows = new Dictionary<string, PlayerRowView>();
-        private readonly List<GameObject> _emptySeats = new List<GameObject>();
+        internal const int VisibleSeatSlots = 8;
+        private readonly List<LobbyVacantSeatView> _emptySeats = new List<LobbyVacantSeatView>();
+        private string _selectedSeatId;
 
         private void InitLobbyPresentation()
         {
@@ -40,6 +46,7 @@ namespace GIC.UI
             });
             profileButton.onClick.AddListener(() => { if (!isClosing) UIManager.Instance.Open(Screens.Settings, "profile"); });
             refreshServersButton.onClick.AddListener(() => { if (!isClosing && !_startingHost && !_joining) RefreshServers(); });
+            mapViewButton.onClick.AddListener(ToggleBattlefieldView);
             copyAddressText.SetSingleEntry(new LocalizedString("UIText", "Coop_CopyAddress"));
             profileButtonText.SetSingleEntry(new LocalizedString("UIText", "Profile_Title"));
             refreshServersText.SetSingleEntry(new LocalizedString("UIText", "Coop_Refresh"));
@@ -52,9 +59,9 @@ namespace GIC.UI
 
         private void ToggleSelfReady()
         {
-            if (isClosing || _currentState == RoomState.DisconnectedClient) return;
+            if (isClosing || _currentState != RoomState.ConnectedClient) return;
             string id = _playerManager.SelfPlayerID;
-            if (_playerManager.GetPlayerInfo(id) != null)
+            if (RoomLobbyRules.RequiresReady(_playerManager.GetPlayerInfo(id)))
                 EventBusHub.Instance.Send(new ToggleReadyRequestEvent { TargetPlayerID = id });
         }
         #region PlayerManager evt
@@ -67,11 +74,14 @@ namespace GIC.UI
         void OnPlayerInfoUpdated(string playerID, PlayerInfo updatedInfo)
         {
             if (_currentState == RoomState.DisconnectedClient) return;
-            if (_playerRows.TryGetValue(playerID, out var rowUI)) rowUI.RefreshFromPlayerInfo(updatedInfo);
+            if (_playerRows.TryGetValue(playerID, out var rowUI))
+                rowUI.RefreshFromPlayerInfo(updatedInfo, CanManageSeat(updatedInfo));
             else RefreshPlayerList();
+            if (playerID == _selectedSeatId) PresentSelectedSeat(updatedInfo);
+            if (playerID == seatActions.TargetId) seatActions.Refresh(_playerManager.SelfPlayerID, updatedInfo);
             RefreshLobbyActions();
-            // 出生点/颜色变化 → 地图预览标记同步（轻刷新——纹理/标记零重建）
-            mapPreview?.RefreshPlayersOnly(_playerManager?.GetAllPlayers());
+            if (mapPreview.isActiveAndEnabled)
+                mapPreview.RefreshPlayersOnly(_playerManager.GetAllPlayers());
         }
 
         #endregion
@@ -86,18 +96,9 @@ namespace GIC.UI
                 _roomIP.AddStaticEntry(RoomEndpoint);
             }
 
-            if (_roomPort != null)
-            {
-                _roomPort.ClearAllEntries();
-                _roomPort.AddStaticEntry($":{_network.GetCurrentPort()}");
-            }
-
-            if (_roomBoard != null && boardDropdown && boardDropdown.options.Count > boardDropdown.value)
-            {
-                _roomBoard.ClearAllEntries();
-                _roomBoard.AddStaticEntry(boardDropdown.options[boardDropdown.value].text);
-            }
-            mapRulesText.SetSingleEntry(new LocalizedString("UIText", "Coop_MapRules"));
+            var map = GetSelectedMapConfig();
+            _roomBoard?.SetSingleEntry(map == null ? "—" : string.IsNullOrEmpty(map.mapName) ? map.name : map.mapName);
+            mapRulesText.SetSingleEntry(new LocalizedString("UIText", "Coop_TeamChoices"));
             mapRulesText.AddStaticEntry($" · {LobbyCapacity}");
             mapRulesText.AddEntry(new LocalizedString("UIText", "Coop_SeatsUnit"));
         }
@@ -107,16 +108,16 @@ namespace GIC.UI
         internal void RefreshRoomVisuals()
         {
             RefreshPlayerList();
-            mapPreview?.Refresh(GetSelectedMapConfig(), _playerManager?.GetAllPlayers());
+            RefreshBattlefieldView();
             RefreshLobbyActions();
         }
 
         void RefreshPlayerList()
         {
             if (_playerManager == null) return;
-            int zoneCount = CurrentSpawnZoneCount();
             var players = _playerManager.GetAllPlayers().OrderByDescending(p => p.IsHost).ThenBy(p => p.IsAI).ThenBy(p => p.PlayerID, System.StringComparer.Ordinal).ToList();
             var ids = new HashSet<string>(players.Select(p => p.PlayerID));
+            if (seatActions.TargetId != null && !ids.Contains(seatActions.TargetId)) seatActions.DismissImmediately();
             foreach (string id in _playerRows.Keys.Where(id => !ids.Contains(id)).ToList())
             {
                 var row = _playerRows[id];
@@ -124,30 +125,82 @@ namespace GIC.UI
                 Destroy(row.gameObject);
                 _playerRows.Remove(id);
             }
+            string self = _playerManager.SelfPlayerID;
             foreach (var player in players)
             {
                 if (!_playerRows.TryGetValue(player.PlayerID, out var row))
                 {
                     row = Instantiate(playerRowPrefab, playerListContent).GetComponent<PlayerRowView>();
                     _playerRows.Add(player.PlayerID, row);
-                    row.Setup(player, zoneCount);
+                    row.Setup(player.PlayerID, SelectSeat, ShowSeatActions);
                 }
-                else { row.SetSpawnZoneCount(zoneCount); row.RefreshFromPlayerInfo(player); }
+                row.RefreshFromPlayerInfo(player, CanManageSeat(player));
                 row.transform.SetAsLastSibling();
             }
-            int emptyCount = Mathf.Max(0, LobbyCapacity - players.Count);
-            while (_emptySeats.Count < emptyCount)
+            int openCount = Mathf.Max(0, LobbyCapacity - players.Count);
+            int visibleCount = Mathf.Max(0, VisibleSeatSlots - players.Count);
+            while (_emptySeats.Count < visibleCount)
             {
-                var seat = Instantiate(emptySeatPrefab, playerListContent);
-                seat.GetComponent<Button>().onClick.AddListener(OnAddAIPlayerClick);
+                var seat = Instantiate(emptySeatPrefab, playerListContent).GetComponent<LobbyVacantSeatView>();
+                seat.Bind(OnAddAIPlayerClick);
                 _emptySeats.Add(seat);
             }
             for (int i = 0; i < _emptySeats.Count; i++)
             {
-                _emptySeats[i].SetActive(i < emptyCount);
-                _emptySeats[i].GetComponent<Button>().interactable = _currentState == RoomState.Host;
-                _emptySeats[i].transform.SetAsLastSibling();
+                var seat = _emptySeats[i];
+                seat.gameObject.SetActive(i < visibleCount);
+                if (i >= visibleCount) continue;
+                seat.Present(i < openCount, _currentState == RoomState.Host);
+                seat.transform.SetAsLastSibling();
             }
+            if (_selectedSeatId == null || !ids.Contains(_selectedSeatId))
+                _selectedSeatId = ids.Contains(self) ? self : null;
+            PresentSelectedSeat(_selectedSeatId == null ? null : _playerManager.GetPlayerInfo(_selectedSeatId));
+        }
+
+        private void SelectSeat(string id)
+        {
+            if (isClosing || _currentState == RoomState.DisconnectedClient || !_playerRows.ContainsKey(id)) return;
+            _selectedSeatId = id;
+            PresentSelectedSeat(_playerManager.GetPlayerInfo(id));
+        }
+
+        private bool CanManageSeat(PlayerInfo target) => _currentState == RoomState.Host
+            && RoomLobbyRules.CanKickSeat(_playerManager.SelfPlayerID, target);
+
+        private void ShowSeatActions(string id, RectTransform anchor)
+        {
+            if (!IsRoomViewActive || !_playerRows.ContainsKey(id)) return;
+            var target = _playerManager.GetPlayerInfo(id);
+            if (!CanManageSeat(target)) return;
+            seatSettings.DismissDropdowns();
+            seatActions.Open(_playerManager.SelfPlayerID, target, anchor, OnSeatAction);
+        }
+
+        private void OnSeatAction(string id, bool reminder)
+        {
+            if (!IsRoomViewActive || !_playerRows.ContainsKey(id)) return;
+            var target = _playerManager.GetPlayerInfo(id);
+            if (!CanManageSeat(target)) return;
+            if (!reminder)
+            {
+                EventBusHub.Instance.Send(new KickPlayerRequestEvent { TargetPlayerID = id });
+                return;
+            }
+
+            if (!RoomLobbyRules.CanRemindSeat(_playerManager.SelfPlayerID, target)) return;
+            string key = _roomManager?.SendReadyReminder(id);
+            if (key != null) PopupManager.Instance?.ShowToast(new LocalizedString("UIText", key));
+        }
+
+        private void PresentSelectedSeat(PlayerInfo player)
+        {
+            foreach (var pair in _playerRows) pair.Value.SetSelected(pair.Key == player?.PlayerID);
+            string actor = _playerManager.SelfPlayerID;
+            string target = player?.PlayerID;
+            bool host = _currentState == RoomState.Host;
+            bool canEdit = RoomLobbyRules.CanEdit(actor, target, selfOnly: !host);
+            seatSettings.Present(player, CurrentSpawnZoneCount(), canEdit, player?.IsAI == true && CanManageSeat(player));
         }
 
         private void RefreshLobbyActions()
@@ -157,22 +210,21 @@ namespace GIC.UI
             bool host = _currentState == RoomState.Host;
             var self = players.Find(p => p.PlayerID == _playerManager.SelfPlayerID);
             string block = RoomLobbyRules.StartBlock(players, LobbyCapacity, CurrentSpawnZoneCount());
-            seatCountText.SetSingleEntry(new LocalizedString("UIText", "Coop_Seats"));
+            seatCountText.SetSingleEntry(new LocalizedString("UIText", "Coop_ReadyArea"));
             seatCountText.AddStaticEntry($"  {players.Count} / {LobbyCapacity}");
-            readinessText.SetSingleEntry(new LocalizedString("UIText", "Coop_Readiness"));
-            readinessText.AddStaticEntry($"  {players.Count(p => p.IsReady || p.IsAI)} / {players.Count}");
-            launchHint.SetSingleEntry(new LocalizedString("UIText", block ?? "Coop_AllReady"));
-            if (startButton != null)
+            int guests = players.Count(RoomLobbyRules.RequiresReady);
+            readinessText.gameObject.SetActive(guests > 0);
+            if (guests > 0)
             {
-                startButton.interactable = host ? block == null : self != null;
-                _startGameText?.SetSingleEntry(new LocalizedString("UIText", host ? "StartGame" : self?.IsReady == true ? "Coop_CancelReady" : "Coop_Prepare"));
+                readinessText.SetSingleEntry(new LocalizedString("UIText", "Coop_GuestReadiness"));
+                readinessText.AddStaticEntry($"  {players.Count(p => RoomLobbyRules.RequiresReady(p) && p.IsReady)} / {guests}");
             }
-            readyToggleButton.gameObject.SetActive(host);
-            readyToggleButton.interactable = self != null;
-            readyToggleText.SetSingleEntry(new LocalizedString("UIText", self?.IsReady == true ? "Coop_CancelReady" : "Coop_Prepare"));
+            launchHint.SetSingleEntry(new LocalizedString("UIText", block ?? (host ? "Coop_ReadyToLaunch" : "Coop_WaitForHostStart")));
+            if (startButton != null) startButton.interactable = host && block == null;
+            readyToggleButton.interactable = !host && RoomLobbyRules.RequiresReady(self);
+            if (!host)
+                readyToggleText.SetSingleEntry(new LocalizedString("UIText", self?.IsReady == true ? "Coop_CancelReady" : "Coop_Prepare"));
             addAIPlayerButton.interactable = players.Count < LobbyCapacity;
-            foreach (var seat in _emptySeats)
-                if (seat.activeSelf) seat.GetComponent<Button>().interactable = host && players.Count < LobbyCapacity;
         }
 
         /// <summary>当前权威地图出生区数（出生下拉选项源；空图兜底 8=枚举上限）</summary>
@@ -184,8 +236,10 @@ namespace GIC.UI
 
         void ClearPlayerList()
         {
+            seatActions.DismissImmediately();
             _playerRows.Clear();
             _emptySeats.Clear();
+            _selectedSeatId = null;
             if (playerListContent == null) return;
             for (int i = 0; i < playerListContent.childCount; i++)
             {

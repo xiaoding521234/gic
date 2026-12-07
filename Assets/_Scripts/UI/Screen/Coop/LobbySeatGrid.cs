@@ -9,6 +9,8 @@ namespace GIC.UI
     public sealed class LobbySeatGrid : UIBehaviour
     {
         [SerializeField] private float cardAspect = 2.5f;
+        [SerializeField] private float fixedCardHeight;
+
         protected override void OnEnable() { base.OnEnable(); Resize(); }
         protected override void OnRectTransformDimensionsChange() { base.OnRectTransformDimensionsChange(); Resize(); }
 
@@ -18,7 +20,9 @@ namespace GIC.UI
             if (grid == null) return;
             int columns = Mathf.Max(1, grid.constraintCount);
             float width = (((RectTransform)transform).rect.width - grid.padding.horizontal - grid.spacing.x * (columns - 1)) / columns;
-            if (width > 0f) grid.cellSize = new Vector2(width, width / Mathf.Max(0.5f, cardAspect));
+            if (width <= 0f) return;
+            float height = fixedCardHeight > 0f ? fixedCardHeight : width / Mathf.Max(0.5f, cardAspect);
+            grid.cellSize = new Vector2(width, height);
         }
     }
 }

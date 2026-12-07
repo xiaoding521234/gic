@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="864" viewBox="0 0 1280 576">
+<defs>
+<linearGradient id="paper" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c5c4cb" stop-opacity="1"/><stop offset="0.14" stop-color="#cdcdd2" stop-opacity="1"/><stop offset="0.52" stop-color="#e3e3e7" stop-opacity="1"/><stop offset="0.83" stop-color="#e5eaf0" stop-opacity="1"/><stop offset="1" stop-color="#e2ecef" stop-opacity="1"/></linearGradient>
+<radialGradient id="mist"><stop stop-color="#f1faff" stop-opacity=".54"/><stop offset="1" stop-color="#f1faff" stop-opacity="0"/></radialGradient>
+<pattern id="fogHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0v8" stroke="#b0b9cf" stroke-opacity=".28" stroke-width="4"/></pattern>
+<pattern id="dot" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#fff"/></pattern>
+
+</defs>
+<path fill="url(#paper)" d="M0 0h1280v576H0z"/>
+<ellipse cx="1220" cy="494" rx="476" ry="230" fill="url(#mist)"/>
+<ellipse cx="175" cy="515" rx="335" ry="215" fill="url(#mist)" opacity=".84"/>
+<g fill="none" stroke="#fbfdff" stroke-linejoin="round">
+ <path opacity=".55" stroke-width="3.6" d="M-20 418l180-46-82 181-54-54 76-16-74-94 116 41-110 17z"/>
+ <path opacity=".28" stroke-width="2.1" d="M14 496l126-9 31-76-74 24-38-75m3 142 119 18 20-98 63 82-211-25m58-76 64 110-12-127"/>
+ <path opacity=".37" stroke-width="2.5" d="m1083 523 129-126 52 141-93-59 50-3-87-63 25 111 73-44-113-13 112 53z"/>
+ <path opacity=".28" stroke-width="2" d="M1256 400l-123 81-81-10 118 72m-126-24 80-79 105 101-143-23m121-104-67 85 138 14-70-48"/>
+ <path opacity=".21" stroke-width="1.3" d="M-32 235a86 86 0 0 1 79 104m-68-100a61 61 0 0 1 59 72m1139 263a113 113 0 0 1 117-137m-99 139a96 96 0 0 1 97-121"/>
+</g>
+<circle cx="1121" cy="365" r="50" fill="url(#fogHatch)" opacity=".52"/>
+<circle cx="1064" cy="494" r="53" fill="url(#dot)" opacity=".39"/>
+<circle cx="2" cy="181" r="27" fill="#bbc1ce" opacity=".34"/>
+<circle cx="2" cy="181" r="24" fill="none" stroke="#fafaff" opacity=".4"/>
+<g fill="#fff" opacity=".66">
+<path transform="translate(76 469) scale(0.44)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(117 512) scale(0.32)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(109 384) scale(0.25)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(34 405) scale(0.28)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(1140 476) scale(0.34)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(1206 436) scale(0.39)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(1244 512) scale(0.3)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(1063 515) scale(0.21)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/><path transform="translate(618 548) scale(0.17)" d="M0-12C1.8-3.5 3.8-1.9 12 0 3.8 1.9 1.8 3.5 0 12-1.8 3.5-3.8 1.9-12 0-3.8-1.9-1.8-3.5 0-12Z"/>
+</g>
+</svg>

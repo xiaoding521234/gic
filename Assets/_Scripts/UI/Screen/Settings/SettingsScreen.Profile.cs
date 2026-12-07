@@ -21,8 +21,8 @@ namespace GIC.UI
         private void InitProfileSettings()
         {
             editProfileButton.onClick.AddListener(ShowProfilePicker);
-            editProfileText.SetSingleEntry(new LocalizedString("UIText", "Profile_Edit"));
-            profileHint.SetSingleEntry(new LocalizedString("UIText", "Profile_Hint"));
+            editProfileText.SetSingleEntry(new LocalizedString("UIText", "Profile_EditAppearance"));
+            profileHint.SetSingleEntry(new LocalizedString("UIText", "Profile_AppearanceHint"));
             RefreshProfilePreview();
         }
 
@@ -33,9 +33,10 @@ namespace GIC.UI
             if (profilePickerPrefab == null) return;
             if (_profilePicker == null)
                 _profilePicker = Instantiate(profilePickerPrefab, accountSettings.GetComponentInParent<Canvas>().transform);
-            _profilePicker.Show(_saveManager.CurrentSave.profile, profile =>
+            var save = _saveManager.CurrentSave;
+            _profilePicker.Show(save.profile, save.EnumerateOwnedUnitIds(), profile =>
             {
-                _saveManager.ModifyNow(save => save.profile = profile.Copy());
+                _saveManager.ModifyNow(current => current.profile = profile.Copy());
                 RefreshProfilePreview();
                 if (NetworkClient.isConnected)
                     EventBusHub.Instance.Send(new SetPlayerProfileRequestEvent { Profile = profile.Copy() });

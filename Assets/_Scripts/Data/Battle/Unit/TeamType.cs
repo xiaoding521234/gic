@@ -3,7 +3,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 队伍类型（A=先手/B=后手；枚举预留至 8 队，B1 实际只用 A/B）
+    /// 对局实际队伍 A 至 I；Independent 仅用于房间选择。
     /// </summary>
     public enum TeamType
     {
@@ -16,5 +16,12 @@ namespace GIC.Data
         G = 6,
         H = 7,
         I = 8,
+        Independent = 9,
+    }
+
+    internal static class TeamTypeExtensions
+    {
+        internal static bool IsBattleTeam(this TeamType team)
+            => (int)team >= (int)TeamType.A && (int)team <= (int)TeamType.I;
     }
 }

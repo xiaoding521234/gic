@@ -11,6 +11,17 @@ namespace GIC.Framework
         public static int Capacity(int spawnZones, int networkLimit)
             => Math.Max(0, Math.Min(8, Math.Min(spawnZones, networkLimit)));
 
+        public static bool RequiresReady(PlayerInfo player) => player != null && !player.IsHost && !player.IsAI;
+
+        public static bool CanKickSeat(string actorId, PlayerInfo target)
+            => actorId == PlayerID.Host && target != null && !string.IsNullOrEmpty(target.PlayerID)
+                && target.PlayerID != actorId && !target.IsHost;
+
+        public static bool CanRemindSeat(string actorId, PlayerInfo target)
+            => CanKickSeat(actorId, target) && RequiresReady(target) && !target.IsReady;
+
+        public static bool IsTeamChoice(TeamType team) => team is TeamType.A or TeamType.B or TeamType.Independent;
+
         public static bool CanEdit(string actorId, string targetId, bool hostOnly = false, bool selfOnly = false)
         {
             if (string.IsNullOrEmpty(actorId) || actorId == PlayerID.Unknown || actorId == PlayerID.Offline
@@ -29,10 +40,12 @@ namespace GIC.Framework
                 return "Coop_SpawnConflict";
             if (players.Any(p => !Enum.IsDefined(typeof(PlayerColor), p.Color)) || players.GroupBy(p => p.Color).Any(g => g.Count() > 1))
                 return "Coop_ColorConflict";
-            var teams = players.Select(p => p.Team).Distinct().ToList();
-            if (players.Any(p => p.Team != TeamType.A && p.Team != TeamType.B) || teams.Count > 2) return "Coop_TeamLimit";
-            if (teams.Count < 2) return "Coop_NeedTwoTeams";
-            if (players.Any(p => !p.IsAI && !p.IsReady)) return "Coop_NotAllReady";
+            if (players.Any(p => !IsTeamChoice(p.Team))) return "Coop_InvalidTeamChoice";
+            int teams = players.Count(p => p.Team == TeamType.Independent)
+                + (players.Any(p => p.Team == TeamType.A) ? 1 : 0)
+                + (players.Any(p => p.Team == TeamType.B) ? 1 : 0);
+            if (teams < 2) return "Coop_NeedOpponents";
+            if (players.Any(p => RequiresReady(p) && !p.IsReady)) return "Coop_GuestsNeedReady";
             return null;
         }
     }

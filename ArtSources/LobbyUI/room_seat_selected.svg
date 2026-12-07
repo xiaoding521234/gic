@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="22" viewBox="0 0 128 22">
+<defs>
+<linearGradient id="sel" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#93d4fa" stop-opacity="1"/><stop offset="0.57" stop-color="#80bafa" stop-opacity="1"/><stop offset="1" stop-color="#9380e9" stop-opacity="1"/></linearGradient>
+</defs>
+<path d="M2 8h124v3c0 5-3 8-8 8H10c-5 0-8-3-8-8z" fill="url(#sel)"/>
+<path d="M6 14h116" stroke="#e7f3ff" stroke-opacity=".57" stroke-width="1.5"/>
+</svg>

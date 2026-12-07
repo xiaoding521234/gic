@@ -380,6 +380,436 @@
         0,
         0
       ]
+    },
+    "room_stardust": {
+      "width": 1920,
+      "height": 864,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_header": {
+      "width": 1920,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_action_normal": {
+      "width": 416,
+      "height": 90,
+      "border": [
+        98,
+        44,
+        98,
+        44
+      ]
+    },
+    "room_action_hover": {
+      "width": 416,
+      "height": 90,
+      "border": [
+        98,
+        44,
+        98,
+        44
+      ]
+    },
+    "room_action_pressed": {
+      "width": 416,
+      "height": 90,
+      "border": [
+        98,
+        44,
+        98,
+        44
+      ]
+    },
+    "room_action_disabled": {
+      "width": 416,
+      "height": 90,
+      "border": [
+        98,
+        44,
+        98,
+        44
+      ]
+    },
+    "room_pill_normal": {
+      "width": 284,
+      "height": 84,
+      "border": [
+        44,
+        41,
+        44,
+        41
+      ]
+    },
+    "room_pill_hover": {
+      "width": 284,
+      "height": 84,
+      "border": [
+        44,
+        41,
+        44,
+        41
+      ]
+    },
+    "room_pill_pressed": {
+      "width": 284,
+      "height": 84,
+      "border": [
+        44,
+        41,
+        44,
+        41
+      ]
+    },
+    "room_pill_disabled": {
+      "width": 284,
+      "height": 84,
+      "border": [
+        44,
+        41,
+        44,
+        41
+      ]
+    },
+    "room_field_normal": {
+      "width": 160,
+      "height": 88,
+      "border": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "room_field_hover": {
+      "width": 160,
+      "height": 88,
+      "border": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "room_field_pressed": {
+      "width": 160,
+      "height": 88,
+      "border": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "room_field_disabled": {
+      "width": 160,
+      "height": 88,
+      "border": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    "room_open_normal": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        13,
+        13,
+        13,
+        13
+      ]
+    },
+    "room_open_hover": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        13,
+        13,
+        13,
+        13
+      ]
+    },
+    "room_open_pressed": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        13,
+        13,
+        13,
+        13
+      ]
+    },
+    "room_open_disabled": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        13,
+        13,
+        13,
+        13
+      ]
+    },
+    "room_frame": {
+      "width": 128,
+      "height": 128,
+      "border": [
+        14,
+        14,
+        14,
+        14
+      ]
+    },
+    "room_seat": {
+      "width": 128,
+      "height": 240,
+      "border": [
+        14,
+        119,
+        14,
+        119
+      ]
+    },
+    "room_seat_selected": {
+      "width": 128,
+      "height": 22,
+      "border": [
+        14,
+        9,
+        14,
+        9
+      ]
+    },
+    "room_gold_badge": {
+      "width": 128,
+      "height": 48,
+      "border": [
+        24,
+        23,
+        24,
+        23
+      ]
+    },
+    "room_open_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_spinner_glyph": {
+      "width": 192,
+      "height": 192,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_nav_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_exit_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_network_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_spark_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_host_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_wait_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_map_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_preview_back": {
+      "width": 600,
+      "height": 300,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_closed_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_role_badge": {
+      "width": 192,
+      "height": 40,
+      "border": [
+        21,
+        19,
+        21,
+        19
+      ]
+    },
+    "room_gold_badge_hover": {
+      "width": 128,
+      "height": 48,
+      "border": [
+        24,
+        23,
+        24,
+        23
+      ]
+    },
+    "room_gold_badge_pressed": {
+      "width": 128,
+      "height": 48,
+      "border": [
+        24,
+        23,
+        24,
+        23
+      ]
+    },
+    "room_gold_badge_disabled": {
+      "width": 128,
+      "height": 48,
+      "border": [
+        24,
+        23,
+        24,
+        23
+      ]
+    },
+    "room_more_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_spawn_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_team_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_crown_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_bell_glyph": {
+      "width": 96,
+      "height": 96,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "room_color_tile": {
+      "width": 48,
+      "height": 40,
+      "border": [
+        10,
+        10,
+        10,
+        10
+      ]
     }
   }
 }

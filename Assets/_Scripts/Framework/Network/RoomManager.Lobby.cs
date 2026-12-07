@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GIC.Battle;
 using GIC.Data;
 using Mirror;
@@ -10,6 +11,8 @@ namespace GIC.Framework
     {
         private UnitConfig _profileUnits;
         private UnitConfig ProfileUnits => _profileUnits != null ? _profileUnits : (_profileUnits = Resources.Load<UnitConfig>("Configs/UnitConfig"));
+        private readonly Dictionary<string, double> _readyReminderAfter = new Dictionary<string, double>();
+        private const double ReadyReminderCooldown = 8.0;
 
         public int RoomCapacity => CapacityFor(FindRoomMap(RoomMapConfigName));
 
@@ -25,6 +28,7 @@ namespace GIC.Framework
         public void ResetLobby()
         {
             ResetBattleExchange();
+            _readyReminderAfter.Clear();
             RoomMapConfigName = BattleLaunchConfig.DefaultMapName;
             playerManager.ClearPlayers();
         }
@@ -37,11 +41,11 @@ namespace GIC.Framework
 
         private bool ValidChange(BaseEvent request, string target)
         {
-            if (request is SetTeamRequestEvent team) return team.Team == TeamType.A || team.Team == TeamType.B;
+            if (request is SetTeamRequestEvent team) return RoomLobbyRules.IsTeamChoice(team.Team);
             if (request is SetColorRequestEvent color) return Enum.IsDefined(typeof(PlayerColor), color.Color);
             if (request is SetSpawnRequestEvent spawn)
                 return (int)spawn.SpawnPosition >= 0 && (int)spawn.SpawnPosition <= Math.Min(8, FindRoomMap(RoomMapConfigName)?.spawnZones?.Count ?? 0);
-            if (request is ToggleReadyRequestEvent) return playerManager.GetPlayerInfo(target)?.IsAI == false;
+            if (request is ToggleReadyRequestEvent) return RoomLobbyRules.RequiresReady(playerManager.GetPlayerInfo(target));
             if (request is SetAIConfigRequestEvent ai)
                 return playerManager.GetPlayerInfo(target)?.IsAI == true && Enum.IsDefined(typeof(AIDifficulty), ai.AIDifficulty)
                     && Array.IndexOf(AIPersonas, ai.AIPersona) >= 0;
@@ -56,6 +60,21 @@ namespace GIC.Framework
         private void ResetReadyAndBroadcast()
         {
             foreach (var player in playerManager.ResetHumanReadiness()) BroadcastPlayer(player);
+        }
+
+        /// <summary>Only the local host can send a ready reminder; it is not a client request.</summary>
+        internal string SendReadyReminder(string targetId)
+        {
+            if (!NetworkServer.active || IsBattleRoomLocked || string.IsNullOrEmpty(targetId)) return null;
+            var target = playerManager.GetPlayerInfo(targetId);
+            if (!RoomLobbyRules.CanRemindSeat(playerManager.SelfPlayerID, target) || !IsRemoteHuman(targetId)) return null;
+            double now = Time.unscaledTimeAsDouble;
+            if (_readyReminderAfter.TryGetValue(targetId, out double allowedAt) && now < allowedAt)
+                return "Coop_ReminderCooldown";
+
+            _readyReminderAfter[targetId] = now + ReadyReminderCooldown;
+            EventBusHub.Instance.PublishToPlayer(targetId, new ReadyReminderEvent { TargetPlayerID = targetId });
+            return "Coop_ReminderSent";
         }
 
         private sealed class SetPlayerProfileHandler : IEventHandler<SetPlayerProfileRequestEvent>

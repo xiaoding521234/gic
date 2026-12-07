@@ -9,6 +9,7 @@ using Mirror;
 using Mirror.Discovery;
 using GIC.Framework;
 using GIC.Data;
+using GIC.Data.Event;
 using GIC.Tool;
 namespace GIC.UI
 {
@@ -18,9 +19,8 @@ namespace GIC.UI
     {
         [Header("房间详情")]
         public GameObject roomPanel;
-        [FormerlySerializedAs("roomTitleText")] public TextMeshProUGUI roomTitleObj;
+        [SerializeField] private TextCombiner screenTitle;
         [FormerlySerializedAs("roomIPText")] public TextMeshProUGUI roomIPObj;
-        [FormerlySerializedAs("roomPortText")] public TextMeshProUGUI roomPortObj;
         [FormerlySerializedAs("roomBoardText")] public TextMeshProUGUI roomBoardObj;
         public Transform playerListContent;
         public GameObject playerRowPrefab;
@@ -29,7 +29,7 @@ namespace GIC.UI
         public Button createRoomButton;
 
         [Header("房间正式化（2026-10-11 联机批）")]
-        [Tooltip("地图预览（房间右上角，RA2 式地形小图+出生点标记）")]
+        [Tooltip("战场卡片的地形和出生点预览")]
         public BattleMapPreviewUI mapPreview;
         [Tooltip("增加AI玩家按钮（仅 host 可见；点击登记一名 AI 玩家）")]
         public Button addAIPlayerButton;
@@ -46,21 +46,20 @@ namespace GIC.UI
         private CoopNetworkController _network;
         [Autowired] private PlayerManager _playerManager;
         [Autowired] private RoomManager _roomManager;
+        [Autowired] private PositionManager _positionManager;
         private MyNetworkManager _netMgr;
         private MyNetworkDiscovery _discovery;
 
-        private TextCombiner _roomTitle;
         private TextCombiner _roomIP;
-        private TextCombiner _roomPort;
         private TextCombiner _roomBoard;
         private TextCombiner _emptyRoomHint;
-        private TextCombiner _leaveRoomText;
         private TextCombiner _createRoomText;
         private TextCombiner _startGameText;
         private TextCombiner _addAIText;
 
         // 远端开战广播接收（房主直接使用已冻结的开局配置）。
         private StartBattleEventHandler _startBattleHandler;
+        private ReadyReminderHandler _readyReminderHandler;
         private bool _visibleEventsBound;
 
         // ── IClosable 实现 ──
@@ -68,17 +67,9 @@ namespace GIC.UI
 
         private void EnsureTextCombiners()
         {
-            _roomTitle = EnsureTC(roomTitleObj);
             _roomIP = EnsureTC(roomIPObj);
-            _roomPort = EnsureTC(roomPortObj);
             _roomBoard = EnsureTC(roomBoardObj);
             _emptyRoomHint = EnsureTC(emptyRoomHintObj);
-
-            if (_leaveRoomText == null && leaveRoomButton != null)
-            {
-                var tmp = leaveRoomButton.GetComponentInChildren<TextMeshProUGUI>();
-                if (tmp != null) _leaveRoomText = EnsureTC(tmp);
-            }
 
             if (_createRoomText == null && createRoomButton != null)
             {
@@ -118,10 +109,9 @@ namespace GIC.UI
             ClearPlayerList();
             ClearServerList();
             EnsureTextCombiners();
-            _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", "SearchingServers"));
+            _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", "Coop_ScanRooms"));
             _createRoomText?.SetSingleEntry(new LocalizedString("UIText", "CreateRoom"));
             _startGameText?.SetSingleEntry(new LocalizedString("UIText", "StartGame"));
-            _leaveRoomText?.SetSingleEntry(new LocalizedString("UIText", "Back"));
             _addAIText?.SetSingleEntry(new LocalizedString("UIText", "Coop_AddAIPlayer"));
             // 动画目标位缓存由面板上的 GlassPanelAnimator 在自身 Awake 自动完成（§39）
         }
@@ -140,6 +130,7 @@ namespace GIC.UI
             InitLobbyPresentation();
             InitBoardDropdown();
             _startBattleHandler = new StartBattleEventHandler(this);
+            _readyReminderHandler = new ReadyReminderHandler(this);
         }
 
         /// <summary>
@@ -177,12 +168,15 @@ namespace GIC.UI
         {
             CancelInvoke();
             _switchRoutine = null;
+            seatActions.DismissImmediately();
+            ResetBattlefieldView();
             UnbindVisibleEvents();
             base.OnDisable();          // 出栈注销+可关闭注销+PopAll 锁保险丝
         }
 
         void Update()
         {
+            TickBattlefieldView();
             if (_network != null && _network.IsTimedOut)
                 StopDiscoveryAndUpdateUI();
         }
@@ -252,6 +246,8 @@ namespace GIC.UI
         {
             if (_startBattleHandler != null)
                 EventBusHub.Instance.Subscribe<StartBattleEvent>(_startBattleHandler, this);
+            if (_readyReminderHandler != null)
+                EventBusHub.Instance.Subscribe<ReadyReminderEvent>(_readyReminderHandler, this);
             if (_roomManager != null)
                 _roomManager.OnRoomMapChanged += OnRoomMapChangedHandler;
         }
@@ -263,11 +259,10 @@ namespace GIC.UI
                 _roomManager.OnRoomMapChanged -= OnRoomMapChangedHandler;
         }
 
-        /// <summary>增加 AI 玩家按钮（仅 host 可见可点）：登记空连接 AI 玩家（服务器侧分配
-        /// ID/颜色/队伍，恒就绪）；点击 AI 行名字=移除（Kick 链既有守卫）</summary>
+        /// <summary>房主添加 AI；服务器分配 ID、颜色和队伍，AI 自动就绪。</summary>
         private void OnAddAIPlayerClick()
         {
-            if (isClosing || _currentState != RoomState.Host) return;
+            if (isClosing || _currentState != RoomState.Host || _playerManager.GetPlayerCount() >= LobbyCapacity) return;
             EventBusHub.Instance.Send(new AddAIPlayerRequestEvent());
         }
 
@@ -335,7 +330,6 @@ namespace GIC.UI
         private void OnSelfIDChanged(string id)
         {
             if (_currentState == RoomState.DisconnectedClient) return;
-            ClearPlayerList();
             RefreshRoomVisuals();
         }
 
@@ -348,6 +342,22 @@ namespace GIC.UI
             public StartBattleEventHandler(CoopScreen screen) => _screen = screen;
             public bool CanHandle(StartBattleEvent e) => e.Source == EventSource.Network;
             public void Handle(StartBattleEvent e) => _screen.OnStartBattleReceived(e);
+        }
+
+        private class ReadyReminderHandler : IEventHandler<ReadyReminderEvent>
+        {
+            private readonly CoopScreen _screen;
+            public ReadyReminderHandler(CoopScreen screen) => _screen = screen;
+            public bool CanHandle(ReadyReminderEvent e) => e.Source == EventSource.Network && e.SourcePlayerID == PlayerID.Host
+                && _screen.IsRoomViewActive && _screen._currentState == RoomState.ConnectedClient
+                && NetworkClient.isConnected && e.TargetPlayerID == _screen._playerManager?.SelfPlayerID;
+
+            public void Handle(ReadyReminderEvent e)
+            {
+                var self = _screen._playerManager.GetSelfPlayerInfo();
+                if (RoomLobbyRules.CanRemindSeat(PlayerID.Host, self))
+                    PopupManager.Instance?.ShowToast(new LocalizedString("UIText", "Coop_ReadyReminder"));
+            }
         }
     }
 }

@@ -152,6 +152,8 @@ namespace GIC.Battle
                 FogMode = BattleFogMode.Skirmish,
                 Players = new List<BattlePlayerSetup>(),
             };
+            var sharedTeams = new HashSet<TeamType>();
+            var soloPlayers = new List<BattlePlayerSetup>();
             foreach (var p in players)
             {
                 var setup = new BattlePlayerSetup
@@ -167,6 +169,19 @@ namespace GIC.Battle
                 };
                 setup.ResolveRules();
                 config.Players.Add(setup);
+                if (setup.Team == TeamType.Independent) soloPlayers.Add(setup);
+                else sharedTeams.Add(setup.Team);
+            }
+
+            // Resolve on the host before either launch path consumes the same frozen roster.
+            // Preserve setup order for spawn allocation and unit IDs.
+            soloPlayers.Sort((left, right) => StringComparer.Ordinal.Compare(left.PlayerId, right.PlayerId));
+            int next = (int)TeamType.A;
+            foreach (var solo in soloPlayers)
+            {
+                while (sharedTeams.Contains((TeamType)next)) next++;
+                if (next > (int)TeamType.I) throw new InvalidOperationException("No distinct team left for an independent player.");
+                solo.Team = (TeamType)next++;
             }
             return config;
         }

@@ -63,6 +63,18 @@ namespace GIC.Data
         }
     }
 
+    /// <summary>Room host to a single unready guest.</summary>
+    public class ReadyReminderEvent : BaseEvent
+    {
+        public string TargetPlayerID;
+
+        public ReadyReminderEvent()
+        {
+            Type = GIC.Framework.EventType.None;
+            Immediate = true;
+        }
+    }
+
     // ==================== 客户端请求事件（客户端 -> 服务器） ====================
 
     /// <summary>

@@ -175,6 +175,7 @@ namespace GIC.Framework
         public void HandleServerDisconnect(NetworkConnectionToClient conn)
         {
             string playerID = conn.connectionId.ToString();
+            _readyReminderAfter.Remove(playerID);
             if (playerManager.GetPlayerInfo(playerID) == null) return;
             _battleExchange?.MarkDisconnected(playerID);
             playerManager.UnregisterPlayer(playerID);
@@ -376,9 +377,9 @@ namespace GIC.Framework
 
             public void Handle(KickPlayerRequestEvent e)
             {
-                if (!_room.CanEdit(e, e.TargetPlayerID, hostOnly: true) || e.TargetPlayerID == PlayerID.Host) return;
+                if (!_room.CanEdit(e, e.TargetPlayerID, hostOnly: true)) return;
                 var info = _room.playerManager.GetPlayerInfo(e.TargetPlayerID);
-                if (info == null) return;
+                if (!RoomLobbyRules.CanKickSeat(e.SourcePlayerID, info)) return;
 
                 if (info.connectionToClient != null)
                 {

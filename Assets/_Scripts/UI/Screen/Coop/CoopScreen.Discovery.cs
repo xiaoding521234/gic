@@ -133,7 +133,7 @@ namespace GIC.UI
             bool listEmpty = !_network.FoundServers.Any();
             emptyRoomHintObj.gameObject.SetActive(listEmpty);
             if (listEmpty)
-                _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", _network.IsDiscovering ? "SearchingServers" : "NoServersFound"));
+                _emptyRoomHint?.SetSingleEntry(new LocalizedString("UIText", _network.IsDiscovering ? "Coop_ScanRooms" : "Coop_NoLanRooms"));
         }
 
         void ClearServerList()
@@ -191,7 +191,7 @@ namespace GIC.UI
             }
 
             boardDropdown.AddOptions(options);
-            boardDropdown.value = 0;
+            boardDropdown.SetValueWithoutNotify(0);
             boardDropdown.RefreshShownValue();
         }
 
