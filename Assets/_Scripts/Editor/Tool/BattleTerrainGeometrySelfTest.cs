@@ -13,15 +13,20 @@ namespace GIC.Editor
         public static void Run()
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Exit Play Mode before checking terrain geometry.");
-            var map = Resources.Load<BattleMapConfig>("Configs/BattleMap_FirstMap")?.BuildData();
+            var config = Resources.Load<BattleMapConfig>("Configs/" + BattleLaunchConfig.DefaultMapName);
+            var map = config?.BuildData();
             Require(map != null, "Starfell Lake map is missing or invalid.");
             VerifyContour(map, isStarfell: true);
             VerifyStarfellScale(map);
             VerifyFineRules();
             VerifyJunctions();
             VerifyPaintBlend();
-            VerifyPaintedMesh(map, VerifySurfaceMaterials());
-            Debug.Log("[GIC.Terrain] PASS: 连续材质、岸坡与水线、视觉拾取、米制尺寸及细地形玩法。");
+            BattleTerrainPaletteSelfTest.VerifyBrush();
+            BattleTerrainPaletteSelfTest.VerifySampler();
+            BattleTerrainPaletteSelfTest.VerifySpanRoundTrip();
+            var stamps = BattleTerrainPaletteSelfTest.VerifyArtAsset(config, map);
+            VerifyPaintedMesh(map, VerifySurfaceMaterials(), stamps);
+            Debug.Log("[GIC.Terrain] PASS: 连续材质、地表调色板、岸坡与水线、视觉拾取、米制尺寸及细地形玩法。");
         }
 
         internal static void VerifyStarfellScale(BattleMapData map)
@@ -239,9 +244,9 @@ namespace GIC.Editor
                 "A single terrain edit must repaint the fringe without changing its logical neighbours.");
         }
 
-        internal static void VerifyPaintedMesh(BattleMapData map, Material material)
+        internal static void VerifyPaintedMesh(BattleMapData map, Material material, BattleTerrainStamp[] stamps = null)
         {
-            var surface = new BattleTerrainSurface(map, 0.5f, 0.36f);
+            var surface = new BattleTerrainSurface(map, 0.5f, 0.36f, stamps);
             var mesh = surface.BuildGroundMesh(material, null, out var materials);
             Require(mesh != null, "Starfell has no painted ground.");
             try
@@ -256,13 +261,21 @@ namespace GIC.Editor
                 var uv = mesh.uv;
                 var low = new List<Vector4>(); mesh.GetUVs(1, low);
                 var high = new List<Vector4>(); mesh.GetUVs(2, high);
+                var finishes = new List<Vector4>(); mesh.GetUVs(3, finishes);
+                var tint = new List<Vector4>(); mesh.GetUVs(4, tint);
+                Require(low.Count == positions.Length && high.Count == positions.Length && finishes.Count == positions.Length
+                    && tint.Count == positions.Length, "Terrain paint UV streams do not match the mesh.");
+                float maxFinish = 0f, maxTint = 0f;
                 for (int i = 0; i < positions.Length; i++)
                 {
                     Require(uv[i].x == positions[i].x && uv[i].y == positions[i].z, "A texture restarted at a tile boundary.");
-                    var a = low[i]; var b = high[i];
-                    Require(Mathf.Abs(a.x + a.y + a.z + a.w + b.x + b.y + b.z - 1f) < 1e-5f,
+                    var f = finishes[i];
+                    maxFinish = Mathf.Max(maxFinish, Mathf.Max(Mathf.Max(f.x, f.y), Mathf.Max(f.z, f.w)));
+                    maxTint = Mathf.Max(maxTint, tint[i].w);
+                    Require(Mathf.Abs(BattleTerrainPaletteSelfTest.Weight(low[i], high[i], f) - 1f) < 1e-5f,
                         "Material coverage turned into a dark seam.");
                 }
+                if (stamps != null) Require(maxFinish > 0.5f && maxTint > 0.1f, "The authored paint was not baked into the runtime mesh.");
             }
             finally { UnityEngine.Object.DestroyImmediate(mesh); }
         }
@@ -277,6 +290,11 @@ namespace GIC.Editor
             VerifyTop(material, "Sand", "stellarlake_silt_mask.png", 0.56f);
             VerifyTop(material, "Flagstone", "battle_brick_top_v3.png", 0.69f);
             VerifyTop(material, "Cobble", "stellarlake_cobble_mask.png", 0.46f);
+            const string geology = "stellarlake_geology_mask.png";
+            VerifyTop(material, "Geology", geology, 0.57f);
+            Require(AssetImporter.GetAtPath("Assets/Art/Battle/Textures/" + geology) is TextureImporter importer
+                && !importer.sRGBTexture && !importer.alphaIsTransparency && importer.wrapMode == TextureWrapMode.Repeat && importer.mipmapEnabled,
+                "The packed geology mask must be imported as a linear, repeatable data texture.");
             return material;
         }
 

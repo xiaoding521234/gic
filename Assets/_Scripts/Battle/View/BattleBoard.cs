@@ -104,6 +104,8 @@ namespace GIC.Battle
         private BattleTerrainSurface _paintedTerrain;
         private BattleMeadow _meadow;
         private Material _flatFallbackWater;
+        private BattleTerrainArt _terrainArt;
+        private BattleTerrainStamp[] _artCells;
         private bool _baseTerrainDirty, _buildDecor;
         private Func<int, int, bool> _includeDecorCell;
 
@@ -116,6 +118,7 @@ namespace GIC.Battle
         private readonly List<Vector3> _surfacePositions = new List<Vector3>();
         private readonly List<Vector2> _surfaceUv = new List<Vector2>();
         private readonly List<Vector4> _surfacePaint = new List<Vector4>();
+        private readonly List<Vector4> _surfaceTint = new List<Vector4>();
         private readonly List<int> _surfaceTriangles = new List<int>();
         private readonly Dictionary<long, int> _surfaceCorners = new Dictionary<long, int>();
         /// <summary>#17 审查批：薄冰面板重建帧内合并——同帧多条 TerrainChange 命令（多格冻结/融化）
@@ -178,6 +181,9 @@ namespace GIC.Battle
         {
             Map = map;
             _openingTerrain = map.Clone(); // 地脉保留开局地形，不随主世界冻融或底材变化。
+            _artCells = null;
+            if (_terrainArt != null && !_terrainArt.TryExpand(map.TerrainWidth, map.TerrainHeight, out _artCells))
+                GIC.Framework.GICLog.Warn("[BattleBoard] 地表画板与地形尺寸不符或数据无效，本局使用基础地表。");
             _activeTerrainDimension = BattleDimension.MainWorld;
             _baseTerrainDirty = _buildDecor = false;
             _includeDecorCell = null;
@@ -219,6 +225,8 @@ namespace GIC.Battle
             RebuildResourceNodes(map.resourceNodes);
         }
 
+        internal void UseTerrainArt(BattleTerrainArt art) => _terrainArt = art;
+
         private void ClearTerrainGeometry()
         {
             _meadow?.Dispose();
@@ -243,7 +251,7 @@ namespace GIC.Battle
 
             bool painted = HasPaintedMaterials;
             _paintedTerrain = painted || map.HasFineTerrain
-                ? new BattleTerrainSurface(map, _tileTopHeight, _waterSurfaceHeight) : null;
+                ? new BattleTerrainSurface(map, _tileTopHeight, _waterSurfaceHeight, painted ? _artCells : null, _openingTerrain) : null;
             if (!painted && _tileVisuals != null && _tileVisuals.使用手绘地形)
                 GIC.Framework.GICLog.Warn("[BattleBoard] 手绘地形材质未配齐，使用旧地形。");
             if (_paintedTerrain != null)
@@ -884,6 +892,7 @@ namespace GIC.Battle
             var verts = _surfacePositions; verts.Clear();
             var uvs = _surfaceUv; uvs.Clear();
             var paint = _surfacePaint; paint.Clear();
+            var tint = _surfaceTint; tint.Clear();
             var tris = _surfaceTriangles; tris.Clear();
             var cornerIndex = _surfaceCorners; cornerIndex.Clear();
             Func<int, int, TileType> iceSource = ice ? TerrainSourceTile : (Func<int, int, TileType>)null;
@@ -918,7 +927,11 @@ namespace GIC.Battle
             mesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
             mesh.SetVertices(verts);
             mesh.SetUVs(0, uvs);
-            if (_paintedTerrain != null) mesh.SetUVs(1, paint);
+            if (_paintedTerrain != null)
+            {
+                mesh.SetUVs(1, paint);
+                if (!ice) mesh.SetUVs(2, tint);
+            }
             mesh.SetTriangles(tris, 0);
             var bounds = mesh.bounds;
             bounds.Expand(new Vector3(0f, 2f * GetWaterWaveMaxHeight(), 0f));
@@ -930,7 +943,11 @@ namespace GIC.Battle
                 if (cornerIndex.TryGetValue(key, out int index)) return index;
                 var pos = _paintedTerrain != null ? _paintedTerrain.LatticePosition(x, z, height)
                     : new Vector3((float)x / subdiv - Map.width * 0.5f, height, (float)z / subdiv - Map.height * 0.5f);
-                if (_paintedTerrain != null) paint.Add(_paintedTerrain.LakePaint(x, z, iceSource));
+                if (_paintedTerrain != null)
+                {
+                    paint.Add(_paintedTerrain.LakePaint(x, z, iceSource));
+                    if (!ice) tint.Add(_paintedTerrain.WaterTint(x, z));
+                }
                 index = verts.Count;
                 cornerIndex.Add(key, index);
                 verts.Add(pos);

@@ -1,0 +1,4337 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1c41d15109847c8b98c953a05bb9012, type: 3}
+  m_Name: StarfellTerrainArt
+  m_EditorClassIdentifier:
+  _columns: 60
+  _rows: 60
+  _spans:
+  - first: 449
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 450
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 452
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 453
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 454
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 455
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 457
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 508
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 509
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 510
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 511
+    count: 5
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 516
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 517
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 567
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 568
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 569
+    count: 3
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 572
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 573
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 574
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 621
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 622
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 623
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 625
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 627
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 628
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 629
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 630
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 631
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 632
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 633
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 634
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 679
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 680
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 681
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 682
+    count: 4
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 686
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 687
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 692
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 693
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 738
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 739
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 740
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 741
+    count: 5
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 746
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 747
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 798
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 799
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 800
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 801
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 803
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 804
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 813
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 815
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 817
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 857
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 858
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 859
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 860
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 861
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 862
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 863
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 875
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 876
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 877
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 918
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 919
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 920
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 936
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 937
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 938
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 982
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 983
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 997
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 998
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1003
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1004
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1005
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1006
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1007
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 1010
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1011
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1012
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1014
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1037
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1038
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1039
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1040
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1041
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1042
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1043
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1058
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1059
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1064
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1065
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1066
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1067
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1068
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1070
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1071
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1072
+    count: 3
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1075
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1076
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1097
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1098
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1099
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1101
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1102
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1118
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1119
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1120
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1125
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1126
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1128
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1130
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1131
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1132
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1133
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1134
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1135
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1156
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1157
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1158
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1160
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1161
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1180
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1185
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1186
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1188
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1194
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1215
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1216
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1217
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1218
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1219
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1246
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1247
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1248
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1249
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1274
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1275
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1277
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1278
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1308
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1309
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1310
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1311
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 1337
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1338
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1370
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1371
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1372
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1396
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1397
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1398
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1406
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1423
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1430
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1431
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1432
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1433
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1465
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1466
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1467
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1468
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1469
+    count: 6
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1475
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1483
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1484
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1491
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1492
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1494
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1495
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1525
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1526
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1527
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1528
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1529
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1530
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1531
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1892867409
+  - first: 1532
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1533
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1535
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1543
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1544
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1546
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1551
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1552
+    count: 3
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1555
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1556
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1567
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1585
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1586
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1587
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1588
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1589
+    count: 4
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1593
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1604
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1605
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1606
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1607
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1611
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1612
+    count: 3
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1615
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1616
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1627
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1628
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1629
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1630
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1648
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1649
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1650
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1652
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1653
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1654
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 1665
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1666
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1667
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1672
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1674
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1675
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1676
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1686
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1687
+    count: 3
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1690
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1691
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1694
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1709
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1710
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1711
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1713
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1714
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1726
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1727
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 1728
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1746
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1747
+    count: 3
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1750
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1751
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1752
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1753
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1765
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 1769
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1770
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1771
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1773
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1774
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1775
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1776
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1786
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1788
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1807
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1808
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1809
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1810
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1811
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1812
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1813
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1814
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1825
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1826
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1829
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1830
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1831
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1833
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1834
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1835
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1846
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 1848
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1869
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1870
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1871
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1872
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1873
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 1874
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1885
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1886
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 1887
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1889
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 1890
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1893
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1894
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1896
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1906
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1930
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 1931
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1932
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1933
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 1934
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 1946
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1947
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 1948
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 1953
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 1954
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1955
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 1970
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 1990
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 1991
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 1993
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 1994
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2007
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2008
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2026
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2030
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2031
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2047
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2048
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2049
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2050
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2051
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2054
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2055
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 2056
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2068
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2069
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2071
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2084
+    count: 4
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2090
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2091
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2092
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2104
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2105
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2106
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2107
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2108
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2109
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2110
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2111
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2115
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 2117
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2130
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2131
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2143
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2144
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 2147
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2149
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2150
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2151
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2152
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2153
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2163
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2164
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2165
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2166
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2168
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2169
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2170
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2176
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2177
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2187
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2192
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 2193
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2202
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2203
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 2209
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2210
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2211
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2212
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2213
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2214
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2223
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2224
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2225
+    count: 3
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2228
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2230
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2247
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2248
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2249
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2250
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1087561041
+  - first: 2251
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1892867409
+  - first: 2252
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 2253
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2262
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 2267
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2270
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2272
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2274
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2275
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2282
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2283
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2284
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2285
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2286
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2287
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2321
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2322
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 2161302865
+  - first: 2327
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2328
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 2331
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2332
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2333
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2335
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2336
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2342
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2343
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2344
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2346
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2354
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2381
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2382
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 2387
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 2392
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2393
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2394
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2396
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2403
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2404
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2405
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2441
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2442
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 2443
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2444
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2447
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 2448
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2450
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2453
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2454
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2455
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2456
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2501
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2503
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2504
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2505
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2507
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2508
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2509
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2510
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2512
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2513
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2514
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2515
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2541
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2543
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2544
+    count: 5
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2549
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2560
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2562
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2563
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2564
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2565
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2567
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 275367038
+  - first: 2572
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2573
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2575
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2576
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2601
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2602
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2604
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 819125585
+  - first: 2605
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1624431953
+  - first: 2606
+    count: 3
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1892867409
+  - first: 2609
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 1355996497
+  - first: 2610
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 550690129
+  - first: 2621
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 2623
+    count: 2
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2668
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2669
+    count: 3
+    stamp:
+      finish: 7
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 2672
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 282254673
+  - first: 2680
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2681
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2682
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2683
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2720
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2721
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2722
+    count: 2
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2724
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2725
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2726
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2729
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2730
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2731
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2732
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2733
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 2734
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 278640327
+  - first: 2735
+    count: 1
+    stamp:
+      finish: 7
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2781
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 281393574
+  - first: 2782
+    count: 1
+    stamp:
+      finish: 6
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 549829030
+  - first: 2783
+    count: 3
+    stamp:
+      finish: 6
+      coverage: 255
+      tint:
+        serializedVersion: 2
+        rgba: 818264486
+  - first: 2786
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2787
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2788
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2789
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2790
+    count: 6
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2796
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2797
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2843
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2844
+    count: 3
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2847
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2848
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2849
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2850
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2852
+    count: 3
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2855
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2856
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2857
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2859
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2861
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 275367038
+  - first: 2903
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 0
+  - first: 2904
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2905
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2906
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543266174
+  - first: 2907
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2909
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2911
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2913
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2915
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2917
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 2918
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2919
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 2921
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2922
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 275367038
+  - first: 2964
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2965
+    count: 1
+    stamp:
+      finish: 8
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2966
+    count: 2
+    stamp:
+      finish: 8
+      coverage: 64
+      tint:
+        serializedVersion: 2
+        rgba: 274830718
+  - first: 2970
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2971
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 2973
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 128
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 2975
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 2976
+    count: 6
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 2982
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3029
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 3030
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 3032
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 3036
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3037
+    count: 5
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 3042
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3086
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 3088
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 3089
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 3091
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 3099
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3100
+    count: 2
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 812237950
+  - first: 3102
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3146
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 3147
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 160
+      tint:
+        serializedVersion: 2
+        rgba: 543470021
+  - first: 3148
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 3149
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
+  - first: 3150
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 3160
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 275367038
+  - first: 3161
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 543802494
+  - first: 3206
+    count: 1
+    stamp:
+      finish: 9
+      coverage: 32
+      tint:
+        serializedVersion: 2
+        rgba: 275034565
+  - first: 3207
+    count: 2
+    stamp:
+      finish: 9
+      coverage: 96
+      tint:
+        serializedVersion: 2
+        rgba: 275034565

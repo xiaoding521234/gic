@@ -41,6 +41,7 @@ Shader "GIC/Battle/Curved Meadow"
                 float3 positionOS : POSITION;
                 half3 normalOS : NORMAL;
                 float4 wind : TEXCOORD0;
+                half4 tint : TEXCOORD1;
                 half4 paint : COLOR;
             };
 
@@ -68,6 +69,7 @@ Shader "GIC/Battle/Curved Meadow"
                 half3 leaf = lerp(_RootColor.rgb, _LeafColor.rgb, smoothstep(0.0h, 0.64h, (half)v.wind.z));
                 leaf = lerp(leaf, tip, smoothstep(0.36h, 1.0h, (half)v.wind.z));
                 leaf *= lerp(0.86h, 1.06h, sun * 0.67h + v.paint.g * 0.33h);
+                leaf = GicGradeGround(leaf, v.tint);
                 half3 petal = lerp(_PetalColor.rgb, _LilacColor.rgb, step(0.64h, v.paint.a));
                 petal = lerp(petal, _PollenColor.rgb, step(0.89h, v.paint.a));
                 half3 reedSeed = lerp(half3(0.74h, 0.63h, 0.36h), half3(0.99h, 0.91h, 0.67h),
@@ -75,7 +77,7 @@ Shader "GIC/Battle/Curved Meadow"
                 petal = lerp(petal, reedSeed, step(0.99h, v.paint.b));
                 half stone = step(0.06h, v.paint.a) * (1.0h - step(0.15h, v.paint.a));
                 half stoneTone = saturate(sun * 0.91h + v.paint.g * 0.16h);
-                half3 granite = lerp(half3(0.48h, 0.53h, 0.56h), half3(0.85h, 0.84h, 0.77h), stoneTone);
+                half3 granite = GicGradeGround(lerp(half3(0.48h, 0.53h, 0.56h), half3(0.85h, 0.84h, 0.77h), stoneTone), v.tint);
                 o.color = lerp(lerp(leaf, petal, step(0.2h, v.paint.a)), granite, stone);
                 return o;
             }

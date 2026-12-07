@@ -55,6 +55,7 @@ Shader "GIC/Battle/Painted Lake"
                 float3 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
                 half4 paint : TEXCOORD1;
+                half4 tint : TEXCOORD2;
             };
 
             struct Varyings
@@ -64,6 +65,7 @@ Shader "GIC/Battle/Painted Lake"
                 half4 paint : TEXCOORD1;
                 half3 normal : TEXCOORD2;
                 float3 viewDir : TEXCOORD3;
+                half4 tint : TEXCOORD4;
             };
 
             Varyings Vert(Attributes v)
@@ -82,6 +84,7 @@ Shader "GIC/Battle/Painted Lake"
                 o.positionCS = TransformObjectToHClip(p);
                 o.uv = v.uv;
                 o.paint = v.paint;
+                o.tint = v.tint;
                 o.normal = TransformObjectToWorldNormal(float3(-grad.x, 1, -grad.y));
                 o.viewDir = GetWorldSpaceViewDir(TransformObjectToWorld(p));
                 return o;
@@ -112,6 +115,7 @@ Shader "GIC/Battle/Painted Lake"
                 half4 water = lerp(_ShallowColor, _MidColor, smoothstep(0.045h, 0.58h, depth));
                 water = lerp(water, _DeepColor, smoothstep(0.46h, 1.0h, depth));
                 water.rgb = lerp(water.rgb, _SwampColor.rgb, marsh * 0.70h);
+                water.rgb = GicGradeGround(water.rgb, i.tint);
                 water.rgb *= 0.91h + a.b * 0.10h + b.b * 0.12h;
 
                 // Two samples of one packed texture drive the water. No opaque/depth copy or reflection camera.

@@ -43,6 +43,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 9150088944c3473cbfb39c340bf1a428, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _GeologyMap:
+        m_Texture: {fileID: 2800000, guid: 8020be47618143b4a7684913c23d9c1b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
     - _MeadowScale: 0.62
@@ -50,6 +54,7 @@ Material:
     - _SandScale: 0.56
     - _FlagstoneScale: 0.69
     - _CobbleScale: 0.46
+    - _GeologyScale: 0.57
     m_Colors:
     - _SandShade: {r: 0.72, g: 0.66, b: 0.47, a: 1}
     - _SandSun: {r: 0.91, g: 0.86, b: 0.67, a: 1}

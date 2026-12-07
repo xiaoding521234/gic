@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Bake the small, periodic data masks for the Starfell Lake materials (numpy + Pillow)."""
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -150,6 +151,25 @@ def silt():
     save("silt", tone, gravel, paint)
 
 
+def geology():
+    size = 512
+    x, y = grid(size)
+    wx = x + 0.065 * (noise(x, y, 9, 8, 170) - 0.5)
+    wy = y + 0.038 * (noise(x, y, 12, 11, 171) - 0.5)
+    # Slanted facets, with discontinuous seams rather than uniform polygon outlines.
+    _, edge, u, v, slate = cell_field(wx + wy, wy, 5, 9, 172, jitter=0.86)
+    stratum = noise(wx + wy, wy, 5, 24, 173)
+    fine = noise(x, y, 62, 51, 174)
+    tone = 0.23 + slate * 0.46 + stratum * 0.26 + (fine - 0.5) * 0.11
+    tone += np.clip(v * 0.21 - u * 0.14, -0.12, 0.12)
+    fissures = (1 - smooth(0.014, 0.108, edge)) * smooth(0.29, 0.83, stratum) * 0.85
+    deposits = noise(x, y, 9, 11, 175)
+    grains = brushes(size, 1050, 176, (1.7, 6.5), (1.1, 4.6), -0.55)
+    gravel = grains * (0.26 + 0.74 * smooth(0.16, 0.82, deposits))
+    moss = smooth(0.31, 0.71, deposits * 0.60 + noise(wx, wy, 25, 31, 177) * 0.28 + fine * 0.12)
+    save("geology", tone, fissures, gravel, moss)
+
+
 def lake():
     size = 512
     x, y = grid(size)
@@ -179,8 +199,9 @@ def lake():
 
 
 if __name__ == "__main__":
-    meadow()
-    flagstone()
-    cobble()
-    silt()
-    lake()
+    bakes = {func.__name__: func for func in (meadow, flagstone, cobble, silt, lake, geology)}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--only", choices=bakes, help="Bake just one mask")
+    args = parser.parse_args()
+    for bake in (bakes[args.only],) if args.only else bakes.values():
+        bake()

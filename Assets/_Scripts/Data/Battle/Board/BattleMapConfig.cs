@@ -66,6 +66,9 @@ namespace GIC.Data
         [TextArea]
         public List<string> terrainRows = new List<string>();
 
+        [Tooltip("可选的地表画板资产：只改变本地战场的材质和颜色，不写入开局地图数据。")]
+        public BattleTerrainArt terrainArt;
+
         [Header("资源点采集时间覆写（按格；空表=全部默认3秒）")]
         public List<ResourceNodeHarvestOverride> resourceNodeHarvestOverrides = new List<ResourceNodeHarvestOverride>();
 

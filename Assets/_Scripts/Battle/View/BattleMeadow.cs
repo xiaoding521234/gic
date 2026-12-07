@@ -25,16 +25,18 @@ namespace GIC.Battle
             internal readonly List<Vector3> Positions = new List<Vector3>();
             internal readonly List<Vector3> Normals = new List<Vector3>();
             internal readonly List<Vector4> Wind = new List<Vector4>();
+            internal readonly List<Vector4> Tint = new List<Vector4>();
             internal readonly List<Color32> Paint = new List<Color32>();
             internal readonly List<int> Triangles = new List<int>();
 
             internal int Count => Positions.Count;
 
-            internal void Vertex(Vector3 p, Vector3 n, Vector2 anchor, float flexibility, float phase, Color32 color)
+            internal void Vertex(Vector3 p, Vector3 n, Vector2 anchor, float flexibility, float phase, Color32 color, Vector4 tint = default)
             {
                 Positions.Add(p);
                 Normals.Add(n);
                 Wind.Add(new Vector4(anchor.x, anchor.y, flexibility, phase));
+                Tint.Add(tint);
                 Paint.Add(color);
             }
 
@@ -50,12 +52,13 @@ namespace GIC.Battle
                 mesh.SetVertices(Positions);
                 mesh.SetNormals(Normals);
                 mesh.SetUVs(0, Wind);
+                mesh.SetUVs(1, Tint);
                 mesh.SetColors(Paint);
                 mesh.SetTriangles(Triangles, 0, false);
                 // 固定块边界保留长草斜伸与顶点风摆余量；揭雾不改变 LOD 参考点。
                 mesh.bounds = new Bounds(new Vector3(0f, tileHeight + 0.20f, 0f),
                     new Vector3(ChunkSize + 1.24f, 1.12f, ChunkSize + 1.24f));
-                Positions.Clear(); Normals.Clear(); Wind.Clear(); Paint.Clear(); Triangles.Clear();
+                Positions.Clear(); Normals.Clear(); Wind.Clear(); Tint.Clear(); Paint.Clear(); Triangles.Clear();
             }
         }
 
@@ -165,14 +168,17 @@ namespace GIC.Battle
                 float gz = z + (j + 0.12f + 0.76f * Sample(keyX, keyZ, 2)) * step;
                 var tile = _map.GetBaseTerrain(Mathf.FloorToInt(gx * sub), Mathf.FloorToInt(gz * sub));
                 if (!BattleTerrainSurface.IsLand(tile)) continue;
-                var point = _surface.SampleGround(gx, gz, out float grass, out float shore);
+                var point = _surface.SampleGround(gx, gz, out float grass, out float shore, out var finishes, out var tint);
                 var anchor = new Vector2(point.x, point.z);
                 float field = BattleTerrainSurface.MeadowField(point.x, point.z);
                 float fringe = Mathf.SmoothStep(0f, 1f, (grass - 0.17f) / 0.66f);
                 float dry = Mathf.SmoothStep(0f, 1f, (shore - 0.045f) / 0.24f);
-                if (shore > 0.13f && shore < 0.52f && grass < 0.82f && Sample(keyX, keyZ, 100) < 0.036f)
+                float rocky = finishes.x + finishes.z * 0.55f;
+                float rocks = shore > 0.13f && shore < 0.52f && grass < 0.82f ? 0.036f : 0f;
+                rocks += Mathf.SmoothStep(0f, 1f, (rocky - 0.30f) / 0.52f) * 0.060f;
+                if (shore > 0.13f && Sample(keyX, keyZ, 100) < rocks)
                 {
-                    AddRockCluster(point, chunk.Center, keyX, keyZ, shore);
+                    AddRockCluster(point, chunk.Center, keyX, keyZ, shore, rocky, tint);
                     continue;
                 }
                 if (_map.HasFineTerrain && (tile == TileType.Sand || fringe > 0.20f)
@@ -181,7 +187,9 @@ namespace GIC.Battle
                 float coverage = Mathf.Lerp(0.29f, 0.88f, field) * fringe * dry;
                 if (Sample(keyX, keyZ, 3) >= coverage) continue;
 
-                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe);
+                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe) * (1f - 0.29f * finishes.w);
+                // 枯草和地表共用画笔色，未单独调色时也保留暖色穗尖。
+                tint += new Vector4(0.64f, 0.54f, 0.26f, 1f) * (0.36f * finishes.w * (1f - tint.w));
                 float phase = Sample(keyX, keyZ, 5);
                 float angle = Sample(keyX, keyZ, 4) * (2f * Mathf.PI);
                 int count = fringe < 0.75f ? 2 : field > 0.75f ? 4 : 3;
@@ -207,8 +215,8 @@ namespace GIC.Battle
                     float reach = height * Mathf.Lerp(0.46f, 0.85f, Sample(keyX, keyZ, salt + 4));
                     root -= chunk.Center + Vector3.up * 0.004f;
                     var paint = new Color32(Byte(field), Byte(Sample(keyX, keyZ, salt + 5)), Byte(phase), 0);
-                    AddBlade(_near, root, pointing, height, width, reach, anchor, phase, paint, canopy ? 3 : 2);
-                    if (canopy) AddBlade(_far, root, pointing, height * 0.86f, width * 1.32f, reach, anchor, phase, paint, 1);
+                    AddBlade(_near, root, pointing, height, width, reach, anchor, phase, paint, canopy ? 3 : 2, tint);
+                    if (canopy) AddBlade(_far, root, pointing, height * 0.86f, width * 1.32f, reach, anchor, phase, paint, 1, tint);
                 }
 
                 if (field > 0.56f && fringe > 0.90f && shore > 0.38f && Sample(keyX, keyZ, 60) < 0.018f)
@@ -216,12 +224,13 @@ namespace GIC.Battle
             }
         }
 
-        private void AddRockCluster(Vector3 point, Vector3 center, int x, int z, float shore)
+        private void AddRockCluster(Vector3 point, Vector3 center, int x, int z, float shore, float rocky, Vector4 tint)
         {
             float halfWidth = _map.width * 0.5f, halfHeight = _map.height * 0.5f;
             float angle = Sample(x, z, 101) * 2f * Mathf.PI;
             var along = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            float radius = Mathf.Min(shore * 0.73f, Mathf.Lerp(0.08f, 0.23f, Sample(x, z, 102)));
+            float radius = Mathf.Min(shore * 0.73f, Mathf.Lerp(0.08f, 0.23f + 0.09f * rocky, Sample(x, z, 102)));
+            tint *= 0.62f;
             for (int k = 0; k < 3; k++)
             {
                 var p = point + along * ((k == 0 ? 0f : k == 1 ? -1.2f : 1.4f) * radius);
@@ -263,9 +272,9 @@ namespace GIC.Battle
                     void Add(Geometry mesh)
                     {
                         int first = mesh.Count;
-                        mesh.Vertex(a, n, anchor, 0f, 0f, color);
-                        mesh.Vertex(b, n, anchor, 0f, 0f, color);
-                        mesh.Vertex(c, n, anchor, 0f, 0f, color);
+                        mesh.Vertex(a, n, anchor, 0f, 0f, color, tint);
+                        mesh.Vertex(b, n, anchor, 0f, 0f, color, tint);
+                        mesh.Vertex(c, n, anchor, 0f, 0f, color, tint);
                         mesh.Triangle(first, first + 1, first + 2);
                     }
                 }
@@ -296,37 +305,37 @@ namespace GIC.Battle
         }
 
         private static void AddBlade(Geometry mesh, Vector3 root, Vector3 forward, float height, float width,
-            float reach, Vector2 anchor, float phase, Color32 paint, int segments)
+            float reach, Vector2 anchor, float phase, Color32 paint, int segments, Vector4 tint = default)
         {
             int start = mesh.Count;
             var across = new Vector3(-forward.z, 0f, forward.x);
             var normal = (forward * 0.74f + Vector3.up * 0.52f).normalized;
-            mesh.Vertex(root - across * (width * 0.43f), normal, anchor, 0f, phase, paint);
-            mesh.Vertex(root + across * (width * 0.43f), normal, anchor, 0f, phase, paint);
+            mesh.Vertex(root - across * (width * 0.43f), normal, anchor, 0f, phase, paint, tint);
+            mesh.Vertex(root + across * (width * 0.43f), normal, anchor, 0f, phase, paint, tint);
             var tip = root + Vector3.up * (height * 0.97f) + forward * reach;
             if (segments == 1)
             {
-                mesh.Vertex(tip, normal, anchor, 1f, phase, paint);
+                mesh.Vertex(tip, normal, anchor, 1f, phase, paint, tint);
                 mesh.Triangle(start, start + 2, start + 1);
                 return;
             }
 
             var mid = root + Vector3.up * (height * 0.45f) + forward * (reach * 0.18f);
             var neck = root + Vector3.up * (height * 0.79f) + forward * (reach * 0.53f);
-            mesh.Vertex(mid - across * (width * 0.58f), normal, anchor, 0.44f, phase, paint);
-            mesh.Vertex(mid + across * (width * 0.47f), normal, anchor, 0.44f, phase, paint);
+            mesh.Vertex(mid - across * (width * 0.58f), normal, anchor, 0.44f, phase, paint, tint);
+            mesh.Vertex(mid + across * (width * 0.47f), normal, anchor, 0.44f, phase, paint, tint);
             mesh.Triangle(start, start + 2, start + 1);
             mesh.Triangle(start + 1, start + 2, start + 3);
             var tipNormal = (forward * 0.52f + Vector3.up * 0.85f).normalized;
             if (segments == 2)
             {
-                mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint);
+                mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint, tint);
                 mesh.Triangle(start + 2, start + 4, start + 3);
                 return;
             }
-            mesh.Vertex(neck - across * (width * 0.25f), tipNormal, anchor, 0.77f, phase, paint);
-            mesh.Vertex(neck + across * (width * 0.32f), tipNormal, anchor, 0.77f, phase, paint);
-            mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint);
+            mesh.Vertex(neck - across * (width * 0.25f), tipNormal, anchor, 0.77f, phase, paint, tint);
+            mesh.Vertex(neck + across * (width * 0.32f), tipNormal, anchor, 0.77f, phase, paint, tint);
+            mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint, tint);
             mesh.Triangle(start + 2, start + 4, start + 3);
             mesh.Triangle(start + 3, start + 4, start + 5);
             mesh.Triangle(start + 4, start + 6, start + 5);

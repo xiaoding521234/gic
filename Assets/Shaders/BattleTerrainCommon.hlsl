@@ -11,4 +11,10 @@ float GicMeadowField(float2 p)
 // Same warm key as the painted faces of the environment, with no extra shadow pass.
 static const half3 GicTerrainSun = half3(0.321, 0.766, -0.556);
 
+half3 GicGradeGround(half3 source, half4 paint)
+{
+    half luma = saturate(dot(source, half3(0.2126h, 0.7152h, 0.0722h)));
+    return source * (1.0h - paint.a) + paint.rgb * (0.56h + 0.72h * luma);
+}
+
 #endif
