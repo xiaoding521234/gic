@@ -1,0 +1,109 @@
+Assets/_Scripts/Battle/View/BattleTerrainSurface.cs
+  s_811bb7a6869e3b::t_2cc75b393c2011 59-64
+  s_811bb7a6869e3b::t_25b3e854c491c6 19,24,32,67,70,178-228
+  s_811bb7a6869e3b::t_06f6f21b8cba4a 117,234
+  s_811bb7a6869e3b::t_070f11eb71ae61 9,14-17,23,26,36-47,49,54-55,57-58,65-66,68-69,71-72,74,114-115,119,133,135-177,298,318,320,342,344-346,348
+  s_811bb7a6869e3b::t_b270fad68a807a 22,34-35,48,51,53,56,77,79,103,113,121-122,125-132,134,246,250-257,259-260,265,267-280,286-289,291-293,296-297,299-300,302,304-305,307-308,312,314-317,319,321-323,326,328-331,333-335,337-338
+Assets/Art/Battle/Materials/StarfellGroundBlend.mat
+  s_811bb7a6869e3b::t_4b4c9bed6df9ba 1-57
+Assets/_Scripts/Battle/View/BattleMeadow.cs
+  s_811bb7a6869e3b::t_2cc75b393c2011 49,173,175-176,216-238,241-246,248-251,255-270
+  s_811bb7a6869e3b::t_73ec633a49f1a9 56-57,159,166-172,178-181,184,187,197-202,208,214-215,279,284,289
+  s_811bb7a6869e3b::t_a334621eb8e141 239-240,252-254
+Assets/_Scripts/Battle/View/BattleCameraController.cs
+  s_811bb7a6869e3b::t_54a1bb5a243d95 339,346-349
+  s_811bb7a6869e3b::t_5b7cb2117a85a2 350-351
+Assets/Shaders/BattleMeadow.shader
+  s_811bb7a6869e3b::t_73ec633a49f1a9 73-75
+  s_811bb7a6869e3b::t_2cc75b393c2011 76-79
+Assets/_Scripts/Data/Battle/Board/TileVisualsConfig.cs
+  s_811bb7a6869e3b::t_2cd52628282e7e 31-32,36,39,42
+Assets/Art/Battle/Materials/StarfellLake.mat
+  s_811bb7a6869e3b::t_d771f736f251c4 40-42,45
+Assets/_Scripts/Battle/View/BattleGroundPaint.cs
+  s_811bb7a6869e3b::t_dc8b496c9975e3 1-83
+Assets/Shaders/BattleLake.shader
+  s_811bb7a6869e3b::t_d771f736f251c4 75-81,110,119-122,132,143,151-153
+Assets/Shaders/BattleGroundBlend.shader
+  s_811bb7a6869e3b::t_4b4c9bed6df9ba 1-94,102-103,105-111
+  s_811bb7a6869e3b::t_a1bb7443fb8b7b 95-101,104
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_811bb7a6869e3b::t_daa9b932cf8a98 697-699,704,711-721
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_811bb7a6869e3b::t_a334621eb8e141 433-434,437,442-453
+  s_811bb7a6869e3b::t_daa9b932cf8a98 2599
+  s_811bb7a6869e3b::t_4095a5ab6676a9 454-455
+Assets/Art/Battle/Materials/StarfellGroundBlend.mat.meta
+  s_811bb7a6869e3b::t_4b4c9bed6df9ba 1-8
+Assets/Resources/Configs/TileVisualsConfig.asset
+  s_811bb7a6869e3b::t_2cd52628282e7e 34
+Assets/_Scripts/Battle/View/BattleBoard.cs
+  s_811bb7a6869e3b::t_dfc20a0a85b282 11,27,29,89,93-95,106,164,246-247,251-263,275,277-281,429,517-519,645,648,660,700,743,752-754,761-762,783-789,874,879,964,992-1000
+  s_811bb7a6869e3b::t_06f6f21b8cba4a 226,1236-1242,1309,1312,1315,1320,1324-1343,1345-1353,1355,1440,1459,1469-1471,1473-1478
+  s_811bb7a6869e3b::t_54a1bb5a243d95 91
+  s_811bb7a6869e3b::t_a334621eb8e141 92,218,512,531,1321-1323
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_811bb7a6869e3b::t_54a1bb5a243d95 1738,1750,3149,3154,3156-3167,3172,3204,3323,3336-3337
+  s_811bb7a6869e3b::t_425adfc7ab8fc3 3107-3109,3111
+Assets/Shaders/BattleGroundBlend.shader.meta
+  s_811bb7a6869e3b::t_4b4c9bed6df9ba 1-9
+Assets/_Scripts/Editor/Tool/BattleTerrainGeometrySelfTest.cs
+  s_811bb7a6869e3b::t_0884ad56b5f935 83,105-120,227-234
+  s_811bb7a6869e3b::t_ae6adeb1e18700 2,22-24,62,64,73-82,84-88,127,139,141-142,201,203-210,212-220,222-226,235-280,283,286-287
+Assets/_Scripts/Battle/View/BattleHud.DeployPreview.cs
+  s_811bb7a6869e3b::t_54a1bb5a243d95 151,154-156
+Assets/_Scripts/Battle/View/BattlePlayer.DirectMovement.cs
+  s_811bb7a6869e3b::t_54a1bb5a243d95 72-74
+Assets/_Scripts/Battle/View/BattleTerrainContour.cs
+  s_811bb7a6869e3b::t_25b3e854c491c6 6,13,205-206,224
+Assets/_Scripts/Battle/View/BattleGroundPaint.cs.meta
+  s_811bb7a6869e3b::t_dc8b496c9975e3 1-11
+tools/validate-shaders.py
+  s_811bb7a6869e3b::t_4b4c9bed6df9ba 36
+docs/active/56-星落湖细地形与连续部署.md
+  s_811bb7a6869e3b::t_a334621eb8e141 25-27,32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "990ab3a42084b50fcab462ba151f38d2dfe74ca8",
+  "prompts": {},
+  "sessions": {
+    "s_811bb7a6869e3b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24080-24ac-70c2-8246-34e7a5c21cab",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_06f6f21b8cba4a": 6,
+    "t_070f11eb71ae61": 6,
+    "t_0884ad56b5f935": 7,
+    "t_25b3e854c491c6": 6,
+    "t_2cc75b393c2011": 7,
+    "t_2cd52628282e7e": 6,
+    "t_3136fd1f4ca792": 2,
+    "t_40641a5f746102": 2,
+    "t_425adfc7ab8fc3": 7,
+    "t_4b4c9bed6df9ba": 6,
+    "t_54a1bb5a243d95": 6,
+    "t_64f672545941ce": 2,
+    "t_73ec633a49f1a9": 6,
+    "t_745e072b3bdfa4": 2,
+    "t_8558b392029596": 2,
+    "t_a1bb7443fb8b7b": 7,
+    "t_a334621eb8e141": 7,
+    "t_ad5e91e67fc333": 2,
+    "t_ae6adeb1e18700": 6,
+    "t_b270fad68a807a": 4,
+    "t_d771f736f251c4": 6,
+    "t_daa9b932cf8a98": 6,
+    "t_dc8b496c9975e3": 4,
+    "t_dfc20a0a85b282": 6,
+    "t_e427f0622e257a": 2,
+    "t_ed57325ab347bb": 2
+  }
+}
