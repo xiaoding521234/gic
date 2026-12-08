@@ -14,6 +14,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
     {
         _MainTex ("视频帧 (RenderTexture)", 2D) = "white" {}
         _Color ("Tint", Color) = (1, 1, 1, 1)
+        [HideInInspector] _FrostEvent ("Frozen flash and breakup", Vector) = (0, 0, 0, 0)
         _FrozenAmount ("结冰进度", Range(0, 1)) = 0
         _FreezeFootY ("脚部世界Y", Float) = 0
         _FreezeTopY ("头顶世界Y", Float) = 1
@@ -132,7 +133,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = PaperdollCanvasUv(v.uv);
-                o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz; // 霜化遮罩=世界系梯度
+                o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 return o;
             }
 
@@ -158,7 +159,8 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 {
                     float2 o = abs(_MainTex_TexelSize.xy) * float2(4.0, _PackedAlpha > 0.5 ? 8.0 : 4.0);
                     half neighbor = max(PaperdollPair(i.uv, float2(o.x, 0.0)), PaperdollPair(i.uv, float2(0.0, o.y)));
-                    FrostApply(col, i.worldPos.y, i.uv, shapeAlpha, neighbor);
+                    float aspect = _PaperdollUvPerHeight.x > 0.0 ? clamp(1.0 / _PaperdollUvPerHeight.x, 0.28, 1.6) : 0.62;
+                    FrostApply(col, i.worldPos.y, i.uv, aspect, shapeAlpha, neighbor);
                 }
 
                 PaperdollApplyOutline(col, i.uv, shapeAlpha);

@@ -123,7 +123,7 @@ namespace GIC.UI
             }
 
             // 画板由各端已选择的本地地图资产提供，开局同步仍只传玩法地形。
-            _board.UseTerrainArt(mapConfig.terrainArt);
+            _board.UseTerrainArt(mapConfig.terrainArt, mapConfig.landscape);
             _player.UseBoard(_board);
             _player.ConfigureFog(launchConfig?.FogMode ?? BattleFogMode.None,
                 () => _session?.LocalPlayerId ?? BattleDebugPlayerIds.P1,

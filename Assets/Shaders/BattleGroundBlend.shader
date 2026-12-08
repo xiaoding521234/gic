@@ -14,6 +14,7 @@ Shader "GIC/Battle/Blend Ground"
         _FlagstoneScale ("Flagstone repeats per metre", Float) = 0.69
         _CobbleScale ("River stone repeats per metre", Float) = 0.46
         _GeologyScale ("Geology repeats per metre", Float) = 0.57
+        _FlagstoneWear ("Weathered flagstone shoulders", Range(0, 1)) = 0.30
         _SandShade ("Sand shade", Color) = (0.72, 0.66, 0.47, 1)
         _SandSun ("Sand sunlight", Color) = (0.91, 0.86, 0.67, 1)
         _WetTint ("Damp shore", Color) = (0.70, 0.78, 0.75, 1)
@@ -45,6 +46,7 @@ Shader "GIC/Battle/Blend Ground"
             CBUFFER_START(UnityPerMaterial)
                 float _MeadowScale, _EarthScale, _SandScale, _FlagstoneScale, _CobbleScale, _GeologyScale;
                 half4 _SandShade, _SandSun, _WetTint;
+                half _FlagstoneWear;
             CBUFFER_END
 
             struct Attributes
@@ -55,6 +57,7 @@ Shader "GIC/Battle/Blend Ground"
                 half4 high : TEXCOORD2;
                 half4 finishes : TEXCOORD3;
                 half4 tint : TEXCOORD4;
+                half4 landscape : TEXCOORD5;
             };
 
             struct Varyings
@@ -66,6 +69,7 @@ Shader "GIC/Battle/Blend Ground"
                 half2 light : TEXCOORD3;
                 half4 finishes : TEXCOORD4;
                 half4 tint : TEXCOORD5;
+                half4 landscape : TEXCOORD6;
             };
 
             Varyings Vert(Attributes v)
@@ -77,6 +81,7 @@ Shader "GIC/Battle/Blend Ground"
                 o.high = v.high;
                 o.finishes = v.finishes;
                 o.tint = v.tint;
+                o.landscape = v.landscape;
                 o.light = half2(GicMeadowField(o.metres), dot(TransformObjectToWorldNormal(v.normalOS), GicTerrainSun));
                 return o;
             }
@@ -92,10 +97,12 @@ Shader "GIC/Battle/Blend Ground"
                 half4 geology = SAMPLE_TEXTURE2D(_GeologyMap, sampler_GeologyMap, i.metres * _GeologyScale);
 
                 half field = i.light.x;
-                meadow *= lerp(half3(0.80h, 0.89h, 0.89h), half3(1.09h, 1.05h, 0.96h), field);
+                meadow *= lerp(half3(0.82h, 1.02h, 0.94h), half3(1.03h, 1.11h, 0.88h), field);
                 earth = earth * lerp(0.91h, 1.05h, field) * half3(1.09h, 1.05h, 0.93h);
                 half sandTone = saturate(0.28h + silt.r * 0.49h + field * 0.28h - silt.g * 0.24h);
                 half3 sand = lerp(_SandShade.rgb, _SandSun.rgb, sandTone + (1.0h - sandTone) * silt.b * 0.3h);
+                half worn = smoothstep(0.33h, 0.77h, geology.a * 0.69h + field * 0.47h) * _FlagstoneWear;
+                flagstone = lerp(flagstone, lerp(sand, meadow, 0.48h + 0.35h * geology.b), worn);
                 half3 riverstone = lerp(half3(0.45h, 0.55h, 0.54h), half3(0.82h, 0.84h, 0.77h), cobble.r);
                 riverstone = lerp(riverstone, half3(0.36h, 0.43h, 0.40h), cobble.g * 0.72h);
                 half3 snow = lerp(half3(0.71h, 0.82h, 0.88h), half3(0.96h, 0.98h, 1.0h), sandTone);
@@ -121,11 +128,21 @@ Shader "GIC/Battle/Blend Ground"
                            + granite * i.finishes.x + shingle * i.finishes.y + moss * i.finishes.z + dryMeadow * i.finishes.w;
                 half3 color = meadow * coverage + bare * (1.0h - grass * breakup);
                 color = GicGradeGround(color, i.tint);
+                half trail = smoothstep(0.16h, 0.88h, i.landscape.y + (geology.b - 0.23h) * i.landscape.y * 0.53h);
+                color = lerp(color, lerp(sand, earth, 0.28h), trail * 0.85h);
+                half3 cliff = lerp(granite, half3(0.31h, 0.44h, 0.58h), saturate(0.68h - i.light.y) * 0.73h);
+                color = lerp(color, cliff, saturate(i.landscape.x * (0.85h + geology.b * 0.37h)));
                 // A shared wet-sand band crosses the actual waterline. Depth is mostly a change in the water's color.
                 half wet = 1.0h - smoothstep(0.025h, 0.36h, i.high.w + (silt.r - 0.5h) * 0.065h);
                 color *= lerp(half3(1.0h, 1.0h, 1.0h), _WetTint.rgb, wet * 0.71h);
-                half hillLight = lerp(0.82h, 1.08h, saturate(i.light.y * 0.75h + 0.25h));
-                return half4(color * hillLight, 1.0h);
+                half bed = smoothstep(0.012h, 0.67h, i.landscape.w);
+                half3 submergedSand = sand * lerp(half3(0.77h, 1.00h, 0.92h), half3(0.34h, 0.82h, 0.81h),
+                    smoothstep(0.03h, 0.83h, -i.high.w));
+                submergedSand *= 0.93h + 0.18h * silt.b - 0.12h * silt.g;
+                color = lerp(color, submergedSand, bed);
+                half hillLight = lerp(0.64h, 1.09h, saturate(i.light.y * 0.72h + 0.39h));
+                half3 grade = lerp(half3(1, 1, 1), half3(0.34h, 0.58h, 0.76h), i.landscape.z);
+                return half4(color * hillLight * grade, 1.0h);
             }
             ENDHLSL
         }

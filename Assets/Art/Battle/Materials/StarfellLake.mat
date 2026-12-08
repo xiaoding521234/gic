@@ -31,15 +31,15 @@ Material:
     m_Floats:
     - _FlowSpeed: 0.053
     - _WaveSpeed: 1.32
-    - _WaveAmplitude: 0.017
-    - _Highlight: 0.62
-    - _Reflection: 0.72
-    - _Caustics: 0.84
-    - _Foam: 0.70
+    - _WaveAmplitude: 0.012
+    - _Highlight: 0.59
+    - _Reflection: 0.48
+    - _Caustics: 0.96
+    - _Foam: 0.65
     m_Colors:
-    - _ShallowColor: {r: 0.24, g: 0.78, b: 0.70, a: 0.40}
-    - _MidColor: {r: 0.10, g: 0.62, b: 0.73, a: 0.80}
-    - _DeepColor: {r: 0.085, g: 0.39, b: 0.57, a: 0.985}
+    - _ShallowColor: {r: 0.31, g: 0.85, b: 0.75, a: 0.24}
+    - _MidColor: {r: 0.19, g: 0.75, b: 0.76, a: 0.58}
+    - _DeepColor: {r: 0.13, g: 0.56, b: 0.66, a: 0.88}
     - _SwampColor: {r: 0.321569, g: 0.498039, b: 0.411765, a: 1}
     - _FoamColor: {r: 0.84, g: 0.97, b: 0.94, a: 1}
     - _SkyZenith: {r: 0.27, g: 0.65, b: 0.91, a: 1}

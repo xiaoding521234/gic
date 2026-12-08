@@ -55,6 +55,7 @@ Material:
     - _FlagstoneScale: 0.69
     - _CobbleScale: 0.46
     - _GeologyScale: 0.57
+    - _FlagstoneWear: 0.64
     m_Colors:
     - _SandShade: {r: 0.72, g: 0.66, b: 0.47, a: 1}
     - _SandSun: {r: 0.91, g: 0.86, b: 0.67, a: 1}

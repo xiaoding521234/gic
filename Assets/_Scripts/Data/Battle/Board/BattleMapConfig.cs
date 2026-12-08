@@ -68,6 +68,8 @@ namespace GIC.Data
 
         [Tooltip("可选的地表画板资产：只改变本地战场的材质和颜色，不写入开局地图数据。")]
         public BattleTerrainArt terrainArt;
+        [Tooltip("可选的起伏、视觉水深、植被和场外景观。不写入开局地图数据。")]
+        public BattleLandscapeProfile landscape;
 
         [Header("资源点采集时间覆写（按格；空表=全部默认3秒）")]
         public List<ResourceNodeHarvestOverride> resourceNodeHarvestOverrides = new List<ResourceNodeHarvestOverride>();
@@ -165,7 +167,7 @@ namespace GIC.Data
             return ResourceNodeMetrics.DefaultHarvestSeconds;
         }
 
-        private static TileType CharToTile(char c)
+        internal static TileType CharToTile(char c)
         {
             switch (c)
             {

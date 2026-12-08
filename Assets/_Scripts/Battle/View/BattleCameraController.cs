@@ -51,6 +51,9 @@ namespace GIC.Battle
         private float _initialDistance = 35f;  // 初始视轴距离（InitFromTransform 从场景摆位捕获=缩放基准；
                                                 // BattleOverheadBars 相机缩放跟随消费：放大=半速率跟随、
                                                 // 缩小=下限不缩，2026-10-06 拍板）
+        private Vector2 _boardHalfSize;
+        private float _sceneDistance;
+        private float MaxDistance => Mathf.Max(_maxDistance, Mathf.Max(_boardHalfSize.x, _boardHalfSize.y) * 3.2f);
         private Vector3 _focus;
         private Vector3? _grabPoint;
         private UnitView _followUnit;
@@ -106,7 +109,7 @@ namespace GIC.Battle
         /// 直写实际距离并同步目标——跟手零缓动，且不污染滚轮平滑链。</summary>
         private void OnPinchRatioHandler(float ratio, Vector2 midScreenPos)
         {
-            _distance = Mathf.Clamp(_pinchStartDistance * ratio, _minDistance, _maxDistance);
+            _distance = Mathf.Clamp(_pinchStartDistance * ratio, _minDistance, MaxDistance);
             _targetDistance = _distance;
             if (HasFollowTarget)
                 _focus = GetFollowFocus(_followUnit.transform.position) + _aimOffset;
@@ -173,7 +176,7 @@ namespace GIC.Battle
             if (TryGetBoardPoint(_camera.pixelRect.center, out var boardPoint)) _focus = boardPoint;
             _distance = Mathf.Clamp(Vector3.Distance(transform.position, _focus), _minDistance, _maxDistance);
             _targetDistance = _distance;
-            _initialDistance = _distance; // 缩放基准捕获（头顶条缩放跟随分母）
+            _initialDistance = _sceneDistance = _distance; // 缩放基准捕获（头顶条缩放跟随分母）
             ApplyTransform();
         }
 
@@ -276,7 +279,7 @@ namespace GIC.Battle
         /// </summary>
         public void Zoom(float stepPower)
         {
-            _targetDistance = Mathf.Clamp(_targetDistance * stepPower, _minDistance, _maxDistance);
+            _targetDistance = Mathf.Clamp(_targetDistance * stepPower, _minDistance, MaxDistance);
         }
 
         /// <summary>
@@ -286,7 +289,7 @@ namespace GIC.Battle
         {
             _focus = Vector3.zero;
             _aimOffset = Vector3.zero;
-            if (distance > 0f) _distance = Mathf.Clamp(distance, _minDistance, _maxDistance);
+            if (distance > 0f) _distance = Mathf.Clamp(distance, _minDistance, MaxDistance);
             _targetDistance = _distance;
             ApplyTransform();
         }
@@ -327,9 +330,21 @@ namespace GIC.Battle
 
         private Vector3 ClampManualFocus(Vector3 focus)
         {
-            focus.x = Mathf.Clamp(focus.x, -_focusBounds, _focusBounds);
-            focus.z = Mathf.Clamp(focus.z, -_focusBounds, _focusBounds);
+            float x = Mathf.Max(_focusBounds, _boardHalfSize.x + 2f), z = Mathf.Max(_focusBounds, _boardHalfSize.y + 2f);
+            focus.x = Mathf.Clamp(focus.x, -x, x);
+            focus.z = Mathf.Clamp(focus.z, -z, z);
             return focus;
+        }
+
+        internal void FrameBoard(int width, int height)
+        {
+            var size = new Vector2(width * 0.5f, height * 0.5f);
+            if (_camera == null || _boardHalfSize == size) return;
+            _boardHalfSize = size;
+            float enlarged = Mathf.Max(1f, Mathf.Max(width, height) / 15f);
+            _initialDistance = _distance = _targetDistance = Mathf.Clamp(_sceneDistance * enlarged, _minDistance, MaxDistance);
+            _focus = ClampManualFocus(_focus);
+            ApplyTransform();
         }
 
         /// <summary>屏幕点射线与 y=planeHeight 水平面的交点（板面拾取视差修正用；false=射线不与平面相交）</summary>

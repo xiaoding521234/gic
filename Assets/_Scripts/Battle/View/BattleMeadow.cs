@@ -45,7 +45,7 @@ namespace GIC.Battle
                 Triangles.Add(a); Triangles.Add(b); Triangles.Add(c);
             }
 
-            internal void Apply(Mesh mesh, float tileHeight)
+            internal void Apply(Mesh mesh)
             {
                 mesh.Clear();
                 mesh.indexFormat = Positions.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
@@ -55,9 +55,10 @@ namespace GIC.Battle
                 mesh.SetUVs(1, Tint);
                 mesh.SetColors(Paint);
                 mesh.SetTriangles(Triangles, 0, false);
-                // 固定块边界保留长草斜伸与顶点风摆余量；揭雾不改变 LOD 参考点。
-                mesh.bounds = new Bounds(new Vector3(0f, tileHeight + 0.20f, 0f),
-                    new Vector3(ChunkSize + 1.24f, 1.12f, ChunkSize + 1.24f));
+                mesh.RecalculateBounds();
+                var bounds = mesh.bounds;
+                bounds.Expand(0.24f); // 顶点风摆余量；山坡也要纳入剔除范围。
+                mesh.bounds = bounds;
                 Positions.Clear(); Normals.Clear(); Wind.Clear(); Tint.Clear(); Paint.Clear(); Triangles.Clear();
             }
         }
@@ -73,13 +74,13 @@ namespace GIC.Battle
         private readonly Geometry _far = new Geometry();
 
         internal BattleMeadow(Transform parent, BattleMapData map, BattleTerrainSurface surface,
-            TileVisualsConfig config, float tileHeight)
+            TileVisualsConfig config, Material material, float tileHeight)
         {
             _parent = parent;
             _map = map;
             _surface = surface;
             _tileHeight = tileHeight;
-            _material = config.手绘草叶;
+            _material = material;
             _density = Mathf.Clamp(config.草甸采样密度, 0, 10);
             if (_density == 0) return;
 
@@ -118,8 +119,8 @@ namespace GIC.Battle
                 for (int bit = 0; bit < ChunkSize * ChunkSize; bit++)
                     if ((next & (1u << bit)) != 0u) AddCell(chunk, chunk.X + bit % ChunkSize, chunk.Z + bit / ChunkSize);
                 bool visible = _near.Count > 0;
-                _near.Apply(chunk.NearMesh, _tileHeight);
-                _far.Apply(chunk.FarMesh, _tileHeight);
+                _near.Apply(chunk.NearMesh);
+                _far.Apply(chunk.FarMesh);
                 chunk.Root.SetActive(visible);
             }
         }
@@ -171,6 +172,7 @@ namespace GIC.Battle
                 var point = _surface.SampleGround(gx, gz, out float grass, out float shore, out var finishes, out var tint);
                 var anchor = new Vector2(point.x, point.z);
                 float field = BattleTerrainSurface.MeadowField(point.x, point.z);
+                float shade = _surface.Landscape?.Shadow(gx, gz) ?? 0f;
                 float fringe = Mathf.SmoothStep(0f, 1f, (grass - 0.17f) / 0.66f);
                 float dry = Mathf.SmoothStep(0f, 1f, (shore - 0.045f) / 0.24f);
                 float rocky = finishes.x + finishes.z * 0.55f;
@@ -181,15 +183,20 @@ namespace GIC.Battle
                     AddRockCluster(point, chunk.Center, keyX, keyZ, shore, rocky, tint);
                     continue;
                 }
+                if (shore > 0.080f && shore < 0.46f && fringe < 0.88f && _surface.Landscape != null
+                    && Sample(keyX, keyZ, 136) < _surface.Landscape.Pebbles * (0.055f + 0.09f * rocky))
+                    AddRockCluster(point, chunk.Center, keyX, keyZ, shore, rocky, tint, 0.42f);
                 if (_map.HasFineTerrain && (tile == TileType.Sand || fringe > 0.20f)
                     && shore > 0.095f && shore < 0.41f && Sample(keyX, keyZ, 68) < 0.12f * field)
                     AddReeds(point - chunk.Center, anchor, keyX, keyZ);
-                float coverage = Mathf.Lerp(0.29f, 0.88f, field) * fringe * dry;
+                float coverage = Mathf.Lerp(0.29f, 0.88f, field) * fringe * dry * (_surface.Landscape?.GrassCoverage ?? 1f);
                 if (Sample(keyX, keyZ, 3) >= coverage) continue;
 
-                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe) * (1f - 0.29f * finishes.w);
+                float landscapeScale = _surface.Landscape?.GrassScale ?? 1f;
+                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe) * (1f - 0.29f * finishes.w) * landscapeScale;
                 // 枯草和地表共用画笔色，未单独调色时也保留暖色穗尖。
                 tint += new Vector4(0.64f, 0.54f, 0.26f, 1f) * (0.36f * finishes.w * (1f - tint.w));
+                tint = Vector4.Lerp(tint, new Vector4(0.025f, 0.075f, 0.055f, 0.35f), shade * 0.28f);
                 float phase = Sample(keyX, keyZ, 5);
                 float angle = Sample(keyX, keyZ, 4) * (2f * Mathf.PI);
                 int count = fringe < 0.75f ? 2 : field > 0.75f ? 4 : 3;
@@ -211,10 +218,10 @@ namespace GIC.Battle
                     float heightSeed = Sample(keyX, keyZ, salt + 2);
                     float height = (canopy ? Mathf.Lerp(0.22f, 0.42f, heightSeed) : Mathf.Lerp(0.085f, 0.28f, heightSeed)) * scale;
                     float width = Mathf.Lerp(0.027f, canopy ? 0.066f : 0.054f, Sample(keyX, keyZ, salt + 3));
-                    width *= Mathf.Lerp(0.66f, 1f, fringe);
+                    width *= Mathf.Lerp(0.66f, 1f, fringe) * Mathf.Lerp(0.50f, 1f, Mathf.Clamp01(landscapeScale));
                     float reach = height * Mathf.Lerp(0.46f, 0.85f, Sample(keyX, keyZ, salt + 4));
                     root -= chunk.Center + Vector3.up * 0.004f;
-                    var paint = new Color32(Byte(field), Byte(Sample(keyX, keyZ, salt + 5)), Byte(phase), 0);
+                    var paint = new Color32(Byte(field * (1f - shade * 0.37f)), Byte(Sample(keyX, keyZ, salt + 5)), Byte(phase), 0);
                     AddBlade(_near, root, pointing, height, width, reach, anchor, phase, paint, canopy ? 3 : 2, tint);
                     if (canopy) AddBlade(_far, root, pointing, height * 0.86f, width * 1.32f, reach, anchor, phase, paint, 1, tint);
                 }
@@ -224,12 +231,12 @@ namespace GIC.Battle
             }
         }
 
-        private void AddRockCluster(Vector3 point, Vector3 center, int x, int z, float shore, float rocky, Vector4 tint)
+        private void AddRockCluster(Vector3 point, Vector3 center, int x, int z, float shore, float rocky, Vector4 tint, float size = 1f)
         {
             float halfWidth = _map.width * 0.5f, halfHeight = _map.height * 0.5f;
             float angle = Sample(x, z, 101) * 2f * Mathf.PI;
             var along = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            float radius = Mathf.Min(shore * 0.73f, Mathf.Lerp(0.08f, 0.23f + 0.09f * rocky, Sample(x, z, 102)));
+            float radius = Mathf.Min(shore * 0.73f, Mathf.Lerp(0.08f, 0.23f + 0.09f * rocky, Sample(x, z, 102))) * size;
             tint *= 0.62f;
             for (int k = 0; k < 3; k++)
             {

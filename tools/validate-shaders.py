@@ -33,7 +33,7 @@ SPECS = {
         'options': ['-DENABLE_OPT=OFF', '-DENABLE_HLSL=ON'],
     },
 }
-TERRAIN_SHADERS = ('BattleTerrainGround', 'BattleGroundBlend', 'BattleMeadow', 'BattleLake')
+TERRAIN_SHADERS = ('BattleTerrainGround', 'BattleGroundBlend', 'BattleMeadow', 'BattleLake', 'BattleLandscapeProps')
 URP_CORE = '#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"'
 
 

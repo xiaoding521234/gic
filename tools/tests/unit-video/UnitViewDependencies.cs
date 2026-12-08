@@ -30,6 +30,7 @@ namespace GIC.Data
 }
 namespace GIC.Battle
 {
+    internal static class BattleTerrainSurface { internal static float Hash01(int x, int z, int salt) => 0.5f; }
     public partial class BattleHud
     {
         private string _selectedUnitId, _myPlayerId;

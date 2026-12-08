@@ -19,7 +19,11 @@ Shader "GIC/Battle/Painted Lake"
         _Reflection ("Sky reflection", Range(0, 1)) = 0.55
         _Caustics ("Shallow-water light", Range(0, 1)) = 0.62
         _Foam ("Shore foam", Range(0, 1)) = 0.64
-        [HideInInspector] _IceMode ("Ice mode", Float) = 0
+        _WaterClarity ("Water clarity", Range(0, 1)) = 0.68
+        [HideInInspector] _LakeIceActive ("Ice active", Float) = 0
+        [HideInInspector] _LakeIceGrid ("Ice field reciprocal size", Vector) = (1, 1, 0, 0)
+        [HideInInspector] _LakeIceField ("Ice state", 2D) = "black" {}
+        [HideInInspector] _LakeIcePattern ("Crystal pattern", 2D) = "gray" {}
     }
 
     SubShader
@@ -43,12 +47,19 @@ Shader "GIC/Battle/Painted Lake"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_LakeIceField); SAMPLER(sampler_LakeIceField);
+            TEXTURE2D(_LakeIcePattern); SAMPLER(sampler_LakeIcePattern);
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShallowColor, _MidColor, _DeepColor, _SwampColor, _FoamColor;
                 half4 _SkyZenith, _SkyHorizon, _IceColor, _IceDeepColor;
                 float _FlowSpeed, _WaveSpeed, _WaveAmplitude;
-                half _Highlight, _Reflection, _Caustics, _Foam, _IceMode;
+                half _Highlight, _Reflection, _Caustics, _Foam, _LakeIceActive, _WaterClarity;
+                float4 _LakeIceGrid;
             CBUFFER_END
+
+            half3 GicIceField(float2 uv) { return SAMPLE_TEXTURE2D(_LakeIceField, sampler_LakeIceField, uv).rgb; }
+            half4 GicIcePattern(float2 uv) { return SAMPLE_TEXTURE2D(_LakeIcePattern, sampler_LakeIcePattern, uv); }
+            #include "BattleLakeIce.hlsl"
 
             struct Attributes
             {
@@ -56,6 +67,7 @@ Shader "GIC/Battle/Painted Lake"
                 float2 uv : TEXCOORD0;
                 half4 paint : TEXCOORD1;
                 half4 tint : TEXCOORD2;
+                float2 grid : TEXCOORD3;
             };
 
             struct Varyings
@@ -66,6 +78,7 @@ Shader "GIC/Battle/Painted Lake"
                 half3 normal : TEXCOORD2;
                 float3 viewDir : TEXCOORD3;
                 half4 tint : TEXCOORD4;
+                float2 grid : TEXCOORD5;
             };
 
             Varyings Vert(Attributes v)
@@ -85,6 +98,7 @@ Shader "GIC/Battle/Painted Lake"
                 o.uv = v.uv;
                 o.paint = v.paint;
                 o.tint = v.tint;
+                o.grid = v.grid;
                 o.normal = TransformObjectToWorldNormal(float3(-grad.x, 1, -grad.y));
                 o.viewDir = GetWorldSpaceViewDir(TransformObjectToWorld(p));
                 return o;
@@ -93,39 +107,33 @@ Shader "GIC/Battle/Painted Lake"
             half4 Frag(Varyings i) : SV_Target
             {
                 float current = _Time.y * _FlowSpeed;
-                float2 uvA = i.uv * 0.36 + current * float2(0.47, 0.24);
+                half metres = i.paint.w;
+                half3 view = normalize(i.viewDir);
+                float2 apparentBed = i.uv - view.xz * metres * (0.42 / max(0.45h, view.y));
+                float2 uvA = apparentBed * 0.44 + current * float2(0.47, 0.24);
                 half4 a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvA);
                 float bend = (a.b - 0.5) * 0.058;
                 float2 uvB = float2(i.uv.x * 0.22 - i.uv.y * 0.11, i.uv.x * 0.09 + i.uv.y * 0.34)
                     + current * float2(-0.26, 0.36) + bend * float2(-0.72, 1.0);
                 half4 b = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uvB);
-                if (_IceMode > 0.5h)
-                {
-                    // Stationary fracture plate, moving color underneath. Soft frost at the exposed rim.
-                    half crack = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv * 0.32).a;
-                    half rim = 1.0h - smoothstep(0.025h, 0.24h, i.paint.z);
-                    half3 ice = lerp(_IceColor.rgb, _IceDeepColor.rgb, 0.24h + 0.30h * (1.0h - a.b));
-                    ice = lerp(ice, _FoamColor.rgb, saturate(crack * 0.52h + rim * 0.24h + b.g * _Highlight));
-                    return half4(ice, saturate(_IceColor.a * (0.88h + rim * 0.15h) + crack * 0.08h));
-                }
-
                 half shore = i.paint.x;
-                half depth = saturate(i.paint.w + smoothstep(0.04h, 0.78h, shore) * (b.b - 0.5h) * 0.16h);
+                half depth = saturate(metres * 1.20h + smoothstep(0.06h, 0.85h, shore) * (b.b - 0.5h) * 0.068h);
                 half marsh = i.paint.y;
-                half4 water = lerp(_ShallowColor, _MidColor, smoothstep(0.045h, 0.58h, depth));
-                water = lerp(water, _DeepColor, smoothstep(0.46h, 1.0h, depth));
+                half4 water = lerp(_ShallowColor, _MidColor, smoothstep(0.03h, 0.50h, depth));
+                water = lerp(water, _DeepColor, smoothstep(0.49h, 1.0h, depth));
                 water.rgb = lerp(water.rgb, _SwampColor.rgb, marsh * 0.70h);
                 water.rgb = GicGradeGround(water.rgb, i.tint);
-                water.rgb *= 0.91h + a.b * 0.10h + b.b * 0.12h;
+                water.rgb *= (0.96h + a.b * 0.05h + b.b * 0.06h)
+                    * lerp(half3(1, 1, 1), half3(0.52h, 0.75h, 0.82h), i.paint.z);
+                water.a *= lerp(1.10h, lerp(0.55h, 0.91h, depth), _WaterClarity * (1.0h - marsh * 0.65h));
 
                 // Two samples of one packed texture drive the water. No opaque/depth copy or reflection camera.
-                half shoal = 1.0h - smoothstep(0.14h, 0.72h, depth);
-                half caustic = max(a.r * (0.32h + b.r * 0.68h), b.r * (0.24h + a.b * 0.45h));
+                half shoal = smoothstep(0.018h, 0.15h, shore) * (1.0h - smoothstep(0.25h, 1.00h, depth));
+                half caustic = max(a.r * (0.48h + b.r * 0.52h), b.r * (0.38h + a.b * 0.54h));
                 half causticLight = smoothstep(0.16h, 0.68h, caustic) * shoal * (1.0h - 0.57h * marsh) * _Caustics;
-                water.rgb += causticLight * _FoamColor.rgb * half3(0.24h, 0.37h, 0.27h);
-                water.a += causticLight * 0.10h;
+                water.rgb += causticLight * _FoamColor.rgb * half3(0.23h, 0.35h, 0.29h);
+                water.a += causticLight * 0.058h;
 
-                half3 view = normalize(i.viewDir);
                 half3 normal = normalize(i.normal + half3(a.b - b.b, 0.0h, a.b + b.b - 1.0h) * 0.14h);
                 half3 reflected = reflect(-view, normal);
                 half grazing = 1.0h - saturate(dot(normal, view));
@@ -153,8 +161,10 @@ Shader "GIC/Battle/Painted Lake"
                 half foam = (crest * 0.75h + wash * 0.21h) * _Foam * (1.0h - marsh * 0.55h);
                 water.rgb = lerp(water.rgb, _FoamColor.rgb, saturate(foam));
                 // Let the sand show through the film at the waterline. No abrupt alpha/rock-wall seam.
-                water.a = saturate(water.a + foam * 0.30h + mirror * 0.26h)
-                    * smoothstep(0.0h, 0.115h, shore);
+                half wetEdge = smoothstep(0.0h, 0.115h, shore);
+                water.a = saturate(water.a + foam * 0.30h + mirror * 0.23h) * wetEdge;
+                [branch] if (_LakeIceActive > 0.5h)
+                    water = GicApplyLakeIce(water, i.grid, i.uv, smoothstep(0.005h, 0.047h, shore), glint);
                 return water;
             }
             ENDHLSL

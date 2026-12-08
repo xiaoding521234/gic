@@ -715,6 +715,7 @@ namespace GIC.Battle
             }
 
             _board.Build(message.map);
+            ViewCamera?.GetComponent<BattleCameraController>()?.FrameBoard(message.map.width, message.map.height);
             if (_fog == null) _board.BuildGrassDecor(_viewCamera); // 有雾时直接按首个探索集建植被。
             ClearViews();
             if (Debug.isDebugBuild) _videoStartupMetrics = new VideoStartupMetrics();
@@ -1670,19 +1671,18 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.TerrainChange:
-                        // 元素×地形（决策七十六）：本地 map 真值+薄冰面板刷新——后续瞄准预览/箭落
-                        // 判地形即时正确（移动 BFS 客户端侧不跑、只 HUD 预览读图）；
-                        // **命中时刻到点应用（决策七十六复测返修 WYSIWYG「箭矢还未飞到薄冰就融化」）**：
-                        // launchMs>0 延迟到点（箭雨多波按波融化），0=立即（冰棱效果拍冻结/泡湿类）
+                        // 逻辑可用性在命中拍即切换，水面仍可从施法方朝外蔓延。
                         if (_board != null)
                         {
                             var terrainCell = command.cell;
                             var terrainTile = (TileType)command.value;
+                            Vector3? source = command.actorUnitId != null && _views.TryGetValue(command.actorUnitId, out var terrainActor)
+                                && terrainActor != null ? terrainActor.FormationAnchor : (Vector3?)null;
                             if (command.launchMs > 0)
                                 playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command),
-                                    () => { if (_board != null) _board.ApplyTerrainChange(terrainCell, terrainTile); })));
+                                    () => { if (_board != null) _board.ApplyTerrainChange(terrainCell, terrainTile, source); })));
                             else
-                                _board.ApplyTerrainChange(terrainCell, terrainTile);
+                                _board.ApplyTerrainChange(terrainCell, terrainTile, source);
                         }
                         break;
 
@@ -2605,7 +2605,7 @@ namespace GIC.Battle
             SetViewDimensionLayer(view.transform, (BattleDimension)state.dimension);
             view.Cell = state.position;
             view.SetCorpseVisual(state.isCorpse != 0);
-            view.SetFrozenVisual(state.isFrozen != 0);
+            view.SetFrozenVisual(state.isFrozen != 0, animate: false);
             view.SetAttachedElement((ElementType)state.dyedElement); // 附着元素（建场权威态）
             view.SetEnergy(state.energy, state.maxEnergy); // 元能（建场权威态；B6a）
             view.SetSanity(state.sanity); // 理智（建场权威态；2026-09-30 歌声之环批）

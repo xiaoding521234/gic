@@ -95,6 +95,7 @@ MonoBehaviour:
   - "============================================================"
   - "============================================================"
   terrainArt: {fileID: 11400000, guid: c5cb64368bf4418e8dec467c65cc77c7, type: 2}
+  landscape: {fileID: 11400000, guid: 37c0028f644b4e5ab90fc93113a44397, type: 2}
   spawnZones:
   - zoneIndex: 1
     center:

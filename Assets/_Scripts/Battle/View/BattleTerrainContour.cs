@@ -30,13 +30,15 @@ namespace GIC.Battle
         }
 
         private readonly BattleMapData _map;
+        private readonly bool _pinnedRim;
         internal readonly int Width, Height;
         private readonly Vector2[] _points;
         private readonly float[] _shore;
 
-        internal BattleTerrainContour(BattleMapData map)
+        internal BattleTerrainContour(BattleMapData map, bool pinnedRim = false)
         {
             _map = map;
+            _pinnedRim = pinnedRim;
             Steps = map.HasFineTerrain ? 2 : 4;
             _worldPerTile = 1f / map.TerrainSubdivision;
             Width = map.TerrainWidth * Steps + 1;
@@ -183,7 +185,11 @@ namespace GIC.Battle
             }
         }
 
-        private Vector2 Deformed(int x, int z, float warp) => new Vector2((float)x / Steps, (float)z / Steps) + Point(x, z) * warp;
+        private Vector2 Deformed(int x, int z, float warp)
+        {
+            var p = new Vector2((float)x / Steps, (float)z / Steps);
+            return _pinnedRim && (x == 0 || z == 0 || x == Width - 1 || z == Height - 1) ? p : p + Point(x, z) * warp;
+        }
 
         private bool HasFold(float warp)
         {

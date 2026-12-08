@@ -135,6 +135,7 @@ namespace GIC.Battle
             if (_baseDiscRenderer != null) _baseDiscRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView;
             if (_baseDiscOutlineRenderer != null) _baseDiscOutlineRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView;
             if (_soulGlowRenderer != null) _soulGlowRenderer.enabled = !IsFogHidden && !IsDimensionHidden;
+            SetFrostBurstVisibility();
         }
         private Color _baseColor = Color.white;
 
@@ -294,7 +295,7 @@ namespace GIC.Battle
                 _tiltGroup.localPosition = new Vector3(bobPos.x,
                     _soulBobBaseY + Mathf.Sin(_soulBobPhase) * _soulBobAmplitude, bobPos.z);
             }
-            if (IsFrozen && _frostAmount > 0f) ApplyFrost(_frostAmount);
+            AdvanceFrost();
             UpdateVideoPlayback();
         }
 
@@ -726,7 +727,8 @@ namespace GIC.Battle
         {
             if (IsCorpse == corpse) return;
             IsCorpse = corpse;
-            if (corpse) ResetMotionForDeath();
+            if (corpse) { ResetMotionForDeath(); FinishFrostTransition(); }
+            else if (IsFrozen) FinishFrostTransition();
             RefreshTint();
             if (_baseDisc != null)
                 _baseDisc.localScale = corpse
@@ -743,6 +745,7 @@ namespace GIC.Battle
         {
             if (_deathDissolve) return;
             _deathDissolve = true;
+            FinishFrostTransition();
             ResetMotionForDeath();
             UpdateVideoPlayback();
         }
@@ -756,90 +759,91 @@ namespace GIC.Battle
             ApplyPaperdollPose();
         }
 
-        // ==================== 冻结霜化（2026-10-02 二次拍板「像真的结冰=shader 技术」，原神级路线） ====================
-        // 三层视觉（数学单源=FrozenFrost.cginc，网检一手信源拆解）：霜色重映射（保明度结构：暗部→深冰蓝、
-        // 亮部→霜白）+边缘霜光（2D 菲涅尔，边缘实中间透）+晶体闪烁；冻结遮罩从脚往头噪声扰动蔓延、缓慢流动。
-        // 首版「AI 冰壳贴图罩立牌」被否决已拆勿回退。双渲染路径同源：sprite 路径=冻结换装共享 FrozenSprite
-        // 材质（色调/进度/锚点=MPB）；视频路径=ChromaKeyVideo shader 内建霜化（材质实例直写）。
-
-        [Header("冻结霜化（2026-10-02 拍板「像真的结冰」）")]
-        [Tooltip("上冻结冰蔓延时长（秒，从脚往头）")]
-        [SerializeField] private float 冻结蔓延时长 = 0.9f;
-
-        [Tooltip("解冻退冰时长（秒）")]
-        [SerializeField] private float 解冻时长 = 0.3f;
+        [Header("冻结霜化")]
+        [SerializeField] private float 冻结蔓延时长 = 0.42f;
+        [SerializeField] private float 解冻时长 = 0.52f;
 
         private static readonly int FrostAmountId = Shader.PropertyToID("_FrozenAmount");
         private static readonly int FrostFootYId = Shader.PropertyToID("_FreezeFootY");
         private static readonly int FrostTopYId = Shader.PropertyToID("_FreezeTopY");
-        private static Shader _frostSpriteShader;       // GIC/Battle/FrozenSprite（GraphicsSettings Always Included）
-        private static Material _frostSpriteMaterial;  // 全单位共享单材质（色调/进度/描边写 MPB）
+        private static readonly int FrostEventId = Shader.PropertyToID("_FrostEvent");
+        private static Shader _frostSpriteShader;
+        private static Material _frostSpriteMaterial;
 
-        private Coroutine _frostCo;
-        private float _frostAmount;                     // 当前进度（快照同步重入时从中断处续播）
+        private float _frostAmount, _frostFrom, _frostElapsed, _frostDuration;
+        private Vector4 _frostEvent, _frostEventFrom;
 
-        /// <summary>冻结态（B4：水+冰反应）：霜化 shader 结冰（快照权威同步；2026-10-02 起立牌冻结配色由
-        /// shader 接管——tint 置白，shader 缺失时回落冻结冰色 tint；底座盘不变色——2026-10-02 拍板）</summary>
+        /// <summary>冻结真值立即停播动作；霜层、结晶和碎冰只影响表现。</summary>
         public bool IsFrozen { get; private set; }
 
-        public void SetFrozenVisual(bool frozen)
+        public void SetFrozenVisual(bool frozen, bool animate = true)
         {
-            if (IsFrozen == frozen) return;
+            if (IsFrozen == frozen) return; // 快照反复下发相同状态不会重新炸冰。
             IsFrozen = frozen;
             RefreshTint();
-            if (_frostCo != null) { StopCoroutine(_frostCo); _frostCo = null; }
-            float target = frozen ? 1f : 0f;
-            if (isActiveAndEnabled) _frostCo = StartCoroutine(FrostRoutine(target));
-            else { _frostAmount = target; ApplyFrost(target); }
+            if (animate && isActiveAndEnabled && !HoldDeathPose && !IsSoulView && _buildingModel == null)
+            {
+                _frostFrom = _frostAmount;
+                _frostEventFrom = _frostEvent;
+                _frostElapsed = 0f;
+                _frostDuration = Mathf.Max(0.08f, frozen ? 冻结蔓延时长 : 解冻时长);
+                // 尚未显冰就遭到解冻时，不凭空喷出一圈碎片。
+                ShowFrostBurst(!frozen && _frostFrom < 0.12f ? 1f : 0f, !frozen);
+            }
+            else FinishFrostTransition();
             UpdateVideoPlayback();
         }
 
-        /// <summary>霜化进度协程：目标 1=上冻（从脚往头蔓延）、0=解冻退冰；已到目标时单次落地即返回</summary>
-        private IEnumerator FrostRoutine(float target)
+        private void AdvanceFrost()
         {
-            float from = _frostAmount;
-            if (Mathf.Approximately(from, target)) { ApplyFrost(target); yield break; }
-            float duration = target > from ? 冻结蔓延时长 : 解冻时长;
-            yield return BattleViewTween.Over(duration, t =>
+            if (_frostDuration <= 0f)
             {
-                _frostAmount = Mathf.Lerp(from, target, t);
-                ApplyFrost(_frostAmount);
-            });
-            _frostAmount = target;
-            ApplyFrost(target);
-            _frostCo = null;
+                if (_frostAmount > 0f && !IsFogHidden && !IsDimensionHidden) ApplyFrost();
+                return;
+            }
+            _frostElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(_frostElapsed / _frostDuration);
+            if (t >= 1f) { FinishFrostTransition(); return; }
+            float ease = IsFrozen ? 1f - (1f - t) * (1f - t) : Mathf.SmoothStep(0f, 1f, t);
+            _frostAmount = Mathf.Lerp(_frostFrom, IsFrozen ? 1f : 0f, ease);
+            float pulse = Mathf.SmoothStep(0f, 1f, t / 0.19f) * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.28f) / 0.72f));
+            _frostEvent = _frostEventFrom * (1f - Mathf.SmoothStep(0f, 1f, t / 0.28f));
+            _frostEvent.x = Mathf.Max(_frostEvent.x, pulse);
+            if (!IsFrozen) _frostEvent.y = Mathf.Max(_frostEvent.y, pulse * Mathf.Clamp01(_frostFrom * 1.8f));
+            if (IsFrozen || _frostFrom >= 0.12f) ShowFrostBurst(t, !IsFrozen);
+            ApplyFrost();
         }
 
         private void FinishFrostTransition()
         {
-            if (_frostCo == null) return;
-            StopCoroutine(_frostCo);
-            _frostCo = null;
-            _frostAmount = IsFrozen ? 1f : 0f;
-            ApplyFrost(_frostAmount);
+            _frostDuration = 0f;
+            ShowFrostBurst(1f, false);
+            _frostAmount = IsFrozen && !HoldDeathPose && !IsSoulView ? 1f : 0f;
+            _frostEvent = Vector4.zero;
+            ApplyFrost();
         }
 
-        /// <summary>双路径共用霜化进度和世界锚点；静态立牌在同一 MPB 中保留贴图、描边及色调。</summary>
-        private void ApplyFrost(float amount)
+        /// <summary>两种立牌共用连续晶化参数；静态路径保留 MPB 的原贴图和描边。</summary>
+        private void ApplyFrost()
         {
             float footY = _tiltGroup != null ? _tiltGroup.position.y : transform.position.y;
             float topY = _tiltGroup != null
                 ? _tiltGroup.TransformPoint(new Vector3(0f, _avatarDisplayHeight, 0f)).y
                 : footY + _avatarDisplayHeight;
-
-            if (_videoMaterial != null) // 视频路径：per-unit ChromaKey 材质实例直写（shader 内建霜化）
+            if (_videoMaterial != null)
             {
-                _videoMaterial.SetFloat(FrostAmountId, amount);
+                _videoMaterial.SetFloat(FrostAmountId, _frostAmount);
                 _videoMaterial.SetFloat(FrostFootYId, footY);
                 _videoMaterial.SetFloat(FrostTopYId, topY);
+                _videoMaterial.SetVector(FrostEventId, _frostEvent);
             }
-
             if (_avatarRenderer == null || FrostSpriteMaterial == null) return;
-            if (amount <= 0f && _avatarMpb == null) return;
-            if (_avatarMpb == null) _avatarMpb = new MaterialPropertyBlock();
-            _avatarMpb.SetFloat(FrostAmountId, amount);
+            if (_frostAmount <= 0f && _avatarMpb == null) return;
+            _avatarMpb ??= new MaterialPropertyBlock();
+            _avatarMpb.SetFloat(FrostAmountId, _frostAmount);
             _avatarMpb.SetFloat(FrostFootYId, footY);
             _avatarMpb.SetFloat(FrostTopYId, topY);
+            _avatarMpb.SetVector(FrostEventId, _frostEvent);
             _avatarRenderer.SetPropertyBlock(_avatarMpb);
         }
 

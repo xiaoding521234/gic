@@ -11,7 +11,7 @@ var view = Path.Combine(root, "Assets/_Scripts/Battle/View");
 var tests = Path.Combine(root, "tools/tests/unit-video");
 var original = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, "UnitView.cs")));
 var videoFiles = new[] { "UnitView.VideoPlayback.cs", "UnitView.VideoResources.cs", "ResidentVideoBudget.cs", "ActionRtPool.cs", "IdleClipPrewarmPool.cs", "VideoStartupMetrics.cs" };
-foreach (var file in videoFiles.Concat(new[] { "UnitView.cs", "BattlePlayer.cs", "BattlePlayer.DirectMovement.cs",
+foreach (var file in videoFiles.Concat(new[] { "UnitView.cs", "UnitView.FrostBurst.cs", "BattlePlayer.cs", "BattlePlayer.DirectMovement.cs",
     "BattleHud.cs", "BattleHud.SkillInput.cs", "../../UI/Screen/Battle/BattleScreen.cs" }))
 {
     var errors = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, file))).GetDiagnostics()
@@ -67,6 +67,7 @@ if (args.Length > 1)
     var completeView = shared.Skip(1).Concat(new[] {
         File.ReadAllText(Path.Combine(view, "UnitView.cs")),
         File.ReadAllText(Path.Combine(view, "UnitView.Standee.cs")),
+        File.ReadAllText(Path.Combine(view, "UnitView.FrostBurst.cs")),
         File.ReadAllText(Path.Combine(tests, "UnitViewDependencies.cs")), hud
     });
     var fullErrors = Compile(completeView, engineReferences).GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();

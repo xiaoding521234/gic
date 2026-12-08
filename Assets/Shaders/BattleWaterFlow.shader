@@ -16,6 +16,12 @@ Shader "GIC/Battle/WaterFlow"
         _WaveSpeed ("起伏速度", Float) = 1.9
         _Highlight ("波峰高光", Range(0, 1)) = 0.3
         _TexColorBlend ("贴图色强度", Range(0, 1)) = 0.6
+        [HideInInspector] _LakeIceActive ("Ice active", Float) = 0
+        [HideInInspector] _LakeIceGrid ("Ice field reciprocal size", Vector) = (1, 1, 0, 0)
+        [HideInInspector] _LakeIceField ("Ice state", 2D) = "black" {}
+        [HideInInspector] _LakeIcePattern ("Crystal pattern", 2D) = "gray" {}
+        [HideInInspector] _IceColor ("Ice", Color) = (0.76, 0.91, 0.98, 0.73)
+        [HideInInspector] _IceDeepColor ("Ice cracks", Color) = (0.29, 0.61, 0.76, 1)
     }
 
     SubShader
@@ -39,6 +45,7 @@ Shader "GIC/Battle/WaterFlow"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
@@ -55,11 +62,19 @@ Shader "GIC/Battle/WaterFlow"
             float _WaveSpeed;
             float _Highlight;
             float _TexColorBlend;
+            sampler2D _LakeIceField, _LakeIcePattern;
+            float4 _LakeIceGrid;
+            half4 _IceColor, _IceDeepColor;
+            half _LakeIceActive;
+            half3 GicIceField(float2 uv) { return tex2D(_LakeIceField, uv).rgb; }
+            half4 GicIcePattern(float2 uv) { return tex2D(_LakeIcePattern, uv); }
+            #include "BattleLakeIce.hlsl"
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float2 uv : TEXCOORD0;
+                float2 grid : TEXCOORD3;
             };
 
             struct v2f
@@ -67,6 +82,8 @@ Shader "GIC/Battle/WaterFlow"
                 float4 pos : SV_POSITION;
                 float2 uvBase : TEXCOORD0;
                 float wave : TEXCOORD1;
+                float2 grid : TEXCOORD2;
+                float2 metres : TEXCOORD3;
             };
 
             v2f vert(appdata v)
@@ -82,6 +99,8 @@ Shader "GIC/Battle/WaterFlow"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uvBase = TRANSFORM_TEX(v.uv, _MainTex);
                 o.wave = wave;
+                o.grid = v.grid;
+                o.metres = v.uv;
                 return o;
             }
 
@@ -101,7 +120,10 @@ Shader "GIC/Battle/WaterFlow"
                 col += _Highlight * saturate(i.wave * 0.5 + 0.5) * pattern;
 
                 fixed alpha = _BaseColor.a + pattern * 0.08;
-                return fixed4(col, saturate(alpha));
+                half4 water = half4(col, saturate(alpha));
+                [branch] if (_LakeIceActive > 0.5h)
+                    water = GicApplyLakeIce(water, i.grid, i.metres, 1.0h, pattern);
+                return water;
             }
             ENDCG
         }

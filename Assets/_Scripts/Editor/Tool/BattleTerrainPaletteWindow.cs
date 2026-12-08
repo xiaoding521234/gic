@@ -286,7 +286,7 @@ namespace GIC.Editor
             if (Event.current.type == EventType.Repaint)
             {
                 EditorGUI.DrawRect(viewport, new Color32(34, 42, 42, 255));
-                _preview ??= new BattleTerrainPalettePreview(_map);
+                _preview ??= new BattleTerrainPalettePreview(_map, _config.landscape);
                 GUI.DrawTexture(picture, _preview.Texture(_cells, _logic), ScaleMode.StretchToFill, false);
                 if (_grid) DrawGrid(picture, cellSize);
                 if (_hover is Vector2Int hover)

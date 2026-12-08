@@ -26,7 +26,9 @@ namespace GIC.Editor
             BattleTerrainPaletteSelfTest.VerifySpanRoundTrip();
             var stamps = BattleTerrainPaletteSelfTest.VerifyArtAsset(config, map);
             VerifyPaintedMesh(map, VerifySurfaceMaterials(), stamps);
-            Debug.Log("[GIC.Terrain] PASS: 连续材质、地表调色板、岸坡与水线、视觉拾取、米制尺寸及细地形玩法。");
+            BattleLandscapeSelfTest.VerifyAuthoring(config, map);
+            BattleLandscapeSelfTest.VerifyIce(map);
+            Debug.Log("[GIC.Terrain] PASS: 连续地表、景观水深、地图工坊、视觉拾取及薄冰冻融。");
         }
 
         internal static void VerifyStarfellScale(BattleMapData map)
@@ -109,7 +111,7 @@ namespace GIC.Editor
                     VerifyShoreEdge(x, z, 0, 1, map.GetBaseTerrain(x / n - 1, z / n), map.GetBaseTerrain(x / n, z / n));
                 if (TouchesWater(x, z))
                 {
-                    var paint = surface.LakePaint(x, z, null);
+                    var paint = surface.LakePaint(x, z);
                     maxDepth = Mathf.Max(maxDepth, paint.w);
                     Require(surface.GroundHeight(x, z) <= water - BattleTerrainSurface.WaveFade(paint.x) * 0.0255f + 1e-5f,
                         "A wave trough can pass below the bed.");
@@ -128,7 +130,7 @@ namespace GIC.Editor
             if (isStarfell)
             {
                 Require(largestTurn > 0.20f * 0.20f, "Starfell Lake is still showing its square shoreline.");
-                Require(maxDepth > 0.8f, "Starfell Lake has lost its deeper basin.");
+                Require(maxDepth > 0.22f, "The underlying lake bed has no depth variation.");
                 Require(highest > ground + 0.025f, "Starfell has lost its inland relief.");
             }
 
@@ -139,7 +141,7 @@ namespace GIC.Editor
                 for (int s = 0; s <= 1; s++)
                 {
                     int ix = x + dx * s, iz = z + dz * s;
-                    var paint = surface.LakePaint(ix, iz, null);
+                    var paint = surface.LakePaint(ix, iz);
                     Require(paint.x < 1e-5f && paint.w < 1e-5f, "Foam/depth field does not follow the shared shore.");
                     var top = surface.SampleGround((float)ix / (n * scale), (float)iz / (n * scale), out _, out _);
                     var level = surface.LatticePosition(ix, iz, water);

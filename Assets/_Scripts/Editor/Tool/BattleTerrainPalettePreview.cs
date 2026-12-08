@@ -28,18 +28,18 @@ namespace GIC.Editor
 
         private struct Point
         {
-            internal float X, Z, Shore;
+            internal float X, Z, Shore, Depth;
             internal bool Visible, Water, Swamp;
         }
 
-        internal BattleTerrainPalettePreview(BattleMapData map)
+        internal BattleTerrainPalettePreview(BattleMapData map, BattleLandscapeProfile profile = null)
         {
             _map = map;
             _linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             _layers = Array.ConvertAll(LayerColors, WorkingColor);
             _void = new Color32(32, 41, 40, 255);
-            _shoal = WorkingColor(new Color32(101, 207, 188, 255));
-            _deep = WorkingColor(new Color32(46, 106, 147, 255));
+            _shoal = WorkingColor(new Color32(111, 211, 190, 255));
+            _deep = WorkingColor(new Color32(40, 146, 164, 255));
             _swamp = WorkingColor(new Color32(92, 132, 109, 255));
             int columns = map.TerrainWidth, rows = map.TerrainHeight;
             _logic = Create(columns, rows, FilterMode.Point);
@@ -65,15 +65,16 @@ namespace GIC.Editor
             _painted = Create(width, height, FilterMode.Bilinear);
             _pixels = new Color32[width * height];
             _points = new Point[_pixels.Length];
-            var contour = new BattleTerrainSurface(map, 0.5f, 0.36f);
+            var contour = new BattleTerrainSurface(map, 0.5f, 0.36f,
+                landscape: profile != null ? new BattleLandscape(map, profile) : null);
             for (int z = 0; z < height; z++)
             for (int x = 0; x < width; x++)
             {
                 float gx = (x + 0.5f) * map.width / width, gz = (z + 0.5f) * map.height / height;
                 var tile = map.GetBaseTerrain(Mathf.FloorToInt(gx * map.TerrainSubdivision), Mathf.FloorToInt(gz * map.TerrainSubdivision));
-                bool visible = contour.TrySampleWorld(gx, gz, out _, out float shore, out bool water);
+                bool visible = contour.TrySampleWorld(gx, gz, out float floor, out float shore, out bool water);
                 _points[z * width + x] = new Point { X = gx - map.width * 0.5f, Z = gz - map.height * 0.5f,
-                    Shore = shore, Visible = visible, Water = water, Swamp = tile == TileType.Swamp };
+                    Shore = shore, Depth = contour.WaterLevel - floor, Visible = visible, Water = water, Swamp = tile == TileType.Swamp };
             }
             InvalidateAll();
         }
@@ -125,7 +126,7 @@ namespace GIC.Editor
 
         private Color WaterColor(Point p, Vector4 tint)
         {
-            var color = Color.Lerp(_shoal, _deep, BattleTerrainSurface.LakeDepth(p.Shore));
+            var color = Color.Lerp(_shoal, _deep, BattleLandscape.Smooth(0.045f, 0.72f, p.Depth));
             if (p.Swamp) color = Color.Lerp(color, _swamp, 0.70f);
             return Grade(color, tint);
         }

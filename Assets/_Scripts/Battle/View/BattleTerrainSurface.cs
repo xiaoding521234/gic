@@ -10,7 +10,6 @@ namespace GIC.Battle
     internal sealed class BattleTerrainSurface
     {
         internal int Steps => _contour.Steps;
-        private const float ShelfWidth = 1.65f;
         private const float ShoreSlopeWidth = 0.82f;
         // 与 Painted Lake 的岸边波幅衰减一致。浪在坡脚收平，不需要水边挡墙。
         private const float WaveFadeWidth = 0.62f;
@@ -21,20 +20,24 @@ namespace GIC.Battle
         private readonly float[] _heights;
         private readonly Vector4[] _low, _high;
         private readonly Vector4[] _finishes, _tint, _waterTint;
+        private readonly Vector4[] _scenery;
+        internal BattleLandscape Landscape { get; }
         internal float HighestGround { get; }
         internal float WaterLevel { get; }
 
         internal BattleTerrainSurface(BattleMapData map, float landLevel, float waterLevel,
-            BattleTerrainStamp[] stamps = null, BattleMapData opening = null)
+            BattleTerrainStamp[] stamps = null, BattleMapData opening = null, BattleLandscape landscape = null)
         {
             _map = map;
             _worldPerTile = 1f / map.TerrainSubdivision;
             _halfWidth = map.width * 0.5f;
             _halfHeight = map.height * 0.5f;
+            Landscape = landscape;
             WaterLevel = Mathf.Min(landLevel, waterLevel);
-            _contour = new BattleTerrainContour(map);
+            _contour = new BattleTerrainContour(map, (landscape?.Apron ?? 0) > 0);
             _low = new Vector4[_contour.Width * _contour.Height];
             _high = new Vector4[_low.Length];
+            _scenery = new Vector4[_low.Length];
             if (stamps != null)
             {
                 _finishes = new Vector4[_low.Length];
@@ -61,6 +64,7 @@ namespace GIC.Battle
                 int index = Index(x, z);
                 if (usage[index] == 0) { _heights[index] = landLevel; continue; }
                 var p = LatticePosition(x, z, 0f);
+                float gx = p.x + _halfWidth, gz = p.z + _halfHeight;
                 var paint = brush.Sample(p.x, p.z);
                 _low[index] = paint.Low;
                 _high[index] = paint.High;
@@ -78,11 +82,20 @@ namespace GIC.Battle
                 _low[index].z += sandFromGrass;
                 _high[index].w = underWater ? -shore : shore;
                 // 陆地连成缓坡，湾底沿同一条线下沉。别把每个 25cm 格的中心钉成一个坡顶。
-                float upland = Mathf.Max(WaterLevel, landLevel + 0.125f * MeadowField(p.x + 2.5f, p.z - 1.8f) - 0.055f);
+                var relief = Landscape?.Sample(gx, gz, false) ?? default;
+                float upland = Mathf.Max(WaterLevel, Landscape?.LandHeight(gx, gz, landLevel, relief)
+                    ?? landLevel + 0.125f * MeadowField(p.x + 2.5f, p.z - 1.8f) - 0.055f);
                 float rise = Mathf.SmoothStep(0f, 1f, shore / ShoreSlopeWidth);
-                float depth = 0.25f * Mathf.SmoothStep(0f, 1f, shore / 1.42f);
+                float depth = Landscape?.BedDepth(gx, gz, shore) ?? 0.34f * BattleLandscape.Smooth(0f, 1.88f, shore);
                 float y = underWater ? WaterLevel - depth : Mathf.Lerp(WaterLevel, upland, rise);
                 _heights[index] = y;
+                if (!underWater && Landscape != null)
+                {
+                    relief.Rock *= rise;
+                    relief.Trail *= rise;
+                }
+                _scenery[index] = BattleLandscape.Grade(underWater ? default : relief,
+                    Landscape?.Shadow(gx, gz) ?? 0f, Landscape?.Clarity ?? 0.68f, underWater);
                 highest = Mathf.Max(highest, y);
             }
             HighestGround = highest;
@@ -95,10 +108,8 @@ namespace GIC.Battle
         internal static float ShoreSand(float x, float z, float shore)
         {
             float scallop = 0.08f * Mathf.Sin(x * 4.1f + z * 3.8f) + 0.045f * Mathf.Sin(z * 8.6f - x * 6.9f);
-            return (1f - Mathf.SmoothStep(0f, 1f, (shore + scallop - 0.035f) / 0.35f)) * 0.83f;
+            return (1f - Mathf.SmoothStep(0f, 1f, (shore + scallop - 0.060f) / 0.49f)) * 0.91f;
         }
-
-        internal static float LakeDepth(float shore) => Mathf.SmoothStep(0f, 1f, shore / ShelfWidth);
 
         internal static float MeadowField(float x, float z)
         {
@@ -160,6 +171,8 @@ namespace GIC.Battle
             finishes = _finishes == null ? Vector4.zero : _finishes[ia] * a + _finishes[ib] * b + _finishes[ic] * c;
             tint = _tint == null ? Vector4.zero : _tint[ia] * a + _tint[ib] * b + _tint[ic] * c;
             grass += finishes.w * 0.70f;
+            var landscape = _scenery[ia] * a + _scenery[ib] * b + _scenery[ic] * c;
+            grass *= (1f - landscape.x * 0.94f) * (1f - landscape.y * 0.87f);
             shore = Mathf.Abs(_high[ia].w * a + _high[ib].w * b + _high[ic].w * c);
             var p = _contour.Point(x, z) * a + _contour.Point(bx, bz) * b + _contour.Point(x + 1, z + 1) * c;
             return new Vector3(p.x * _worldPerTile - _halfWidth, _heights[ia] * a + _heights[ib] * b + _heights[ic] * c,
@@ -258,7 +271,7 @@ namespace GIC.Battle
             }
         }
 
-        internal Vector4 LakePaint(int subX, int subZ, Func<int, int, TileType> iceSource)
+        internal Vector4 LakePaint(int subX, int subZ)
         {
             float gx = (float)subX / Steps, gz = (float)subZ / Steps;
             float shore = ShoreDistance(subX, subZ);
@@ -273,21 +286,8 @@ namespace GIC.Battle
                 weight += w;
                 if (tile == TileType.Swamp) swamp += w;
             }
-            float iceRimSq = 1f;
-            if (iceSource != null)
-            {
-                int x = Mathf.FloorToInt(gx), z = Mathf.FloorToInt(gz);
-                for (int j = z - 1; j <= z + 1 && iceRimSq > 0f; j++)
-                for (int i = x - 1; i <= x + 1 && iceRimSq > 0f; i++)
-                {
-                    if (iceSource(i, j) == TileType.ThinIce) continue;
-                    float dx = Mathf.Max(0f, Mathf.Max(i - gx, gx - i - 1f));
-                    float dz = Mathf.Max(0f, Mathf.Max(j - gz, gz - j - 1f));
-                    iceRimSq = Mathf.Min(iceRimSq, dx * dx + dz * dz);
-                }
-            }
-            return new Vector4(shore, weight > 0f ? swamp / weight : 0f,
-                Mathf.Sqrt(iceRimSq) * _worldPerTile, LakeDepth(shore));
+            return new Vector4(shore, weight > 0f ? swamp / weight : 0f, _scenery[Index(subX, subZ)].z,
+                Mathf.Max(0f, WaterLevel - GroundHeight(subX, subZ)));
         }
 
         #region Ground mesh
@@ -301,6 +301,7 @@ namespace GIC.Battle
             var high = new List<Vector4>();
             var finishes = new List<Vector4>();
             var tint = new List<Vector4>();
+            var scenery = new List<Vector4>();
             var indices = new int[_low.Length];
             var materials = new List<Material>();
             var faces = new List<List<int>>();
@@ -337,6 +338,7 @@ namespace GIC.Battle
                 mesh.SetUVs(2, high);
                 mesh.SetUVs(3, finishes);
                 mesh.SetUVs(4, tint);
+                mesh.SetUVs(5, scenery);
             }
             mesh.subMeshCount = materials.Count;
             for (int i = 0; i < faces.Count; i++) mesh.SetTriangles(faces[i], i, false);
@@ -358,6 +360,7 @@ namespace GIC.Battle
                     low.Add(_low[index]); high.Add(_high[index]);
                     finishes.Add(_finishes?[index] ?? Vector4.zero);
                     tint.Add(_tint?[index] ?? Vector4.zero);
+                    scenery.Add(_scenery[index]);
                 }
                 return next;
             }
