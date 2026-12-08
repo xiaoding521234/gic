@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using GIC.Battle;
 using GIC.Data;
+using GIC.Data.Event;
 using GIC.Framework;
 using GIC.Tool;
 using GIC.UI;
@@ -26,6 +27,16 @@ namespace GIC.Editor
         [MenuItem("Tools/TG/工程回归检查")]
         public static void RunMenu() => RunChecks();
 
+        [MenuItem("Tools/TG/事件路由自检")]
+        private static void RunEventRoutingMenu()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Exit Play Mode before checking event routing.");
+            VerifyEventLifecycle();
+            VerifyOfflineEventRouting();
+            VerifyNetworkEventRouting();
+            Debug.Log("[GIC.EventRouting] PASS");
+        }
+
         private static bool RunChecks()
         {
             try
@@ -36,6 +47,8 @@ namespace GIC.Editor
                 VerifyBattleStartExchange();
                 VerifyPendingBattleLaunch();
                 VerifyEventLifecycle();
+                VerifyOfflineEventRouting();
+                VerifyNetworkEventRouting();
                 VerifySaveCopies();
                 VerifyConstellationRowOverflow();
                 VerifySkillDescriptionBinding();
@@ -241,6 +254,98 @@ namespace GIC.Editor
             }
         }
 
+        private static void VerifyOfflineEventRouting()
+        {
+            var root = new GameObject("OfflineEventRoutingCheck") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var hub = root.AddComponent<EventBusHub>();
+                var bus = hub.LocalEventBus;
+                var players = new PlayerManager();
+                var context = new ApplicationContext();
+                context.Register(players);
+                context.Inject(hub);
+
+                var delivered = new List<BaseEvent>();
+                bus.Subscribe(new EventProbe<OnSceneActivatedEvent>(delivered.Add));
+                bus.Subscribe(new EventProbe<OnBackpackCategorySyncEvent>(delivered.Add));
+                bus.Subscribe(new EventProbe<OnGoBackEvent>(delivered.Add));
+                bus.Subscribe(new EventProbe<SetPlayerNameRequestEvent>(delivered.Add));
+
+                // 未绑定的本地总线，以及 APK 中已绑引用但从未激活的 Mirror 场景物体。
+                CheckLocalEvents("no transport", PlayerID.Unknown);
+                var dormant = new GameObject("UnspawnedNetworkEventBus");
+                dormant.transform.SetParent(root.transform);
+                dormant.SetActive(false);
+                dormant.AddComponent<Mirror.NetworkIdentity>();
+                var network = dormant.AddComponent<NetworkEventBus>();
+                using (var serialized = new SerializedObject(hub))
+                {
+                    serialized.FindProperty("_networkEventBus").objectReferenceValue = network;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+                Require(hub.NetworkEventBus == network && !network.isActiveAndEnabled, "Expected a bound but inactive network bus.");
+                CheckLocalEvents("cold boot", PlayerID.Unknown);
+
+                var unavailable = new SetPlayerNameRequestEvent { PlayerName = "Offline check" };
+                hub.Publish(unavailable);
+                hub.PublishToPlayer("17", unavailable);
+                hub.PublishToPlayers(new List<string> { "17" }, unavailable);
+                bus.Tick();
+                Require(delivered.Count == 0 && !bus.HasQueuedEvents && unavailable.SourcePlayerID == PlayerID.Unknown,
+                    "Unavailable network traffic must not be dispatched or attributed locally.");
+
+                players.SetSelfPlayerID("23");
+                CheckLocalEvents("assigned seat with inactive transport", "23");
+                players.ClearPlayers();
+                CheckLocalEvents("back offline", PlayerID.Unknown);
+
+                void CheckLocalEvents(string stage, string expectedSender)
+                {
+                    var hall = new OnSceneActivatedEvent { SceneName = "MainHall", Immediate = true, Source = EventSource.Network };
+                    var backpack = new OnBackpackCategorySyncEvent { Tab = BackpackTab.Character, Immediate = true, SourcePlayerID = "17" };
+                    var back = new OnGoBackEvent { FromScene = "Backpack", ToScene = "MainHall" };
+                    hub.Publish(hall);
+                    hub.Publish(backpack);
+                    hub.Publish(back);
+                    Require(delivered.Count == 2 && delivered[0] == hall && delivered[1] == backpack && bus.QueuedEventCount == 1,
+                        $"{stage}: immediate UI events did not dispatch once before the queued return.");
+                    bus.Tick();
+                    bus.Tick();
+                    Require(delivered.Count == 3 && delivered[2] == back && !bus.HasQueuedEvents
+                        && hall.Source == EventSource.Local && back.Source == EventSource.Local
+                        && hall.SourcePlayerID == expectedSender && back.SourcePlayerID == expectedSender && backpack.SourcePlayerID == "17",
+                        $"{stage}: local event order, source ID or sender preservation changed.");
+                    delivered.Clear();
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        private static void VerifyNetworkEventRouting()
+        {
+            var none = NetworkEventBus.SendRoute.Unavailable;
+            var client = NetworkEventBus.SendRoute.Client;
+            var server = NetworkEventBus.SendRoute.Server;
+            Check("inactive scene object", none, enabled: false, clientStarted: true, connected: true, ready: true);
+            Check("offline or connecting", none);
+            Check("connected before spawn", none, connected: true, ready: true);
+            Check("spawned before ready", none, clientStarted: true, connected: true);
+            Check("client ready", client, clientStarted: true, connected: true, ready: true);
+            Check("connection dropped", none, clientStarted: true, ready: true);
+            Check("client stopped before connection flags clear", none, connected: true, ready: true);
+            Check("host not spawned; do not use client loopback", none, serverActive: true, clientStarted: true, connected: true, ready: true);
+            Check("host startup without local client", server, serverActive: true, serverStarted: true);
+            Check("host with local client", server, serverActive: true, serverStarted: true, clientStarted: true, connected: true, ready: true);
+            Check("server stopped before active flag clears", none, serverActive: true);
+            Check("stale server callback after shutdown", none, serverStarted: true);
+
+            void Check(string stage, NetworkEventBus.SendRoute expected, bool enabled = true, bool serverActive = false,
+                bool serverStarted = false, bool clientStarted = false, bool connected = false, bool ready = false)
+                => Require(NetworkEventBus.ResolveSendRoute(enabled, serverActive, serverStarted, clientStarted, connected, ready) == expected,
+                    $"{stage}: invalid network event route.");
+        }
+
         public static void VerifySaveCopies()
         {
             var directory = Path.Combine(Path.GetTempPath(), "gic-save-check-" + Guid.NewGuid().ToString("N"));
@@ -369,6 +474,15 @@ namespace GIC.Editor
             public TraceHandler(int priority, Action handle) { Priority = priority; _handle = handle; }
             public bool CanHandle(BaseEvent evt) => true;
             public void Handle(BaseEvent evt) => _handle();
+        }
+
+        private sealed class EventProbe<T> : IEventHandler<T> where T : BaseEvent
+        {
+            private readonly Action<T> _record;
+            public EventProbe(Action<T> record) => _record = record;
+            public int Priority => EventPriority.Normal;
+            public bool CanHandle(T evt) => true;
+            public void Handle(T evt) => _record(evt);
         }
     }
 }

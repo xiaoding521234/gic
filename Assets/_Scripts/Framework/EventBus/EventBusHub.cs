@@ -15,7 +15,7 @@ namespace GIC.Framework
         [Header("组件引用")]
         [SerializeField] private NetworkEventBus _networkEventBus;
 
-        public LocalEventBus LocalEventBus { get; private set; }
+        public LocalEventBus LocalEventBus { get; } = new LocalEventBus();
         public NetworkEventBus NetworkEventBus => _networkEventBus;
 
         private void Awake()
@@ -32,15 +32,17 @@ namespace GIC.Framework
                 return;
             }
 
-            // 初始化本地事件总线
-            LocalEventBus = new LocalEventBus();
-
             GICLog.Info("[EventBusHub] 初始化完成");
         }
 
         private void FixedUpdate()
         {
             LocalEventBus?.Tick();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
         }
 
         #region 核心路由逻辑
@@ -59,19 +61,15 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 自动填充 SourcePlayerID
+        /// 本地事件只读玩家名册，不依赖 Mirror 场景物体是否已生成。
         /// </summary>
-        private void FillSourcePlayerID(BaseEvent eventData)
+        private void FillLocalSourcePlayerID(BaseEvent eventData)
         {
             // 已填写有效 ID 则不覆盖
             if (!string.IsNullOrEmpty(eventData.SourcePlayerID) && eventData.SourcePlayerID != PlayerID.Unknown)
                 return;
 
-            string senderId = _networkEventBus?.SelfConnectionId;
-
-            // 备用：从 PlayerManager 获取
-            if (string.IsNullOrEmpty(senderId) || senderId == PlayerID.Offline)
-                senderId = PlayerManagerRef?.SelfPlayerID;
+            string senderId = PlayerManagerRef?.SelfPlayerID;
 
             if (!string.IsNullOrEmpty(senderId) && senderId != PlayerID.Offline)
                 eventData.SourcePlayerID = senderId;
@@ -90,12 +88,12 @@ namespace GIC.Framework
                 return;
             }
 
-            FillSourcePlayerID(eventData);
             eventData.Source = EventSource.Local;
 
             switch (eventData.Type)
             {
                 case EventType.Local:
+                    FillLocalSourcePlayerID(eventData);
                     if (_enableDebugLog)
                         GICLog.Info($"[EventBusHub] SendEvent: 本地事件 Type={eventData.GetType().Name}, SourcePlayerID={eventData.SourcePlayerID}");
                     LocalEventBus?.Send(eventData);
@@ -104,7 +102,7 @@ namespace GIC.Framework
                 case EventType.All:
                 case EventType.OnlyHost:
                     if (_enableDebugLog)
-                        GICLog.Info($"[EventBusHub] SendEvent: 网络事件 Type={eventData.GetType().Name}, EventType={eventData.Type}, SourcePlayerID={eventData.SourcePlayerID}");
+                        GICLog.Info($"[EventBusHub] SendEvent: 网络事件 Type={eventData.GetType().Name}, EventType={eventData.Type}");
                     if (_networkEventBus != null)
                     {
                         if (eventData.Type == EventType.All)
@@ -139,9 +137,8 @@ namespace GIC.Framework
             }
 
             eventData.Source = EventSource.Local;
-            FillSourcePlayerID(eventData);
-
-            GICLog.Info($"[EventBusHub] SendEventToPlayer: TargetID={targetPlayerID}, Type={eventData.GetType().Name}, SourcePlayerID={eventData.SourcePlayerID}");
+            if (_enableDebugLog)
+                GICLog.Info($"[EventBusHub] SendEventToPlayer: TargetID={targetPlayerID}, Type={eventData.GetType().Name}");
 
             _networkEventBus.SendToPlayer(targetPlayerID, eventData);
         }
@@ -161,9 +158,8 @@ namespace GIC.Framework
             }
 
             eventData.Source = EventSource.Local;
-            FillSourcePlayerID(eventData);
-
-            GICLog.Info($"[EventBusHub] SendEventToPlayers: Targets=[{string.Join(",", targetPlayerIDs)}], Type={eventData.GetType().Name}, SourcePlayerID={eventData.SourcePlayerID}");
+            if (_enableDebugLog && targetPlayerIDs != null)
+                GICLog.Info($"[EventBusHub] SendEventToPlayers: Targets=[{string.Join(",", targetPlayerIDs)}], Type={eventData.GetType().Name}");
 
             _networkEventBus.SendToPlayers(targetPlayerIDs, eventData);
         }

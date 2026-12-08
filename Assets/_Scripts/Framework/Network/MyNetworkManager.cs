@@ -333,8 +333,7 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 客户端场景网络物体激活完成（NetworkEventBus.OnStartClient 回调）——
-        /// 此时 netIdentity 已就绪，是客户端首发网络事件的最早安全点（名字上报）。
+        /// 场景总线开放客户端发送后，依次上报昵称和资料；接收仍在 OnClientConnect 提前注册。
         /// </summary>
         public void OnNetworkSceneObjectsReady()
         {
