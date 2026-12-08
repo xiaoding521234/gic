@@ -63,15 +63,15 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "\u00b7Gain <color=#FFD700><u><link=\"Item:BaronBunny\">Baron Bunny</link></u></color> once.\n\u00b7Equip it if an accessory slot is free, or fully repair the one already equipped. If neither is possible, add it to your hand."
+    m_Localized: "\u00b7Gain <color=#FFD700><u><link=\"Item:BaronBunny\">Baron Bunny</link></u></color> once.\n\u00b7Equip it if an accessory slot is free, or fully repair the one already equipped\n·If neither is possible, add it to your hand."
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "While Amber is alive, allied units deal {C3DamageBonus} more DMG to enemies with <color=#FFD700><u><link=\"Buff:\u89c6\u91ce\u66b4\u9732\">Vision Exposure</link></u></color>"
+    m_Localized: "·While Amber is alive, allied units deal {C3DamageBonus} more DMG to enemies with <color=#FFD700><u><link=\"Buff:\u89c6\u91ce\u66b4\u9732\">Vision Exposure</link></u></color>"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012
-    m_Localized: "·Every {C3DiscoveryInterval} sec, discover a hidden Mora Pile within {C3DiscoveryRadius} cm. Each pile can be gathered {C3DiscoveryCharges} times"
+    m_Localized: "·Every {C3DiscoveryInterval} sec, discover a hidden Mora Pile within {C3DiscoveryRadius} cm\n·Each pile can be gathered {C3DiscoveryCharges} times"
     m_Metadata:
       m_Items: []
   - m_Id: 3002001
@@ -220,55 +220,55 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002007
-    m_Localized: "Gain {C1LifeSteal} Lifesteal and {C1HealEfficiency} Healing Efficiency, in percentage points."
+    m_Localized: "·Gain {C1LifeSteal} Lifesteal and {C1HealEfficiency} Healing Efficiency, in percentage points."
     m_Metadata:
       m_Items: []
   - m_Id: 3002008
-    m_Localized: "Frostgnaw can steal up to {MoraPlunder} Mora per enemy hit."
+    m_Localized: "·Frostgnaw can steal up to {MoraPlunder} Mora per enemy hit."
     m_Metadata:
       m_Items: []
   - m_Id: 3002009
-    m_Localized: "Each hit from <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> applies one stack of <color=#FFD700><u><link=\"Buff:冰棱减防\">Frost Defense Down</link></u></color>."
+    m_Localized: "·Each hit from <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> applies one stack of <color=#FFD700><u><link=\"Buff:冰棱减防\">Frost Defense Down</link></u></color>."
     m_Metadata:
       m_Items: []
   - m_Id: 3002010
-    m_Localized: "Glacial Waltz creates {C2ShardBonus} extra <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> per cast without changing the stack cap."
+    m_Localized: "·Glacial Waltz creates {C2ShardBonus} extra <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> per cast without changing the stack cap."
     m_Metadata:
       m_Items: []
   - m_Id: 3002011
-    m_Localized: "Increases the radius of <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> by {AuraRadiusBonus} cm."
+    m_Localized: "·Increases the radius of <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> by {AuraRadiusBonus} cm."
     m_Metadata:
       m_Items: []
   - m_Id: 3002012
-    m_Localized: "Gain {C3EnergyLimit} max Energy. Each of the <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> heals for {ShatterHealPercent} when shattered, including overflow shards."
+    m_Localized: "·Gain {C3EnergyLimit} max Energy\n·Each of the <color=#FFD700><u><link=\"Buff:寒冰之棱\">Frost Shards</link></u></color> heals for {ShatterHealPercent} when shattered, including overflow shards."
     m_Metadata:
       m_Items: []
   - m_Id: 3003007
-    m_Localized: "<color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> gains {AuraRadiusBonus} cm of radius and no longer applies Hydro to allies."
+    m_Localized: "·<color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> gains {AuraRadiusBonus} cm of radius and no longer applies Hydro to allies."
     m_Metadata:
       m_Items: []
   - m_Id: 3003008
-    m_Localized: "When Water Serenade touches a living or downed enemy, its healing radius increases to {HealRadius} cm around Barbara."
+    m_Localized: "·When Water Serenade touches a living or downed enemy, its healing radius increases to {HealRadius} cm around Barbara."
     m_Metadata:
       m_Items: []
   - m_Id: 3003009
-    m_Localized: "Each stack of <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> restores {C2EnergyGain} Energy per pulse to allies in range."
+    m_Localized: "·Each stack of <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> restores {C2EnergyGain} Energy per pulse to allies in range."
     m_Metadata:
       m_Items: []
   - m_Id: 3003010
-    m_Localized: "Per pulse, each stack of <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> restores HP to living allies in range equal to {AuraHealPercent} of the applier\u2019s stats."
+    m_Localized: "·Per pulse, each stack of <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> restores HP to living allies in range equal to {AuraHealPercent} of the applier\u2019s stats."
     m_Metadata:
       m_Items: []
   - m_Id: 3003011
-    m_Localized: "Increases the <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> stack cap by {C3StackLimit}. Reapply it to the same target to add a stack."
+    m_Localized: "·Increases the <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> stack cap by {C3StackLimit}\n·Reapply it to the same target to add a stack."
     m_Metadata:
       m_Items: []
   - m_Id: 3003012
-    m_Localized: "Shining Miracle revives allies with HP equal to {Heal} of Barbara\u2019s stats. It still does not grant Song Ring on revival."
+    m_Localized: "·Shining Miracle revives allies with HP equal to {Heal} of Barbara\u2019s stats\n·It still does not grant Song Ring on revival."
     m_Metadata:
       m_Items: []
   - m_Id: 3003013
-    m_Localized: "Gain one stack of <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> on deployment. It is lost when defeated and is not automatically restored by an upgrade or revival."
+    m_Localized: "·Gain one stack of <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> on deployment\n·It is lost when defeated and is not automatically restored by an upgrade or revival."
     m_Metadata:
       m_Items: []
   references:

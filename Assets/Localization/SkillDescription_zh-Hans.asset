@@ -63,7 +63,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "\u00b7\u83b7\u5f97\u4e00\u6b21<color=#FFD700><u><link=\"Item:BaronBunny\">\u5154\u5154\u4f2f\u7235</link></u></color>\n\u00b7\u7a7a\u69fd\u76f4\u63a5\u88c5\u5907\uff1b\u5df2\u88c5\u5907\u4e14\u672a\u6ee1\u8010\u4e45\u5219\u8865\u6ee1\u3002\u5426\u5219\u52a0\u5165\u624b\u724c\u3002"
+    m_Localized: "\u00b7\u83b7\u5f97\u4e00\u6b21<color=#FFD700><u><link=\"Item:BaronBunny\">\u5154\u5154\u4f2f\u7235</link></u></color>\n\u00b7\u7a7a\u69fd\u76f4\u63a5\u88c5\u5907\uff1b\u5df2\u88c5\u5907\u4e14\u672a\u6ee1\u8010\u4e45\u5219\u8865\u6ee1\n·\u5426\u5219\u52a0\u5165\u624b\u724c\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
@@ -192,55 +192,55 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002007
-    m_Localized: "吸血与治疗效率分别增加{C1LifeSteal}和{C1HealEfficiency}（均为百分点）。"
+    m_Localized: "·吸血与治疗效率分别增加{C1LifeSteal}和{C1HealEfficiency}（均为百分点）。"
     m_Metadata:
       m_Items: []
   - m_Id: 3002008
-    m_Localized: "\u971c\u88ad\u6bcf\u547d\u4e2d\u4e00\u540d\u654c\u4eba\uff0c\u53ef\u63a0\u593a\u7684\u6469\u62c9\u4e0a\u9650\u63d0\u5347\u81f3{MoraPlunder}\u3002"
+    m_Localized: "·\u971c\u88ad\u6bcf\u547d\u4e2d\u4e00\u540d\u654c\u4eba\uff0c\u53ef\u63a0\u593a\u7684\u6469\u62c9\u4e0a\u9650\u63d0\u5347\u81f3{MoraPlunder}\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3002009
-    m_Localized: "每枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>命中敌人时，施加1层<color=#FFD700><u><link=\"Buff:冰棱减防\">冰棱减防</link></u></color>。"
+    m_Localized: "·每枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>命中敌人时，施加1层<color=#FFD700><u><link=\"Buff:冰棱减防\">冰棱减防</link></u></color>。"
     m_Metadata:
       m_Items: []
   - m_Id: 3002010
-    m_Localized: "凛冽轮舞每次额外生成{C2ShardBonus}枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>，叠层上限不变。"
+    m_Localized: "·凛冽轮舞每次额外生成{C2ShardBonus}枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>，叠层上限不变。"
     m_Metadata:
       m_Items: []
   - m_Id: 3002011
-    m_Localized: "<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>的作用半径增加{AuraRadiusBonus}厘米。"
+    m_Localized: "·<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>的作用半径增加{AuraRadiusBonus}厘米。"
     m_Metadata:
       m_Items: []
   - m_Id: 3002012
-    m_Localized: "元能上限增加{C3EnergyLimit}。每枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>碎裂时的治疗提升至{ShatterHealPercent}，溢出碎裂也生效。"
+    m_Localized: "·元能上限增加{C3EnergyLimit}\n·每枚<color=#FFD700><u><link=\"Buff:寒冰之棱\">寒冰之棱</link></u></color>碎裂时的治疗提升至{ShatterHealPercent}，溢出碎裂也生效。"
     m_Metadata:
       m_Items: []
   - m_Id: 3003007
-    m_Localized: "<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>的作用半径增加{AuraRadiusBonus}厘米，且不再给友军附着水元素。"
+    m_Localized: "·<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>的作用半径增加{AuraRadiusBonus}厘米，且不再给友军附着水元素。"
     m_Metadata:
       m_Items: []
   - m_Id: 3003008
-    m_Localized: "\u6c34\u4e4b\u6d45\u5531\u547d\u4e2d\u654c\u4eba\u6216\u78b0\u5230\u654c\u65b9\u5c38\u4f53\u65f6\uff0c\u4ee5\u82ad\u82ad\u62c9\u4e3a\u4e2d\u5fc3\u7684\u6cbb\u7597\u534a\u5f84\u63d0\u9ad8\u81f3{HealRadius}\u5398\u7c73\u3002"
+    m_Localized: "·\u6c34\u4e4b\u6d45\u5531\u547d\u4e2d\u654c\u4eba\u6216\u78b0\u5230\u654c\u65b9\u5c38\u4f53\u65f6\uff0c\u4ee5\u82ad\u82ad\u62c9\u4e3a\u4e2d\u5fc3\u7684\u6cbb\u7597\u534a\u5f84\u63d0\u9ad8\u81f3{HealRadius}\u5398\u7c73\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003009
-    m_Localized: "每层<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>每次为范围内友军恢复的元能提升至{C2EnergyGain}。"
+    m_Localized: "·每层<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>每次为范围内友军恢复的元能提升至{C2EnergyGain}。"
     m_Metadata:
       m_Items: []
   - m_Id: 3003010
-    m_Localized: "\u6bcf\u6b21\u751f\u6548\u65f6\uff0c<color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">\u6b4c\u58f0\u4e4b\u73af</link></u></color>\u6bcf\u5c42\u4e3a\u8303\u56f4\u5185\u7684\u5b58\u6d3b\u53cb\u519b\u6062\u590d\u76f8\u5f53\u4e8e\u65bd\u52a0\u8005{AuraHealPercent}\u7684\u751f\u547d\u503c\u3002"
+    m_Localized: "·\u6bcf\u6b21\u751f\u6548\u65f6\uff0c<color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">\u6b4c\u58f0\u4e4b\u73af</link></u></color>\u6bcf\u5c42\u4e3a\u8303\u56f4\u5185\u7684\u5b58\u6d3b\u53cb\u519b\u6062\u590d\u76f8\u5f53\u4e8e\u65bd\u52a0\u8005{AuraHealPercent}\u7684\u751f\u547d\u503c\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003011
-    m_Localized: "<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>的叠层上限增加{C3StackLimit}层。同一目标再次获得时才叠层。"
+    m_Localized: "·<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>的叠层上限增加{C3StackLimit}层\n·同一目标再次获得时才叠层。"
     m_Metadata:
       m_Items: []
   - m_Id: 3003012
-    m_Localized: "\u95ea\u8000\u5947\u8ff9\u590d\u82cf\u53cb\u519b\u65f6\uff0c\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c\uff0c\u4ecd\u4e0d\u9644\u52a0\u6b4c\u58f0\u4e4b\u73af\u3002"
+    m_Localized: "·\u95ea\u8000\u5947\u8ff9\u590d\u82cf\u53cb\u519b\u65f6\uff0c\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c\uff0c\u4ecd\u4e0d\u9644\u52a0\u6b4c\u58f0\u4e4b\u73af\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003013
-    m_Localized: "部署时获得 1 层<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>。倒下时失去，不会在升命或复苏时自动补回。"
+    m_Localized: "·部署时获得 1 层<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>\n·倒下时失去，不会在升命或复苏时自动补回。"
     m_Metadata:
       m_Items: []
   references:
