@@ -1263,6 +1263,378 @@ MonoBehaviour:
     m_Key: Battle_TipConfirmConstellation
     m_Metadata:
       m_Items: []
+  - m_Id: 36317855755087875
+    m_Key: Profile_Title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087876
+    m_Key: Profile_Edit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087877
+    m_Key: Profile_Hint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087878
+    m_Key: Profile_EditAppearance
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087879
+    m_Key: Profile_AppearanceHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087880
+    m_Key: Profile_Titles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087881
+    m_Key: Profile_TitleHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087882
+    m_Key: Profile_Avatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087883
+    m_Key: Profile_Frame
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087884
+    m_Key: Profile_Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087885
+    m_Key: Profile_Apply
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087886
+    m_Key: Profile_Frame_none
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087887
+    m_Key: Profile_Frame_traveler
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087888
+    m_Key: Profile_Frame_wind
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087889
+    m_Key: Profile_Frame_tide
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087890
+    m_Key: Profile_Frame_starlight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087891
+    m_Key: Coop_LobbyTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087892
+    m_Key: Coop_DiscoveryTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087893
+    m_Key: Coop_LAN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087894
+    m_Key: Coop_SameNetwork
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087895
+    m_Key: Coop_Refresh
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087896
+    m_Key: Coop_Join
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087897
+    m_Key: Coop_Full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087898
+    m_Key: Coop_Battlefield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087899
+    m_Key: Coop_MapRules
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087900
+    m_Key: Coop_SeatsUnit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087901
+    m_Key: Coop_Connection
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087902
+    m_Key: Coop_CopyAddress
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087903
+    m_Key: Coop_AddressCopied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087904
+    m_Key: Coop_Seats
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087905
+    m_Key: Coop_Readiness
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087906
+    m_Key: Coop_OpenSeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087907
+    m_Key: Coop_OpenSeatHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087908
+    m_Key: Coop_ConfigHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087909
+    m_Key: Coop_HostSeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087910
+    m_Key: Coop_AISeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087911
+    m_Key: Coop_AIPracticeTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087912
+    m_Key: Coop_AISettings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087913
+    m_Key: Coop_KickSeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087914
+    m_Key: Coop_RemindSeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087915
+    m_Key: Coop_ReadyReminder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087916
+    m_Key: Coop_ReminderCooldown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087917
+    m_Key: Coop_ReminderSent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087918
+    m_Key: Coop_PlayerSeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087919
+    m_Key: Coop_You
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087920
+    m_Key: Coop_Manage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087921
+    m_Key: Coop_AutoReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087922
+    m_Key: Coop_Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087923
+    m_Key: Coop_NotReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087924
+    m_Key: Coop_Prepare
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087925
+    m_Key: Coop_CancelReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087926
+    m_Key: Coop_AllReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087927
+    m_Key: Coop_NoUsableMap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087928
+    m_Key: Coop_InvalidSpawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087929
+    m_Key: Coop_PlayerLimitExceeded
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087930
+    m_Key: Coop_SpawnConflict
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087931
+    m_Key: Coop_ColorConflict
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087932
+    m_Key: Coop_NeedTwoTeams
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087933
+    m_Key: Coop_TeamLimit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087934
+    m_Key: Coop_NotAllReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087935
+    m_Key: Coop_RoomBrowser
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087936
+    m_Key: Coop_LanRooms
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087937
+    m_Key: Coop_ScanRooms
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087938
+    m_Key: Coop_NoLanRooms
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087939
+    m_Key: Coop_Tactics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087940
+    m_Key: Coop_ChangeBattlefield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087941
+    m_Key: Coop_TeamRuleLabel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087942
+    m_Key: Coop_TeamChoices
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087943
+    m_Key: Coop_IndependentTeam
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087944
+    m_Key: Coop_InvalidTeamChoice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087945
+    m_Key: Coop_NeedOpponents
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087946
+    m_Key: Coop_GuestReadiness
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087947
+    m_Key: Coop_GuestsNeedReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087948
+    m_Key: Coop_GuestResetReady
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087949
+    m_Key: Coop_ReadyNotRequired
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087950
+    m_Key: Coop_ReadyToLaunch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087951
+    m_Key: Coop_WaitForHostStart
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087952
+    m_Key: Coop_LaunchRosterChanged
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087953
+    m_Key: Coop_SeatColor
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087954
+    m_Key: Coop_MapPreview
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087955
+    m_Key: Coop_MapCover
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087956
+    m_Key: Coop_CoverLoading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087957
+    m_Key: Coop_MapLand
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087958
+    m_Key: Coop_MapWater
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087959
+    m_Key: Coop_ReadyArea
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087960
+    m_Key: Coop_SeatSettings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087961
+    m_Key: Coop_SeatStatus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087962
+    m_Key: Coop_LANShort
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087963
+    m_Key: Coop_LaunchStatus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087964
+    m_Key: Coop_WaitHost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087965
+    m_Key: SpawnPosition
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087966
+    m_Key: Color
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087967
+    m_Key: Team
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

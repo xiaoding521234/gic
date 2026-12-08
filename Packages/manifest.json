@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "cn.tuanjie.codely.bridge": "1.0.94",
+    "cn.tuanjie.codely.bridge": "1.0.96",
     "com.unity.addressables": "1.22.4-t1",
     "com.unity.collab-proxy": "2.7.1",
     "com.unity.feature.2d": "2.0.1",

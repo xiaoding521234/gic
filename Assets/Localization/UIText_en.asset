@@ -913,7 +913,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12048
-    m_Localized: "No valid target to lock on to"
+    m_Localized: No valid target to lock on to
     m_Metadata:
       m_Items: []
   - m_Id: 12049
@@ -925,11 +925,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12050
-    m_Localized: "Release the skill key to cast"
+    m_Localized: Release the skill key to cast
     m_Metadata:
       m_Items: []
   - m_Id: 12009
-    m_Localized: "Tap to cast \u00b7 Drag to aim \u00b7 Hold 1s for details"
+    m_Localized: "Tap to cast \xB7 Drag to aim \xB7 Hold 1s for details"
     m_Metadata:
       m_Items: []
   - m_Id: 12010
@@ -938,7 +938,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12011
-    m_Localized: "Drag to a target portrait and release to cast."
+    m_Localized: Drag to a target portrait and release to cast.
     m_Metadata:
       m_Items: []
   - m_Id: 12012
@@ -946,7 +946,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12014
-    m_Localized: "Drag to aim and release to cast. Return to the center to cancel."
+    m_Localized: Drag to aim and release to cast. Return to the center to cancel.
     m_Metadata:
       m_Items: []
   - m_Id: 12015
@@ -1022,7 +1022,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12045
-    m_Localized: "Draw"
+    m_Localized: Draw
     m_Metadata:
       m_Items: []
   - m_Id: 12046
@@ -1118,7 +1118,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12047
-    m_Localized: "Select a constellation card, then tap it again to confirm. Tap another card to change your choice."
+    m_Localized: Select a constellation card, then tap it again to confirm. Tap another
+      card to change your choice.
     m_Metadata:
       m_Items: []
   - m_Id: 2006
@@ -1242,19 +1243,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12100
-    m_Localized: "Tap or click to deploy"
+    m_Localized: Tap or click to deploy
     m_Metadata:
       m_Items: []
   - m_Id: 12101
-    m_Localized: "Footprint extends outside the battlefield"
+    m_Localized: Footprint extends outside the battlefield
     m_Metadata:
       m_Items: []
   - m_Id: 12102
-    m_Localized: "Terrain cannot support the full footprint"
+    m_Localized: Terrain cannot support the full footprint
     m_Metadata:
       m_Items: []
   - m_Id: 12103
-    m_Localized: "Cannot build on thin ice"
+    m_Localized: Cannot build on thin ice
     m_Metadata:
       m_Items: []
   - m_Id: 12104
@@ -1262,11 +1263,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12105
-    m_Localized: "Footprint overlaps another unit"
+    m_Localized: Footprint overlaps another unit
     m_Metadata:
       m_Items: []
   - m_Id: 12106
-    m_Localized: "Not enough resources or deployment requirements not met"
+    m_Localized: Not enough resources or deployment requirements not met
     m_Metadata:
       m_Items: []
   - m_Id: 12107
@@ -1274,11 +1275,386 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12108
-    m_Localized: "Placement failed. Choose a spot and try again."
+    m_Localized: Placement failed. Choose a spot and try again.
     m_Metadata:
       m_Items: []
   - m_Id: 12037
-    m_Localized: "The only option is selected. Confirm to upgrade."
+    m_Localized: The only option is selected. Confirm to upgrade.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087875
+    m_Localized: Player profile
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087876
+    m_Localized: Edit portrait & frame
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087877
+    m_Localized: Your round portrait appears in multiplayer rooms. Character portraits
+      and battle settings stay unchanged.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087878
+    m_Localized: Edit appearance
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087879
+    m_Localized: Your appearance and title are shown in the room, without affecting
+      battle settings.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087880
+    m_Localized: Titles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087881
+    m_Localized: Unlock a character to equip their title.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087882
+    m_Localized: Portraits
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087883
+    m_Localized: Frames
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087884
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087885
+    m_Localized: Save appearance
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087886
+    m_Localized: No frame
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087887
+    m_Localized: Gilded journey
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087888
+    m_Localized: Windward verse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087889
+    m_Localized: Tidal echo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087890
+    m_Localized: Star trail
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087891
+    m_Localized: "Multiplayer \xB7 Tactical match"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087892
+    m_Localized: "Multiplayer \xB7 Find a room"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087893
+    m_Localized: Local network
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087894
+    m_Localized: Connect to the same local network to find friends. You can also
+      play with AI.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087895
+    m_Localized: Refresh rooms
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087896
+    m_Localized: Join room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087897
+    m_Localized: Room full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087898
+    m_Localized: Battlefield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087899
+    m_Localized: "Real-time tactics \xB7 Teams A / B"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087900
+    m_Localized: ' players'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087901
+    m_Localized: Room address
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087902
+    m_Localized: Copy address
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087903
+    m_Localized: Room address copied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087904
+    m_Localized: Match seats
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087905
+    m_Localized: Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087906
+    m_Localized: Open seat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087907
+    m_Localized: "Waiting for players \xB7 Host can add AI"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087908
+    m_Localized: Map or tactical changes reset readiness. AI is always ready.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087909
+    m_Localized: Host
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087910
+    m_Localized: AI player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087911
+    m_Localized: Sparring Partner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087912
+    m_Localized: AI settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087913
+    m_Localized: Kick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087914
+    m_Localized: Remind
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087915
+    m_Localized: The host is waiting for you to ready up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087916
+    m_Localized: Already reminded. Try again shortly.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087917
+    m_Localized: Ready reminder sent.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087918
+    m_Localized: Player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087919
+    m_Localized: You
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087920
+    m_Localized: Manage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087921
+    m_Localized: Auto-ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087922
+    m_Localized: Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087923
+    m_Localized: Not ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087924
+    m_Localized: Ready up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087925
+    m_Localized: Cancel ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087926
+    m_Localized: Everyone is ready. Start the match!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087927
+    m_Localized: No usable battlefield. Check the map configuration.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087928
+    m_Localized: A spawn point is unavailable. Choose another.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087929
+    m_Localized: Too many players for this battlefield.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087930
+    m_Localized: Spawn points overlap. Change one or choose Random.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087931
+    m_Localized: Players share a color. Choose distinct colors.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087932
+    m_Localized: Add at least two players across teams A and B. AI counts too.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087933
+    m_Localized: This mode supports only teams A and B.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087934
+    m_Localized: Waiting for every player to ready up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087935
+    m_Localized: Find a room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087936
+    m_Localized: LAN rooms
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087937
+    m_Localized: "Looking for rooms\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087938
+    m_Localized: No rooms found
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087939
+    m_Localized: Real-time tactics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087940
+    m_Localized: Change map
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087941
+    m_Localized: Teams A / B
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087942
+    m_Localized: A / B or Solo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087943
+    m_Localized: Solo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087944
+    m_Localized: Choose team A, team B, or Solo.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087945
+    m_Localized: At least two opposing players are needed. You can add AI.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087946
+    m_Localized: Guests ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087947
+    m_Localized: Waiting for guests to ready up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087948
+    m_Localized: Guests must ready up again after map or tactics changes.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087949
+    m_Localized: Not required
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087950
+    m_Localized: Ready to start
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087951
+    m_Localized: Waiting for the host to start
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087952
+    m_Localized: The roster changed. Check the room and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087953
+    m_Localized: Color
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087954
+    m_Localized: Tactical map
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087955
+    m_Localized: Cover
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087956
+    m_Localized: "Loading cover\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087957
+    m_Localized: Land
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087958
+    m_Localized: Water
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087959
+    m_Localized: Ready area
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087960
+    m_Localized: Seat settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087961
+    m_Localized: Readiness
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087962
+    m_Localized: LAN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087963
+    m_Localized: Match status
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087964
+    m_Localized: Everyone is ready. Waiting for the host.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087965
+    m_Localized: Spawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087966
+    m_Localized: Player color
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755087967
+    m_Localized: Team
     m_Metadata:
       m_Items: []
   references:
