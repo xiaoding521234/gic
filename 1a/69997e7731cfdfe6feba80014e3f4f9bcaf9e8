@@ -1,0 +1,22 @@
+docs/active/56-星落湖细地形与连续部署.md
+  s_ea8efcd9ff4000::t_738143d3e16372 66
+  s_ea8efcd9ff4000::t_1d86bb8193c9f8 70-72
+Assets/Resources/Configs/BattleMap_FirstMap.asset
+  s_ea8efcd9ff4000::t_bdf1971607119c 29,74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1a69997e7731cfdfe6feba80014e3f4f9bcaf9e8",
+  "prompts": {},
+  "sessions": {
+    "s_ea8efcd9ff4000": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "af4602fb-76f2-4d70-bc5b-11b1a17d38e7",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
