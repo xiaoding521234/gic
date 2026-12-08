@@ -1,0 +1,43 @@
+Assets/StreamingAssets/pet_knowledge.json
+  s_a3652af4590c76::t_da902fbabadfc9 154,199,244
+Assets/Localization/SkillDescription_en.asset
+  s_a3652af4590c76::t_da902fbabadfc9 66,70,74,223,227,231,235,239,243,247,251,255,259,263,267,271
+docs/units/蒙德/凯亚.md
+  s_a3652af4590c76::t_da902fbabadfc9 148,154,162,168,176,182-183
+docs/units/蒙德/芭芭拉.md
+  s_a3652af4590c76::t_da902fbabadfc9 150-151,159,165,173,179,187-188,194
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_a3652af4590c76::t_da902fbabadfc9 66,195,199,203,207,211,215,219,223,227,231,235,239,243
+Assets/Localization/SkillDescription_ja.asset
+  s_a3652af4590c76::t_da902fbabadfc9 66,70,74,194,198,202,206,210,214,218,222,226,230,234,238,242
+docs/units/_模板与字段说明.md
+  s_a3652af4590c76::t_2a0a965d9a2dd8 36
+  s_a3652af4590c76::t_da902fbabadfc9 86-87
+  s_a3652af4590c76::t_9fb18e23dd9f66 88
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_a3652af4590c76::t_da902fbabadfc9 66,195,199,203,207,211,215,219,223,227,231,235,239,243
+Assets/Localization/SkillDescription_ru.asset
+  s_a3652af4590c76::t_da902fbabadfc9 70,74,78,302,306,310,314,318,322,326,330,334,338,342,346,350
+docs/units/蒙德/安柏.md
+  s_a3652af4590c76::t_da902fbabadfc9 155-156,162-163,171-172,178-180,188,194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "024872977f7bd3d308abf363c3d779c352d9a725",
+  "prompts": {},
+  "sessions": {
+    "s_a3652af4590c76": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f67-b631-7ea0-82aa-bee712eff907",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2a0a965d9a2dd8": 13,
+    "t_da902fbabadfc9": 13
+  }
+}
