@@ -157,6 +157,11 @@ namespace GIC.UI
 
             if (_networkBattle)
             {
+                if (!BattleContentFingerprint.Matches(launchConfig.RulesFingerprint, BattleContentFingerprint.Current()))
+                {
+                    AbortBattleStartup(BattleStartMessage.RulesMismatchMessage);
+                    yield break;
+                }
                 if (_isLanClient)
                 {
                     // F1/F2：客户端也跑同构 Sim；Sim 在收到 BattleStart 后创建（seed/map/roster 随消息到达）
@@ -189,6 +194,7 @@ namespace GIC.UI
                 {
                     MatchId = launchConfig.MatchId,
                     RulesVersion = BattleStartMessage.CurrentRulesVersion,
+                    RulesFingerprint = launchConfig.RulesFingerprint,
                 });
                 float deadline = Time.realtimeSinceStartup + 60f;
                 while (!isClosing && _session.Phase == BattlePhase.Idle && _session.StartupError == null
@@ -218,7 +224,7 @@ namespace GIC.UI
                 {
                     var hands = playerSetups.ToDictionary(s => s.PlayerId, s => _session.Sim.GetHand(s.PlayerId).ToList());
                     BattleRecorder.CaptureSetup(battleSeed, launchConfig?.MapConfigName ?? BattleLaunchConfig.DefaultMapName,
-                        (int)_session.Sim.FogMode, playerSetups, spawnCells, hands, _session.IsNetworked);
+                        _session.Sim.Map, (int)_session.Sim.FogMode, playerSetups, spawnCells, hands, _session.IsNetworked);
                 }
                 _session.StartBattle();
             }

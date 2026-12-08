@@ -510,8 +510,7 @@ namespace GIC.Battle
             if (unit?.Buffs == null) return 0;
             foreach (var buff in unit.Buffs)
                 if (buff?.Config != null && buff.Config.AuraRadius > 0)
-                    return ConstellationRules.BuffValue(buff.source != null ? buff.source : unit, buff.Config,
-                        ConstellationRuleKind.AddAuraRadius, buff.Config.AuraRadius, add: true);
+                    return ConstellationRules.AuraRadius(buff.AppliedSource, buff.Config);
             return 0;
         }
 

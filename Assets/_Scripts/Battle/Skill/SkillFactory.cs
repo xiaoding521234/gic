@@ -31,9 +31,10 @@ namespace GIC.Battle
             }
             else
             {
-                if (data.skillID != SkillName.None)
+                if (data.skillID != SkillName.None && data.skillType != SkillType.Move)
                     GICLog.Warn($"[SkillFactory] 未配置效果原子: {data.skillID} → 占位（不可施放）");
-                skill = new UnimplementedSkill(); // None 配置条目=空槽，占位保索引对齐（不告警）
+                // 移动由 MoveExecutor 处理；这里只保留技能槽和用于移动的参数、表现资产。
+                skill = new UnimplementedSkill();
             }
 
             skill?.Init(data);

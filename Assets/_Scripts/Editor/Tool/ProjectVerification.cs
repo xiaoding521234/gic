@@ -95,6 +95,10 @@ namespace GIC.Editor
                 SkillDetailView.BindDescription(description, skill, parameters);
                 Require(description.entries.Count == 1 && IsDescription(description.entries[0], ""),
                     "Opening a regular skill after an outro must clear the hint and its separator.");
+                SkillDetailView.BindDescription(description, skill, parameters, showBaselineHint: true);
+                Require(description.entries.Count == 2 && IsDescription(description.entries[0], "")
+                    && description.entries[1].localizedString.TableEntryReference.Key == "Skill_BaseValuesHint"
+                    && description.entries[1].leadingSeparator == "\n\n", "The library must label baseline values separately.");
 
                 bool IsDescription(TextEntry entry, string separator)
                     => entry.localizedString.TableReference.TableCollectionName == TableName.SkillDescription.ToString()
@@ -110,15 +114,18 @@ namespace GIC.Editor
 
         public static void VerifyBattleStartExchange()
         {
+            string fingerprint = new string('a', 64);
             string[] seats = { "1", "2" };
-            var exchange = new BattleStartExchange("match", seats);
+            var exchange = new BattleStartExchange("match", seats, fingerprint);
             seats[1] = "3"; // The exchange owns its roster, not the caller's array.
             var online = new HashSet<string> { "1", "2", "3" };
             bool IsOnline(string id) => online.Contains(id);
             ClientDeckEvent Deck(string id, string matchId = "match")
-                => new ClientDeckEvent { MatchId = matchId, SourcePlayerID = id, RulesVersion = BattleStartMessage.CurrentRulesVersion };
+                => new ClientDeckEvent { MatchId = matchId, SourcePlayerID = id,
+                    RulesVersion = BattleStartMessage.CurrentRulesVersion, RulesFingerprint = fingerprint };
             ClientBattleReadyEvent Ready(string id, string matchId = "match")
-                => new ClientBattleReadyEvent { MatchId = matchId, SourcePlayerID = id, RulesVersion = BattleStartMessage.CurrentRulesVersion };
+                => new ClientBattleReadyEvent { MatchId = matchId, SourcePlayerID = id,
+                    RulesVersion = BattleStartMessage.CurrentRulesVersion, RulesFingerprint = fingerprint };
 
             exchange.MarkDisconnected("3"); // An unlisted connection leaving is not a launch failure.
             Require(exchange.CanContinue("match", IsOnline) && !exchange.CanContinue("old", IsOnline),
@@ -142,20 +149,20 @@ namespace GIC.Editor
             online.Add("2");
             Require(!exchange.CanContinue("match", IsOnline), "A reused seat revived an aborted launch");
 
-            var interrupted = new BattleStartExchange("interrupted", new[] { "2" });
+            var interrupted = new BattleStartExchange("interrupted", new[] { "2" }, fingerprint);
             interrupted.MarkDisconnected("2");
             Require(!interrupted.CanContinue("interrupted", IsOnline)
                 && !interrupted.TryMarkReady(Ready("2", "interrupted"))
                 && !interrupted.TryAcceptDeck(Deck("2", "interrupted")),
                 "Disconnect during scene handoff still accepted late deck/ready messages");
 
-            var next = new BattleStartExchange("next", new[] { "1" });
+            var next = new BattleStartExchange("next", new[] { "1" }, fingerprint);
             Require(!next.TryMarkReady(Ready("1")) && !next.TryAcceptDeck(Deck("1"))
                 && next.TryMarkReady(Ready("1", "next")) && next.TryAcceptDeck(Deck("1", "next"))
                 && next.TryStart("next", IsOnline) && !next.TryStart("next", IsOnline),
                 "A new launch reused old state or completed twice");
 
-            var incompatible = new BattleStartExchange("match", seats);
+            var incompatible = new BattleStartExchange("match", seats, fingerprint);
             var oldDeck = Deck("1", "old");
             oldDeck.RulesVersion = 0; // An unversioned peer serializes no rules field.
             Require(!incompatible.TryAcceptDeck(oldDeck) && !incompatible.RulesMismatch,
@@ -165,9 +172,25 @@ namespace GIC.Editor
                 && !incompatible.CanContinue("match", IsOnline), "An unversioned peer was not rejected");
             var wrongReady = Ready("1");
             wrongReady.RulesVersion++;
-            incompatible = new BattleStartExchange("match", seats);
+            incompatible = new BattleStartExchange("match", seats, fingerprint);
             Require(!incompatible.TryMarkReady(wrongReady) && incompatible.RulesMismatch
                 && !incompatible.TryStart("match", IsOnline), "A future rules version was not rejected");
+
+            foreach (string bad in new[] { null, new string('b', 64) })
+            {
+                var deck = Deck("1");
+                deck.RulesFingerprint = bad;
+                incompatible = new BattleStartExchange("match", seats, fingerprint);
+                Require(!incompatible.TryAcceptDeck(deck) && incompatible.RulesMismatch
+                    && !incompatible.TryStart("match", IsOnline), "Same-version deck with different/missing content was not rejected");
+
+                var ready = Ready("1");
+                ready.RulesFingerprint = bad;
+                incompatible = new BattleStartExchange("match", seats, fingerprint);
+                Require(incompatible.TryAcceptDeck(Deck("1")) && !incompatible.TryMarkReady(ready)
+                    && incompatible.RulesMismatch && !incompatible.TryStart("match", IsOnline),
+                    "Same-version ready with different/missing content was not rejected");
+            }
         }
 
         public static void VerifyPendingBattleLaunch()

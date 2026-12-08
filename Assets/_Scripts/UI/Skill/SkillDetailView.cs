@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
@@ -44,6 +45,11 @@ namespace GIC.UI
         private SkillIconView sourceSkillIconView;
         private ConstellationDetailView _constellationDetail;
         private SkillConfig.SkillData _relatedSource;
+        private UnitConfig.UnitData _battleUnit;
+        private string _battleUnitId;
+        private int _battleLevel;
+        private int[] _battleChoices;
+        private bool _showBaselineHint;
         internal bool IsConstellationOpen => _constellationDetail != null && _constellationDetail.IsOpen;
         internal bool IsOpen => IsConstellationOpen || (skillDetailPanel != null && skillDetailPanel.activeInHierarchy);
 
@@ -212,7 +218,7 @@ namespace GIC.UI
             var buffConfig = GIC.Data.BuffConfig.ByRelatedName(id);
             _relatedSource = source;
             relatedDescription.textProcessor = (text) =>
-                SkillDescriptionBuilder.BuildRelated(text, source, buffConfig);
+                SkillDescriptionBuilder.BuildRelated(text, source, buffConfig, _battleUnit, _battleLevel, _battleChoices);
             relatedDescription.ClearAllEntries();
             relatedDescription.AddEntry(new LocalizedString(TableName.RelatedDescription.ToString(), id));
 
@@ -278,6 +284,7 @@ namespace GIC.UI
 
             CloseRelatedPanel();
             skillDetailPanel.SetActive(false);
+            BindBattleContext(null, null);
         }
 
         private void OnDestroy()
@@ -409,7 +416,7 @@ namespace GIC.UI
 
         /// <summary>普通详情仍用技能侧栏；命座挂在画布上，只有文本链接才打开关联内容。</summary>
         public void ShowDetails(SkillConfig.SkillData skill, UnitConfig.UnitData unit, SkillIconView source,
-            Action positionSkillPanel = null, IReadOnlyList<int> choices = null)
+            Action positionSkillPanel = null, IReadOnlyList<int> choices = null, UnitState battleState = null)
         {
             if (skill == null) return;
             if (skill.skillType == SkillType.Talent)
@@ -427,12 +434,41 @@ namespace GIC.UI
             }
 
             if (_constellationDetail != null) ClosePanel(immediate: true);
+            BindBattleContext(unit, battleState);
             skillDetailPanel.SetActive(true);
             InitWithData(skill, unit, source);
             if (NavigateToBackpackCard != null && skillDescription.GetComponent<TextMeshProUGUI>() is { } text)
                 SkillLinkClick.Bind(text, OnLinkClicked);
             positionSkillPanel?.Invoke();
             OpenPanel();
+        }
+
+        private void BindBattleContext(UnitConfig.UnitData unit, UnitState state)
+        {
+            _battleUnit = state != null ? unit : null;
+            _showBaselineHint = state == null && unit?.HasConstellation == true;
+            _battleUnitId = state?.unitId;
+            _battleLevel = state?.constellation ?? 0;
+            _battleChoices = state?.constellationChoices?.ToArray();
+        }
+
+        /// <summary>只更新当前战斗技能面板；可见性丢失时不再显示该单位的生效值。</summary>
+        internal void RefreshBattleContext(UnitState visibleState)
+        {
+            if (_battleUnitId == null || !IsOpen || IsConstellationOpen) return;
+            if (visibleState == null || visibleState.unitId != _battleUnitId)
+            {
+                ClosePanel(immediate: true);
+                return;
+            }
+            if (_battleLevel == visibleState.constellation
+                && (_battleChoices as IEnumerable<int> ?? Array.Empty<int>())
+                    .SequenceEqual(visibleState.constellationChoices as IEnumerable<int> ?? Array.Empty<int>())) return;
+
+            BindBattleContext(_battleUnit, visibleState);
+            RefreshParameters();
+            if (relatedPanel.activeSelf && ruleModeContainer.activeSelf) relatedDescription.RefreshAll();
+            RefreshLayout();
         }
 
         private void CacheRelatedPanel()
@@ -458,15 +494,20 @@ namespace GIC.UI
             skillName.ClearAllEntries();
             skillName.AddEntry(skillData.skillID.GetEntry());
 
-            var displayParams = SkillDescriptionBuilder.DisplayParameters(skillData);
-            BindDescription(skillDescription, skillData, displayParams);
-
+            RefreshParameters();
             this.sourceSkillIconView = sourceSkillIconView;
-            SetParamDisplay(displayParams);
             RefreshLayout();
         }
 
-        internal static void BindDescription(TextCombiner description, SkillConfig.SkillData skill, SkillParam[] displayParams)
+        private void RefreshParameters()
+        {
+            var parameters = SkillDescriptionBuilder.DisplayParameters(skillData, _battleUnit, _battleLevel, _battleChoices);
+            BindDescription(skillDescription, skillData, parameters, _showBaselineHint);
+            SetParamDisplay(parameters);
+        }
+
+        internal static void BindDescription(TextCombiner description, SkillConfig.SkillData skill, SkillParam[] displayParams,
+            bool showBaselineHint = false)
         {
             // 语言回调可能在 AddEntry 内同步执行，先接好参数替换再绑定文本。
             description.textProcessor = text => SkillDescriptionBuilder.Build(text, displayParams);
@@ -475,6 +516,8 @@ namespace GIC.UI
             if (isOutro)
                 description.AddEntry(new LocalizedString(TableName.UIText.ToString(), "Battle_EnsoSwitchHint"));
             description.AddEntry(skill.GetDescriptionEntry(isOutro ? "\n\n" : ""));
+            if (showBaselineHint)
+                description.AddEntry(new LocalizedString(TableName.UIText.ToString(), "Skill_BaseValuesHint"), "\n\n");
         }
 
         private void SetParamDisplay(SkillParam[] displayParams)
@@ -484,6 +527,7 @@ namespace GIC.UI
                 var child = content.transform.GetChild(i);
                 if (child.GetComponent<ParamView>() != null)
                 {
+                    child.gameObject.SetActive(false);
                     Destroy(child.gameObject);
                 }
             }

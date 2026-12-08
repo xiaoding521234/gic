@@ -35,11 +35,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "\u00b7Shoot {DamageCount} arrows in any direction\n\u00b7Arrows pass through allies and stop on contact with the first enemy\n\u00b7Each arrow deals {Damage} Pyro DMG to enemies within {AoERadius} cm of impact"
+    m_Localized: "\u00b7Fire {DamageCount} arrows in the chosen direction, each travelling up to {ProjectileDistance} cm.\n\u00b7Each arrow passes through allies and stops at the first enemy, even a downed one.\n\u00b7Each arrow deals {Damage} Pyro DMG to enemies within {AoERadius} cm of contact."
     m_Metadata:
       m_Items: []
   - m_Id: 3001003
-    m_Localized: "\u00b7Drop {DamageCount} waves of arrows in the chosen direction\n\u00b7Each wave deals {Damage} Pyro DMG to enemies in the impact lane when it lands"
+    m_Localized: "\u00b7Rain down {DamageCount} waves of arrows in a strip extending up to {DamageDistance} cm in the chosen direction.\n\u00b7Each wave deals {Damage} Pyro DMG to enemies inside the strip when it lands."
     m_Metadata:
       m_Items: []
   - m_Id: 3001005
@@ -51,7 +51,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001007
-    m_Localized: "·Quick gathering while moving can now be performed {CollectCount} times\n·Increases Movement Speed by {C1MoveSpeed}"
+    m_Localized: "\u00b7Quick gathering while moving can now be performed {CollectCount} times\n\u00b7Increase Movement Speed by {C1MoveSpeed} cm/s."
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
@@ -63,11 +63,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·Gain <color=#FFD700><u><link=\"Item:BaronBunny\">Baron Bunny</link></u></color> (equip it directly when possible; if all accessory slots are full, add it to your hand instead)"
+    m_Localized: "\u00b7Gain <color=#FFD700><u><link=\"Item:BaronBunny\">Baron Bunny</link></u></color> once.\n\u00b7Equip it if an accessory slot is free, or fully repair the one already equipped. If neither is possible, add it to your hand."
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·Allied units deal {C3DamageBonus} more DMG to enemies with <color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">Vision Exposure</link></u></color>"
+    m_Localized: "While Amber is alive, allied units deal {C3DamageBonus} more DMG to enemies with <color=#FFD700><u><link=\"Buff:\u89c6\u91ce\u66b4\u9732\">Vision Exposure</link></u></color>"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012
@@ -75,7 +75,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002001
-    m_Localized: "\u00b7Thrust frost in any direction\n\u00b7Deal {Damage} Cryo DMG to enemies within {DamageDistance} cm ahead\n\u00b7Plunder {MoraPlunder} Mora from each enemy hit"
+    m_Localized: "\u00b7Thrust a line of frost {DamageDistance} cm in the chosen direction.\n\u00b7Enemies the line touches take {Damage} Cryo DMG. Steal up to {MoraPlunder} Mora for each enemy hit."
     m_Metadata:
       m_Items: []
   - m_Id: 3002002
@@ -93,20 +93,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003001
-    m_Localized: "\xB7Select an ally: if downed, revive and heal {Heal} HP; if alive,
-      grant <color=#FFD700><u><link=\"Buff:\u6B4C\u58F0\u4E4B\u73AF\">Song Ring</link></u></color>"
+    m_Localized: "\u00b7Choose an ally, including Barbara herself.\n\u00b7Grant <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> if the target is alive. If downed, revive the target with HP equal to {Heal} of Barbara\u2019s stats instead, without granting the ring."
     m_Metadata:
       m_Items: []
   - m_Id: 3003002
-    m_Localized: "\xB7Heal coordinated ally for {Heal} HP"
+    m_Localized: "\u00b7Restore HP to the incoming character equal to {Heal} of Barbara\u2019s stats."
     m_Metadata:
       m_Items: []
   - m_Id: 3003003
-    m_Localized: "\xB7Heal all allies for {Heal} HP"
+    m_Localized: "\u00b7Restore HP to all living allies equal to {Heal} of Barbara\u2019s stats."
     m_Metadata:
       m_Items: []
   - m_Id: 3003004
-    m_Localized: "\u00b7Launch a water orb in any direction, up to {ProjectileDistance} cm\n\u00b7On impact, deal {Damage} Hydro DMG to enemies within {AoERadius} cm of the impact point\n\u00b7Each orb heals living allies within {HealRadius} cm of the caster for {Heal} HP once on impact"
+    m_Localized: "\u00b7Launch a water orb up to {ProjectileDistance} cm in the chosen direction.\n\u00b7It stops on contact with an enemy, even a downed one, dealing Hydro DMG equal to {Damage} of Barbara\u2019s stats to enemies within {AoERadius} cm of contact.\n\u00b7Only that contact triggers healing: once per orb, living allies within {HealRadius} cm of Barbara recover HP equal to {Heal} of her stats."
     m_Metadata:
       m_Items: []
   - m_Id: 4001001
@@ -225,7 +224,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002008
-    m_Localized: "Frostgnaw steals {MoraPlunder} Mora per enemy hit."
+    m_Localized: "Frostgnaw can steal up to {MoraPlunder} Mora per enemy hit."
     m_Metadata:
       m_Items: []
   - m_Id: 3002009
@@ -249,7 +248,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003008
-    m_Localized: "On contact, Water Serenade heals within {HealRadius} cm of Barbara."
+    m_Localized: "When Water Serenade touches a living or downed enemy, its healing radius increases to {HealRadius} cm around Barbara."
     m_Metadata:
       m_Items: []
   - m_Id: 3003009
@@ -257,7 +256,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003010
-    m_Localized: "Each stack of <color=#FFD700><u><link=\"Buff:歌声之环\">Song Ring</link></u></color> heals living allies in range for {AuraHealPercent} of the caster per pulse."
+    m_Localized: "Per pulse, each stack of <color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">Song Ring</link></u></color> restores HP to living allies in range equal to {AuraHealPercent} of the applier\u2019s stats."
     m_Metadata:
       m_Items: []
   - m_Id: 3003011
@@ -265,7 +264,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003012
-    m_Localized: "Shining Miracle revives allies with {Heal} of Barbara."
+    m_Localized: "Shining Miracle revives allies with HP equal to {Heal} of Barbara\u2019s stats. It still does not grant Song Ring on revival."
     m_Metadata:
       m_Items: []
   - m_Id: 3003013

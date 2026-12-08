@@ -1043,9 +1043,7 @@ namespace GIC.Battle
             BuffRevision++;
         }
 
-        /// <summary>命令流增量：施加/刷新（同具名 buff 已存在=更新秒数与层数——命令携带 Host 合并后
-        /// 回填值；**来源沿用首挂**（镜像 Host Merge 口径：existing.source/SourceSkillId 不换新），新挂带来源）。
-        /// 匹配键=buffKey（决策五十七「资产即身份」：同族异名共存各一枚徽章）；key 空=旧回放按 type 匹配</summary>
+        /// <summary>按具名身份同步合并后的秒数、层数和来源。无资产键的旧路径按类型匹配。</summary>
         public void ApplyBuffBadge(int type, int turns, int level = 1, string sourceUnitId = null,
             int sourceSkillId = 0, string buffKey = null)
         {
@@ -1056,6 +1054,8 @@ namespace GIC.Battle
             {
                 existing.remainingTurns = turns;
                 if (level > 0) existing.level = level;
+                existing.sourceUnitId = sourceUnitId;
+                existing.sourceSkillId = sourceSkillId;
             }
             else
             {

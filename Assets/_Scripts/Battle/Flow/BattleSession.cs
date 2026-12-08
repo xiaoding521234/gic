@@ -50,6 +50,7 @@ namespace GIC.Battle
         private readonly BattleMessageRouter _localRouter = new BattleMessageRouter();
         private readonly Dictionary<string, HashSet<int>> _purchaseUnlocks = new Dictionary<string, HashSet<int>>();
         private Transform _logicRoot;
+        private string _rulesFingerprint;
         private bool _disposed;
 
         /// <summary>客户端开局数据无法重建时，由场景结束等待并返回大厅。</summary>
@@ -158,7 +159,8 @@ namespace GIC.Battle
         {
             return CreateHostCore(new MirrorBattleTransport(true, launch.MatchId, launch.RemotePlayers(),
                     flow.ReceivePlayerDisconnect),
-                map, player, flow, logicRoot, launch.Seed, launch.Players, isNetworked: true);
+                map, player, flow, logicRoot, launch.Seed, launch.Players, isNetworked: true,
+                rulesFingerprint: launch.RulesFingerprint);
         }
 
         /// <summary>LAN 客户端装配：收到 BattleStart 后创建同构 Sim，表现消息只在本机回环。</summary>
@@ -175,6 +177,7 @@ namespace GIC.Battle
                 IsHostSide = false,
                 Roster = launch.Players,
                 LocalPlayerId = launch.LocalPlayerId,
+                _rulesFingerprint = launch.RulesFingerprint,
             };
 
             player.Bind(network, null, flow);
@@ -193,7 +196,7 @@ namespace GIC.Battle
         private void OnClientBattleStart(BattleStartMessage msg)
         {
             if (Sim != null || StartupError != null || _disposed) return;
-            if (msg != null && msg.rulesVersion != BattleStartMessage.CurrentRulesVersion)
+            if (msg != null && !BattleContentFingerprint.MatchesRules(msg.rulesVersion, _rulesFingerprint, msg.rulesFingerprint))
             {
                 StartupError = BattleStartMessage.RulesMismatchMessage;
                 return;
@@ -289,7 +292,7 @@ namespace GIC.Battle
 
         private static BattleSession CreateHostCore(IBattleTransport transport, BattleMapData map,
             BattlePlayer player, RTSFlowController flow, Transform logicRoot, int seed,
-            List<BattlePlayerSetup> roster, bool isNetworked)
+            List<BattlePlayerSetup> roster, bool isNetworked, string rulesFingerprint = null)
         {
             var sim = new BattleSimState(map, seed);
             var session = new BattleSession
@@ -300,6 +303,7 @@ namespace GIC.Battle
                 Flow = flow,
                 Roster = roster,
                 _logicRoot = logicRoot,
+                _rulesFingerprint = rulesFingerprint,
                 IsNetworked = isNetworked,
                 IsHostSide = true,
                 LocalPlayerId = isNetworked || roster?.Any(p => p.PlayerId == PlayerID.Host) == true
@@ -360,6 +364,7 @@ namespace GIC.Battle
             Transport.HostSend(BattleMessageType.BattleStart, new BattleStartMessage
             {
                 rulesVersion = BattleStartMessage.CurrentRulesVersion,
+                rulesFingerprint = _rulesFingerprint,
                 map = Sim.Map,
                 initialSnapshot = Sim.TakeSnapshot(0),
                 seed = Sim.Seed,

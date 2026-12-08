@@ -102,18 +102,26 @@ namespace GIC.Battle
         }
 
         internal static int SkillValue(Unit unit, SkillConfig.SkillData skill, SkillParamKey key, int fallback = 0)
+            => SkillValue(unit?.RawData, unit?.ConstellationLevel ?? 0, unit?.ConstellationChoices, skill, key, fallback);
+
+        internal static int SkillValue(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
+            SkillConfig.SkillData skill, SkillParamKey key, int fallback = 0)
         {
             if (key == SkillParamKey.None || skill == null) return fallback;
             var original = skill.GetInt(key, fallback);
-            return TrySkillRule(unit, skill, ConstellationRuleKind.OverrideSkillParam, out var rule, key)
+            return TrySkillRule(unit, level, choices, skill, ConstellationRuleKind.OverrideSkillParam, out var rule, key)
                 ? rule.Value(original) : original;
         }
 
         internal static bool TrySkillRule(Unit unit, SkillConfig.SkillData skill, ConstellationRuleKind kind,
-            out Rule result, SkillParamKey param = SkillParamKey.None)
+            out Rule result)
+            => TrySkillRule(unit?.RawData, unit?.ConstellationLevel ?? 0, unit?.ConstellationChoices, skill, kind, out result);
+
+        private static bool TrySkillRule(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
+            SkillConfig.SkillData skill, ConstellationRuleKind kind, out Rule result, SkillParamKey param = SkillParamKey.None)
         {
             if (skill != null && unit != null)
-                foreach (var rule in Of(unit, kind))
+                foreach (var rule in Of(unit, level, choices, kind))
                     if (rule.Config.skill != null && rule.Config.skill.data == skill
                         && (param == SkillParamKey.None || rule.Config.valueKey == param))
                     {
@@ -126,6 +134,15 @@ namespace GIC.Battle
 
         internal static int BuffValue(Unit unit, BuffConfig buff, ConstellationRuleKind kind, int value, bool add)
             => BuffValue(unit?.RawData, unit?.ConstellationLevel ?? 0, unit?.ConstellationChoices, buff, kind, value, add);
+
+        internal static int AuraRadius(Unit applier, BuffConfig buff)
+            => AuraRadius(applier?.RawData, applier?.ConstellationLevel ?? 0, applier?.ConstellationChoices, buff);
+
+        internal static int AuraRadius(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices, BuffConfig buff)
+            => BuffValue(unit, level, choices, buff, ConstellationRuleKind.AddAuraRadius, buff?.AuraRadius ?? 0, add: true);
+
+        internal static int IcicleSummonBonus(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices, BuffConfig buff)
+            => System.Math.Max(0, BuffValue(unit, level, choices, buff, ConstellationRuleKind.AddBuffStacks, 0, add: true));
 
         internal static int BuffValue(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
             BuffConfig buff, ConstellationRuleKind kind, int value, bool add)
@@ -141,9 +158,13 @@ namespace GIC.Battle
         }
 
         internal static bool TryBuffRule(Unit unit, BuffConfig buff, ConstellationRuleKind kind, out Rule result)
+            => TryBuffRule(unit?.RawData, unit?.ConstellationLevel ?? 0, unit?.ConstellationChoices, buff, kind, out result);
+
+        internal static bool TryBuffRule(UnitConfig.UnitData unit, int level, IReadOnlyList<int> choices,
+            BuffConfig buff, ConstellationRuleKind kind, out Rule result)
         {
             if (buff != null && unit != null)
-                foreach (var rule in Of(unit, kind))
+                foreach (var rule in Of(unit, level, choices, kind))
                     if (rule.Config.buff == buff)
                     {
                         result = rule;

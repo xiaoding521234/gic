@@ -456,8 +456,8 @@ namespace GIC.Editor
                     "四波时间、单波命中、融冰命令不一致");
             });
 
-            RunCase("房主、客机与 v5 回放：逐拍状态和命令一致", VerifyAmberTickSync);
-            RunCase("v2–v4 回放仍走旧施放时判定", () =>
+            RunCase("房主、客机与输入重演夹具：逐拍状态和命令一致", VerifyAmberTickSync);
+            RunCase("关闭逐拍开关的内部夹具仍在施放时判定", () =>
             {
                 for (int version = 2; version < ReplayHeaderLine.TickSkillHitsFormat; version++)
                 {
@@ -465,10 +465,10 @@ namespace GIC.Editor
                     int hp = f.TargetStats.HP;
                     f.Cast(SkillName.Amber_DoubleShot);
                     Expect(f.TargetStats.HP < hp && f.DamageTicks().SequenceEqual(new[] { 0, 0 })
-                        && f.Wire.Segments.All(s => !s.tickImpact), $"v{version} 必须保留旧即时伤害命令");
+                        && f.Wire.Segments.All(s => !s.tickImpact), $"夹具 {version} 必须保留旧即时伤害命令");
                     f.StepTo(40);
                     Expect(!f.Commands(BattleCommandType.Effect).Any(c =>
-                        c.Command.metadata == BattleCommand.EffectKindTickProjectileLaunch), $"v{version} 不应排新弹道");
+                        c.Command.metadata == BattleCommand.EffectKindTickProjectileLaunch), $"夹具 {version} 不应排新弹道");
                 }
             });
             report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过");

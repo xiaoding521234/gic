@@ -903,6 +903,10 @@ MonoBehaviour:
     m_Key: Battle_EnsoSwitchHint
     m_Metadata:
       m_Items: []
+  - m_Id: 12051
+    m_Key: Skill_BaseValuesHint
+    m_Metadata:
+      m_Items: []
   - m_Id: 12050
     m_Key: Battle_TipKeyboardSkillAim
     m_Metadata:

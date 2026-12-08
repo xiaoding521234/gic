@@ -283,8 +283,14 @@ namespace GIC.UI
 
             if (config.IsNetworked)
             {
+                config.RulesFingerprint = BattleContentFingerprint.Current();
+                if (config.RulesFingerprint == null)
+                {
+                    PopupManager.Instance?.ShowToast("无法读取战斗规则配置，未开始联机对局。");
+                    return;
+                }
                 config.MatchId = System.Guid.NewGuid().ToString("N");
-                if (_roomManager?.TryBeginBattleExchange(config.MatchId, remotePlayers) != true)
+                if (_roomManager?.TryBeginBattleExchange(config.MatchId, remotePlayers, config.RulesFingerprint) != true)
                 {
                     PopupManager.Instance?.ShowToast(new LocalizedString("UIText", "Coop_LaunchRosterChanged"));
                     return;
@@ -293,6 +299,7 @@ namespace GIC.UI
                 {
                     MatchId = config.MatchId,
                     RulesVersion = BattleStartMessage.CurrentRulesVersion,
+                    RulesFingerprint = config.RulesFingerprint,
                     MapConfigName = config.MapConfigName,
                     Seed = config.Seed,
                     FogMode = (int)config.FogMode,
@@ -311,9 +318,18 @@ namespace GIC.UI
             if (isClosing || _currentState != RoomState.ConnectedClient || NetworkServer.active
                 || !NetworkClient.isConnected || evt.SourcePlayerID != PlayerID.Host)
                 return;
-            if (evt.RulesVersion != BattleStartMessage.CurrentRulesVersion)
+            string fingerprint = BattleContentFingerprint.Current();
+            if (!BattleContentFingerprint.MatchesRules(evt.RulesVersion, fingerprint, evt.RulesFingerprint))
             {
-                OnLeaveRoomClick();
+                // 回报本机规则，让房主也能提示配置不一致，而不是等就绪超时或只看到掉线。
+                if (!string.IsNullOrEmpty(evt.MatchId))
+                    EventBusHub.Instance.Send(new ClientDeckEvent
+                    {
+                        MatchId = evt.MatchId,
+                        RulesVersion = BattleStartMessage.CurrentRulesVersion,
+                        RulesFingerprint = fingerprint,
+                    });
+                else OnLeaveRoomClick();
                 PopupManager.Instance?.ShowToast(BattleStartMessage.RulesMismatchMessage);
                 return;
             }
@@ -338,6 +354,7 @@ namespace GIC.UI
                 Seed = evt.Seed,
                 IsNetworked = true,
                 MatchId = evt.MatchId,
+                RulesFingerprint = fingerprint,
                 LocalPlayerId = localPlayerId,
                 FogMode = (BattleFogMode)evt.FogMode,
                 Players = evt.Players,
@@ -350,6 +367,7 @@ namespace GIC.UI
             {
                 MatchId = config.MatchId,
                 RulesVersion = BattleStartMessage.CurrentRulesVersion,
+                RulesFingerprint = fingerprint,
                 Entries = BattleDeckBuilder.BuildCurrentDeck(saveManager, cardManager),
                 OwnedUnitIds = saveManager?.CurrentSave?.EnumerateOwnedUnitIds().ToList() ?? new List<int>(),
             });

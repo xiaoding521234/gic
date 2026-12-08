@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GIC.Battle;
 using GIC.Data;
 
 namespace GIC.Framework
@@ -16,14 +17,17 @@ namespace GIC.Framework
         }
 
         private readonly Dictionary<string, RemoteSeat> _seats = new(StringComparer.Ordinal);
+        private readonly string _rulesFingerprint;
         private State _state;
         public string MatchId { get; }
         public bool RulesMismatch { get; private set; }
 
-        public BattleStartExchange(string matchId, IEnumerable<string> remotePlayerIds)
+        public BattleStartExchange(string matchId, IEnumerable<string> remotePlayerIds, string rulesFingerprint)
         {
             if (string.IsNullOrEmpty(matchId)) throw new ArgumentException("MatchId is required", nameof(matchId));
+            if (string.IsNullOrEmpty(rulesFingerprint)) throw new ArgumentException("Rules fingerprint is required", nameof(rulesFingerprint));
             MatchId = matchId;
+            _rulesFingerprint = rulesFingerprint;
             foreach (string id in remotePlayerIds) _seats.Add(id, new RemoteSeat());
         }
 
@@ -33,7 +37,7 @@ namespace GIC.Framework
         public bool TryAcceptDeck(ClientDeckEvent upload)
         {
             if (upload == null || !TryGetPendingSeat(upload.MatchId, upload.SourcePlayerID, out var seat)
-                || !CheckRules(upload.RulesVersion) || seat.Deck != null
+                || !CheckRules(upload.RulesVersion, upload.RulesFingerprint) || seat.Deck != null
                 || upload.Entries == null || upload.Entries.Exists(card => card == null || card.count < 0)) return false;
             seat.Deck = upload;
             return true;
@@ -42,7 +46,7 @@ namespace GIC.Framework
         public bool TryMarkReady(ClientBattleReadyEvent ready)
         {
             if (ready == null || !TryGetPendingSeat(ready.MatchId, ready.SourcePlayerID, out var seat)
-                || !CheckRules(ready.RulesVersion) || seat.Ready) return false;
+                || !CheckRules(ready.RulesVersion, ready.RulesFingerprint) || seat.Ready) return false;
             seat.Ready = true;
             return true;
         }
@@ -82,9 +86,9 @@ namespace GIC.Framework
             return true;
         }
 
-        private bool CheckRules(int version)
+        private bool CheckRules(int version, string fingerprint)
         {
-            if (version == BattleStartMessage.CurrentRulesVersion) return true;
+            if (BattleContentFingerprint.MatchesRules(version, _rulesFingerprint, fingerprint)) return true;
             RulesMismatch = true;
             _state = State.Aborted;
             return false;

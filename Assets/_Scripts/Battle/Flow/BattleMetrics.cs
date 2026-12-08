@@ -271,6 +271,10 @@ namespace GIC.Battle
         /// <summary>秒配置转模拟 tick 的唯一入口。资产只声明现实秒，不在策划数据中直接配置 tick。</summary>
         public static int SecondsToTicks(int seconds) => seconds * TicksPerSecond;
 
+        /// <summary>单位光环按所在格的格心结算，包含边界；不同于以厘米位置扫描细地形。</summary>
+        internal static bool AuraCovers(BattleCell holder, BattleCell target, int radiusCm)
+            => radiusCm >= 0 && holder.SquaredEuclideanCmTo(target) <= (long)radiusCm * radiusCm;
+
         // ==================== 攻击冷却与释放速度（决策九十五 P3，蓝图 §4.3——战技=MOBA 普攻地位） ====================
 
         /// <summary>战技默认 CD（秒——Normal 型缺省 3 秒；技能资产 cooldownSeconds&gt;0 时按技能覆盖；

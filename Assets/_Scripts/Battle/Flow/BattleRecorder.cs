@@ -35,13 +35,20 @@ namespace GIC.Battle
 
         /// <summary>开局配置录制（BattleScreen 开局装配手牌注册后调）：开新文件写 header 行。
         /// 参数=演算复现所需的全部初始态（卡组构建上游不录——hands 即初始态终点）</summary>
-        public static void CaptureSetup(int seed, string mapConfigName, int fogMode,
+        public static void CaptureSetup(int seed, string mapConfigName, BattleMapData openingMap, int fogMode,
             List<BattlePlayerSetup> players, Dictionary<string, BattleCell> spawnCells,
             Dictionary<string, List<HandCard>> hands, bool isNetworked = false, string outputDirectory = null)
         {
             if (!Enabled) return;
 
             EndSession();
+            string rulesFingerprint = BattleContentFingerprint.Current();
+            string mapFingerprint = BattleContentFingerprint.OpeningMap(openingMap);
+            if (rulesFingerprint == null || mapFingerprint == null)
+            {
+                GICLog.Warn("[BattleRecorder] 无法识别规则配置或开局地图，未开始录制。");
+                return;
+            }
             try
             {
                 var directory = outputDirectory ?? ReplayDirectory;
@@ -62,6 +69,8 @@ namespace GIC.Battle
             var line = new ReplayHeaderLine
             {
                 formatVersion = ReplayHeaderLine.CurrentFormat,
+                rulesFingerprint = rulesFingerprint,
+                mapFingerprint = mapFingerprint,
                 seed = seed,
                 mapName = mapConfigName,
                 fogMode = fogMode,
@@ -198,8 +207,10 @@ namespace GIC.Battle
         public const int CombatSystemsFormat = 10;
         public const int SwitchOutroFormat = 16;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 18;
+        public const int CurrentFormat = 19;
         public int formatVersion;
+        public string rulesFingerprint;
+        public string mapFingerprint;
         public int seed;
         public string mapName;
         public int fogMode;

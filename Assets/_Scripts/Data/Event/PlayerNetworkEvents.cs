@@ -261,6 +261,7 @@ namespace GIC.Data
     {
         public string MatchId;
         public int RulesVersion;
+        public string RulesFingerprint;
         public string MapConfigName;
         public int Seed;
         public List<BattlePlayerSetup> Players = new List<BattlePlayerSetup>();
@@ -283,6 +284,7 @@ namespace GIC.Data
     {
         public string MatchId;
         public int RulesVersion;
+        public string RulesFingerprint;
         public List<HandCard> Entries = new List<HandCard>();
         public List<int> OwnedUnitIds = new List<int>();
 
@@ -302,6 +304,7 @@ namespace GIC.Data
     {
         public string MatchId;
         public int RulesVersion;
+        public string RulesFingerprint;
 
         public ClientBattleReadyEvent()
         {

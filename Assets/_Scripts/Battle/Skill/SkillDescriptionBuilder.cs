@@ -23,7 +23,8 @@ namespace GIC.Battle
         /// RelatedPlaceholderBaseType 提供（null=纯数字、Percent=N%、BasedOnX=N%基底名——与
         /// GetColoredValue 同口径，基底名按当前语言本地化）。
         /// </summary>
-        public static string BuildRelated(string template, SkillConfig.SkillData skill, BuffConfig buffConfig)
+        public static string BuildRelated(string template, SkillConfig.SkillData skill, BuffConfig buffConfig,
+            UnitConfig.UnitData applier = null, int level = 0, IReadOnlyList<int> choices = null)
         {
             // 施加规则显式覆盖的时长优先于 Buff 预设。
             if (buffConfig != null && skill?.constellationRules != null && !string.IsNullOrEmpty(template))
@@ -39,7 +40,7 @@ namespace GIC.Battle
                 }
             }
 
-            var text = Build(template, skill?.customParams);
+            var text = Build(template, DisplayParameters(skill, applier, level, choices));
             if (string.IsNullOrEmpty(text) || buffConfig == null) return text;
 
             var sb = new StringBuilder(text);
@@ -50,6 +51,18 @@ namespace GIC.Battle
                 int? value = key == BuffConfig.KeyEffectIntervalSeconds
                     ? buffConfig.effectIntervalSeconds : buffConfig.ResolveRelatedPlaceholder(key);
                 if (!value.HasValue) continue;
+                var patch = key switch
+                {
+                    BuffConfig.KeyAuraRadius => ConstellationRuleKind.AddAuraRadius,
+                    BuffConfig.KeyAuraEnergyGain => ConstellationRuleKind.OverrideAuraEnergy,
+                    BuffConfig.KeyAuraHealPercent => ConstellationRuleKind.OverrideAuraHeal,
+                    BuffConfig.KeyShatterHealPercent => ConstellationRuleKind.OverrideShatterHeal,
+                    BuffConfig.KeyBaseStackLimit => ConstellationRuleKind.AddBuffStackLimit,
+                    _ => (ConstellationRuleKind?)null,
+                };
+                if (patch.HasValue)
+                    value = ConstellationRules.BuffValue(applier, level, choices, buffConfig, patch.Value, value.Value,
+                        add: patch.Value is ConstellationRuleKind.AddAuraRadius or ConstellationRuleKind.AddBuffStackLimit);
 
                 string rendered;
                 if (key == GIC.Data.BuffConfig.KeyStatDurationSeconds && value.Value < 0)
@@ -78,7 +91,8 @@ namespace GIC.Battle
         private const string ValueColor = "#FFD700";
 
         /// <summary>面板与派蒙共用的展示参数。射程取时轮、消耗取 costs；AI 搜索距离不作为玩家移距展示。</summary>
-        public static SkillParam[] DisplayParameters(SkillConfig.SkillData skill)
+        public static SkillParam[] DisplayParameters(SkillConfig.SkillData skill, UnitConfig.UnitData unit = null,
+            int level = 0, IReadOnlyList<int> choices = null)
         {
             if (skill == null) return System.Array.Empty<SkillParam>();
             var result = new List<SkillParam>();
@@ -93,14 +107,11 @@ namespace GIC.Battle
             if (skill.timeline != null && (skill.skillType == SkillType.Normal || skill.skillType == SkillType.Burst)
                 && !skill.IsSelfCast() && !skill.IsUnitTargeted())
             {
-                var projectiles = SkillTimelineQuery.JudgmentClips(skill.timeline, SkillJudgmentKind.LineProjectile);
-                var lines = SkillTimelineQuery.JudgmentClips(skill.timeline, SkillJudgmentKind.LineBurst);
-                bool projectile = lines.Count == 0 && projectiles.Count > 0;
-                var clips = projectile ? projectiles : lines;
+                var clips = TickSkillGeometry.JudgmentClips(skill.timeline, out bool isBurst);
                 if (clips.Count > 0)
                 {
-                    rangeKey = projectile ? SkillParamKey.ProjectileDistance : SkillParamKey.DamageDistance;
-                    range = clips[0].maxRange > 0 ? clips[0].maxRange : ProjectileRule.MaxRange;
+                    rangeKey = isBurst ? SkillParamKey.DamageDistance : SkillParamKey.ProjectileDistance;
+                    range = new TickSkillGeometry.LineSpec(clips[0], isBurst).RangeCm;
                 }
             }
 
@@ -110,7 +121,16 @@ namespace GIC.Battle
                     if (param == null || param.key == SkillParamKey.None || param.key == rangeKey
                         || param.key == SkillParamKey.EnergyCost
                         || (skill.skillType == SkillType.Move && param.key == SkillParamKey.MoveDistance)) continue;
-                    result.Add(param);
+                    int value = ConstellationRules.SkillValue(unit, level, choices, skill, param.key, param.value);
+                    if (choices != null && param.key == SkillParamKey.ShardCount)
+                    {
+                        var icicle = skill.effects?.Find(atom => atom?.trigger == SkillEffectTrigger.OnCast
+                            && atom.kind == SkillEffectKind.ApplyBuff && atom.paramKey == param.key
+                            && atom.buffAsset is IcicleBuffConfig)?.buffAsset;
+                        if (icicle != null)
+                            value = System.Math.Max(1, value) + ConstellationRules.IcicleSummonBonus(unit, level, choices, icicle);
+                    }
+                    result.Add(value == param.value ? param : new SkillParam(param.key, value, param.baseType));
                 }
             if (rangeKey != SkillParamKey.None) result.Add(new SkillParam(rangeKey, range, SkillBaseType.Fixed));
             if (energy > 0) result.Add(new SkillParam(SkillParamKey.EnergyCost, energy, SkillBaseType.Fixed));
@@ -249,7 +269,7 @@ namespace GIC.Battle
             // 非固定值: "40%攻击力"——基底名走本地化表（param.GetValueEntry 的 TextEntry 已按当前语言解析，
             // 此处取其静态前缀拼 %，保持与参数列表右侧一致的展示来源）
             string baseName = GetLocalizedBaseName(param.baseType);
-            return $"<color={ValueColor}>{param.value}%{baseName}</color>";
+            return $"<color={ValueColor}>{param.value}%{SkillParam.BaseLabelSeparator()}{baseName}</color>";
         }
 
         /// <summary>

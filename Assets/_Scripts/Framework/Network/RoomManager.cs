@@ -261,10 +261,10 @@ namespace GIC.Framework
         }
 
         /// <summary>按发起开战时的名册冻结远端名单。</summary>
-        public bool TryBeginBattleExchange(string matchId, IEnumerable<string> remotePlayerIds)
+        public bool TryBeginBattleExchange(string matchId, IEnumerable<string> remotePlayerIds, string rulesFingerprint)
         {
             if (!NetworkServer.active || IsBattleRoomLocked) return false;
-            var exchange = new BattleStartExchange(matchId, remotePlayerIds);
+            var exchange = new BattleStartExchange(matchId, remotePlayerIds, rulesFingerprint);
             if (!exchange.CanContinue(matchId, IsRemoteHuman)) return false;
             _battleExchange = exchange;
             return true;

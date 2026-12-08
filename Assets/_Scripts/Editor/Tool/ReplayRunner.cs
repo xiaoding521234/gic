@@ -145,8 +145,13 @@ namespace GIC.Editor
                     return "FAIL：录制未执行任何行动或拍";
 
                 EnsureEditorConfigs();
+                if (!BattleContentFingerprint.Matches(BattleContentFingerprint.Current(), header.rulesFingerprint))
+                    return "FAIL：录制战斗配置指纹缺失或不一致；请使用录制时的规则资产，或用当前版本重录";
+                var map = LoadReplayMap(header.mapName);
+                if (!BattleContentFingerprint.Matches(BattleContentFingerprint.OpeningMap(map), header.mapFingerprint))
+                    return $"FAIL：录制地图指纹缺失或不一致（{header.mapName}）；请使用录制时的开局地图，或重录";
                 logicRoot = new GameObject("ReplayLogicRoot") { hideFlags = HideFlags.HideAndDontSave };
-                var sim = BuildSimFromHeader(header, logicRoot);
+                var sim = BuildSimFromHeader(header, logicRoot, map);
                 var transport = new CollectingTransport();
                 var flow = logicRoot.AddComponent<RTSFlowController>();
                 var differences = new StringBuilder();
@@ -300,7 +305,7 @@ namespace GIC.Editor
             try
             {
                 BattleRecorder.Enabled = true;
-                BattleRecorder.CaptureSetup(seed, BattleLaunchConfig.DefaultMapName, (int)BattleFogMode.None,
+                BattleRecorder.CaptureSetup(seed, BattleLaunchConfig.DefaultMapName, mapConfig.BuildData(), (int)BattleFogMode.None,
                     setups, spawnCells, hands, isNetworked, directory);
                 path = BattleRecorder.CurrentPath;
                 if (path == null) return "FAIL：合成录制未产出文件";
@@ -357,6 +362,23 @@ namespace GIC.Editor
                 File.WriteAllText(variant, "{\"kind\":\"header\"}");
                 if (!Run(variant).StartsWith("FAIL：录制版本 v0 与当前", StringComparison.Ordinal))
                     return "FAIL：录制缺少版本仍被接受";
+
+                changedHeader = JsonUtility.FromJson<ReplayHeaderLine>(lines[0]);
+                string rules = changedHeader.rulesFingerprint;
+                foreach (string bad in new[] { null, new string('0', 64) })
+                {
+                    changedHeader.rulesFingerprint = bad;
+                    lines[0] = JsonUtility.ToJson(changedHeader);
+                    File.WriteAllLines(variant, lines);
+                    if (!Run(variant).StartsWith("FAIL：录制战斗配置指纹", StringComparison.Ordinal))
+                        return "FAIL：录制缺少规则指纹或规则指纹不符仍被接受";
+                }
+                changedHeader.rulesFingerprint = rules;
+                changedHeader.mapFingerprint = new string('0', 64);
+                lines[0] = JsonUtility.ToJson(changedHeader);
+                File.WriteAllLines(variant, lines);
+                if (!Run(variant).StartsWith("FAIL：录制地图指纹", StringComparison.Ordinal))
+                    return "FAIL：地图指纹不符仍被接受";
             }
 
             if (finishBattle)
@@ -442,12 +464,15 @@ namespace GIC.Editor
         /// 名册注册 → 协议核心 spawn〔名册序=unitId 分配序与录制局一致〕→ 手牌注入〔三参
         /// GainCard=录制局 BattleScreen 同款调用〕）。logicRoot 由调用方持有负责销毁。</summary>
         private static BattleSimState BuildSimFromHeader(ReplayHeaderLine header, GameObject logicRoot)
+            => BuildSimFromHeader(header, logicRoot, LoadReplayMap(header.mapName));
+
+        private static BattleMapData LoadReplayMap(string mapName)
         {
-            var mapConfig = Resources.Load<BattleMapConfig>("Configs/" + header.mapName);
-            if (mapConfig == null) throw new InvalidOperationException($"地图配置不存在 {header.mapName}");
+            var mapConfig = Resources.Load<BattleMapConfig>("Configs/" + mapName);
+            if (mapConfig == null) throw new InvalidOperationException($"地图配置不存在 {mapName}");
             var map = mapConfig.BuildData();
-            if (map == null) throw new InvalidOperationException("地图数据非法");
-            return BuildSimFromHeader(header, logicRoot, map);
+            if (map?.HasValidTerrainLayout() != true) throw new InvalidOperationException("地图数据非法");
+            return map;
         }
 
         private static BattleSimState BuildSimFromHeader(ReplayHeaderLine header, GameObject logicRoot, BattleMapData map)
@@ -468,7 +493,7 @@ namespace GIC.Editor
             {
                 var difficulty = pl.isAI == 0 ? AIDifficulty.Grandmaster : (AIDifficulty)pl.aiDifficulty;
                 int incomePercent = pl.moraIncomePercent > 0 ? pl.moraIncomePercent
-                    : AIPlayerConfig.ResolveMoraIncomePercent(difficulty); // 旧版 v2 只有难度，按当前资产尽力兼容。
+                    : AIPlayerConfig.ResolveMoraIncomePercent(difficulty); // 合成夹具可省略；文件入口要求显式值。
                 sim.RegisterPlayer(pl.playerId, (TeamType)pl.team, difficulty, incomePercent);
             }
             foreach (var pl in header.players)
@@ -796,6 +821,7 @@ namespace GIC.Editor
                 var startMsg = new BattleStartMessage
                 {
                     rulesVersion = BattleStartMessage.CurrentRulesVersion,
+                    rulesFingerprint = BattleContentFingerprint.Current(),
                     map = hostSim2.Map,
                     seed = header.seed,
                     fogMode = header.fogMode,
@@ -814,7 +840,10 @@ namespace GIC.Editor
                     },
                 };
                 startMsg = JsonUtility.FromJson<BattleStartMessage>(JsonUtility.ToJson(startMsg));
-                bool clientBuilt = BattleSession.TryBuildClientSim(startMsg, root.transform, out var clientSim2);
+                bool compatible = BattleContentFingerprint.MatchesRules(startMsg.rulesVersion,
+                    BattleContentFingerprint.Current(), startMsg.rulesFingerprint);
+                BattleSimState clientSim2 = null;
+                bool clientBuilt = compatible && BattleSession.TryBuildClientSim(startMsg, root.transform, out clientSim2);
                 int hostHash = RTSFlowController.ComputeStateHash(hostSim2);
                 int clientHash = clientBuilt ? RTSFlowController.ComputeStateHash(clientSim2) : 0;
                 failures += Check(sb, "⑩双端 Sim 开局同构（hash 一致）", clientBuilt && hostHash == clientHash,

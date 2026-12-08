@@ -49,6 +49,15 @@ namespace GIC.Battle
                     return effects;
                 }
                 CompileOnCast(sim, action, sliceSnapshot, casterState, target, skillData, effects);
+                if (skillData.skillType == SkillType.Enso)
+                {
+                    // 协奏是蒙德共用规则；技能资产只声明该角色独有的延奏效果。
+                    bool henka = BattleHeuristics.IsMondstadtUnitName(target.unitName)
+                        || (!sim.SwitchOutroEnabled && target.unitId == action.unitId);
+                    effects.Add(new EnergyEffect(target.unitId, henka ? 10 : 20, EnergyEffect.CategoryEnsoGain));
+                    if (henka) CompileTriggeredSkill(sim, action, sliceSnapshot, sim.GetUnit(target.unitId),
+                        target.unitId, SkillType.Henka, effects);
+                }
                 return effects;
             }
 
@@ -68,6 +77,31 @@ namespace GIC.Battle
 
             CompileOnCast(sim, action, sliceSnapshot, casterState, null, skillData, effects);
             return effects;
+        }
+
+        private static void CompileTriggeredSkill(BattleSimState sim, ActionData cause, BattleSnapshot snapshot,
+            Unit owner, string ownerId, SkillType skillType, List<BattleEffect> effects)
+        {
+            if (owner == null || owner.Skills == null) return;
+            if (_triggerDepth >= MaxTriggerChainDepth)
+            {
+                GICLog.Warn($"[EffectCompiler] {cause.unitId} 触发 {skillType} 时超过技能链深度，已截断");
+                return;
+            }
+            for (int i = 0; i < owner.Skills.Count; i++)
+            {
+                var skill = owner.Skills[i];
+                if (skill?.RawData?.skillType != skillType) continue;
+                var chained = new ActionData
+                {
+                    playerId = cause.playerId, unitId = ownerId, actionType = ActionType.Skill,
+                    skillIndex = i, targetUnitId = "",
+                };
+                _triggerDepth++;
+                try { effects.AddRange(skill.ResolveEffects(sim, chained, snapshot)); }
+                finally { _triggerDepth--; }
+                break;
+            }
         }
 
         // ==================== 物品效果编译（2026-10-16 首个可打出物品批） ====================
@@ -788,43 +822,8 @@ namespace GIC.Battle
                 }
 
                 case SkillEffectKind.TriggerSkill:
-                {
-                    // 技能链（块内因果序——延奏→变奏串行展开，docs/22 §1）：目标该型技能的
-                    // 结算产出并入本行动块；变奏未实装=ConfiguredSkill 空产出/UnimplementedSkill 空产出。
-                    // 防环守卫（2026-09-25 三轮审查 S2）：TriggerSkill 数据驱动可递归再入 CompileSkill——
-                    // 配置失误形成 A→B→A 循环会栈溢出炸 Host，深度超限 Warn 截断（数据错误须炸得优雅）
-                    if (_triggerDepth >= MaxTriggerChainDepth)
-                    {
-                        GICLog.Warn($"[EffectCompiler] TriggerSkill 链深度超限（{MaxTriggerChainDepth}）——疑似循环触发配置（{action.unitId} {skillData.skillID}），截断");
-                        break;
-                    }
-                    var owner = target;
-                    if (owner.Skills == null) break;
-                    for (int i = 0; i < owner.Skills.Count; i++)
-                    {
-                        var skill = owner.Skills[i];
-                        if (skill?.RawData?.skillType != atom.targetSkillType) continue;
-                        var chained = new ActionData
-                        {
-                            playerId = action.playerId,
-                            unitId = targetUnitId,
-                            actionType = ActionType.Skill,
-                            skillIndex = i,
-                            targetUnitId = "",
-                        };
-                        _triggerDepth++;
-                        try
-                        {
-                            effects.AddRange(skill.ResolveEffects(sim, chained, snapshot));
-                        }
-                        finally
-                        {
-                            _triggerDepth--; // 异常路径也归零，防静态计数器跨行动/跨对局残留
-                        }
-                        break; // 每单位一个该型技能（变奏）
-                    }
+                    CompileTriggeredSkill(sim, action, snapshot, target, targetUnitId, atom.targetSkillType, effects);
                     break;
-                }
 
                 case SkillEffectKind.SanityChange:
                 {

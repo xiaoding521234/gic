@@ -23,12 +23,20 @@ namespace GIC.Battle
             RemainingSeconds = -1; // 永久（IsPermanent 标记——不计时，倒下即失）
         }
 
-        /// <summary>同类重复施加：叠层（钳当前施加者命座上限）+刷新施加者（数值基准随之更新）。</summary>
+        /// <summary>只有叠层成功，或在不减层的前提下接管已无施加者的环，才换源。周期不重置。</summary>
         public override void Merge(BaseBuff newer)
         {
-            if (newer is SongOfLifeBuff)
-                source = newer.source;
-            Level = Mathf.Min(Level + 1, StackLimit());
+            if (newer is not SongOfLifeBuff ring || !CanImproveOnReapply(ring.AppliedSource)) return;
+            if (Level < StackLimit(ring.AppliedSource)) Level++;
+            source = ring.AppliedSource;
+            SourceSkillId = ring.SourceSkillId;
+        }
+
+        internal override bool CanImproveOnReapply(Unit incomingSource)
+        {
+            if (incomingSource == null) return false;
+            int limit = StackLimit(incomingSource);
+            return Level < limit || (AppliedSource == null && Level == limit);
         }
 
         public override List<BattleEffect> OnEffectBeat()
@@ -42,16 +50,17 @@ namespace GIC.Battle
             var holderTeam = holderIdentity.Team;
             var ownerId = holderIdentity.UnitID;
 
-            var attacker = AttackerOf();
+            var applier = AppliedSource;
+            var attacker = applier != null ? applier : owner;
             int stacks = Mathf.Max(1, Level);
-            int energyGainPerLayer = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.OverrideAuraEnergy,
+            int energyGainPerLayer = ConstellationRules.BuffValue(applier, Cfg, ConstellationRuleKind.OverrideAuraEnergy,
                 Cfg.基础元能获取, add: false);
-            int radius = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.AddAuraRadius, Cfg.AuraRadius, add: true);
-            bool attachAllies = Cfg.attachAllies && !ConstellationRules.TryBuffRule(attacker, Cfg,
+            int radius = ConstellationRules.AuraRadius(applier, Cfg);
+            bool attachAllies = Cfg.attachAllies && !ConstellationRules.TryBuffRule(applier, Cfg,
                 ConstellationRuleKind.DisableAuraAllyAttachment, out _);
 
-            // 数值基准=施加者（施放闪耀奇迹的芭芭拉）；无施加者回落持有者——AttackerOf/AttackerIdOf 单源
-            string attackerId = AttackerIdOf(ownerId);
+            // 施加者离场后，攻与生命取持有者；命座不转借给持有者。
+            string attackerId = attacker.GetUnitComponent<UnitIdentity>()?.UnitID ?? ownerId;
             var attackerStats = attacker.GetUnitComponent<UnitStats>();
             // 逐层口径（2026-10-01 拍板④「2层相当于有两个此buff，应当各弹一次」）：伤害/治疗/元能/理智
             // 逐层各弹一次（第 i 层时刻=i×BuffLayerStaggerSeconds 错峰；Host 状态恒即时结算）——元能=
@@ -59,7 +68,7 @@ namespace GIC.Battle
             //（同日拍板②；命令层按目标合并总值防漂移）；附着=每目标一枚（覆盖幂等；敌方附着为
             // 统一拍板新增——tick 参与反应链，docs/18 决策二十三）
             // 治疗基准=施加者（芭芭拉）最大生命（与伤害同基准单位；float 末点 FloorToInt 同 ResolveHealAmount 口径）
-            int healPercent = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.OverrideAuraHeal,
+            int healPercent = ConstellationRules.BuffValue(applier, Cfg, ConstellationRuleKind.OverrideAuraHeal,
                 Cfg.每拍治疗百分比, add: false);
             int healPerLayer = attackerStats != null
                 ? Mathf.FloorToInt(attackerStats.GetStatStruct(StatType.HP).Max * healPercent / 100f) : 0;
@@ -69,11 +78,7 @@ namespace GIC.Battle
                 var unit = kv.Value;
                 var identity = unit.GetUnitComponent<UnitIdentity>();
                 if (identity == null) continue;
-                // 欧氏 cm 域（决策九十五 P3 统一资产 cm 制：作用半径资产迁 100cm 直比；
-                // SquaredEuclideanCmTo 全整数零开方——「最近」比较平方值单调等价）
-                long auraR = radius;
-                if (Sim.GetPosition(unit).SquaredEuclideanCmTo(holderPos) > auraR * auraR)
-                    continue; // 出半径
+                if (!BattleMetrics.AuraCovers(holderPos, Sim.GetPosition(unit), radius)) continue;
 
                 if (identity.Team != holderTeam)
                 {
@@ -132,10 +137,10 @@ namespace GIC.Battle
             return effects;
         }
 
-        public override bool IsAtStackCap() => Level >= StackLimit();
+        public override bool IsAtStackCap() => Level >= StackLimit(AppliedSource);
 
         /// <summary>叠层上限按施加者所选命座修正。</summary>
-        private int StackLimit() => ConstellationRules.BuffValue(AttackerOf(), Cfg,
+        private int StackLimit(Unit applier) => ConstellationRules.BuffValue(applier, Cfg,
             ConstellationRuleKind.AddBuffStackLimit, Cfg.baseStackLimit, add: true);
     }
 }

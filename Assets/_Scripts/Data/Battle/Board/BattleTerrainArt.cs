@@ -32,7 +32,7 @@ namespace GIC.Data
             && tint.r == other.tint.r && tint.g == other.tint.g && tint.b == other.tint.b && tint.a == other.tint.a;
 
         public override bool Equals(object obj) => obj is BattleTerrainStamp other && Equals(other);
-        public override int GetHashCode() => (finish, coverage, tint).GetHashCode();
+        public override int GetHashCode() => (finish, coverage, tint).GetHashCode(); // DETERMINISM-ALLOW: 仅材质画笔，不入模拟或协议。
     }
 
     /// <summary>本地地图的材质、覆盖度和 sRGB 调色；不进入战斗数据或网络包。</summary>

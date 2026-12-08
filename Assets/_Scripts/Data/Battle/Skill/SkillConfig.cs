@@ -232,6 +232,13 @@ namespace GIC.Data
             this.baseType = baseType;
         }
 
+        internal static string BaseLabelSeparator()
+        {
+            var locale = UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale;
+            string language = locale?.Identifier.CultureInfo?.TwoLetterISOLanguageName;
+            return language is "en" or "ru" ? " " : "";
+        }
+
         /// <summary>永久声明展示文本（2026-10-07 拍板「加攻/减防持续时间改为无限」：Duration&lt;0 =
         /// 永久——展示=本地化「永久」而非负数；SkillParamName 表 Permanent 键，表未加载/缺条目回落
         /// 中文）。GetDisplayValueText 与 SkillDescriptionBuilder 占位符渲染共用单源</summary>
@@ -281,7 +288,7 @@ namespace GIC.Data
                 return new TextEntry(null, displayValue);
             }
             TextEntry baseEntry = baseType.GetEntry();
-            baseEntry.leadingSeparator = displayValue;
+            baseEntry.leadingSeparator = displayValue + BaseLabelSeparator();
             return baseEntry;
         }
 

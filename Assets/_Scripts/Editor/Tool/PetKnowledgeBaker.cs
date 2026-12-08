@@ -109,7 +109,7 @@ namespace GIC.Editor
 
                 if (u.skills != null && u.skills.Count > 0)
                 {
-                    body.Append("\n技能：");
+                    body.Append(u.HasConstellation ? "\n技能（基础值；命座变化见下方各选项）：" : "\n技能：");
                     foreach (var s in u.skills)
                     {
                         var d = s?.data;
@@ -152,6 +152,11 @@ namespace GIC.Editor
             string type = branch ?? Zh(TableName.SkillType.ToString(), skill.skillType.ToString()) ?? skill.skillType.GetInspectorName();
             string desc = ResolveTemplate(Zh(TableName.SkillDescription.ToString(), id),
                 SkillDescriptionBuilder.DisplayParameters(skill));
+            if (skill.skillType == SkillType.Enso && skill.HasEffects)
+            {
+                string hint = Zh(TableName.UIText.ToString(), "Battle_EnsoSwitchHint");
+                if (!string.IsNullOrEmpty(hint)) desc = hint + " " + desc;
+            }
             keywords.Add(name);
             keywords.Add(id);
             body.Append('\n').Append(name).Append('（').Append(type).Append("）：").Append(desc.Replace("\n", "；"));

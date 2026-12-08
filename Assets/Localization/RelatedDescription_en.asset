@@ -32,11 +32,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 26802933513924608
-    m_Localized: "\u00b7Stacks up to {BaseStackLimit}\n\u00b7Every {EffectIntervalSeconds} seconds, deals {AuraDamagePercent} Cryo DMG to enemies within {AuraRadius} cm of the holder\n\u00b7Shatters when the holder's Energy exceeds {ShatterEnergyThreshold}, healing the holder for {ShatterHealPercent} per shard\n\u00b7When recast at max stacks, overflowing shards shatter immediately, healing the holder for {ShatterHealPercent} each\n\u00b7Persists even if the holder is downed; shattering while downed grants no healing"
+    m_Localized: "\u00b7Up to {BaseStackLimit} shards. Every {EffectIntervalSeconds} seconds, each deals Cryo DMG equal to {AuraDamagePercent} of the applier\u2019s stats to enemies within {AuraRadius} cm of the holder.\n\u00b7All shards shatter when the holder exceeds {ShatterEnergyThreshold} of their maximum Energy. On recast, any shards above the cap shatter immediately. Each restores HP to the holder equal to {ShatterHealPercent} of the applier\u2019s stats.\n\u00b7Shards persist while the holder is downed, but grant no healing in that state."
     m_Metadata:
       m_Items: []
   - m_Id: 26802933564256256
-    m_Localized: "\u00b7Base stack limit: {BaseStackLimit}\n\u00b7Every {EffectIntervalSeconds} seconds, deals {AuraDamagePercent} Hydro DMG to enemies within {AuraRadius} cm of the holder\n\u00b7Every {EffectIntervalSeconds} seconds, heals allies within {AuraRadius} cm for {AuraHealPercent} of the applier, grants them {AuraEnergyGain} Energy, restores {AuraSanityGain} Sanity and applies Hydro to them\n\u00b7Vanishes when the holder is downed"
+    m_Localized: "\u00b7Stack limit: {BaseStackLimit}. The ring vanishes when its holder is downed.\n\u00b7Every {EffectIntervalSeconds} seconds, each stack deals Hydro DMG equal to {AuraDamagePercent} of the applier\u2019s stats to enemies within {AuraRadius} cm of the holder.\n\u00b7Allies in range gain {AuraEnergyGain} Energy per stack, even if downed. Living allies also recover HP equal to {AuraHealPercent} of the applier\u2019s stats and {AuraSanityGain} Sanity, and receive Hydro unless the applier chose Clear Harmony.\n\u00b7While the applier remains on the field, only gaining a stack changes the source for the whole ring. If the applier leaves, the stacks remain and the ring uses its holder\u2019s stats and base rules. Reapplying can claim the ring if the new stack cap is at least its current stack count. Reapplying never restarts the pulse timer."
     m_Metadata:
       m_Items: []
   - m_Id: 26802933564256257
@@ -65,9 +65,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 37301200819400704
-    m_Localized: "\xB7The holder's Move SPD is increased by {BonusPerStack}\n\xB7Stacks
-      up to {StackLimit} times, duration extends with each stack\n\xB7Lasts {DurationSeconds}
-      seconds"
+    m_Localized: "\u00b7Increases the holder\u2019s Movement Speed by {BonusPerStack} cm/s per stack, up to {StackLimit} stacks.\n\u00b7Each application adds {DurationSeconds} seconds to the remaining duration, even at the stack cap."
     m_Metadata:
       m_Items: []
   - m_Id: 37631287712362496

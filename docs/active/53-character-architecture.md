@@ -1,6 +1,8 @@
 # 53. GIC Character Architecture: One Combat Contract
 
-Status: Slice A implemented, 2026-11-30, on top of the in-progress Amber tick changes at `b1e44940`. Remaining slices are proposals. Tuanjie and two-peer playtests are pending.
+> **历史提案，不是现行配置手册。** 2026-11-30 的 Slice A 已随当时开发落地，其余切片记录的是提议与试验。后续实际规则以[标杆配置与验收（54）](54-标杆角色配置与文案.md)及三份角色页为准。
+
+阅读历史内容时请留意三处已改变的口径：同一操控层级的 AI 与手操同价；箭雨按单位中心是否落入 600 × 100 cm 矩形判定；霜袭为施放快照上的 150 cm 线段与受击圆求交。下面保留原提案，不用于派蒙、玩家文案或当前余额表。
 
 ## 1. Design decision
 

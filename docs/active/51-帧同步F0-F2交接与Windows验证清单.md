@@ -226,15 +226,17 @@ Unity 菜单：
 
 ---
 
-## 12. 当前验收（2026-11-26）
+## 12. 当前验收入口（2026-12-08）
 
 ### 12.1 还原构建前置
 
-1. 使用 `ProjectSettings/ProjectVersion.txt` 固定的团结 `2022.3.62t11`（1.9.3）。从已验证的项目副本同步 `Assets/Mirror/` 和 `Assets/AddressableAssetsData/`（含 `.meta`）。这两棵目录仍未入库；不要用任意 Mirror 版本替代，原依赖有 [46 §3](../46-LAN联机三天修复全案.md) 中列出的本地补丁。不要新建空的 Addressables 设置来绕过检查。
-2. 在仓库根目录运行 `python tools/project-preflight.py`（Mac/Linux 可用 `python3`）检查清单、锁文件和本地依赖。可选：在**已跑通**的工作区用 `--write-fingerprint <文件>` 写出依赖指纹，在新检出用 `--check-fingerprint <同一文件>` 比对；仅运行普通预检不证明依赖版本一致。个人 Codely 扩展不再是项目清单的硬依赖；Addressables 包显式固定 `1.22.3`。
-3. 关闭占用本项目的团结编辑器，运行 `tools\verify-project.cmd "D:\Tool\2022.3.62t11\Editor\Tuanjie.exe"`（或设置 `TUANJIE_EDITOR`）。仅当进程退出码为 0 且本次 `Logs/gic-verify-*.log` 有 `[GIC.Verify] PASS` 时才算通过；也可在编辑器运行 `Tools/TG/工程回归检查`。它验证构建场景、开局交换与作废配置、事件退订、主档/备份、18 项帧同步断言。回放自测覆盖单机和联机各一次非整秒停录、一次核心摧毁终局，以及缺少收尾、错误胜方、错误终局拍和缺失/错误终局 hash；合成文件只写临时目录。严格确定性扫描仍需运行 `./tools/determinism-audit.sh --strict`。
+1. 使用 `ProjectSettings/ProjectVersion.txt` 固定的团结 `2022.3.62t19`（1.11.2）。从已验证的项目副本同步 `Assets/Mirror/` 和 `Assets/AddressableAssetsData/`（含 `.meta`）。这两棵目录仍未入库；不要用任意 Mirror 版本替代，原依赖有 [46 §3](../46-LAN联机三天修复全案.md) 中列出的本地补丁。不要新建空的 Addressables 设置来绕过检查。
+2. 在仓库根目录运行 `python tools/project-preflight.py`（Mac/Linux 可用 `python3`）检查清单、锁文件和本地依赖。可选：在**已跑通**的工作区用 `--write-fingerprint <文件>` 写出依赖指纹，在新检出用 `--check-fingerprint <同一文件>` 比对；仅运行普通预检不证明依赖版本一致。个人 Codely 扩展不再是项目清单的硬依赖；Addressables 包显式固定 `1.22.4-t1`。
+3. 关闭占用本项目的团结编辑器，运行 `tools\verify-project.cmd "D:\Tool\2022.3.62t19\Editor\Tuanjie.exe"`（或设置 `TUANJIE_EDITOR`）。仅当进程退出码为 0 且本次 `Logs/gic-verify-*.log` 有 `[GIC.Verify] PASS` 时才算通过；也可在编辑器运行 `Tools/TG/工程回归检查`。它验证构建场景、开局交换与作废配置、事件退订、主档/备份、18 项帧同步断言。回放自测覆盖单机和联机各一次非整秒停录、一次核心摧毁终局，以及缺少收尾、错误胜方、错误终局拍和缺失/错误终局 hash；合成文件只写临时目录。严格确定性扫描仍需运行 `./tools/determinism-audit.sh --strict`。
 
 ### 12.2 同版本双端验证
+
+当前联机规则为 v12、回放为 v19。先用同一版本、同一逻辑配置跑成功开局；再用同版本但改动霜袭摩拉值的构建验证开局被拒，而只改翻译或美术时规则指纹应保持一致。回放还须匹配原开局地图，不用旧格式的录制当放行凭据。
 
 | 场景 | 验收 |
 |---|---|

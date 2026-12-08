@@ -1008,7 +1008,7 @@ namespace GIC.Battle
                 hash = hash * 31 + buff.ApplicationIndex;
                 hash = hash * 31 + buff.value;
                 hash = hash * 31 + buff.SourceSkillId;
-                hash = FoldText(hash, buff.source == null ? null : buff.source.GetUnitComponent<UnitIdentity>()?.UnitID);
+                hash = FoldText(hash, buff.AppliedSource?.GetUnitComponent<UnitIdentity>()?.UnitID);
             }
             return hash;
         }

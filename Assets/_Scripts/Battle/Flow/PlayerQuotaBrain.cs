@@ -852,7 +852,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>延奏对某目标的估值：按 OnCast 效果原子逐个粗估（与 EffectCompiler 产出同语义）。
+        /// <summary>保留给关闭切换延奏的合成夹具：独有效果按原子粗估，协奏收益单列。
         /// mondOrSelf=蒙德角色或施法者自身（AI-1 批传输档参数）：true→变奏链+元能 +10 档；
         /// false→无变奏、元能 +20 档双倍评分（延奏自身 buff/治疗对任何目标照常生效）。
         /// E-1：threat=威胁图（治疗救命档消费；null=无威胁上下文零加成）
@@ -901,7 +901,7 @@ namespace GIC.Battle
                         // buff 参数迁资产后技能参数侧恒空，旧 paramKey2 判定失效=死水根因）
                         var existing = ally.Buffs.Find(b => b != null && (atom.buffAsset != null
                             ? b.Config == atom.buffAsset : b.Type == atom.buffType));
-                        if (existing != null && existing.IsAtStackCap())
+                        if (existing != null && !existing.CanImproveOnReapply(caster))
                         {
                             // 满层：限时且快到期=续航分（避免断档重新叠层）；时长充足/永久=零
                             buffCappedNoGain = true;
@@ -916,23 +916,12 @@ namespace GIC.Battle
                         break;
                     }
 
-                    case SkillEffectKind.TriggerSkill:
-                    {
-                        if (buffCappedNoGain) break; // 纯续航延奏不计变奏链（死水修复）
-                        // 变奏链：被协者该型技能已实装（effects 非空）才有产出（UnimplementedSkill 空产出）
-                        // ——仅蒙德角色/施法者自身触发变奏（非蒙德=纯传输档无变奏链，AI-1 批）
-                        if (mondOrSelf && HasImplementedSkillOfType(ally, atom.targetSkillType))
-                            value += EnsoTriggerChainScore;
-                        break;
-                    }
-
-                    case SkillEffectKind.EnergyGain:
-                        if (buffCappedNoGain) break; // 纯续航延奏不计元能转移（死水修复）
-                        // 协奏元能：蒙德/自身 +10 档=基分；非蒙德 +20 档=双倍（docs/07-势力机制/蒙德.md；
-                        // 延奏技能资产 EnergyGain 原子按目标档产出，估值同构镜像）
-                        value += mondOrSelf ? EnsoEnergyTransferScore : EnsoEnergyTransferScore * 2;
-                        break;
                 }
+            }
+            if (!buffCappedNoGain)
+            {
+                value += mondOrSelf ? EnsoEnergyTransferScore : EnsoEnergyTransferScore * 2;
+                if (mondOrSelf && HasImplementedSkillOfType(ally, SkillType.Henka)) value += EnsoTriggerChainScore;
             }
             return value;
         }

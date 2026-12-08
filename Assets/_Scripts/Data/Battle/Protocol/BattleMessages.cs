@@ -41,10 +41,11 @@ namespace GIC.Data
     [Serializable]
     public class BattleStartMessage
     {
-        // Bump when changing deterministic LAN simulation; missing on unversioned peers (0).
-        public const int CurrentRulesVersion = 11;
-        public const string RulesMismatchMessage = "联机战斗规则版本不一致，请使用同一版本的游戏";
+        // 模拟代码或协议变更时递增；规则资产另由指纹识别。
+        public const int CurrentRulesVersion = 12;
+        public const string RulesMismatchMessage = "战斗规则版本或配置不一致，请使用同一版本和同一套规则配置。";
         public int rulesVersion;
+        public string rulesFingerprint;
         public BattleMapData map;
         public BattleSnapshot initialSnapshot;
 

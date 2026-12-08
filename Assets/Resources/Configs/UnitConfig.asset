@@ -146,10 +146,6 @@ MonoBehaviour:
     tags: bf0b0000bb0b0000ea030000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 59c36935ad15fab47b662a07029fcb14, type: 2}
-    - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
-    - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
-    - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -234,10 +230,6 @@ MonoBehaviour:
     tags: a10f0000a20f0000d2070000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 59c36935ad15fab47b662a07029fcb14, type: 2}
-    - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
-    - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
-    - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -322,10 +314,6 @@ MonoBehaviour:
     tags: ed030000a70f0000ea030000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 59c36935ad15fab47b662a07029fcb14, type: 2}
-    - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
-    - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
-    - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -1775,10 +1763,6 @@ MonoBehaviour:
     tags: a50f0000a20f0000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 59c36935ad15fab47b662a07029fcb14, type: 2}
-    - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
-    - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
-    - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
     voices:
       onGoWar:
         clips: []
@@ -1863,10 +1847,6 @@ MonoBehaviour:
     tags: a50f0000a20f0000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 59c36935ad15fab47b662a07029fcb14, type: 2}
-    - {fileID: 11400000, guid: b4333b2597848df489bad8c2a9824d14, type: 2}
-    - {fileID: 11400000, guid: b8b65ccdc9f713a458c59694a9e32059, type: 2}
-    - {fileID: 11400000, guid: 0a8b2f9f496f5b643b2eb2dcb6906fbd, type: 2}
     voices:
       onGoWar:
         clips: []

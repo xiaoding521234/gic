@@ -333,7 +333,7 @@ namespace GIC.Battle
                 summonCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId, 0, 0, nextLevel, choice);
                 moraCommand = BattleCommand.StatChange(action.playerId, 0, 0,
                     BattleCommand.StatKindMora, -upgradeCost);
-                // 命座跨层物品授予（装备批 2026-10-18·安柏3命兔兔伯爵；同日追拍「直接装备优先」）：
+                // 只结算这次选择的物品授予；后续升命不重跑旧选项。
                 itemGainCommands = GrantConstellationItems(sim, existingUnit, upgradedId, action.playerId, selected.skill.data);
                 GICLog.Info($"[DeployUnit] {action.playerId} 升命 {unitName} → C{existingUnit.ConstellationLevel}（摩拉 {upgradeCost}）");
                 return true;

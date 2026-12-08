@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 namespace GIC.Data
@@ -120,6 +121,11 @@ namespace GIC.Data
         private static List<BuffConfig> _all;
         private static bool _loaded;
 
+        internal static IReadOnlyList<BuffConfig> RuleCatalog
+        {
+            get { EnsureLoaded(); return _all; }
+        }
+
         private static void EnsureLoaded()
         {
             if (_loaded) return;
@@ -135,6 +141,8 @@ namespace GIC.Data
                 }
                 _all.Add(cfg);
             }
+            // 未具名的旧调用按族取首项；不能依赖 Resources 返回的导入顺序。
+            _all.Sort((a, b) => StringComparer.Ordinal.Compare(a.name, b.name));
         }
     }
 }

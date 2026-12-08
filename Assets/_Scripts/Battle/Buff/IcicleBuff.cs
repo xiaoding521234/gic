@@ -27,8 +27,9 @@ namespace GIC.Battle
         /// <summary>在注册或叠层前，为本次新生成的冰棱应用施加者已选分支的增量。</summary>
         public void ApplyConstellationSummonBonus()
         {
-            int bonus = ConstellationRules.BuffValue(AttackerOf(), Cfg, ConstellationRuleKind.AddBuffStacks, 0, add: true);
-            Level += Mathf.Max(0, bonus);
+            var applier = AttackerOf();
+            Level += ConstellationRules.IcicleSummonBonus(applier?.RawData, applier?.ConstellationLevel ?? 0,
+                applier?.ConstellationChoices, Cfg);
         }
 
         /// <summary>同类重复施加：叠层（钳资产常驻上限）+刷新施加者（数值基准随之更新）。
@@ -37,7 +38,10 @@ namespace GIC.Battle
         public override void Merge(BaseBuff newer)
         {
             if (newer is IcicleBuff)
+            {
                 source = newer.source;
+                SourceSkillId = newer.SourceSkillId;
+            }
             Level = Mathf.Min(Level + Mathf.Max(1, newer.Level), StackLimit());
         }
 
@@ -61,7 +65,7 @@ namespace GIC.Battle
             // 结算、错峰纯表现层）。每层对半径内敌方 % 施加者攻冰伤（含尸体——鞭尸同 Burn/歌声之环
             // 先例）；选中削甲寒棱后，每层命中额外施加一次冰棱减防。
             // 碎裂不在此判定（复测拍板①「元能>50% 立刻触发」——移除后本效果拍末自然无 tick）
-            int radius = ConstellationRules.BuffValue(attacker, Cfg, ConstellationRuleKind.AddAuraRadius, Cfg.AuraRadius, add: true);
+            int radius = ConstellationRules.AuraRadius(attacker, Cfg);
             var hitBuff = ConstellationRules.TryBuffRule(attacker, Cfg, ConstellationRuleKind.BuffOnAuraHit, out var rule)
                 ? rule.AppliedBuff : null;
             int layers = Mathf.Max(1, Level);
@@ -71,9 +75,7 @@ namespace GIC.Battle
                 var unit = kv.Value;
                 var identity = unit.GetUnitComponent<UnitIdentity>();
                 if (identity == null || identity.Team == holderTeam) continue; // 只作用敌方
-                long auraR = radius; // 欧氏平方（决策九十五 P3 统一资产 cm 制：作用半径资产迁 100cm 直比——不再 ×CellSizeCm）
-                if (Sim.GetPosition(unit).SquaredEuclideanCmTo(holderPos) > auraR * auraR)
-                    continue; // 出半径
+                if (!BattleMetrics.AuraCovers(holderPos, Sim.GetPosition(unit), radius)) continue;
 
                 // 每层伤害=% 施加者攻——**只声明命中**（PendingAuraHit，拍时刻=layer×0.15）：效果拍
                 // 交错管道统一结算（反应预判+消耗+每层附着=决策二十四终版；伤害走 DamagePipeline 全

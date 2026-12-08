@@ -68,6 +68,9 @@ namespace GIC.Battle
         /// <summary>标识本次开局，卡组、就绪与战斗消息均需匹配。</summary>
         public string MatchId;
 
+        /// <summary>本机在房间阶段确认的规则指纹；装配前再核对一次。</summary>
+        internal string RulesFingerprint;
+
         /// <summary>接收房间开局时固定的本机座位，不随加载期间的连接状态变化。</summary>
         public string LocalPlayerId;
 

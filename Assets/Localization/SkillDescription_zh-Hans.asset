@@ -35,11 +35,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001002
-    m_Localized: "\u00b7\u9009\u62e9\u4efb\u610f\u65b9\u5411\uff0c\u5c04\u51fa{DamageCount}\u53d1\u7bad\u77e2\n\u00b7\u7bad\u77e2\u7a7f\u8fc7\u53cb\u519b\uff0c\u63a5\u89e6\u9996\u4e2a\u654c\u4eba\u65f6\u505c\u4e0b\n\u00b7\u6bcf\u53d1\u5bf9\u63a5\u89e6\u70b9{AoERadius}\u5398\u7c73\u8303\u56f4\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u706b\u4f24"
+    m_Localized: "\u00b7\u5411\u9009\u5b9a\u65b9\u5411\u8fde\u5c04{DamageCount}\u652f\u7bad\uff0c\u6bcf\u652f\u6700\u8fdc\u98de\u884c{ProjectileDistance}\u5398\u7c73\n\u00b7\u7bad\u77e2\u7a7f\u8fc7\u53cb\u519b\uff0c\u78b0\u5230\u9996\u4e2a\u654c\u4eba\u6216\u654c\u65b9\u5c38\u4f53\u65f6\u505c\u4e0b\n\u00b7\u6bcf\u652f\u7bad\u5bf9\u63a5\u89e6\u70b9\u5468\u56f4{AoERadius}\u5398\u7c73\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u706b\u4f24"
     m_Metadata:
       m_Items: []
   - m_Id: 3001003
-    m_Localized: "\u00b7\u671d\u9009\u5b9a\u65b9\u5411\u964d\u4e0b{DamageCount}\u6ce2\u7bad\u96e8\n\u00b7\u6bcf\u6ce2\u843d\u4e0b\u65f6\uff0c\u5bf9\u843d\u7bad\u5e26\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u706b\u4f24"
+    m_Localized: "\u00b7\u671d\u9009\u5b9a\u65b9\u5411\u964d\u4e0b{DamageCount}\u6ce2\u7bad\u96e8\uff0c\u843d\u7bad\u5e26\u6700\u8fdc\u5ef6\u4f38{DamageDistance}\u5398\u7c73\n\u00b7\u6bcf\u6ce2\u843d\u4e0b\u65f6\uff0c\u5bf9\u5f53\u65f6\u4f4d\u4e8e\u843d\u7bad\u5e26\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u706b\u4f24"
     m_Metadata:
       m_Items: []
   - m_Id: 3001005
@@ -51,7 +51,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001007
-    m_Localized: "·移动的快速采集提升为{CollectCount}次\n·移速增加{C1MoveSpeed}"
+    m_Localized: "\u00b7\u79fb\u52a8\u7684\u5feb\u901f\u91c7\u96c6\u63d0\u5347\u4e3a{CollectCount}\u6b21\n\u00b7\u79fb\u901f\u589e\u52a0{C1MoveSpeed}\u5398\u7c73/\u79d2"
     m_Metadata:
       m_Items: []
   - m_Id: 3001008
@@ -63,11 +63,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3001010
-    m_Localized: "·获得<color=#FFD700><u><link=\"Item:BaronBunny\">兔兔伯爵</link></u></color>（优先直接装备，配件槽已满时加入手牌）"
+    m_Localized: "\u00b7\u83b7\u5f97\u4e00\u6b21<color=#FFD700><u><link=\"Item:BaronBunny\">\u5154\u5154\u4f2f\u7235</link></u></color>\n\u00b7\u7a7a\u69fd\u76f4\u63a5\u88c5\u5907\uff1b\u5df2\u88c5\u5907\u4e14\u672a\u6ee1\u8010\u4e45\u5219\u8865\u6ee1\u3002\u5426\u5219\u52a0\u5165\u624b\u724c\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3001011
-    m_Localized: "·我方单位对处于<color=#FFD700><u><link=\"Buff:\u89C6\u91CE\u66B4\u9732\">视野暴露</link></u></color>的敌人增伤{C3DamageBonus}"
+    m_Localized: "\u00b7\u5b89\u67cf\u5b58\u6d3b\u65f6\uff0c\u6211\u65b9\u5355\u4f4d\u5bf9\u5904\u4e8e<color=#FFD700><u><link=\"Buff:\u89c6\u91ce\u66b4\u9732\">\u89c6\u91ce\u66b4\u9732</link></u></color>\u7684\u654c\u4eba\u589e\u4f24{C3DamageBonus}"
     m_Metadata:
       m_Items: []
   - m_Id: 3001012
@@ -75,7 +75,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002001
-    m_Localized: "\u00b7\u9009\u62e9\u4efb\u610f\u65b9\u5411\uff0c\u523a\u51fa\u5bd2\u6c14\n\u00b7\u5bf9\u524d\u65b9{DamageDistance}\u5398\u7c73\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u51b0\u4f24\n\u00b7\u6bcf\u547d\u4e2d\u4e00\u4e2a\u654c\u4eba\uff0c\u63a0\u593a\u5176{MoraPlunder}\u6469\u62c9"
+    m_Localized: "\u00b7\u671d\u9009\u5b9a\u65b9\u5411\u523a\u51fa\u5bd2\u6c14\uff0c\u5251\u7ebf\u957f{DamageDistance}\u5398\u7c73\n\u00b7\u5251\u7ebf\u78b0\u5230\u7684\u654c\u4eba\u53d7\u5230{Damage}\u51b0\u4f24\uff1b\u6bcf\u547d\u4e2d\u4e00\u540d\uff0c\u63a0\u593a\u81f3\u591a{MoraPlunder}\u6469\u62c9"
     m_Metadata:
       m_Items: []
   - m_Id: 3002002
@@ -91,19 +91,19 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003001
-    m_Localized: "\u00b7\u9009\u62e9\u6211\u65b9\u4efb\u610f\u5355\u4f4d\uff1a\u82e5\u5176\u5012\u4e0b\uff0c\u590d\u82cf\u5e76\u6062\u590d\u76f8\u5f53\u4e8e{Heal}\u7684\u751f\u547d\u503c\uff1b\u82e5\u5176\u672a\u5012\u4e0b\uff0c\u8d4b\u4e88<color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">\u6b4c\u58f0\u4e4b\u73af</link></u></color>"
+    m_Localized: "\u00b7\u9009\u62e9\u4e00\u540d\u53cb\u65b9\u5355\u4f4d\uff08\u53ef\u9009\u81ea\u5df1\uff09\n\u00b7\u76ee\u6807\u5b58\u6d3b\u65f6\uff0c\u8d4b\u4e88<color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">\u6b4c\u58f0\u4e4b\u73af</link></u></color>\uff1b\u76ee\u6807\u5012\u4e0b\u65f6\uff0c\u590d\u82cf\u5e76\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c\uff0c\u4e0d\u9644\u52a0\u6b4c\u58f0\u4e4b\u73af"
     m_Metadata:
       m_Items: []
   - m_Id: 3003002
-    m_Localized: "\u00b7\u4f7f\u88ab\u534f\u8005\u6062\u590d\u76f8\u5f53\u4e8e{Heal}\u7684\u751f\u547d\u503c"
+    m_Localized: "\u00b7\u4e3a\u5207\u5165\u7684\u89d2\u8272\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c"
     m_Metadata:
       m_Items: []
   - m_Id: 3003003
-    m_Localized: "\u00b7\u4f7f\u6240\u6709\u5b58\u6d3b\u53cb\u519b\u5404\u6062\u590d\u76f8\u5f53\u4e8e{Heal}\u7684\u751f\u547d\u503c"
+    m_Localized: "\u00b7\u4e3a\u6240\u6709\u5b58\u6d3b\u53cb\u519b\u5404\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c"
     m_Metadata:
       m_Items: []
   - m_Id: 3003004
-    m_Localized: "\u00b7\u671d\u4efb\u610f\u65b9\u5411\u53d1\u5c04\u6c34\u7403\uff0c\u6700\u8fdc\u98de\u884c{ProjectileDistance}\u5398\u7c73\n\u00b7\u6c34\u7403\u63a5\u89e6\u654c\u4eba\u65f6\uff0c\u5bf9\u63a5\u89e6\u70b9{AoERadius}\u5398\u7c73\u8303\u56f4\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u6c34\u4f24\n\u00b7\u6bcf\u9897\u6c34\u7403\u63a5\u89e6\u65f6\uff0c\u53ea\u4e3a\u81ea\u8eab{HealRadius}\u5398\u7c73\u5185\u7684\u5b58\u6d3b\u53cb\u519b\u5404\u6062\u590d\u4e00\u6b21{Heal}\u7684\u751f\u547d\u503c"
+    m_Localized: "\u00b7\u5411\u9009\u5b9a\u65b9\u5411\u53d1\u5c04\u6c34\u7403\uff0c\u6700\u8fdc\u98de\u884c{ProjectileDistance}\u5398\u7c73\n\u00b7\u6c34\u7403\u78b0\u5230\u654c\u4eba\u6216\u654c\u65b9\u5c38\u4f53\u65f6\u505c\u4e0b\uff0c\u5bf9\u63a5\u89e6\u70b9\u5468\u56f4{AoERadius}\u5398\u7c73\u5185\u7684\u654c\u4eba\u9020\u6210\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Damage}\u7684\u6c34\u4f24\n\u00b7\u6bcf\u9897\u6c34\u7403\u53ea\u5728\u8fd9\u6b21\u63a5\u89e6\u65f6\u6cbb\u7597\u4e00\u6b21\uff1a\u82ad\u82ad\u62c9\u5468\u56f4{HealRadius}\u5398\u7c73\u5185\u7684\u5b58\u6d3b\u53cb\u519b\uff0c\u5404\u6062\u590d\u76f8\u5f53\u4e8e\u5979{Heal}\u7684\u751f\u547d\u503c"
     m_Metadata:
       m_Items: []
   - m_Id: 4001001
@@ -196,7 +196,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002008
-    m_Localized: "霜袭每命中一名敌人，掠夺的摩拉提升至{MoraPlunder}。"
+    m_Localized: "\u971c\u88ad\u6bcf\u547d\u4e2d\u4e00\u540d\u654c\u4eba\uff0c\u53ef\u63a0\u593a\u7684\u6469\u62c9\u4e0a\u9650\u63d0\u5347\u81f3{MoraPlunder}\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3002009
@@ -220,7 +220,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003008
-    m_Localized: "水之浅唱在水球接触时，以芭芭拉为中心的治疗半径提升至{HealRadius}厘米。"
+    m_Localized: "\u6c34\u4e4b\u6d45\u5531\u547d\u4e2d\u654c\u4eba\u6216\u78b0\u5230\u654c\u65b9\u5c38\u4f53\u65f6\uff0c\u4ee5\u82ad\u82ad\u62c9\u4e3a\u4e2d\u5fc3\u7684\u6cbb\u7597\u534a\u5f84\u63d0\u9ad8\u81f3{HealRadius}\u5398\u7c73\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003009
@@ -228,7 +228,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003010
-    m_Localized: "每层<color=#FFD700><u><link=\"Buff:歌声之环\">歌声之环</link></u></color>每次为范围内存活友军提供的治疗提升至施加者的{AuraHealPercent}。"
+    m_Localized: "\u6bcf\u6b21\u751f\u6548\u65f6\uff0c<color=#FFD700><u><link=\"Buff:\u6b4c\u58f0\u4e4b\u73af\">\u6b4c\u58f0\u4e4b\u73af</link></u></color>\u6bcf\u5c42\u4e3a\u8303\u56f4\u5185\u7684\u5b58\u6d3b\u53cb\u519b\u6062\u590d\u76f8\u5f53\u4e8e\u65bd\u52a0\u8005{AuraHealPercent}\u7684\u751f\u547d\u503c\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003011
@@ -236,7 +236,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3003012
-    m_Localized: "闪耀奇迹复苏友军时，恢复的生命值提升至芭芭拉的{Heal}。"
+    m_Localized: "\u95ea\u8000\u5947\u8ff9\u590d\u82cf\u53cb\u519b\u65f6\uff0c\u6062\u590d\u76f8\u5f53\u4e8e\u82ad\u82ad\u62c9{Heal}\u7684\u751f\u547d\u503c\uff0c\u4ecd\u4e0d\u9644\u52a0\u6b4c\u58f0\u4e4b\u73af\u3002"
     m_Metadata:
       m_Items: []
   - m_Id: 3003013

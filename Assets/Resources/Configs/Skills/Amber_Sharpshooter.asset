@@ -39,48 +39,6 @@ MonoBehaviour:
       buffAsset: {fileID: 11400000, guid: 3fbf4bfe13d270847af6809a8afab72d, type: 2}
       targetSkillType: 7
       statType: 0
-    - trigger: 0
-      kind: 5
-      targetFilter: 2
-      condition: 0
-      paramKey: 0
-      paramKey2: 0
-      paramKey3: 0
-      radiusKey: 0
-      value: 10
-      element: 0
-      buffType: 1
-      buffAsset: {fileID: 0}
-      targetSkillType: 7
-      statType: 0
-    - trigger: 0
-      kind: 5
-      targetFilter: 3
-      condition: 0
-      paramKey: 0
-      paramKey2: 0
-      paramKey3: 0
-      radiusKey: 0
-      value: 20
-      element: 0
-      buffType: 1
-      buffAsset: {fileID: 0}
-      targetSkillType: 7
-      statType: 0
-    - trigger: 0
-      kind: 6
-      targetFilter: 2
-      condition: 0
-      paramKey: 0
-      paramKey2: 0
-      paramKey3: 0
-      radiusKey: 0
-      value: 0
-      element: 0
-      buffType: 1
-      buffAsset: {fileID: 0}
-      targetSkillType: 7
-      statType: 0
     costs:
     - kind: 1
       item: 0

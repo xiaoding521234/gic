@@ -1,5 +1,7 @@
 using System.IO;
 using System.Linq;
+using GIC.Battle;
+using GIC.Data;
 using GIC.Framework;
 using Mirror;
 using UnityEditor;
@@ -27,6 +29,8 @@ namespace GIC.Editor
 
         public static string Validate()
         {
+            string kitError = ValidateCharacterKits();
+            if (kitError != null) return kitError;
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0 || scenes[0] != BootPath || !scenes.Contains(BattlePath))
                 return "构建场景必须以 Boot 开头，并包含 BattleScreen";
@@ -47,6 +51,21 @@ namespace GIC.Editor
             if (!preview.IsValid()) return "Boot 场景无法加载";
             try { return ValidateBoot(preview); }
             finally { EditorSceneManager.CloseScene(preview, true); }
+        }
+
+        [MenuItem("Tools/TG/角色配置校验")]
+        private static void ValidateCharacterKitsMenu()
+        {
+            string error = ValidateCharacterKits();
+            if (error == null) Debug.Log("[角色配置] PASS：角色、技能和分支契约有效");
+            else Debug.LogError(error);
+        }
+
+        private static string ValidateCharacterKits()
+        {
+            var errors = CharacterKitValidation.Check(Resources.Load<UnitConfig>("Configs/UnitConfig"),
+                Resources.Load<ItemConfig>("Configs/ItemConfig"), Resources.LoadAll<BuffConfig>("Configs/Buffs"));
+            return errors.Count == 0 ? null : "角色配置校验失败：\n• " + string.Join("\n• ", errors);
         }
 
         private static string ValidateBoot(Scene scene)

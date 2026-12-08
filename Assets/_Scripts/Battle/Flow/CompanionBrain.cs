@@ -806,15 +806,18 @@ namespace GIC.Battle
             string playerId, TeamType team, int turn, int skillIndex, SkillConfig.SkillData data,
             CandidateTracker tracker, UnitConfig.CompanionProfile profile)
         {
-            // 复苏候选：我方尸体（unitId 升序首个——枚举确定性铁律）
-            var corpses = new List<UnitState>();
-            foreach (var u in snapshot.units)
-                if ((TeamType)u.team == team && u.isCorpse != 0) corpses.Add(u);
-            if (corpses.Count > 0)
+            // 只有实际声明了复苏的技能才评尸体；目标资格与输入门槛共用。
+            UnitState corpse = null;
+            if (data.effects?.Exists(atom => atom?.trigger == SkillEffectTrigger.OnCast
+                    && atom.kind == SkillEffectKind.Revive && atom.targetFilter == SkillEffectTargetFilter.Target
+                    && atom.condition is SkillEffectCondition.None or SkillEffectCondition.TargetIsCorpse) == true)
+                foreach (var u in snapshot.MainWorldUnits())
+                    if (u.isCorpse != 0 && data.AllowsUnitTarget(team, u)
+                        && (corpse == null || string.CompareOrdinal(u.unitId, corpse.unitId) < 0)) corpse = u;
+            if (corpse != null)
             {
-                corpses.Sort((a, b) => string.CompareOrdinal(a.unitId, b.unitId));
                 tracker.Offer(Mathf.RoundToInt(UnitTargetBurstReviveScore * profile.爆发优先权重),
-                    Skill(playerId, unit, skillIndex, Direction2D.Up, turn, corpses[0].unitId));
+                    Skill(playerId, unit, skillIndex, Direction2D.Up, turn, corpse.unitId));
                 return true; // 有尸体=复苏即本档最优（不再评增益）
             }
 
@@ -827,8 +830,9 @@ namespace GIC.Battle
             SkillEffectConfig grantAtom = null; // 具名原子引用（决策五十七：满层判定按 buffAsset 身份）
             if (data.effects != null)
                 foreach (var atom in data.effects)
-                    if (atom.kind == SkillEffectKind.ApplyBuff
-                        && atom.condition == SkillEffectCondition.TargetIsAlive)
+                    if (atom?.trigger == SkillEffectTrigger.OnCast && atom.kind == SkillEffectKind.ApplyBuff
+                        && atom.targetFilter == SkillEffectTargetFilter.Target
+                        && atom.condition is SkillEffectCondition.None or SkillEffectCondition.TargetIsAlive)
                     {
                         grantAtom = atom;
                         grantBuffType = (int)(atom.buffAsset != null ? atom.buffAsset.buffType : atom.buffType);
@@ -836,19 +840,19 @@ namespace GIC.Battle
                     }
             if (grantBuffType < 0) return false;
 
-            // 增益候选：最缺血的未满层存活我方（含施法者自身；等比平局 unitId 升序）——
-            // 满层判定走活体 BaseBuff.IsAtStackCap（快照 BuffState 无层数/上限字段）
+            // 增益候选：本次确实能改善 Buff 的存活单位；按缺血比例和 unitId 定序。
             UnitState best = null;
             int bestRatio = int.MaxValue;
             string bestId = null;
             foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂维度隔离判据收口）
             {
-                if ((TeamType)u.team != team || u.isCorpse != 0) continue;
+                if (u.isCorpse != 0 || !data.AllowsUnitTarget(team, u)) continue;
                 var live = sim.GetUnit(u.unitId);
+                if (live == null) continue;
                 // 满层判定按具名身份（决策五十七：buffAsset 引用优先；null 回落 type——与编译/工厂同口径）
-                var existingBuff = live?.Buffs.Find(b => b != null && (grantAtom != null && grantAtom.buffAsset != null
+                var existingBuff = live.Buffs.Find(b => b != null && (grantAtom.buffAsset != null
                     ? b.Config == grantAtom.buffAsset : b.Type == (BuffType)grantBuffType));
-                if (existingBuff != null && existingBuff.IsAtStackCap()) continue; // 已满层：重施加无增益
+                if (existingBuff != null && !existingBuff.CanImproveOnReapply(unit)) continue;
                 if (u.maxHp <= 0) continue;
                 int ratio = u.hp * 10000 / u.maxHp;
                 if (ratio < bestRatio || (ratio == bestRatio && bestId != null
@@ -864,15 +868,6 @@ namespace GIC.Battle
             tracker.Offer(Mathf.RoundToInt(UnitTargetBurstBuffScore * profile.爆发优先权重),
                 Skill(playerId, unit, skillIndex, Direction2D.Up, turn, best.unitId));
             return true;
-        }
-
-        /// <summary>快照 Buff 条目含类型判定（增益候选排除已持有者用——命令流/快照侧轻量读法）</summary>
-        private static bool HasBuffState(List<BuffState> buffs, int type)
-        {
-            if (buffs == null) return false;
-            foreach (var b in buffs)
-                if (b.type == type) return true;
-            return false;
         }
 
         /// <summary>②c 无目标自施放爆发候选（aimMode=None——首个=凯亚凛冽轮舞，无方向域无目标域）：
@@ -894,10 +889,10 @@ namespace GIC.Battle
                 var aura = atom.buffAsset != null ? atom.buffAsset : BuffConfig.OfType(atom.buffType);
                 var existing = unit.Buffs.Find(b => b != null && (atom.buffAsset != null
                     ? b.Config == atom.buffAsset : b.Type == atom.buffType));
-                if (existing != null && existing.IsAtStackCap()) return false; // 已满层：重施加无增益不占行动
-                int auraRadiusJ2 = ConstellationRules.BuffValue(unit, aura, ConstellationRuleKind.AddAuraRadius,
-                    aura?.AuraRadius ?? 0, add: true);
+                if (existing != null && !existing.CanImproveOnReapply(unit)) return false;
+                int auraRadiusJ2 = ConstellationRules.AuraRadius(unit, aura);
                 int enemiesInAuraJ2 = 0;
+                var center = sim.GetPosition(unit);
                 if (auraRadiusJ2 > 0)
                 {
                     var selfIdJ2 = unit.GetUnitComponent<UnitIdentity>();
@@ -909,7 +904,7 @@ namespace GIC.Battle
                             if (eid == null || eid.Team == selfIdJ2.Team) continue;
                             if (BattleSimState.IsDead(e)) continue;
                             if (!BattleHeuristics.PerceivesEnemy(sim, unit, e)) continue; // AI 雾限（追拍三）+战术视距（2026-10-23）：光环内近敌照常计数
-                            if (BattleHeuristics.DistanceCm(sim, e, unit) <= auraRadiusJ2) enemiesInAuraJ2++; // 欧氏 cm（P5）
+                            if (BattleMetrics.AuraCovers(center, sim.GetPosition(e), auraRadiusJ2)) enemiesInAuraJ2++;
                         }
                 }
                 tracker.Offer(Mathf.RoundToInt((SelfCastBurstBuffScore
@@ -1530,12 +1525,12 @@ namespace GIC.Battle
         {
             int count = 0;
             if (visible == null) return count;
+            var center = BattleCell.FromCm(pos.x, pos.z);
             for (int i = 0; i < visible.Count; i++)
             {
                 var (enemyId, enemy) = visible[i];
                 if (filter != null && !filter.Contains(enemyId)) continue;
-                var ep = sim.GetPosCm(enemy);
-                if (BattleHeuristics.DistCm(pos.x, pos.z, ep.x, ep.y) <= auraRadiusCm) count++;
+                if (BattleMetrics.AuraCovers(center, sim.GetPosition(enemy), auraRadiusCm)) count++;
             }
             return count;
         }

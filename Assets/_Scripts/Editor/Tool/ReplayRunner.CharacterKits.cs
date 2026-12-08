@@ -30,6 +30,12 @@ namespace GIC.Editor
 
             RunCase("自由移动与面板数值单源", VerifyBenchmarkMoveAndDescriptions);
             RunCase("三位角色仅使用独立分支配置", VerifyBranchCatalog);
+            RunCase("配置校验拒绝无消费者、错误绑定和跨级冲突", VerifyCharacterAuthoring);
+            RunCase("24 条分支经真实部署和升命生效", VerifyAllBenchmarkBuilds);
+            RunCase("兔兔伯爵只授予一次，空槽、补耐久及入手牌分流", VerifyBunnyGrant);
+            RunCase("战斗详情用快照读生效数值，不污染基础资产", VerifyEffectiveDescriptions);
+            RunCase("规则/地图指纹区分内容漂移与纯表现改动", VerifyContentFingerprint);
+            RunCase("芭芭拉切出：治疗、协奏元能和切入者变奏只结算一次", VerifyBarbaraCoordination);
             RunCase("安柏命座规则", VerifyAmberRules);
             RunCase("协奏触发全面侦查，只暴露范围内存活敌人", VerifyAmberExposure);
             RunCase("迷雾侦查只暴露受击敌人，揭雾只分享给施放队伍", VerifyAmberLineExposure);
@@ -42,6 +48,10 @@ namespace GIC.Editor
             RunCase("水球预判不读取迷雾内拦截者", VerifyBarbaraWaterballFog);
             RunCase("支援 AI 不为打空的水球计治疗，能判断尸体接触", VerifyBarbaraHealAim);
             RunCase("芭芭拉歌声之环、存活目标与尸体复苏", VerifyBarbaraAuraAndRevive);
+            RunCase("跨施加者叠环、换源和消散：结算、AI、命令与快照一致", VerifyBarbaraRingOwnership);
+            RunCase("光环格心边界与 AI 当前覆盖一致", VerifyAuraGridBoundary);
+            RunCase("安柏首波空场仍揭雾", VerifyRainWithoutVictims);
+            RunCase("三人连携：水、冰、火的反应与状态顺序确定", VerifyBenchmarkReactionChain);
             RunCase("不可选目标不受理；有效目标在生效前消失仍按落空扣费", VerifyTargetedCastAdmission);
             RunCase("弱点侦查的全队增伤也作用于友军光环", VerifyAuraTeamDamageBonus);
             report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过");
@@ -478,7 +488,7 @@ namespace GIC.Editor
                     strongerRevive ? SkillName.Barbara_C2B_HeartfeltChorus : SkillName.Barbara_C2A_EncoreBeat,
                     strongerRevive ? SkillName.Barbara_C3B_MiracleEncore : SkillName.Barbara_C3A_Duet);
                 Expect(ring.Level == 1 && teammateRing.Level == 1, "升命不重新授予或叠加歌声之环");
-                teammateRing.Merge(BuffFactory.Create(BuffType.SongOfLife, 1, barbara, buffKey: cfg.name));
+                f.Sim.ApplyBuff(f.Caster, BuffFactory.Create(BuffType.SongOfLife, 1, barbara, buffKey: cfg.name), barbara);
                 var effects = teammateRing.OnEffectBeat();
                 int layers = strongerRevive ? 1 : 2;
                 var energy = effects.OfType<EnergyEffect>().Where(e => e.TargetUnitId == AmberTickFixture.Id(barbara)).ToArray();

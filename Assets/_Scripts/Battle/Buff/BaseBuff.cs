@@ -25,8 +25,11 @@ namespace GIC.Battle
 
         /// <summary>来源技能 id（SkillName 枚举值；0=无来源技能——反应类 Buff/登场被动兜底）。
         /// 客户端头顶 Buff 图标消费（2026-10-06 拍板「buff 图标用来源技能图标」）：随快照
-        /// BuffState.sourceSkillId 透传；Merge 不换源（沿用首挂，与 source 字段同口径）</summary>
+        /// BuffState.sourceSkillId 透传；允许换源的合并规则须同时更新施加者和技能 ID。</summary>
         public int SourceSkillId;
+
+        /// <summary>仍在战场注册的施加者；倒下不等于离场。</summary>
+        internal Unit AppliedSource => source != null && (Sim == null || Sim.TryGetUnitId(source, out _)) ? source : null;
 
         /// <summary>所属战场门面（BattleSimState.ApplyBuff 注册时注入；效果拍效果需要战场查询的
         /// Buff 消费——如歌声之环按持有者位置枚举半径内单位。单局生命周期，勿跨对局复用）</summary>
@@ -40,6 +43,9 @@ namespace GIC.Battle
         /// <summary>是否已达叠层上限（AI 脑增益候选排除用——重施加 Merge 无增益时不占行动）；
         /// 默认否=不限/不适用，按命座成长的叠层型 Buff 覆写（寒冰之棱）</summary>
         public virtual bool IsAtStackCap() => false;
+
+        /// <summary>供 AI 查询本次重施能否增加收益，默认只看已有实例的上限。</summary>
+        internal virtual bool CanImproveOnReapply(Unit incomingSource) => !IsAtStackCap();
 
         /// <summary>持有者倒下时是否随之移除（默认否——尸体保留 Buff 属通则，如 BurnBuff 烧尸体；
         /// 歌声之环类光环覆写 true，EmitSliceCommands 死亡循环随 Death 命令后发 RemoveBuff）</summary>
@@ -85,9 +91,12 @@ namespace GIC.Battle
         // 光环/DoT 族 OnEffectBeat 的样板件单源——Burn/歌声之环/寒冰之棱三处逐字重复的
         // 施加者回落与 id 推导收拢；新光环/DoT Buff（火环/岩环等）落地时勿再手抄。
 
-        /// <summary>数值基准单位（施加者优先——跨命座语义+亡佚兜底；无施加者回落持有者）。
-        /// 伤害、治疗、命座规则取值统一走此口。</summary>
-        protected Unit AttackerOf() => source != null ? source : owner;
+        /// <summary>伤害、治疗的施加者属性；离场后回落持有者。命座规则单独判断实际来源。</summary>
+        protected Unit AttackerOf()
+        {
+            var applier = AppliedSource;
+            return applier != null ? applier : owner;
+        }
 
         /// <summary>AttackerOf() 的 unitId 形态（identity 缺失回落 fallbackId——通常传持有者 id）</summary>
         protected string AttackerIdOf(string fallbackId)

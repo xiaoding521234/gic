@@ -877,7 +877,7 @@ namespace GIC.Editor
             var issues = new List<string>();
 
             // 命座分支也可仅声明规则补丁，不需要效果原子。
-            if (data != null && !data.HasEffects && data.skillType != SkillType.Talent)
+            if (data != null && !data.HasEffects && data.skillType is not (SkillType.Talent or SkillType.Move))
                 issues.Add("无效果原子——未注册专属类时运行时=UnimplementedSkill 占位（不可施放）");
 
             if (data != null && data.effects != null)

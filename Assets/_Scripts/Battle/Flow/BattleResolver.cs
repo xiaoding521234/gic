@@ -1886,10 +1886,6 @@ namespace GIC.Battle
                     var state = !string.IsNullOrEmpty(applyBuff.BuffKey)
                         ? target.Buffs.Find(b => b.Config != null && b.Config.name == applyBuff.BuffKey)
                         : target.Buffs.Find(b => b.Type == (BuffType)applyBuff.BuffType);
-                    applyBuff.Level = state != null ? state.Level : applyBuff.Level;
-                    applyBuff.Seconds = state != null ? state.RemainingSeconds : 0;
-                    appliedBuffs.Add(applyBuff);
-
                     // 溢出层立即碎裂：未吸收层逐枚弹治疗（LayerBeatSeconds 错峰同碎裂路径）；
                     // 状态=总值内联应用（HealEffect 仅命令载体，主循环后并入防炸枚举器——同吸血先例）；
                     // 倒下守卫=防御性（死者无行动不能施放，理论不可达——与 TryShatter 倒下同判新
@@ -1900,7 +1896,7 @@ namespace GIC.Battle
                         int overflow = icicleIncoming - absorbed;
                         if (overflow > 0 && state.Config is IcicleBuffConfig icicleCfg)
                         {
-                            var shatterSource = _sim.GetUnit(applyBuff.SourceUnitId);
+                            var shatterSource = buff.AppliedSource;
                             int healPerShard = IcicleBuff.ShatterHealPerShard(shatterSource, target, icicleCfg);
                             if (healPerShard > 0)
                             {
@@ -1918,6 +1914,15 @@ namespace GIC.Battle
                             }
                         }
                     }
+
+                    if (state != null)
+                    {
+                        applyBuff.Level = state.Level;
+                        applyBuff.Seconds = state.RemainingSeconds;
+                        applyBuff.SourceUnitId = state.AppliedSource?.GetUnitComponent<UnitIdentity>()?.UnitID ?? "";
+                        applyBuff.SourceSkillId = state.SourceSkillId;
+                    }
+                    appliedBuffs.Add(applyBuff);
                 }
                 else if (effect is SanityEffect sanity)
                 {
@@ -2099,8 +2104,11 @@ namespace GIC.Battle
                 }
                 else
                 {
-                    merged[key].Level = Mathf.Max(merged[key].Level, buff.Level);
-                    merged[key].Seconds = buff.Seconds; // 后施合并态覆盖
+                    var final = merged[key];
+                    final.Level = buff.Level;
+                    final.Seconds = buff.Seconds;
+                    final.SourceUnitId = buff.SourceUnitId;
+                    final.SourceSkillId = buff.SourceSkillId;
                 }
             }
             return result;

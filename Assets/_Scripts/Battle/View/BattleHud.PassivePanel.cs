@@ -162,13 +162,13 @@ namespace GIC.Battle
         {
             if (_skillDetailView == null || icon?.data == null || icon.rt == null) return;
             var unitData = GetSelectedUnitData();
-            if (unitData == null) return;
+            var unit = VisibleSelectedState(_session?.Player?.LatestSnapshot);
+            if (unitData == null || unit == null) return;
 
             _passivePopupSource = icon;
-            var unit = _session?.Player?.LatestSnapshot?.units?.FirstOrDefault(x => x?.unitId == _selectedUnitId);
-            IReadOnlyList<int> choices = unit?.constellationChoices;
+            IReadOnlyList<int> choices = unit.constellationChoices;
             _skillDetailView.ShowDetails(icon.data, unitData, null, () => PositionSkillPopupBesideKey(icon.rt),
-                choices ?? System.Array.Empty<int>());
+                choices ?? System.Array.Empty<int>(), unit);
         }
 
         // ==================== 布局编辑模式占位（preview 槽 ShowLayoutPlaceholder 同款先例） ====================

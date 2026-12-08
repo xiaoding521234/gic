@@ -917,7 +917,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12049
-    m_Localized: "When you switch to another living Companion or Archon you control, this Outro triggers on them if the outgoing character has enough Energy."
+    m_Localized: "Switch to another living Companion or Archon you control to trigger this Outro on them, if the outgoing character has enough Energy."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 12051
+    m_Localized: "Base values shown. See the battle panel for values with your chosen constellations."
     m_Metadata:
       m_Items: []
   - m_Id: 12050

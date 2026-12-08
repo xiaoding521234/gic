@@ -869,6 +869,7 @@ namespace GIC.Battle
         private void RefreshFromSnapshot(BattleSnapshot snapshot)
         {
             if (snapshot == null || _clockCombiner == null) return;
+            _skillDetailView?.RefreshBattleContext(VisibleSelectedState(snapshot));
 
             // 战斗时钟（独立时钟；host=RTSFlowController 权威、LAN client=按快照逻辑秒推导——session 门面）
             // P4（2026-11-04）：回合数显示退役=时钟为主显示（蓝图 §2.3「回合数显示退役」）——
@@ -2796,9 +2797,18 @@ namespace GIC.Battle
             // 走现有技能详情体系：UnitData.skills 的 SkillData → SkillDetailView（图标/类型/名称/描述/参数全本地化）
             var skillData = GetSelectedSkillData(def);
             var unitData = GetSelectedUnitData();
-            if (skillData == null || unitData == null) return;
+            var state = VisibleSelectedState(_session?.Player?.LatestSnapshot);
+            if (skillData == null || unitData == null || state == null) return;
 
-            _skillDetailView.ShowDetails(skillData, unitData, null, () => PositionSkillPopupBesideButton(def));
+            _skillDetailView.ShowDetails(skillData, unitData, null, () => PositionSkillPopupBesideButton(def),
+                battleState: state);
+        }
+
+        private UnitState VisibleSelectedState(BattleSnapshot snapshot)
+        {
+            if (string.IsNullOrEmpty(_selectedUnitId)) return null;
+            var selected = snapshot?.units?.FirstOrDefault(u => u?.unitId == _selectedUnitId);
+            return selected != null && FogVisible(selected) ? selected : null;
         }
 
         /// <summary>详情面板自适应摆位（技能键入口——键矩形版核心 PositionSkillPopupBesideKey 共用，
@@ -3045,9 +3055,7 @@ namespace GIC.Battle
             var selfCastData = _aimDef != null ? GetSelectedSkillData(_aimDef) : null;
             if (selfCastData != null && selfCastData.IsSelfCast() && _aimCells.Count > 0)
             {
-                var snap = _session?.Player?.LatestSnapshot;
-                var selState = snap != null
-                    ? snap.units.FirstOrDefault(u => u.unitId == _selectedUnitId) : null;
+                var selState = VisibleSelectedState(_session?.Player?.LatestSnapshot);
                 int auraRadius = SelfCastAuraRadiusOf(selfCastData, selState);
                 if (auraRadius > 0) ShowAimRadiusBlock(_aimCells.First(), auraRadius);
             }
@@ -3064,11 +3072,11 @@ namespace GIC.Battle
             var unitData = TryGetUnitData(sel.unitName);
             foreach (var eff in skillData.effects)
             {
-                if (eff == null || eff.kind != SkillEffectKind.ApplyBuff) continue;
+                if (eff?.trigger != SkillEffectTrigger.OnCast || eff.kind != SkillEffectKind.ApplyBuff
+                    || eff.targetFilter != SkillEffectTargetFilter.Caster) continue;
                 var cfg = eff.buffAsset != null ? eff.buffAsset : BuffConfig.OfType(eff.buffType);
                 if (cfg == null || cfg.AuraRadius <= 0) continue;
-                return ConstellationRules.BuffValue(unitData, sel.constellation, sel.constellationChoices,
-                    cfg, ConstellationRuleKind.AddAuraRadius, cfg.AuraRadius, add: true);
+                return ConstellationRules.AuraRadius(unitData, sel.constellation, sel.constellationChoices, cfg);
             }
             return 0;
         }
