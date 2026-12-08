@@ -1,0 +1,292 @@
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_a3652af4590c76::t_de016cef28b6d2 1079
+  s_a3652af4590c76::t_41ff8095491a15 1727
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterContracts.cs
+  s_a3652af4590c76::t_94df96f1f03acd 258-381,383-401
+  s_a3652af4590c76::t_4ec3bfcef2588c 382
+  s_a3652af4590c76::t_2d55e0d33cc210 133-138
+  s_a3652af4590c76::t_3382a726b6e689 1-132,139-182,212-257,402-403
+  s_a3652af4590c76::t_49fbd7298cda54 183-211
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_a3652af4590c76::t_41ff8095491a15 1899,1917-1925,2107-2111
+Assets/_Scripts/UI/Screen/Battle/BattleScreen.cs
+  s_a3652af4590c76::t_b83a6f7d0cefb2 227
+  s_a3652af4590c76::t_567ddab9b788b8 160-164,197
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_a3652af4590c76::t_41ff8095491a15 904
+  s_a3652af4590c76::t_cc57d6e9fc9cd7 855,921-924
+  s_5f4054b2f48584::t_0e41bc716d3c1d 925
+Assets/Localization/RelatedDescription_en.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 35
+  s_a3652af4590c76::t_56b757a7d78a5f 39,68
+Assets/_Scripts/Battle/Flow/DeployUnitExecutor.cs
+  s_a3652af4590c76::t_24c9f76f5e3a4d 336
+Assets/_Scripts/Battle/Flow/BattleHeuristics.cs
+  s_a3652af4590c76::t_4fd1642e82e111 513
+Assets/Localization/SkillDescription_en.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 66,70,78,96,100,104,108,227,251,259,267
+  s_a3652af4590c76::t_1e2253d133b44f 38,42,54
+Assets/_Scripts/UI/Skill/SkillDetailView.cs
+  s_a3652af4590c76::t_166bb8f8550898 4,48-51,221,287,419,437,446-448,450-473,497,502-504,506-507,530
+  s_a3652af4590c76::t_da571ef982c006 52,449,505,509-510,519-520
+  s_5f4054b2f48584::t_588a8f703a0152 508
+Assets/Localization/UIText_zh-TW.asset
+  s_a3652af4590c76::t_3b8e98883a8365 902-903
+  s_a3652af4590c76::t_7b0fa4cac70d2c 899
+  s_a3652af4590c76::t_60eeeb05db5dfd 900-901
+Assets/_Scripts/Battle/Skill/SkillDescriptionBuilder.cs
+  s_a3652af4590c76::t_2143fbfa8bae14 272
+  s_a3652af4590c76::t_b244d03b640416 26-27,43,54-65,94-95,110,113-114,124-133
+Assets/_Scripts/Battle/Buff/BaseBuff.cs
+  s_a3652af4590c76::t_de016cef28b6d2 94-99
+  s_a3652af4590c76::t_4fd1642e82e111 28,31-33,47-48
+  s_a3652af4590c76::t_03235021c1bcee 49
+Assets/_Scripts/Battle/Skill/SkillFactory.cs
+  s_a3652af4590c76::t_0be91b2f46e68d 34,36-37
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterContracts.cs.meta
+  s_a3652af4590c76::t_4ec3bfcef2588c 1-2
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 66,70,78,94,98,102,106,199,223,231,239
+  s_a3652af4590c76::t_534d1358f2b55d 38,42,54
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_a3652af4590c76::t_567ddab9b788b8 53,162-163,180,199,295,306,367
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_a3652af4590c76::t_41ff8095491a15 1011
+Assets/_Scripts/Battle/Flow/BattleMetrics.cs
+  s_a3652af4590c76::t_4fd1642e82e111 274-277
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 66,70,78,94,98,102,106,199,223,231,239
+  s_a3652af4590c76::t_5c44bf73ad0ef8 38,42,54
+Assets/Localization/SkillDescription_ru.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 70,74,82,103,107,111,115,306,330,338,346
+  s_a3652af4590c76::t_00a7216b32384b 40,44,58
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_a3652af4590c76::t_da571ef982c006 2800-2801,2804
+  s_a3652af4590c76::t_166bb8f8550898 872,2803,2807-2811,3058,3075-3076,3079
+  s_5f4054b2f48584::t_600e3ca0033981 2805-2806
+Assets/_Scripts/Data/Battle/Board/BattleTerrainArt.cs
+  s_a3652af4590c76::t_b7b4c144ca8e7b 35
+Assets/_Scripts/Battle/Flow/CompanionBrain.cs
+  s_a3652af4590c76::t_41ff8095491a15 809-817,820,833-835,843,849,851,853,855,892-893,895,907,1528,1533
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_a3652af4590c76::t_77a4a08466c9ea 117,119,124-125,127-128,152,159,165,175,178-193
+  s_a3652af4590c76::t_2143fbfa8bae14 98-101
+Assets/_Scripts/Battle/View/BattleHud.PassivePanel.cs
+  s_a3652af4590c76::t_da571ef982c006 165-166,169
+  s_a3652af4590c76::t_166bb8f8550898 171
+docs/active/51-帧同步F0-F2交接与Windows验证清单.md
+  s_a3652af4590c76::t_785f2da0e53ff9 229,233-235,239
+  s_a3652af4590c76::t_256f3d39a8c18a 240
+Assets/_Scripts/Battle/Flow/BattleLaunchConfig.cs
+  s_a3652af4590c76::t_567ddab9b788b8 71-73
+Assets/_Scripts/Editor/Tool/ReplayRunner.cs
+  s_a3652af4590c76::t_b83a6f7d0cefb2 148-152,154,308,365-381,467-469,471-472,474-475,496,824,843-846
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_a3652af4590c76::t_41ff8095491a15 1046,1057-1058
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_a3652af4590c76::t_b83a6f7d0cefb2 38,45-51,72-73,210,212-213
+Assets/Localization/UIText_zh-Hans.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 907
+  s_a3652af4590c76::t_3b8e98883a8365 910-911
+  s_a3652af4590c76::t_27371813c2211c 908-909
+Assets/_Scripts/Battle/Flow/BattleContentFingerprint.cs
+  s_a3652af4590c76::t_dd78ab7987b8d0 1-60,64-225
+  s_a3652af4590c76::t_567ddab9b788b8 61-63
+Assets/_Scripts/Editor/Tool/ReplayRunner.CharacterKits.cs
+  s_a3652af4590c76::t_49fbd7298cda54 38
+  s_a3652af4590c76::t_4f26036003ab93 33-37,51-54,491
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_a3652af4590c76::t_4e8ee8b397c3de 52-60,825
+  s_a3652af4590c76::t_0be91b2f46e68d 82-106
+Assets/Localization/UIText_ja.asset
+  s_a3652af4590c76::t_3b8e98883a8365 912-913
+  s_a3652af4590c76::t_7b0fa4cac70d2c 909
+  s_a3652af4590c76::t_2d156b79518ab6 910-911
+docs/units/_模板与字段说明.md
+  s_a3652af4590c76::t_785f2da0e53ff9 4-13,16-36,45,49,51,53,55,57,59-62,71,76,78,80-82,84-85,90,92,94,96,101,106
+  s_a3652af4590c76::t_f5659a7da9e18a 1-3,14-15,37-44,48,50,52,54,56,58,63-70,72-75,77,79,83,86-89,91,93,95,97-100,102-105,107
+Assets/Localization/RelatedDescription_ru.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 52
+  s_a3652af4590c76::t_1c70f2e3d05b83 56,114
+Assets/_Scripts/Data/Event/PlayerNetworkEvents.cs
+  s_a3652af4590c76::t_567ddab9b788b8 264,287,307
+docs/07-势力机制/蒙德.md
+  s_a3652af4590c76::t_785f2da0e53ff9 1,3,5-8,10,12,14
+Assets/_Scripts/Battle/Buff/IcicleBuff.cs
+  s_a3652af4590c76::t_b244d03b640416 30-32
+  s_a3652af4590c76::t_4fd1642e82e111 41,43-44,68,78
+docs/active/53-character-architecture.md
+  s_a3652af4590c76::t_785f2da0e53ff9 3-5
+Assets/_Scripts/UI/Screen/Coop/CoopScreen.RoomFlow.cs
+  s_a3652af4590c76::t_567ddab9b788b8 286-291,293,302,321-322,324-332,357,370
+docs/units/蒙德/芭芭拉.md
+  s_a3652af4590c76::t_18961ea680fa05 16,29,31,33,53,78-83,86,88-105,109,111,119-127,129,131,139-143,145,196-208,210,212,232-236,238-258,260
+  s_a3652af4590c76::t_f1f6fcbf64395c 1,3,5,7,9,11,13,15,17-25,27,35,37,39,41,43-47,49,51,55,57,59-61,63,65-71,73-74,76-77,84-85,87,106-108,110,112-118,128,130,132-138,144,146-164,166,168,170,172,174,176,178,180,182,184,186-195,209,211,213-231,237,259,261-302,304,306
+Assets/_Scripts/Battle/Flow/CharacterKitValidation.cs.meta
+  s_a3652af4590c76::t_4ec3bfcef2588c 1-2
+Assets/_Scripts/Framework/Network/RoomManager.cs
+  s_a3652af4590c76::t_567ddab9b788b8 264,267
+docs/units/蒙德/安柏.md
+  s_a3652af4590c76::t_cd3571d81e73ed 25,31,149,153,160,169,176,185,187,189-191,223,253-269,279
+  s_a3652af4590c76::t_18961ea680fa05 16,29,33,57,59,61-62,66,68,79-87,90,92,104-116,124,126-136,142,144-148,150,197-198,244-250,271-272,276
+  s_a3652af4590c76::t_3c4978ea2a4201 15
+  s_a3652af4590c76::t_71da116245d544 17-19,22-24
+  s_a3652af4590c76::t_1ac6e7c10d76f2 63-65
+  s_a3652af4590c76::t_7f8c0c1cdb1f29 67
+  s_a3652af4590c76::t_72bc4e5a7f224c 69-71,76-78
+  s_a3652af4590c76::t_5e36ba7c2789fe 88-89
+  s_a3652af4590c76::t_49450de2d7ae96 91
+  s_a3652af4590c76::t_a6a34c68dd6e85 93-95,101-103
+  s_a3652af4590c76::t_01e76c596da543 117-119,121-123
+  s_a3652af4590c76::t_e8a6b53302ddfb 125
+  s_a3652af4590c76::t_18758da6adf4bc 137-141
+  s_a3652af4590c76::t_43e38d249e2be6 143
+  s_a3652af4590c76::t_824856a0dc899d 151-152
+  s_a3652af4590c76::t_30ad4ba506a815 154-159
+  s_a3652af4590c76::t_355cd607c7c9e7 161-163,166-168
+  s_a3652af4590c76::t_9a853ecf29990b 170-172
+  s_a3652af4590c76::t_b5d52a35ac9362 192-196
+  s_a3652af4590c76::t_1776a4543007bc 199-201,220-222
+  s_a3652af4590c76::t_86bd02d988da50 224-226,241-243
+  s_a3652af4590c76::t_b3f1c3da14f040 251-252
+  s_a3652af4590c76::t_e6bc429d34d6d1 270
+  s_a3652af4590c76::t_cb24f38d1ab537 273-275
+  s_a3652af4590c76::t_9ea9960e307267 277-278
+  s_a3652af4590c76::t_47d328a1d6805a 280-282
+Assets/_Scripts/Editor/Tool/PetKnowledgeBaker.cs
+  s_a3652af4590c76::t_cc57d6e9fc9cd7 112,155-159
+docs/units/蒙德/凯亚.md
+  s_a3652af4590c76::t_18961ea680fa05 16,29,31,33,53,77,92,94-108,119,139-141,143,186,267,272
+  s_a3652af4590c76::t_b69c0ceaf7c129 1,3,5,7,9,11,13,15,17-25,27,35,37,39,41,43-47,49,51,55,57,59-60,62,64-70,72-73,75,79-91,93,109-118,120-138,142,144-164,166,168,170,172,174,176,178,180,182,184,188,190,192-194,196,198-200,202-266,268-271,273-313,315,317
+"Assets/Localization/UIText Shared Data.asset"
+  s_a3652af4590c76::t_3b8e98883a8365 906-909
+Assets/Localization/UIText_ru.asset
+  s_a3652af4590c76::t_3b8e98883a8365 996-999
+Assets/Localization/RelatedDescription_ja.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 30
+  s_a3652af4590c76::t_7c766113a9e54b 34,54
+docs/active/54-标杆角色配置与文案.md
+  s_a3652af4590c76::t_9ebfc52c38b93a 25
+  s_a3652af4590c76::t_1bdadeaaf9ceed 11,13,15-21,53
+  s_a3652af4590c76::t_c485feba18d7a4 39
+  s_a3652af4590c76::t_785f2da0e53ff9 1,3,5,7-9,23-24,26-38,40-52,54-57
+Assets/Localization/UIText_en.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 920
+  s_a3652af4590c76::t_3b8e98883a8365 923-924
+  s_a3652af4590c76::t_858624ad4b1a1a 921-922
+Assets/_Scripts/Editor/UnitConfigEditor.cs
+  s_a3652af4590c76::t_0be91b2f46e68d 880
+docs/09-命座系统.md
+  s_a3652af4590c76::t_785f2da0e53ff9 3,28,37,39,41
+Assets/_Scripts/Editor/Tool/GicBuildPreflight.cs
+  s_a3652af4590c76::t_b7b4c144ca8e7b 3-4,32-33,56-69
+  s_a3652af4590c76::t_295807b7045b86 70
+Assets/Localization/RelatedDescription_zh-Hans.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 30
+  s_a3652af4590c76::t_464765662a2018 34,55
+Assets/_Scripts/Battle/Flow/CharacterKitValidation.cs
+  s_a3652af4590c76::t_f957e3e67b0890 1-8,10-20,39-44,46-50,52-53,56-59,65-88,90-120,122-128,135-151,161-165,169-186,189-201,204-206,209-225,227-234,236-239,242-245,249-281,284-287,290-296,304,306-321,339-347
+  s_a3652af4590c76::t_7ae98f0fd6eee5 9,21-25,34-38,45,51,54-55,60-64,89,121,129-134,152-160,187-188,202-203,207-208,226,235,240-241,246-248,282-283,288-289,297-303,305,322-338
+  s_a3652af4590c76::t_24c9f76f5e3a4d 26-33
+  s_a3652af4590c76::t_0be91b2f46e68d 166-168
+Assets/_Scripts/Battle/Buff/SongOfLifeBuff.cs
+  s_a3652af4590c76::t_4fd1642e82e111 26,29-39,53-54,56,58-59,62-63,71,81,140,143
+Assets/_Scripts/Framework/Network/BattleStartExchange.cs
+  s_a3652af4590c76::t_567ddab9b788b8 3,20,25,28,30,40,49,89,91
+Assets/_Scripts/Battle/Flow/BattleContentFingerprint.cs.meta
+  s_a3652af4590c76::t_4ec3bfcef2588c 1-2
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_a3652af4590c76::t_567ddab9b788b8 44-46,48
+Assets/Localization/RelatedDescription_zh-TW.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 30
+  s_a3652af4590c76::t_8199789289e1b3 34,55
+Assets/_Scripts/Editor/Tool/ReplayRunner.TickSkills.cs
+  s_a3652af4590c76::t_4ec3bfcef2588c 459-460,468,471
+Assets/Localization/SkillDescription_ja.asset
+  s_a3652af4590c76::t_7b0fa4cac70d2c 66,70,78,94,98,102,106,198,222,230,238
+  s_a3652af4590c76::t_321c9ef0a03605 38,42,54
+docs/19b-派蒙知识库FAQ.md
+  s_a3652af4590c76::t_cc57d6e9fc9cd7 44-45
+Assets/StreamingAssets/pet_knowledge.json
+  s_a3652af4590c76::t_77574e374a0cbf 3,43,45,66,68,89,91,154,199,458,460,480,482
+  s_a3652af4590c76::t_3d46f4ed60da12 244,1074
+Assets/_Scripts/Battle/Flow/ConstellationRules.cs
+  s_a3652af4590c76::t_4fd1642e82e111 138-143
+  s_a3652af4590c76::t_b244d03b640416 105-108,112,117-121,124,144-146,161-164,167
+Assets/_Scripts/Data/Battle/Buff/BuffConfig.cs
+  s_a3652af4590c76::t_dd78ab7987b8d0 1,124-128,144-145
+Assets/_Scripts/Data/Battle/Skill/SkillConfig.cs
+  s_a3652af4590c76::t_2143fbfa8bae14 235-241,291
+Assets/Localization/ItemEffectDescription_en.asset
+  s_a3652af4590c76::t_bd61f76a12ad4d 47
+Assets/Localization/ItemEffectDescription_ja.asset
+  s_a3652af4590c76::t_154208b8c6be61 46
+Assets/Localization/ItemEffectDescription_ru.asset
+  s_a3652af4590c76::t_e461909fc21dd6 56
+Assets/Localization/ItemEffectDescription_zh-Hans.asset
+  s_a3652af4590c76::t_455aba45dd2be5 46
+Assets/Localization/ItemEffectDescription_zh-TW.asset
+  s_a3652af4590c76::t_e3ea7fa97407e5 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "197afa587e457bd0b8c49cf331a289b25cf7cc79",
+  "prompts": {},
+  "sessions": {
+    "s_5f4054b2f48584": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "92372c29-2ce9-4b9c-8f40-bb50fe8cf602",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_a3652af4590c76": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f67-b631-7ea0-82aa-bee712eff907",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0be91b2f46e68d": 4,
+    "t_166bb8f8550898": 4,
+    "t_18961ea680fa05": 4,
+    "t_1bdadeaaf9ceed": 6,
+    "t_2143fbfa8bae14": 4,
+    "t_24c9f76f5e3a4d": 4,
+    "t_2d55e0d33cc210": 4,
+    "t_3382a726b6e689": 4,
+    "t_3b8e98883a8365": 4,
+    "t_3d46f4ed60da12": 4,
+    "t_41ff8095491a15": 2,
+    "t_49fbd7298cda54": 4,
+    "t_4e8ee8b397c3de": 4,
+    "t_4ec3bfcef2588c": 4,
+    "t_4f26036003ab93": 4,
+    "t_4fd1642e82e111": 2,
+    "t_567ddab9b788b8": 4,
+    "t_77574e374a0cbf": 6,
+    "t_77a4a08466c9ea": 4,
+    "t_785f2da0e53ff9": 4,
+    "t_7ae98f0fd6eee5": 4,
+    "t_7b0fa4cac70d2c": 4,
+    "t_94df96f1f03acd": 4,
+    "t_9ebfc52c38b93a": 4,
+    "t_b244d03b640416": 4,
+    "t_b7b4c144ca8e7b": 4,
+    "t_b83a6f7d0cefb2": 4,
+    "t_c485feba18d7a4": 6,
+    "t_cc57d6e9fc9cd7": 4,
+    "t_cd3571d81e73ed": 6,
+    "t_da571ef982c006": 4,
+    "t_dd78ab7987b8d0": 4,
+    "t_de016cef28b6d2": 4,
+    "t_f5659a7da9e18a": 6,
+    "t_f957e3e67b0890": 4,
+    "t_fae15cfc5cf073": 4
+  }
+}
