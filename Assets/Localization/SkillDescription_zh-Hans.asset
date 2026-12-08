@@ -175,6 +175,14 @@ MonoBehaviour:
     m_Localized: "\xB7\u82E5\u8BFA\u827E\u5C14\u5904\u4E8E\u5927\u626B\u9664\u84C4\u529B\u72B6\u6001\uFF0C\u7ACB\u5373\u5B8C\u6210\u84C4\u529B"
     m_Metadata:
       m_Items: []
+  - m_Id: 3017001
+    m_Localized: "·选择任意方向，以单手剑挥出一击\n·对前方{DamageDistance}厘米内的敌人造成{Damage}物伤"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3017002
+    m_Localized: "·选择任意方向，以单手剑使出全力一击\n·对前方{DamageDistance}厘米内的敌人造成{Damage}物伤"
+    m_Metadata:
+      m_Items: []
   - m_Id: 10002001
     m_Localized: "\u00b7\u9009\u62e9\u4efb\u610f\u65b9\u5411\uff0c\u6325\u51fa\u6728\u68d2\n\u00b7\u5bf9\u524d\u65b9{DamageDistance}\u5398\u7c73\u5185\u7684\u654c\u4eba\u9020\u6210{Damage}\u7269\u4f24"
     m_Metadata:

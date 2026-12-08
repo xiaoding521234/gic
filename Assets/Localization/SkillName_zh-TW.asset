@@ -234,6 +234,14 @@ MonoBehaviour:
     m_Localized: "\u4E7E\u6DE8\u4FD0\u843D"
     m_Metadata:
       m_Items: []
+  - m_Id: 3017001
+    m_Localized: "西風劍術"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3017002
+    m_Localized: "西風重擊"
+    m_Metadata:
+      m_Items: []
   - m_Id: 10002001
     m_Localized: "\u63EE\u68D2"
     m_Metadata:

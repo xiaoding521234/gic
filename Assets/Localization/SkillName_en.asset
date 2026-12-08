@@ -234,6 +234,14 @@ MonoBehaviour:
     m_Localized: Clean Sweep
     m_Metadata:
       m_Items: []
+  - m_Id: 3017001
+    m_Localized: "Favonius Sword Technique"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3017002
+    m_Localized: "Favonius Heavy Strike"
+    m_Metadata:
+      m_Items: []
   - m_Id: 10002001
     m_Localized: Club Swing
     m_Metadata:

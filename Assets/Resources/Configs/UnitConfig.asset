@@ -3320,7 +3320,7 @@ MonoBehaviour:
     starLevel: 5
     deployCost: -64
     weaponType: 3
-    baseHP: -64
+    baseHP: 800
     baseAttack: -64
     baseDefense: -64
     baseAttackSpeed: -64
@@ -3782,8 +3782,8 @@ MonoBehaviour:
     tags: 71170000bb0b0000be0b0000
     skills:
     - {fileID: 11400000, guid: 3e6ddf752c1b255459b935598fb8d6f2, type: 2}
-    - {fileID: 11400000, guid: 52a78aad2aeb59845b6ead04bd53692d, type: 2}
-    - {fileID: 11400000, guid: 83711007077ad8c45b121884fe659421, type: 2}
+    - {fileID: 11400000, guid: 296bf5861d1f6cc5ed07ff0032fe996f, type: 2}
+    - {fileID: 11400000, guid: 3ca09295fe8d65b163783db99af7b69a, type: 2}
     voices:
       onGoWar:
         clips: []

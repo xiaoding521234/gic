@@ -220,6 +220,14 @@ namespace GIC.Data
 
         #endregion
 
+        #region 西风骑士 (3017)
+        [InspectorName("西风剑术")]
+        KnightOfFavonius_Swing = 3017001,
+
+        [InspectorName("西风重击")]
+        KnightOfFavonius_PowerSwing = 3017002,
+        #endregion
+
         #region 行秋 (4001)
         [InspectorName("画雨笼山")]
         Xingqiu_FatalRainscreen = 4001001,

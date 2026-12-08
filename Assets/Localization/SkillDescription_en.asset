@@ -203,6 +203,14 @@ MonoBehaviour:
     m_Localized: "\xB7If Noelle is charging Sweeping Time, complete the charge immediately"
     m_Metadata:
       m_Items: []
+  - m_Id: 3017001
+    m_Localized: "·Swing a sword in any direction\n·Deal {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3017002
+    m_Localized: "·Deliver a full-power sword strike in any direction\n·Deal {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
+    m_Metadata:
+      m_Items: []
   - m_Id: 10002001
     m_Localized: "\u00b7Swing the club in any direction\n\u00b7Deal {Damage} physical DMG to enemies within {DamageDistance} cm ahead"
     m_Metadata:
