@@ -1,0 +1,19 @@
+docs/design-docs/active/2026-12-08-card-building-overhaul.md
+  s_e7538b329398a6::t_bba226aabf442a 1-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e988b2320d8220c631ef34287c2d39a8ecaff446",
+  "prompts": {},
+  "sessions": {
+    "s_e7538b329398a6": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "c0685aae-c9b4-4207-9fb1-dbd3fff99efc",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
