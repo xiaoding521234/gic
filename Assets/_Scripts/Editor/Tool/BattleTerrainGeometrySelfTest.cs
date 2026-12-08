@@ -33,8 +33,8 @@ namespace GIC.Editor
 
         internal static void VerifyStarfellScale(BattleMapData map)
         {
-            Require(map.width == 15 && map.height == 15 && map.TerrainWidth == 60 && map.TerrainHeight == 60,
-                "Increasing terrain precision must not change the 15m battlefield dimensions.");
+            Require(map.width == 20 && map.height == 20 && map.TerrainWidth == 80 && map.TerrainHeight == 80,
+                "Starfell must stay on the 20m battlefield with an 80x80 fine grid.");
             var graph = new BattleNavigation.Graph(map, ForceType.Walk, 25, new());
             foreach (var node in map.resourceNodes)
             {

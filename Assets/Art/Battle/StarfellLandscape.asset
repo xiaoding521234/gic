@@ -16,7 +16,7 @@ MonoBehaviour:
   seed: 1743
   grassScale: 0.58
   grassCoverage: 0.61
-  shelfWidth: 2.48
+  shelfWidth: 3.3
   maximumDepth: 0.43
   waterClarity: 0.91
   shorePebbles: 0.61
@@ -25,421 +25,421 @@ MonoBehaviour:
   meadow: {fileID: 0}
   landforms:
   - kind: 1
-    center: {x: 19.1, y: 8.7}
-    radii: {x: 5, y: 10.3}
+    center: {x: 25.4667, y: 11.6}
+    radii: {x: 6.6667, y: 13.7333}
     rotation: -18
     strength: 2.9
   - kind: 1
-    center: {x: 25.5, y: 2.8}
-    radii: {x: 8, y: 15.3}
+    center: {x: 34, y: 3.7333}
+    radii: {x: 10.6667, y: 20.4}
     rotation: -11
     strength: 4.8
   - kind: 1
-    center: {x: 17, y: 16.5}
-    radii: {x: 5.8, y: 5.9}
+    center: {x: 22.6667, y: 22}
+    radii: {x: 7.7333, y: 7.8667}
     rotation: -26
     strength: 2.8
   - kind: 1
-    center: {x: 6.9, y: 19.5}
-    radii: {x: 8.7, y: 4.7}
+    center: {x: 9.2, y: 26}
+    radii: {x: 11.6, y: 6.2667}
     rotation: 24
     strength: 2.7
   - kind: 1
-    center: {x: -3.8, y: 13.9}
-    radii: {x: 5.5, y: 8.1}
+    center: {x: -5.0667, y: 18.5333}
+    radii: {x: 7.3333, y: 10.8}
     rotation: -24
     strength: 2.3
   - kind: 1
-    center: {x: -5.2, y: 3.8}
-    radii: {x: 5.4, y: 5.6}
+    center: {x: -6.9333, y: 5.0667}
+    radii: {x: 7.2, y: 7.4667}
     rotation: 20
     strength: 2.8
   - kind: 1
-    center: {x: 5.1, y: -5.3}
-    radii: {x: 9.4, y: 5.5}
+    center: {x: 6.8, y: -7.0667}
+    radii: {x: 12.5333, y: 7.3333}
     rotation: -18
     strength: 1.45
   - kind: 1
-    center: {x: 16.1, y: -5.2}
-    radii: {x: 5.7, y: 6.6}
+    center: {x: 21.4667, y: -6.9333}
+    radii: {x: 7.6, y: 8.8}
     rotation: 30
     strength: 1.6
   - kind: 1
-    center: {x: -11.5, y: 16.8}
-    radii: {x: 6.2, y: 10.1}
+    center: {x: -15.3333, y: 22.4}
+    radii: {x: 8.2667, y: 13.4667}
     rotation: 14
     strength: 4
   - kind: 1
-    center: {x: 12.8, y: 26.4}
-    radii: {x: 14.2, y: 7.5}
+    center: {x: 17.0667, y: 35.2}
+    radii: {x: 18.9333, y: 10}
     rotation: -10
     strength: 3.4
   - kind: 1
-    center: {x: -1.3, y: 8.4}
-    radii: {x: 2.9, y: 3.6}
+    center: {x: -1.7333, y: 11.2}
+    radii: {x: 3.8667, y: 4.8}
     rotation: -21
     strength: 0.94
   - kind: 1
-    center: {x: 15.7, y: 6.8}
-    radii: {x: 3.8, y: 3.6}
+    center: {x: 20.9333, y: 9.0667}
+    radii: {x: 5.0667, y: 4.8}
     rotation: 13
     strength: 1.22
   - kind: 1
-    center: {x: 13.6, y: 9.6}
-    radii: {x: 1.45, y: 2.35}
+    center: {x: 18.1333, y: 12.8}
+    radii: {x: 1.9333, y: 3.1333}
     rotation: 16
     strength: 0.62
   - kind: 1
-    center: {x: 10, y: 13.8}
-    radii: {x: 3.35, y: 1.45}
+    center: {x: 13.3333, y: 18.4}
+    radii: {x: 4.4667, y: 1.9333}
     rotation: 26
     strength: 0.46
   - kind: 1
-    center: {x: 4.1, y: 12.65}
-    radii: {x: 2.05, y: 1.34}
+    center: {x: 5.4667, y: 16.8667}
+    radii: {x: 2.7333, y: 1.7867}
     rotation: 25
     strength: 0.43
   - kind: 1
-    center: {x: 5.1, y: 3.22}
-    radii: {x: 2.57, y: 1.36}
+    center: {x: 6.8, y: 4.2933}
+    radii: {x: 3.4267, y: 1.8133}
     rotation: -40
     strength: 0.37
   - kind: 0
-    center: {x: 7.62, y: 7.77}
-    radii: {x: 1.53, y: 1.44}
+    center: {x: 10.16, y: 10.36}
+    radii: {x: 2.04, y: 1.92}
     rotation: -31
     strength: 0.31
   - kind: 0
-    center: {x: 9.85, y: 2.08}
-    radii: {x: 2.75, y: 1.97}
+    center: {x: 13.1333, y: 2.7733}
+    radii: {x: 3.6667, y: 2.6267}
     rotation: 28
     strength: 0.28
   - kind: 2
-    center: {x: 8.1, y: 0.7}
-    radii: {x: 4, y: 0.82}
+    center: {x: 10.8, y: 0.9333}
+    radii: {x: 5.3333, y: 1.0933}
     rotation: 77
     strength: 0.85
   - kind: 2
-    center: {x: 10.89, y: 11.98}
-    radii: {x: 4.05, y: 0.87}
+    center: {x: 14.52, y: 15.9733}
+    radii: {x: 5.4, y: 1.16}
     rotation: 47
     strength: 0.8
   - kind: 2
-    center: {x: 4.1, y: 10.9}
-    radii: {x: 4.12, y: 0.76}
+    center: {x: 5.4667, y: 14.5333}
+    radii: {x: 5.4933, y: 1.0133}
     rotation: 52
     strength: 0.77
   - kind: 2
-    center: {x: 7.51, y: 7.62}
-    radii: {x: 1.11, y: 0.73}
+    center: {x: 10.0133, y: 10.16}
+    radii: {x: 1.48, y: 0.9733}
     rotation: 35
     strength: 0.78
   - kind: 2
-    center: {x: 4.1, y: 14.8}
-    radii: {x: 4.3, y: 0.82}
+    center: {x: 5.4667, y: 19.7333}
+    radii: {x: 5.7333, y: 1.0933}
     rotation: 62
     strength: 0.76
   - kind: 2
-    center: {x: 9.7, y: -4.9}
-    radii: {x: 5.9, y: 1.1}
+    center: {x: 12.9333, y: -6.5333}
+    radii: {x: 7.8667, y: 1.4667}
     rotation: 91
     strength: 0.75
   - kind: 2
-    center: {x: -3.25, y: 8.05}
-    radii: {x: 6.75, y: 0.73}
+    center: {x: -4.3333, y: 10.7333}
+    radii: {x: 9, y: 0.9733}
     rotation: 22
     strength: 0.69
   - kind: 2
-    center: {x: 17.38, y: 19.1}
-    radii: {x: 6.43, y: 0.8}
+    center: {x: 23.1733, y: 25.4667}
+    radii: {x: 8.5733, y: 1.0667}
     rotation: -34
     strength: 0.73
   - kind: 3
-    center: {x: 11, y: 6.35}
-    radii: {x: 2.25, y: 1.31}
+    center: {x: 14.6667, y: 8.4667}
+    radii: {x: 3, y: 1.7467}
     rotation: 55
     strength: 0.26
   - kind: 3
-    center: {x: 5.32, y: 6.8}
-    radii: {x: 1.69, y: 2}
+    center: {x: 7.0933, y: 9.0667}
+    radii: {x: 2.2533, y: 2.6667}
     rotation: -22
     strength: 0.2
   - kind: 3
-    center: {x: 7.53, y: 4.82}
-    radii: {x: 2.25, y: 0.94}
+    center: {x: 10.04, y: 6.4267}
+    radii: {x: 3, y: 1.2533}
     rotation: 15
     strength: 0.2
   - kind: 3
-    center: {x: 8.91, y: 8.88}
-    radii: {x: 1.72, y: 1.06}
+    center: {x: 11.88, y: 11.84}
+    radii: {x: 2.2933, y: 1.4133}
     rotation: -49
     strength: 0.22
   - kind: 4
-    center: {x: 9.87, y: 9.4}
-    radii: {x: 1.46, y: 0.81}
+    center: {x: 13.16, y: 12.5333}
+    radii: {x: 1.9467, y: 1.08}
     rotation: -46
     strength: 0.36
   - kind: 4
-    center: {x: 6.54, y: 5.82}
-    radii: {x: 1.3, y: 0.55}
+    center: {x: 8.72, y: 7.76}
+    radii: {x: 1.7333, y: 0.7333}
     rotation: -34
     strength: 0.23
   scenery:
   - kind: 0
-    center: {x: 16.4, y: 10.5}
-    radii: {x: 2.35, y: 3.1}
+    center: {x: 21.8667, y: 14}
+    radii: {x: 3.1333, y: 4.1333}
     rotation: -15
     count: 9
     scale: 1.38
   - kind: 0
-    center: {x: 18.5, y: 17.2}
-    radii: {x: 4.6, y: 3.3}
+    center: {x: 24.6667, y: 22.9333}
+    radii: {x: 6.1333, y: 4.4}
     rotation: 16
     count: 15
     scale: 1.52
   - kind: 0
-    center: {x: 17, y: 1.7}
-    radii: {x: 2.8, y: 3}
+    center: {x: 22.6667, y: 2.2667}
+    radii: {x: 3.7333, y: 4}
     rotation: -16
     count: 10
     scale: 1.25
   - kind: 0
-    center: {x: 22.4, y: 6.7}
-    radii: {x: 2.1, y: 4.8}
+    center: {x: 29.8667, y: 8.9333}
+    radii: {x: 2.8, y: 6.4}
     rotation: -36
     count: 11
     scale: 1.72
   - kind: 0
-    center: {x: 26.7, y: 14.6}
-    radii: {x: 4.2, y: 6.6}
+    center: {x: 35.6, y: 19.4667}
+    radii: {x: 5.6, y: 8.8}
     rotation: -24
     count: 13
     scale: 1.81
   - kind: 0
-    center: {x: 10.8, y: 22.7}
-    radii: {x: 6.3, y: 2.8}
+    center: {x: 14.4, y: 30.2667}
+    radii: {x: 8.4, y: 3.7333}
     rotation: 47
     count: 16
     scale: 1.64
   - kind: 0
-    center: {x: 6.9, y: 17.9}
-    radii: {x: 4.5, y: 1.3}
+    center: {x: 9.2, y: 23.8667}
+    radii: {x: 6, y: 1.7333}
     rotation: 24
     count: 6
     scale: 0.96
   - kind: 0
-    center: {x: 0.4, y: 18.3}
-    radii: {x: 3.8, y: 3.63}
+    center: {x: 0.5333, y: 24.4}
+    radii: {x: 5.0667, y: 4.84}
     rotation: 10
     count: 9
     scale: 1.22
   - kind: 0
-    center: {x: -3.8, y: 14.5}
-    radii: {x: 4.4, y: 4}
+    center: {x: -5.0667, y: 19.3333}
+    radii: {x: 5.8667, y: 5.3333}
     rotation: 45
     count: 14
     scale: 1.48
   - kind: 0
-    center: {x: -4.2, y: 5.9}
-    radii: {x: 4.4, y: 4.1}
+    center: {x: -5.6, y: 7.8667}
+    radii: {x: 5.8667, y: 5.4667}
     rotation: -31
     count: 12
     scale: 1.66
   - kind: 0
-    center: {x: 1.65, y: 7.34}
-    radii: {x: 1.28, y: 2.5}
+    center: {x: 2.2, y: 9.7867}
+    radii: {x: 1.7067, y: 3.3333}
     rotation: -20
     count: 4
     scale: 0.68
   - kind: 0
-    center: {x: 2.6, y: -2.5}
-    radii: {x: 5.7, y: 3.5}
+    center: {x: 3.4667, y: -3.3333}
+    radii: {x: 7.6, y: 4.6667}
     rotation: -35
     count: 15
     scale: 1.45
   - kind: 0
-    center: {x: 12.2, y: -3.2}
-    radii: {x: 3.8, y: 2.3}
+    center: {x: 16.2667, y: -4.2667}
+    radii: {x: 5.0667, y: 3.0667}
     rotation: 45
     count: 10
     scale: 1.51
   - kind: 0
-    center: {x: -11.5, y: -8.5}
-    radii: {x: 5.5, y: 7.6}
+    center: {x: -15.3333, y: -11.3333}
+    radii: {x: 7.3333, y: 10.1333}
     rotation: -40
     count: 25
     scale: 1.76
   - kind: 0
-    center: {x: 22.9, y: -9.7}
-    radii: {x: 6.2, y: 6.5}
+    center: {x: 30.5333, y: -12.9333}
+    radii: {x: 8.2667, y: 8.6667}
     rotation: 12
     count: 21
     scale: 1.72
   - kind: 0
-    center: {x: -13.5, y: 22.4}
-    radii: {x: 5.6, y: 5}
+    center: {x: -18, y: 29.8667}
+    radii: {x: 7.4667, y: 6.6667}
     rotation: 28
     count: 22
     scale: 1.72
   - kind: 1
-    center: {x: 6.7, y: 11.74}
-    radii: {x: 2.32, y: 0.84}
+    center: {x: 8.9333, y: 15.6533}
+    radii: {x: 3.0933, y: 1.12}
     rotation: 18
     count: 8
     scale: 0.61
   - kind: 1
-    center: {x: 11.95, y: 8.45}
-    radii: {x: 0.97, y: 2.13}
+    center: {x: 15.9333, y: 11.2667}
+    radii: {x: 1.2933, y: 2.84}
     rotation: 23
     count: 7
     scale: 0.63
   - kind: 1
-    center: {x: 4, y: 5.08}
-    radii: {x: 1.45, y: 2.25}
+    center: {x: 5.3333, y: 6.7733}
+    radii: {x: 1.9333, y: 3}
     rotation: -12
     count: 6
     scale: 0.55
   - kind: 1
-    center: {x: 4.13, y: 10.35}
-    radii: {x: 1.42, y: 1.19}
+    center: {x: 5.5067, y: 13.8}
+    radii: {x: 1.8933, y: 1.5867}
     rotation: 11
     count: 5
     scale: 0.57
   - kind: 1
-    center: {x: 7, y: 2.15}
-    radii: {x: 2.17, y: 0.89}
+    center: {x: 9.3333, y: 2.8667}
+    radii: {x: 2.8933, y: 1.1867}
     rotation: -20
     count: 5
     scale: 0.58
   - kind: 1
-    center: {x: 14.54, y: 13.84}
-    radii: {x: 2.34, y: 1.23}
+    center: {x: 19.3867, y: 18.4533}
+    radii: {x: 3.12, y: 1.64}
     rotation: 3
     count: 7
     scale: 0.74
   - kind: 2
-    center: {x: 2.68, y: 10.35}
-    radii: {x: 1.59, y: 2.03}
+    center: {x: 3.5733, y: 13.8}
+    radii: {x: 2.12, y: 2.7067}
     rotation: -31
     count: 10
     scale: 0.31
   - kind: 2
-    center: {x: 12.5, y: 5.55}
-    radii: {x: 1.33, y: 1.4}
+    center: {x: 16.6667, y: 7.4}
+    radii: {x: 1.7733, y: 1.8667}
     rotation: 27
     count: 13
     scale: 0.3
   - kind: 2
-    center: {x: 8.24, y: 11.97}
-    radii: {x: 4.58, y: 1.08}
+    center: {x: 10.9867, y: 15.96}
+    radii: {x: 6.1067, y: 1.44}
     rotation: -18
     count: 24
     scale: 0.32
   - kind: 2
-    center: {x: 8.1, y: 2.94}
-    radii: {x: 4.55, y: 1.38}
+    center: {x: 10.8, y: 3.92}
+    radii: {x: 6.0667, y: 1.84}
     rotation: 15
     count: 19
     scale: 0.32
   - kind: 2
-    center: {x: 7.55, y: 7.62}
-    radii: {x: 1.2, y: 0.77}
+    center: {x: 10.0667, y: 10.16}
+    radii: {x: 1.6, y: 1.0267}
     rotation: 10
     count: 4
     scale: 0.21
   - kind: 2
-    center: {x: 15.9, y: 11.34}
-    radii: {x: 2.4, y: 2.5}
+    center: {x: 21.2, y: 15.12}
+    radii: {x: 3.2, y: 3.3333}
     rotation: 22
     count: 13
     scale: 0.53
   - kind: 3
-    center: {x: 13, y: 9.5}
-    radii: {x: 1.07, y: 1.16}
+    center: {x: 17.3333, y: 12.6667}
+    radii: {x: 1.4267, y: 1.5467}
     rotation: 3
     count: 5
     scale: 0.49
   - kind: 3
-    center: {x: 9.65, y: 12.45}
-    radii: {x: 2.4, y: 1.17}
+    center: {x: 12.8667, y: 16.6}
+    radii: {x: 3.2, y: 1.56}
     rotation: 21
     count: 9
     scale: 0.36
   - kind: 3
-    center: {x: 5.02, y: 3.33}
-    radii: {x: 1.39, y: 1.64}
+    center: {x: 6.6933, y: 4.44}
+    radii: {x: 1.8533, y: 2.1867}
     rotation: 57
     count: 7
     scale: 0.31
   - kind: 3
-    center: {x: 14.76, y: 5.65}
-    radii: {x: 1.19, y: 2}
+    center: {x: 19.68, y: 7.5333}
+    radii: {x: 1.5867, y: 2.6667}
     rotation: 21
     count: 7
     scale: 0.45
   - kind: 3
-    center: {x: 12.93, y: 17.05}
-    radii: {x: 3.6, y: 2.39}
+    center: {x: 17.24, y: 22.7333}
+    radii: {x: 4.8, y: 3.1867}
     rotation: 23
     count: 12
     scale: 0.69
   - kind: 3
-    center: {x: -1.8, y: 9}
-    radii: {x: 1.4, y: 3.1}
+    center: {x: -2.4, y: 12}
+    radii: {x: 1.8667, y: 4.1333}
     rotation: -24
     count: 10
     scale: 0.54
   - kind: 3
-    center: {x: 13.1, y: -4.6}
-    radii: {x: 4.5, y: 3.1}
+    center: {x: 17.4667, y: -6.1333}
+    radii: {x: 6, y: 4.1333}
     rotation: -34
     count: 14
     scale: 0.7
   - kind: 3
-    center: {x: 3.2, y: 21.7}
-    radii: {x: 4, y: 2}
+    center: {x: 4.2667, y: 28.9333}
+    radii: {x: 5.3333, y: 2.6667}
     rotation: 36
     count: 12
     scale: 0.63
   - kind: 3
-    center: {x: 7.22, y: 8.57}
-    radii: {x: 0.7, y: 0.32}
+    center: {x: 9.6267, y: 11.4267}
+    radii: {x: 0.9333, y: 0.4267}
     rotation: 16
     count: 6
     scale: 0.22
   - kind: 3
-    center: {x: 7.13, y: 6.69}
-    radii: {x: 0.67, y: 0.34}
+    center: {x: 9.5067, y: 8.92}
+    radii: {x: 0.8933, y: 0.4533}
     rotation: 21
     count: 5
     scale: 0.17
   - kind: 4
-    center: {x: 7.75, y: 7.48}
-    radii: {x: 4.27, y: 3.9}
+    center: {x: 10.3333, y: 9.9733}
+    radii: {x: 5.6933, y: 5.2}
     rotation: 0
     count: 59
     scale: 0.16
   - kind: 4
-    center: {x: 8.45, y: 7.85}
-    radii: {x: 3.74, y: 2.93}
+    center: {x: 11.2667, y: 10.4667}
+    radii: {x: 4.9867, y: 3.9067}
     rotation: 42
     count: 52
     scale: 0.29
   - kind: 4
-    center: {x: 6.2, y: 6.1}
-    radii: {x: 2.04, y: 1.27}
+    center: {x: 8.2667, y: 8.1333}
+    radii: {x: 2.72, y: 1.6933}
     rotation: 46
     count: 28
     scale: 0.21
   - kind: 4
-    center: {x: 9.92, y: 8.39}
-    radii: {x: 1.53, y: 1.32}
+    center: {x: 13.2267, y: 11.1867}
+    radii: {x: 2.04, y: 1.76}
     rotation: -45
     count: 29
     scale: 0.23
   - kind: 5
-    center: {x: 8.14, y: 7.81}
-    radii: {x: 0.35, y: 0.35}
+    center: {x: 10.8533, y: 10.4133}
+    radii: {x: 0.4667, y: 0.4667}
     rotation: 21
     count: 1
     scale: 0.47
