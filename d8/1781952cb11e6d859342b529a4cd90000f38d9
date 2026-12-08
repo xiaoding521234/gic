@@ -1,0 +1,38 @@
+Assets/_Scripts/Framework/Network/MyNetworkManager.cs
+  s_a3652af4590c76::t_6834c9d180d9c6 336
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_a3652af4590c76::t_6ab33b55bd13ab 6,30-39,50-51,257-348,478-486
+docs/17-代码架构指南.md
+  s_a3652af4590c76::t_6834c9d180d9c6 39
+Assets/_Scripts/Framework/EventBus/EventBusHub.cs
+  s_a3652af4590c76::t_f8566adb5038d2 18
+  s_a3652af4590c76::t_77ee11f4a68fae 43-47,64,66,72,96,105,140-141,161-162
+Assets/_Scripts/Framework/EventBus/NetworkEventBus.cs
+  s_a3652af4590c76::t_6ab33b55bd13ab 1
+  s_a3652af4590c76::t_f8566adb5038d2 13-23,25-27,42,45,47-48,50-53,58,60,68,92-114,117,119,134,136,149-153,158-162
+docs/46-LAN联机三天修复全案.md
+  s_a3652af4590c76::t_6834c9d180d9c6 152-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d81781952cb11e6d859342b529a4cd90000f38d9",
+  "prompts": {},
+  "sessions": {
+    "s_a3652af4590c76": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f67-b631-7ea0-82aa-bee712eff907",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5a78dbf7d4b1e4": 8,
+    "t_6834c9d180d9c6": 8,
+    "t_6ab33b55bd13ab": 8,
+    "t_77ee11f4a68fae": 8,
+    "t_f8566adb5038d2": 8
+  }
+}
