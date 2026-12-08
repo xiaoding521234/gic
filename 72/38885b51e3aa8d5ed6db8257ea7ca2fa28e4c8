@@ -1,0 +1,63 @@
+Assets/Resources/Configs/UnitConfig.asset
+  s_e7538b329398a6::t_02d8bf65d9cd9c 3785-3786
+  s_e7538b329398a6::t_1386f3b60080f4 3323
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_e7538b329398a6::t_382599304a0066 178-185
+docs/17-代码架构指南.md
+  s_e7538b329398a6::t_ca360a9eae3fe8 205
+Assets/Localization/SkillName_en.asset
+  s_e7538b329398a6::t_3967b0c9153811 237-244
+Assets/Localization/SkillName_zh-Hans.asset
+  s_e7538b329398a6::t_bfea1af76ec4f7 237-244
+docs/units/坎瑞亚/丘丘人.md
+  s_e7538b329398a6::t_d60cb5898be601 129
+"Assets/Localization/SkillName Shared Data.asset"
+  s_e7538b329398a6::t_94c494774dddb8 230-237
+docs/02-胜负条件.md
+  s_e7538b329398a6::t_1468266a8a1633 12
+Assets/_Scripts/Data/Battle/Skill/SkillName.cs
+  s_e7538b329398a6::t_84547b80198337 223-230
+"Assets/Localization/SkillDescription Shared Data.asset"
+  s_e7538b329398a6::t_9ba2336d2d1374 174-181
+Assets/Localization/SkillName_ja.asset
+  s_e7538b329398a6::t_6f858166640053 237-244
+Assets/Localization/SkillDescription_en.asset
+  s_e7538b329398a6::t_19306b264dd0c4 206-213
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_e7538b329398a6::t_58218fb4380b3d 178-185
+Assets/Resources/Configs/Skills/KnightOfFavonius_Swing.asset
+  s_e7538b329398a6::t_a156febcbd0657 1-74
+Assets/Resources/Configs/Skills/KnightOfFavonius_PowerSwing.asset.meta
+  s_e7538b329398a6::t_4d257b655ffd18 1-8
+Assets/Resources/Configs/Skills/KnightOfFavonius_Swing.asset.meta
+  s_e7538b329398a6::t_7635fe63904e11 1-8
+Assets/Localization/SkillDescription_ru.asset
+  s_e7538b329398a6::t_091e526ddff527 285-292
+Assets/Localization/SkillName_ru.asset
+  s_e7538b329398a6::t_c13faba7e20f59 243-250
+Assets/Localization/SkillName_zh-TW.asset
+  s_e7538b329398a6::t_49cd71fe16906e 237-244
+docs/units/蒙德/西风骑士.md
+  s_e7538b329398a6::t_9414e1c25f3f73 17,21-36,40,50
+  s_e7538b329398a6::t_0b6798ec44c5a9 14
+Assets/Resources/Configs/Skills/KnightOfFavonius_PowerSwing.asset
+  s_e7538b329398a6::t_474e76b775cd78 1-64
+Assets/Localization/SkillDescription_ja.asset
+  s_e7538b329398a6::t_fe5a90f0899f59 177-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7238885b51e3aa8d5ed6db8257ea7ca2fa28e4c8",
+  "prompts": {},
+  "sessions": {
+    "s_e7538b329398a6": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "c0685aae-c9b4-4207-9fb1-dbd3fff99efc",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
