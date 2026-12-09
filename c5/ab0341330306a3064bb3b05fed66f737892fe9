@@ -1,0 +1,108 @@
+Assets/_Scripts/Battle/View/BuildingConstructionVisual.cs
+  s_a4459107e82dbf::t_7ca349ce0766bc 53-54
+  s_a4459107e82dbf::t_72f7818bcd41a1 1-6,8-14,27-52,55,67-80
+  s_a4459107e82dbf::t_91aa69d30505ff 7,15-26,56-66
+Assets/_Scripts/Editor/Tool/BuildingPresentationSelfTest.cs.meta
+  s_a4459107e82dbf::t_f2f78716703612 1-11
+Assets/_Scripts/Battle/View/BuildingConstructionVisual.cs.meta
+  s_a4459107e82dbf::t_708b90835fe77d 1-8
+  s_a4459107e82dbf::t_f2f78716703612 9-11
+docs/45-建筑卡与购买系统技术设计与实施计划.md
+  s_a4459107e82dbf::t_7943e91480f2e2 122,124
+  s_a4459107e82dbf::t_fe5ece50fe2b5f 123,125,217
+Assets/_Scripts/Battle/View/BuildingModelView.cs
+  s_a4459107e82dbf::t_c4d8c860cf8410 261-267
+  s_a4459107e82dbf::t_5fff6a20ff13e1 249,253
+  s_a4459107e82dbf::t_6c6eaa8e88a2a7 20-22,27-28,31,76-79,216-220,222-223,232-248,250-252,254-257,259,270,277,299,310-315,320,330-335
+  s_a4459107e82dbf::t_adbc9d6d64a880 258
+  s_a4459107e82dbf::t_2e9fa0b6b1fde1 260
+Assets/_Scripts/Battle/View/UnitView.Building.cs.meta
+  s_a4459107e82dbf::t_708b90835fe77d 1-8
+  s_a4459107e82dbf::t_f2f78716703612 9-11
+Assets/_Scripts/Battle/View/BuildingSiteVfx.cs
+  s_a4459107e82dbf::t_a19fa88d5fccab 186,188-189
+  s_a4459107e82dbf::t_c4d8c860cf8410 192
+  s_a4459107e82dbf::t_3789c6e8aa707f 1-30,32-33,35-40,43-47,49-50,56-59,61-85,91-98,104-107,112-114,116,130-131,133-161,169,176,178-179,190-191,193-196,221,223-224,226-228,237-248
+  s_a4459107e82dbf::t_5fff6a20ff13e1 31,41-42,48,60,86-90,99-103,108-111,115,117-129,132,162-163,177,187,214-217,222,229
+  s_a4459107e82dbf::t_97459a6ecef6ea 34,51-55,164-168,170-175,180-185,197-213,218-220,225,230-236
+Assets/Shaders/ChromaKeyVideo.shader
+  s_a4459107e82dbf::t_40c6423208c6ef 41,43,74,120,127,135,144,150,165-166
+Assets/_Scripts/Battle/View/UnitView.Building.cs
+  s_a4459107e82dbf::t_c4d8c860cf8410 130-131
+  s_a4459107e82dbf::t_7ca349ce0766bc 115-116,170
+  s_a4459107e82dbf::t_91aa69d30505ff 61-64,67,124,128-129,132-133
+  s_a4459107e82dbf::t_7150786b0dcaa7 1-2,9-10,13-21,23-29,31,33-60,65,68-79,81-83,85-88,90-91,93-94,96-105,107-109,112,114,117-118,121-122,126-127,134-137,140,142-148,151,153-168,171-175,177-178,181,183-188,190-192,194-197,200,202-204,206-209,211-217,220,222-230,232-240,242,249-250,258-266,270,272-274
+ProjectSettings/GraphicsSettings.asset
+  s_a4459107e82dbf::t_09f29ff86e0905 29,58
+Assets/Shaders/BattleBuildingSite.shader
+  s_a4459107e82dbf::t_3789c6e8aa707f 1-60
+Assets/_Scripts/Battle/View/BuildingFractureView.cs
+  s_a4459107e82dbf::t_aeadb040be21ec 11,13,16-18,21-22,24-25,27,29-32,35-40,42-43,45-46,48-55,58,60-67,69-106,108,110-111,113-118,121,123-143,145,148,150-158,161,163-164,166-179,181-184,186-188,190-192,195,197-200,202-203,205-209,211-214,216-220,223,225-234,236-244,248,250-259,261-265,267-270,272,276,278-280,283
+  s_a4459107e82dbf::t_7ca349ce0766bc 144
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_a4459107e82dbf::t_388739ad0ef71f 882,889,901,998,1002-1004,1006,1008
+Assets/Shaders/BuildingPaperdoll.cginc.meta
+  s_a4459107e82dbf::t_708b90835fe77d 1-4
+  s_a4459107e82dbf::t_f2f78716703612 5-7
+Assets/Shaders/BuildingPaperdoll.cginc
+  s_a4459107e82dbf::t_40c6423208c6ef 1-52
+Assets/Shaders/FrozenSprite.shader
+  s_a4459107e82dbf::t_40c6423208c6ef 30-31,33,59,65,77,92,100,102-103,109,113
+Assets/_Scripts/Battle/View/BuildingFractureView.cs.meta
+  s_a4459107e82dbf::t_f2f78716703612 9-11
+  s_a4459107e82dbf::t_708b90835fe77d 1-8
+Assets/Shaders/BattleBuildingSite.shader.meta
+  s_a4459107e82dbf::t_708b90835fe77d 1-6
+  s_a4459107e82dbf::t_f2f78716703612 7-9
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_a4459107e82dbf::t_893f8f5cc5fe9e 240,430,432-436,734-735,737,763,2264,2269-2270,2274-2278,2280-2285,2597-2598,2601-2613,2624-2629,2632-2636,2660-2665,2700,2820,2826-2832,2835-2837,2839-2841
+  s_a4459107e82dbf::t_7ca349ce0766bc 887,2256,2271-2273,2833-2834,2838
+Assets/_Scripts/Editor/Tool/ProjectVerification.cs
+  s_a4459107e82dbf::t_167fd703234e39 57
+Assets/_Scripts/Battle/View/BuildingSiteVfx.cs.meta
+  s_a4459107e82dbf::t_708b90835fe77d 1-8
+  s_a4459107e82dbf::t_f2f78716703612 9-11
+Assets/_Scripts/Editor/Tool/BuildingPresentationSelfTest.cs
+  s_a4459107e82dbf::t_7943e91480f2e2 15,18-43
+  s_a4459107e82dbf::t_167fd703234e39 1-14,16-17,44-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5ab0341330306a3064bb3b05fed66f737892fe9",
+  "prompts": {},
+  "sessions": {
+    "s_a4459107e82dbf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25a3e-93c0-7b62-908d-8c01518d84a3",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_09f29ff86e0905": 1,
+    "t_167fd703234e39": 1,
+    "t_3789c6e8aa707f": 1,
+    "t_388739ad0ef71f": 1,
+    "t_3e188639271e96": 1,
+    "t_40c6423208c6ef": 1,
+    "t_5fff6a20ff13e1": 2,
+    "t_6c6eaa8e88a2a7": 1,
+    "t_708b90835fe77d": 1,
+    "t_7150786b0dcaa7": 1,
+    "t_72f7818bcd41a1": 1,
+    "t_7943e91480f2e2": 2,
+    "t_7ca349ce0766bc": 1,
+    "t_893f8f5cc5fe9e": 1,
+    "t_91aa69d30505ff": 2,
+    "t_97459a6ecef6ea": 1,
+    "t_a19fa88d5fccab": 1,
+    "t_aeadb040be21ec": 1,
+    "t_c4d8c860cf8410": 2,
+    "t_de998d04a831b6": 1,
+    "t_f2f78716703612": 1,
+    "t_fe5ece50fe2b5f": 1
+  }
+}
