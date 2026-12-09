@@ -1,0 +1,36 @@
+docs/design-docs/active/2026-12-08-card-building-overhaul.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 65,94,96-97
+docs/04-战斗流程.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 37
+Assets/Resources/Configs/UnitConfig.asset
+  s_e7538b329398a6::t_f29d6cefe20cf0 3403-3404,3607,3635,3944,3966
+Assets/_Scripts/Battle/Flow/BuildingEffectsSystem.cs
+  s_e7538b329398a6::t_fa8aba271b4b62 105
+  s_e7538b329398a6::t_4ff263300053a9 92
+docs/10-经济闭环.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 26
+Assets/_Scripts/Battle/Flow/BuildingCommerceSystem.cs
+  s_e7538b329398a6::t_50e695e90181cb 457-458
+docs/units/蒙德/猎鹿人餐馆.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 16,31
+docs/units/蒙德/炼金工坊.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 20,38
+docs/02-胜负条件.md
+  s_e7538b329398a6::t_b814b4fbdbabc7 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a59cbd6bc435ccd525cada66a2027eff8ec5f406",
+  "prompts": {},
+  "sessions": {
+    "s_e7538b329398a6": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "c0685aae-c9b4-4207-9fb1-dbd3fff99efc",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
