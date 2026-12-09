@@ -1,0 +1,43 @@
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_e7538b329398a6::t_602de71087d565 211,213
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_e7538b329398a6::t_978d904617186b 957,959-971
+  s_e7538b329398a6::t_0a346451805142 935-937
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_e7538b329398a6::t_d7079a1c19cc74 45
+Assets/_Scripts/Battle/Flow/BattleMetrics.cs
+  s_e7538b329398a6::t_5deea97bdc5d42 246-247,249-253
+  s_e7538b329398a6::t_488df7d9b71242 100-101
+docs/design-docs/active/2026-12-08-card-building-overhaul.md
+  s_e7538b329398a6::t_fcd0085a3e1c0d 42
+Assets/Resources/Configs/UnitConfig.asset
+  s_e7538b329398a6::t_183ed91e551af1 3439
+docs/00-概述.md
+  s_e7538b329398a6::t_1e39c453ac991d 112
+docs/03-战场与资源.md
+  s_e7538b329398a6::t_a477544ef9125a 25-26
+docs/04-战斗流程.md
+  s_e7538b329398a6::t_316571f4326471 14,36
+docs/17-代码架构指南.md
+  s_e7538b329398a6::t_744e5ac6ed6dcf 8,213
+docs/19b-派蒙知识库FAQ.md
+  s_e7538b329398a6::t_58713ce2b697a7 48
+docs/units/蒙德/西风旗帜.md
+  s_e7538b329398a6::t_67489bcd0e18ad 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7f77d536561c227efa98b7c190ad072d304f51a",
+  "prompts": {},
+  "sessions": {
+    "s_e7538b329398a6": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "c0685aae-c9b4-4207-9fb1-dbd3fff99efc",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
