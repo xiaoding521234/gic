@@ -1,0 +1,143 @@
+Assets/Art/PaperDoll/alchemy_workshop_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/Cards/good_hunter.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Art/PaperDoll/BuildingEmission/alchemy_workshop_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+ArtSources/Buildings/README.md
+  s_8c3e8415d6b55e::t_a861a2a7c70f54 1-17
+Assets/Art/PaperDoll/protocol_core_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,51,56,75,89,103,117,131,145,166,171,174-177
+Assets/Art/PaperDoll/BuildingEmission/protocol_core_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+Assets/Resources/UI/Cards/favonius_banner.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/Cards/protocol_core.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 166,171,174-177
+Assets/Resources/UI/Avatars/protocol_core.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-127
+Assets/Resources/UI/NameCards/alchemy_workshop.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Shaders/BattleDaylight.hlsl
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 1-18
+Assets/Shaders/BattleTerrainCommon.hlsl
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 4-5,14
+Assets/Scenes/BattleScreen.unity
+  s_8c3e8415d6b55e::t_43191ebbf11927 188
+Assets/Art/PaperDoll/BuildingEmission/favonius_cathedral_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+ArtSources/Buildings/paint.py
+  s_8c3e8415d6b55e::t_b4bfa550902026 1-440
+Assets/Art/PaperDoll/BuildingEmission/good_hunter_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+Assets/Art/PaperDoll/favonius_banner_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/Avatars/favonius_banner.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-127
+Assets/Resources/UI/NameCards/knights_of_favonius.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/_Scripts/Editor/Tool/BuildingPresentationSelfTest.cs
+  s_8c3e8415d6b55e::t_9a23b4cfd7cd74 4,19-45,49-55,57-70
+  s_8c3e8415d6b55e::t_d457ad40a860e1 46-48,56
+Assets/_Scripts/Battle/View/BattleDaylight.cs.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-11
+Assets/Shaders/BattleDaylight.hlsl.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-7
+Assets/Art/PaperDoll/good_hunter_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Shaders/ChromaKeyVideo.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 75,168
+Assets/Resources/Configs/UnitConfig.asset
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 3304,3309,3318-3319,3423-3428,3437-3438,3440,3538-3543,3552-3553,3555,3663-3666,3668,3677-3678,3680,3769-3772,3774,3783-3784,3786,3881-3886,3895-3896,3898
+Assets/Shaders/BattleLake.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 168
+Assets/Resources/UI/Cards/alchemy_workshop.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/_Scripts/Battle/View/UnitView.Building.cs
+  s_8c3e8415d6b55e::t_43191ebbf11927 12-13,20-21,35-36,43,47-52,56-64,66-70
+  s_8c3e8415d6b55e::t_d457ad40a860e1 44-46,65
+  s_8c3e8415d6b55e::t_fdccf6651c1896 71
+Assets/Shaders/BattleLandscapeProps.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 43
+Assets/Art/PaperDoll/BuildingEmission.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-8
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_8c3e8415d6b55e::t_22b921b6ec425f 290-291,350-351,354,427-440,445,746,2850-2851,2853
+Assets/Art/PaperDoll/favonius_cathedral_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,51,56,75,89,103,117,131,145,166,171,174-177
+Assets/_Scripts/Data/Battle/Unit/UnitConfig.cs
+  s_8c3e8415d6b55e::t_43191ebbf11927 48-50
+Assets/Resources/UI/Cards/knights_of_favonius.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 2,166,171,174-177
+Assets/Art/PaperDoll/BuildingEmission/knights_of_favonius_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+Assets/Resources/UI/NameCards/protocol_core.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,75,89,103,117,131,145,166,171,174-177
+ArtSources/Buildings/models.py
+  s_8c3e8415d6b55e::t_ffa46396f477e2 1-2,4-136,145-168,170-187,191-196,199-213,215-327
+  s_8c3e8415d6b55e::t_ee98f86e11d04b 3,137-144,169,188-190,197-198,214
+Assets/Shaders/BattleGroundBlend.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 145
+Assets/Resources/UI/NameCards/favonius_cathedral.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/NameCards/favonius_banner.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/Avatars/favonius_cathedral.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,75,89,103,117,131,145,166,171,174-177
+Assets/Shaders/BattleMeadow.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 93
+Assets/_Scripts/Battle/View/BattleDaylight.cs
+  s_8c3e8415d6b55e::t_9a23b4cfd7cd74 15,53
+  s_8c3e8415d6b55e::t_cabe6cd5b22de4 1-14,16-52,54-82,86-136
+  s_8c3e8415d6b55e::t_d457ad40a860e1 83-85
+Assets/Shaders/BattleTerrainGround.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 125,128-129
+Assets/Shaders/FrozenSprite.shader
+  s_8c3e8415d6b55e::t_6478a5f6dd2280 35-36,62,69-70,119-121
+Assets/Resources/UI/Avatars/alchemy_workshop.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-127
+Assets/Resources/UI/Avatars/knights_of_favonius.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,75,89,103,117,131,145,166,171,174-177
+Assets/Resources/UI/NameCards/good_hunter.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-177
+Assets/Resources/UI/Avatars/good_hunter.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-127
+Assets/Resources/UI/Cards/favonius_cathedral.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 2,166,171,174-177
+Assets/Art/PaperDoll/BuildingEmission/favonius_banner_emission.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 1-30
+Assets/Art/PaperDoll/knights_of_favonius_stand.png.meta
+  s_8c3e8415d6b55e::t_79a6effdfb7d22 37,51,56,75,89,103,117,131,145,166,171,174-177
+ArtSources/Buildings/plates.py
+  s_8c3e8415d6b55e::t_019d24f10c8e53 1-262
+ArtSources/Buildings/render.py
+  s_8c3e8415d6b55e::t_aef38309f619eb 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "71a433eb25dd6cea19a5136a1363cc3dae057bcc",
+  "prompts": {},
+  "sessions": {
+    "s_8c3e8415d6b55e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25a6b-d280-7a12-b480-61543878aadf",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_22b921b6ec425f": 1,
+    "t_43191ebbf11927": 1,
+    "t_6478a5f6dd2280": 1,
+    "t_79a6effdfb7d22": 1,
+    "t_9a23b4cfd7cd74": 1,
+    "t_a861a2a7c70f54": 1,
+    "t_b4bfa550902026": 1,
+    "t_cabe6cd5b22de4": 1,
+    "t_d457ad40a860e1": 1,
+    "t_ffa46396f477e2": 1
+  }
+}
