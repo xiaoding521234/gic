@@ -454,8 +454,8 @@ namespace GIC.Battle
                 if (periodic && HasUpgrade(core, BuildingUpgradeEffectKind.CorePeriodicResources))
                 {
                     var option = FindEffectOption(core, BuildingUpgradeEffectKind.CorePeriodicResources);
-                    int mora = option?.secondaryValue > 0 ? option.secondaryValue : 5;
-                    int stamina = option?.value > 0 ? option.value : 5;
+                    int mora = option?.secondaryValue > 0 ? option.secondaryValue : 2;
+                    int stamina = option?.value > 0 ? option.value : 2;
                     _sim.ApplyMoraDelta(identity.OwnerPlayerID, mora);
                     _sim.ApplyStaminaDelta(identity.OwnerPlayerID, stamina);
                     _pendingCommands.Add(BattleCommand.StatChange(identity.OwnerPlayerID, 0, 0,

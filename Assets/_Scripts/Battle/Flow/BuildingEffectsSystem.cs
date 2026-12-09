@@ -89,7 +89,7 @@ namespace GIC.Battle
                         int baseGain = data.效果数值;
                         if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.AlchemyMora))
                             baseGain += BuildingCommerceSystem.FindEffectOption(building.unit,
-                                BuildingUpgradeEffectKind.AlchemyMora)?.value ?? 5;
+                                BuildingUpgradeEffectKind.AlchemyMora)?.value ?? 2;
                         int moraGain = _sim.ScaleMoraIncome(building.identity.OwnerPlayerID, baseGain);
                         _sim.ApplyMoraDelta(building.identity.OwnerPlayerID, moraGain);
                         extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
@@ -102,7 +102,7 @@ namespace GIC.Battle
                         int staminaGain = data.效果数值;
                         if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.RestaurantStamina))
                             staminaGain += BuildingCommerceSystem.FindEffectOption(building.unit,
-                                BuildingUpgradeEffectKind.RestaurantStamina)?.value ?? 5;
+                                BuildingUpgradeEffectKind.RestaurantStamina)?.value ?? 2;
                         _sim.ApplyStaminaDelta(building.identity.OwnerPlayerID, staminaGain);
                         extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
                             BattleCommand.StatKindStamina, staminaGain));

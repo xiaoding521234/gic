@@ -3400,8 +3400,8 @@ MonoBehaviour:
         cost: 60
         mutexGroup:
         effect: 2
-        value: 5
-        secondaryValue: 5
+        value: 2
+        secondaryValue: 2
         radiusCm: 0
         durationSeconds: 2
       - optionId: C
@@ -3604,7 +3604,7 @@ MonoBehaviour:
       "\u5019\u9009\u7C7B\u522B": 1
     "\u5EFA\u7B51\u6548\u679C": 6
     "\u6548\u679C\u534A\u5F84": 0
-    "\u6548\u679C\u6570\u503C": 5
+    "\u6548\u679C\u6570\u503C": 2
     effectIntervalSeconds: 2
     summonIntervalSeconds: 0
     "\u6548\u679C\u9608\u503C": 50
@@ -3632,7 +3632,7 @@ MonoBehaviour:
         cost: 30
         mutexGroup:
         effect: 6
-        value: 5
+        value: 2
         secondaryValue: 0
         radiusCm: 0
         durationSeconds: 0
@@ -3941,7 +3941,7 @@ MonoBehaviour:
       "\u5019\u9009\u7C7B\u522B": 1
     "\u5EFA\u7B51\u6548\u679C": 2
     "\u6548\u679C\u534A\u5F84": 0
-    "\u6548\u679C\u6570\u503C": 5
+    "\u6548\u679C\u6570\u503C": 2
     effectIntervalSeconds: 2
     summonIntervalSeconds: 0
     "\u6548\u679C\u9608\u503C": 50
@@ -3963,7 +3963,7 @@ MonoBehaviour:
         cost: 50
         mutexGroup:
         effect: 8
-        value: 5
+        value: 2
         secondaryValue: 0
         radiusCm: 0
         durationSeconds: 0
