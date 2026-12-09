@@ -97,8 +97,8 @@ namespace GIC.Battle
         /// <summary>开局体力（=玩家体力物品牌「原粹树脂」的初始持有数）</summary>
         public const int InitialStamina = 60;
 
-        // （MoraGainPerTurn/StaminaGainPerTurn 每回合发放常量已删除——2026-11-09 残留清理批：
-        //  零消费死常量，生产单源=MoraGainPerSecond/StaminaGainPerSecond，见秒拍 tick 机节）
+        // （MoraGainPerTurn/StaminaGainPerSecond 等旧周期常量已删除：
+        //  生产单源=MoraGainPerInterval/StaminaGainPerInterval + ResourceGainIntervalSeconds）
 
         // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
 
@@ -243,11 +243,14 @@ namespace GIC.Battle
         /// <summary>AI 决策节拍（tick 数）=每 0.5 秒三脑同频一次（蓝图 §6）</summary>
         public const int AiBeatTicks = 10;
 
-        /// <summary>每秒整拍发放摩拉（决策九十五拍板 4「每秒整拍」——回合制 +10/回合 缩 1/10 节奏）</summary>
-        public const int MoraGainPerSecond = 1;
+        /// <summary>自然资源发放间隔（秒）。平均速率保持原 +1/秒，只把脉冲改为每 2 秒一次。</summary>
+        public const int ResourceGainIntervalSeconds = 2;
 
-        /// <summary>每秒整拍发放体力（同上）</summary>
-        public const int StaminaGainPerSecond = 1;
+        /// <summary>每个自然发放周期获得的摩拉。</summary>
+        public const int MoraGainPerInterval = 2;
+
+        /// <summary>每个自然发放周期获得的体力。</summary>
+        public const int StaminaGainPerInterval = 2;
 
         /// <summary>战斗时钟步进（分钟/秒——昼夜每秒 +1 分钟，回合数显示退役，蓝图 §2.3）</summary>
         public const int BattleClockMinutesPerSecond = 1;

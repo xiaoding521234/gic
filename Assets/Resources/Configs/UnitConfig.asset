@@ -3436,7 +3436,7 @@ MonoBehaviour:
     "\u7ACB\u724C\u524D\u79FB": 0
     hideInBackpack: 0
     starLevel: 1
-    deployCost: -64
+    deployCost: 50
     weaponType: 3
     baseHP: -64
     baseAttack: -64

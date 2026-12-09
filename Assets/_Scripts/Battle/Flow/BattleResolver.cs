@@ -932,9 +932,9 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 每秒公共结算段：发放/持续秒数/泡湿/灵魂等每秒执行；Buff 与建筑分别读取资产的
-        /// effectIntervalSeconds 决定周期产出，不再由全局效果拍或「1 回合=1 秒」换算。
-        /// ①每玩家发放 → ②到期 Buff 周期效果按注册序结算 → ③持续秒数减一并移除到期项。
+        /// 每秒公共结算段：自然发放按 ResourceGainIntervalSeconds 执行，持续秒数/泡湿/灵魂等仍每秒执行；
+        /// Buff 与建筑分别读取资产的 effectIntervalSeconds，不再由全局效果拍或「1 回合=1 秒」换算。
+        /// ①每 2 秒自然发放 +2 摩拉/+2 体力 → ②Buff 周期效果按注册序结算 → ③持续秒数减一并移除到期项。
         /// 周期效果相位仍按整秒对齐，默认间隔 2 的资产保持原有偶数秒触发行为。
         /// 由 RTSFlowController 每秒整拍（tick%20==0）调用；胜负检查归调用方。
         /// </summary>
@@ -954,18 +954,21 @@ namespace GIC.Battle
                 startTick = _sim.CurrentTick,
             };
 
-            // 秒拍发放（段首；indexInSlice 自此起算——EmitSliceCommands 接续 segment.commands.Count）
+            // 自然发放只在偶数秒进行；其它秒拍系统不受此节流影响。
             int grantIndex = 0;
-            foreach (var pid in _sim.PlayerIds)
+            if (second % BattleMetrics.ResourceGainIntervalSeconds == 0)
             {
-                if (_sim.IsPlayerEliminated(pid)) continue;
-                int moraGain = _sim.ScaleMoraIncome(pid, BattleMetrics.MoraGainPerSecond);
-                _sim.ApplyMoraDelta(pid, moraGain);
-                segment.commands.Add(BattleCommand.StatChange(pid, sliceIndex, grantIndex++,
-                    BattleCommand.StatKindMora, moraGain));
-                _sim.ApplyStaminaDelta(pid, BattleMetrics.StaminaGainPerSecond);
-                segment.commands.Add(BattleCommand.StatChange(pid, sliceIndex, grantIndex++,
-                    BattleCommand.StatKindStamina, BattleMetrics.StaminaGainPerSecond));
+                foreach (var pid in _sim.PlayerIds)
+                {
+                    if (_sim.IsPlayerEliminated(pid)) continue;
+                    int moraGain = _sim.ScaleMoraIncome(pid, BattleMetrics.MoraGainPerInterval);
+                    _sim.ApplyMoraDelta(pid, moraGain);
+                    segment.commands.Add(BattleCommand.StatChange(pid, sliceIndex, grantIndex++,
+                        BattleCommand.StatKindMora, moraGain));
+                    _sim.ApplyStaminaDelta(pid, BattleMetrics.StaminaGainPerInterval);
+                    segment.commands.Add(BattleCommand.StatChange(pid, sliceIndex, grantIndex++,
+                        BattleCommand.StatKindStamina, BattleMetrics.StaminaGainPerInterval));
+                }
             }
 
             var effects = new List<BattleEffect>();

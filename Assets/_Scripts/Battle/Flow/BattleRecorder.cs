@@ -208,8 +208,9 @@ namespace GIC.Battle
         public const int SwitchOutroFormat = 16;
         public const int CardBuildingRulesFormat = 20;
         public const int BuildingCommerceFormat = 21;
+        public const int NaturalResourceCadenceFormat = 22;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 21;
+        public const int CurrentFormat = 22;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;
