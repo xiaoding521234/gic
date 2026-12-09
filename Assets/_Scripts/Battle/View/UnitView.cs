@@ -288,7 +288,6 @@ namespace GIC.Battle
         private void Update()
         {
             UpdatePaperdollAction();
-            AdvanceConstruction();
             if (IsSoulView && _tiltGroup != null)
             {
                 _soulBobPhase += Time.deltaTime * _soulBobSpeed * Mathf.Deg2Rad;
@@ -880,13 +879,14 @@ namespace GIC.Battle
         /// 静态路径取原 sprite.bounds，不计描边留边</summary>
         public bool TryGetPaperdollWorldCorners(Vector3[] corners)
         {
-            if (corners == null || corners.Length < 4) return false;
+            if (corners == null || corners.Length < 4 || IsBuildingCollapsing) return false;
             if (_buildingModel != null)
                 return _buildingModel.IsVisible && _buildingModel.TryGetWorldCorners(corners); // 3D 建筑：包围盒朝相机面片（隐藏态拒绝命中；拾取链不改）
             if (_videoVisible && _videoRenderer != null && _videoRenderer.enabled && _avatarVideoFlip != null)
             {
                 for (int i = 0; i < 4; i++)
                     corners[i] = _avatarVideoFlip.TransformPoint(QuadCornerOffsets[i]);
+                ClampBuildingPickHeight(corners);
                 return true;
             }
             if (_avatarSprite != null && _avatarRenderer != null && _avatarRenderer.enabled)
@@ -898,6 +898,7 @@ namespace GIC.Battle
                 corners[1] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x + e.x, c.y - e.y, 0f));
                 corners[2] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x + e.x, c.y + e.y, 0f));
                 corners[3] = _avatarSpriteFlip.TransformPoint(new Vector3(c.x - e.x, c.y + e.y, 0f));
+                ClampBuildingPickHeight(corners);
                 return true;
             }
             return false;
@@ -994,14 +995,17 @@ namespace GIC.Battle
         {
             _hp = hp;
             _maxHp = maxHp;
-            SetBuildingDamage(hp, maxHp, spawnFragments: false);
+            SetBuildingDamage(hp, maxHp);
         }
 
         /// <summary>命令流增量血量（Damage/Heal 播放期间即时反馈；下个快照自然校正）</summary>
-        public void ApplyHpDelta(int delta)
+        public void ApplyHpDelta(int delta) => ApplyHpDelta(delta, false);
+
+        internal void ApplyHpDelta(int delta, bool buildingFeedback, Vector3 push = default, bool critical = false)
         {
+            int before = _hp;
             _hp = Mathf.Clamp(_hp + delta, 0, Mathf.Max(1, _maxHp));
-            SetBuildingDamage(_hp, _maxHp, spawnFragments: delta < 0);
+            SetBuildingDamage(_hp, _maxHp, buildingFeedback ? _hp - before : 0, push, critical);
         }
 
         // ==================== 元能（B6a：快照权威 + StatChange 命令增量；视觉=BattleOverheadBars 元能条，2026-09-24） ====================

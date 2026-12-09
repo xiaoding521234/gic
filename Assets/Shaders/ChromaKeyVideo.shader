@@ -38,10 +38,9 @@ Shader "GIC/Battle/ChromaKeyVideo"
         // 色彩区上半（打包高 2/3，v∈[0,2/3)）、alpha 区下半（v∈[2/3,1]，垂直 ½ 分辨率灰度）——
         // PlayActionVideo/SetMoveVideo 按片置位、回待机时归零（待机恒绿幕运行时抠色）
         _PackedAlpha ("Alpha打包模式", Range(0, 1)) = 0
-        _ConstructionEnabled ("施工地表裁切", Float) = 0
-        _ConstructionGroundY ("施工地面世界Y", Float) = 0
+        [HideInInspector] _BuildingSurface ("Construction, damage and repair", Vector) = (1, 0, 0, 0)
         _BuildingCornerMask ("建筑缺角掩码", Vector) = (0, 0, 0, 0)
-        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.24
+        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.22
         _BuildingFragmentMode ("建筑碎片模式", Float) = 0
     }
 
@@ -72,16 +71,12 @@ Shader "GIC/Battle/ChromaKeyVideo"
             #include "UnityCG.cginc"
             #include "FrozenFrost.cginc"
             #include "PaperdollOutline.cginc"
+            #include "BuildingPaperdoll.cginc"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             fixed4 _Color;
             float _PackedAlpha;
-            float _ConstructionEnabled;
-            float _ConstructionGroundY;
-            float4 _BuildingCornerMask;
-            float _BuildingCornerSize;
-            float _BuildingFragmentMode;
 
             // 抠色形状 alpha（=1-键值）：抽帧管线同参 excess 平滑带+暗部亮度门；霜化边缘/冰缘共用
             half ChromaShape(half3 c)
@@ -122,13 +117,14 @@ Shader "GIC/Battle/ChromaKeyVideo"
             half PaperdollShape(float2 uv)
             {
                 half a = _PackedAlpha > 0.5 ? SamplePackedAlpha(uv) : ChromaShape(SampleChroma(uv).rgb);
-                return a * PaperdollInCanvas(uv);
+                return a * PaperdollInCanvas(uv) * BuildingNeighborMask(uv);
             }
 
             struct appdata
             {
                 float4 vertex : POSITION;
                 float2 uv : TEXCOORD0;
+                fixed4 color : COLOR;
             };
 
             struct v2f
@@ -136,6 +132,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 float4 pos : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float3 worldPos : TEXCOORD1;
+                half shade : TEXCOORD2;
             };
 
             v2f vert(appdata v)
@@ -144,17 +141,13 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = PaperdollCanvasUv(v.uv);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.shade = _BuildingFragmentMode > 0.5 ? v.color.r : 1.0;
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                if (_ConstructionEnabled > 0.5 && i.worldPos.y < _ConstructionGroundY) clip(-1);
-                float corner = _BuildingCornerSize;
-                if ((_BuildingCornerMask.x > 0.5 && i.uv.x < corner && i.uv.y > 1.0 - corner)
-                    || (_BuildingCornerMask.y > 0.5 && i.uv.x > 1.0 - corner && i.uv.y > 1.0 - corner)
-                    || (_BuildingCornerMask.z > 0.5 && i.uv.x > 1.0 - corner && i.uv.y < corner)
-                    || (_BuildingCornerMask.w > 0.5 && i.uv.x < corner && i.uv.y < corner)) clip(-1);
+                BuildingClip(i.uv);
                 half4 c;
                 half shapeAlpha;
                 if (_PackedAlpha > 0.5)
@@ -169,7 +162,8 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 }
                 shapeAlpha *= PaperdollInCanvas(i.uv);
                 c.g = min(c.g, max(c.r, c.b));
-                half4 col = half4(c.rgb * _Color.rgb, shapeAlpha);
+                half4 col = half4(c.rgb * _Color.rgb * i.shade, shapeAlpha);
+                BuildingFinishSurface(col.rgb, i.uv, shapeAlpha);
 
                 [branch] if (_FrozenAmount > 0.0)
                 {

@@ -54,6 +54,7 @@ namespace GIC.Editor
                 VerifySkillDescriptionBinding();
                 LobbyPresentationSelfTest.Run();
                 BattleTerrainGeometrySelfTest.Run();
+                BuildingPresentationSelfTest.Run();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);
                 Require(!frameSync.Contains("FAIL") && frameSync.Contains("PASS"), "Frame sync regression failed");

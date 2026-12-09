@@ -17,12 +17,18 @@ namespace GIC.Battle
 
         private Renderer[] _renderers;
         private Material[] _materials;
+        private Transform _model;
+        private Vector3 _restPosition, _restScale, _lean;
+        private Quaternion _restRotation;
         private Bounds _localBounds;
         private bool _transparentForDissolve;
         private Color _lastTint = Color.white;
         private float _dissolveAlpha;
+        private float _structureHeight = 1f, _night, _windowIntegrity = 1f;
+        private Color _surfaceTint = Color.white;
 
         public float DisplayHeight { get; private set; }
+        internal float FootprintRadius => Mathf.Max(_localBounds.extents.x, _localBounds.extents.z);
 
         /// <summary>当前是否有任一模型渲染器在显（迷雾/维度隐藏时=false——拾取链据此拒绝命中）</summary>
         public bool IsVisible
@@ -67,6 +73,10 @@ namespace GIC.Battle
             instance.transform.localScale = Vector3.one * scale;
             instance.transform.localPosition = new Vector3(
                 -bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
+            view._model = instance.transform;
+            view._restPosition = view._model.localPosition;
+            view._restRotation = view._model.localRotation;
+            view._restScale = view._model.localScale;
 
             view.DisplayHeight = bounds.size.y * scale;
             view._localBounds = new Bounds(
@@ -203,8 +213,14 @@ namespace GIC.Battle
         public void SetTint(Color tint)
         {
             _lastTint = tint;
-            tint.a *= 1f - _dissolveAlpha;
+            ApplyTint();
+        }
+
+        private void ApplyTint()
+        {
             if (_materials == null) return;
+            Color tint = _lastTint * _surfaceTint;
+            tint.a *= 1f - _dissolveAlpha;
             foreach (var material in _materials)
             {
                 if (material == null || IsContactShadow(material)) continue;
@@ -213,15 +229,52 @@ namespace GIC.Battle
             }
         }
 
+        // Transform about the foundation, not the imported pivot. Depth and shadow passes follow the same pose.
+        internal void SetStructurePose(float heightScale, Vector3 lean)
+        {
+            if (_model == null || (_structureHeight == heightScale && _lean == lean)) return;
+            _structureHeight = heightScale;
+            _lean = lean;
+            var rotation = Quaternion.Euler(lean);
+            var position = _restPosition;
+            position.y *= heightScale;
+            _model.localPosition = rotation * position;
+            _model.localRotation = rotation * _restRotation;
+            _model.localScale = Vector3.Scale(_restScale, new Vector3(1f, heightScale, 1f));
+        }
+
+        internal void SetStructureSurface(float wear, float repair, float hit, bool underConstruction, float collapseLight = 1f)
+        {
+            var tint = Color.Lerp(Color.white, new Color(0.66f, 0.62f, 0.57f, 1f), wear);
+            if (underConstruction) tint *= new Color(0.94f, 0.91f, 0.87f, 1f);
+            tint = Color.Lerp(tint, new Color(0.66f, 1f, 0.79f, 1f), repair * 0.65f);
+            tint = Color.Lerp(tint, new Color(1f, 0.67f, 0.42f, 1f), hit * 0.68f);
+            if (_surfaceTint != tint) { _surfaceTint = tint; ApplyTint(); }
+            float lighting = underConstruction ? 0f : (1f - wear * 0.46f) * collapseLight;
+            if (_windowIntegrity != lighting)
+            {
+                _windowIntegrity = lighting;
+                ApplyNightEmission();
+            }
+        }
+
+        internal Vector3 WorkFrontPoint(float side)
+        {
+            var front = new Vector3(_localBounds.extents.x * side, DisplayHeight * _structureHeight * 0.91f,
+                _localBounds.min.z - 0.025f);
+            return transform.TransformPoint(Quaternion.Euler(_lean) * front);
+        }
+
         public void SetDissolveAlpha(float alpha01)
         {
-            if (alpha01 <= 0f) return;
+            if (alpha01 <= 0f || _materials == null) return;
             _dissolveAlpha = Mathf.Clamp01(alpha01);
             if (_transparentForDissolve)
             {
                 foreach (var material in _materials)
                     if (material != null && IsContactShadow(material))
                         material.SetFloat("_DissolveAlpha", _dissolveAlpha);
+                ApplyTint();
                 return;
             }
             _transparentForDissolve = true;
@@ -243,7 +296,7 @@ namespace GIC.Battle
                 material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
                 material.renderQueue = (int)RenderQueue.Transparent;
             }
-            SetTint(_lastTint);
+            ApplyTint();
         }
 
         /// <summary>战斗时钟转窗户夜间发光系数：8:00—20:00 熄灭，其余时段点亮。</summary>
@@ -255,10 +308,16 @@ namespace GIC.Battle
 
         public void SetNightEmission(float factor)
         {
+            _night = Mathf.Clamp01(factor);
+            ApplyNightEmission();
+        }
+
+        private void ApplyNightEmission()
+        {
             if (_materials == null) return;
             foreach (var material in _materials)
                 if (material != null && material.HasProperty("_NightEmission"))
-                    material.SetFloat("_NightEmission", Mathf.Clamp01(factor));
+                    material.SetFloat("_NightEmission", _night * _windowIntegrity);
         }
 
         /// <summary>供 UnitView 的既有面片拾取链消费：返回模型朝相机一侧的世界包围四角。</summary>
@@ -268,10 +327,12 @@ namespace GIC.Battle
             var c = _localBounds.center;
             var e = _localBounds.extents;
             float frontZ = c.z - e.z;
-            corners[0] = transform.TransformPoint(new Vector3(c.x - e.x, c.y - e.y, frontZ));
-            corners[1] = transform.TransformPoint(new Vector3(c.x + e.x, c.y - e.y, frontZ));
-            corners[2] = transform.TransformPoint(new Vector3(c.x + e.x, c.y + e.y, frontZ));
-            corners[3] = transform.TransformPoint(new Vector3(c.x - e.x, c.y + e.y, frontZ));
+            var rotation = Quaternion.Euler(_lean);
+            float top = (c.y + e.y) * _structureHeight;
+            corners[0] = transform.TransformPoint(rotation * new Vector3(c.x - e.x, 0f, frontZ));
+            corners[1] = transform.TransformPoint(rotation * new Vector3(c.x + e.x, 0f, frontZ));
+            corners[2] = transform.TransformPoint(rotation * new Vector3(c.x + e.x, top, frontZ));
+            corners[3] = transform.TransformPoint(rotation * new Vector3(c.x - e.x, top, frontZ));
             return true;
         }
 

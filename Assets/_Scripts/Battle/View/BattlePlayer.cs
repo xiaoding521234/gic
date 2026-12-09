@@ -237,6 +237,7 @@ namespace GIC.Battle
 
         private IBattleTransport _transport;
         private Transform _viewRoot;
+        private Transform _buildingEffectsRoot;
         private BattleDamageNumbers _damageNumbers;
         private BattleOverheadBars _overheadBars;
         private Quaternion _billboardRotation = Quaternion.identity;
@@ -426,8 +427,13 @@ namespace GIC.Battle
                 * Mathf.Max(0, LatestSnapshot?.turnNumber ?? 0);
             float nightTarget = BuildingModelView.NightTargetForMinutes(battleMinutes);
             _windowNightFactor = Mathf.MoveTowards(_windowNightFactor, nightTarget, Time.deltaTime * 2f);
+            float? constructionTick = _tickSkillFlow?.PresentationTick + 1f;
             foreach (var view in _views.Values)
-                if (view != null) view.SetNightEmission(_windowNightFactor);
+            {
+                if (view == null || !view.IsBuilding) continue;
+                view.AdvanceBuildingVisual(constructionTick, Time.deltaTime);
+                view.SetNightEmission(_windowNightFactor);
+            }
 
             // 地脉滤镜灵雾漂移（决策九十一）：滤镜激活（alpha>0）才驱动——锚点慢正弦漂+透明度呼吸
             if (_leyLineFilterGroup != null && _leyLineFilterGroup.alpha > 0.01f)
@@ -725,8 +731,10 @@ namespace GIC.Battle
             ClearViews();
             if (Debug.isDebugBuild) _videoStartupMetrics = new VideoStartupMetrics();
 
+            int initialTick = message.initialSnapshot.turnNumber * BattleMetrics.TicksPerSecond;
+            _latestSegmentTick = initialTick;
             foreach (var state in message.initialSnapshot.units)
-                CreateView(state);
+                CreateView(state, snapshotTick: initialTick);
 
             RefreshAllFormations(); // 开局归位（同格重叠=预期，2026-11-07 拍板）
             LatestSnapshot = message.initialSnapshot;
@@ -752,7 +760,7 @@ namespace GIC.Battle
                     view.SetFrozenVisual(state.isFrozen != 0);
                     view.SetAttachedElement((ElementType)state.dyedElement); // 附着元素（权威态）
                     view.SetHp(state.hp, state.maxHp);
-                    if (IsBuildingState(state))
+                    if (view.IsBuilding)
                         view.SetConstructionState(state, message.snapshot.turnNumber * BattleMetrics.TicksPerSecond, true);
                     view.SetEnergy(state.energy, state.maxEnergy); // 元能（权威态；B6a）
                     view.SetSanity(state.sanity); // 理智（权威态；2026-09-30 歌声之环批）
@@ -876,7 +884,7 @@ namespace GIC.Battle
                 ReleaseProjectileVisual(arrowGo);
                 yield return PlayDamageCoroutine(target, -command.value, 0f, false, command.reactionKind,
                     command.metadata, isCrit: command.crit == 1, actorUnitId: command.actorUnitId,
-                    blocked: command.blocked == 1);
+                    blocked: command.blocked == 1, impactDirection: to - from);
             }
             finally
             {
@@ -1889,8 +1897,6 @@ namespace GIC.Battle
                             CreateView(command.summonUnit, fromSnapshot: false);
                             _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
                             RefreshAllFormations();
-                            // 敌方立即按迷雾状态隐藏，不等下一帧评估。
-                            _fog?.OnUnitSummoned(command.summonUnit);
                         }
                         break;
 
@@ -2247,7 +2253,7 @@ namespace GIC.Battle
 
         private IEnumerator PlayDamageCoroutine(UnitView view, int displayValue, float delay, bool isHeal,
             int reactionKind = 0, int element = 0, bool lifestealPrefix = false, bool isCrit = false,
-            string actorUnitId = null, bool blocked = false)
+            string actorUnitId = null, bool blocked = false, Vector3 impactDirection = default)
         {
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
@@ -2255,20 +2261,29 @@ namespace GIC.Battle
             // 延迟窗口内目标视图被拆件守卫（2026-10-24 观察局终局实锤：核心消散时在途伤害数字协程×2
             // 访问已销毁 UnitView 抛 MissingReferenceException——死亡/消散命令与带命中延迟的数字协程
             // 同段并发）：视图没了数字无锚定点，静默收尾（Unity 假 null 判定覆盖已销毁对象）
-            if (view == null) yield break;
+            if (view == null || view.IsBuildingCollapsing) yield break;
 
             // 治疗不闪受击红（2026-09-25 三轮审查 S5 批修正：原实现无条件 FlashHit，
             // 治疗 +N 跳血时立牌闪红观感错误）；受击闪色维持原数字存活节律再恢复——
             // 拆独立协程不 gate ack（S5：纯装饰尾巴曾挂在 playbacks 里把每片拉长 0.8s）
-            if (!isHeal)
+            if (view.IsBuilding)
             {
-                view.FlashHit();
-                StartCoroutine(RestoreColorAfterFlashRoutine(view));
+                Vector3 push = impactDirection;
+                if (!isHeal && push.sqrMagnitude < 0.0001f && actorUnitId != null
+                    && _views.TryGetValue(actorUnitId, out var actor) && actor != null)
+                    push = view.transform.position - actor.transform.position;
+                if (!blocked) view.ApplyHpDelta(displayValue, true, push, isCrit);
+                else view.PlayBuildingHit(push, 0, false, shedDebris: false);
             }
-            // 装备格挡（装备批 2026-10-18·兔兔伯爵）：伤害被完全抵挡——不掉血（Host 已跳过 ApplyDamage，
-            // 客户端镜像同口径），改弹「格挡」文案（尺寸随原伤害量=大攻击大反馈）；受击闪色照播
-            if (!blocked)
-                view.ApplyHpDelta(displayValue); // 头顶血条即时反馈（快照权威，下个选择阶段头校正）
+            else
+            {
+                if (!isHeal)
+                {
+                    view.FlashHit();
+                    StartCoroutine(RestoreColorAfterFlashRoutine(view));
+                }
+                if (!blocked) view.ApplyHpDelta(displayValue);
+            }
 
             // 伤害/治疗数字=原神式屏幕空间层（2026-09-24 拍板「按照原神的做法」：Overlay 画布永不遮挡、
             // 尺寸随伤害对数放大；反应名前缀为 GIC 特色保留、伤害不带负号、治疗带 +；随机偏移防同点重叠。
@@ -2579,15 +2594,23 @@ namespace GIC.Battle
             const float fadeSeconds = 0.45f;
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
-            if (view == null) yield break;
-            if (view.PlayBuildingDestruction())
+            if (view == null || view.IsBuildingCollapsing) yield break;
+            if (view.BeginBuildingCollapse())
             {
-                // 原立牌立即退出，独立刚体碎片自行在 6 秒内淡出；不再播放旧 0.45 秒整牌渐隐。
-                view.DisposeVideoPlayback();
                 _overheadBars?.Unregister(view);
-                _customProjectiles.Remove(view.UnitId);
-                _views.Remove(view.UnitId);
-                Destroy(view.gameObject);
+                view.DisposeVideoPlayback();
+                if (view.HasModelCollapse)
+                {
+                    const float collapseSeconds = 0.56f;
+                    float age = 0f;
+                    while (view != null && age < collapseSeconds)
+                    {
+                        view.SetModelCollapse(age / collapseSeconds);
+                        yield return null;
+                        age += Time.deltaTime;
+                    }
+                }
+                RemoveDissolvedView(view);
                 yield break;
             }
             view.BeginDeathDissolve();
@@ -2598,11 +2621,19 @@ namespace GIC.Battle
                 view.SetDissolveAlpha(elapsed / fadeSeconds);
                 yield return null;
             }
-            if (view == null) yield break;
+            RemoveDissolvedView(view);
+        }
+
+        private void RemoveDissolvedView(UnitView view)
+        {
+            if (view == null) return;
             view.DisposeVideoPlayback();
             _overheadBars?.Unregister(view);
-            _customProjectiles.Remove(view.UnitId);
-            _views.Remove(view.UnitId);
+            if (_views.TryGetValue(view.UnitId, out var current) && current == view)
+            {
+                _customProjectiles.Remove(view.UnitId);
+                _views.Remove(view.UnitId);
+            }
             Destroy(view.gameObject);
         }
 
@@ -2626,6 +2657,12 @@ namespace GIC.Battle
         {
             ClearTickSkillVisuals();
             ClearUnitVideos(); // Destroy 延迟到帧末，视频输出在清理池前同步撤下。
+            if (_buildingEffectsRoot != null)
+            {
+                _buildingEffectsRoot.gameObject.SetActive(false);
+                Destroy(_buildingEffectsRoot.gameObject);
+                _buildingEffectsRoot = null;
+            }
             foreach (var kv in _views)
                 if (kv.Value != null) Destroy(kv.Value.gameObject);
             _views.Clear();
@@ -2635,11 +2672,6 @@ namespace GIC.Battle
             _overheadBars?.ClearAll(); // 头顶条随单位同清（2026-09-24 屏幕空间层）
             _fog?.Clear(); // 迷雾批 2026-10-17：探索集/雾面/隐藏态随场同清
         }
-
-        private bool IsBuildingState(UnitState state)
-            => state != null && Enum.TryParse<UnitName>(state.unitName, out var name)
-                && _unitConfig != null && _unitConfig.TryGetUnitData(name, out var data)
-                && data.unitType == UnitType.Building;
 
         /// <summary>层级→眷属判定（命座徽章门控数据，2026-10-06）：快照 tier 优先（0=未填回落星级换算，
         /// 与 BattleHud.TierOfUnit 同口径——沙盒 TierOverrideStars 覆盖随快照 tier 生效）。
@@ -2665,7 +2697,7 @@ namespace GIC.Battle
                     ? BattleMetrics.FamiliarVisualScale : 1f)
                 / (data.立牌主体占比 > 0.05f ? Mathf.Min(data.立牌主体占比, 1.2f) : 1f);
 
-        private void CreateView(UnitState state, bool fromSnapshot = true)
+        private void CreateView(UnitState state, bool fromSnapshot = true, int? snapshotTick = null)
         {
             if (_views.ContainsKey(state.unitId)) return;
 
@@ -2785,12 +2817,28 @@ namespace GIC.Battle
             // 消费方逐帧重估恒显=「凭空出现血条」根因（此前仅灵魂分支设，主世界分支漏）。
             // 幂等早退：主世界视角建场零开销。详案=docs/14 §174
             view.SetDimensionVisible(view.DimensionView == _currentDimension);
+            if (!fromSnapshot) _fog?.OnUnitSummoned(state); // 首帧隐藏必须早于开工尘光。
             if (prewarmClips.Count > 0)
                 view.PrewarmActionClips(prewarmClips); // 只准备解码器；首帧显现由当前播放请求负责。
             RegisterMoveVideo(view, moveVideo, releaseRate: 1f);
             EnsureOverheadBars().Register(view, hpBarColor);
             if (unitData != null && unitData.unitType == UnitType.Building)
-                view.SetConstructionState(state, CurrentTick, fromSnapshot);
+            {
+                if (_buildingEffectsRoot == null)
+                {
+                    _buildingEffectsRoot = new GameObject("Building effects").transform;
+                    _buildingEffectsRoot.SetParent(_viewRoot, false);
+                }
+                var dimension = view.DimensionView;
+                var originCell = view.Cell;
+                string id = view.UnitId;
+                view.ConfigureBuilding(_buildingEffectsRoot, ViewCamera,
+                    () => _currentDimension == dimension && (view != null
+                        ? !view.IsFogHidden && !view.IsDimensionHidden
+                        : _fog == null || _fog.IsUnitVisibleAt(team, id, originCell)),
+                    unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0);
+                view.SetConstructionState(state, snapshotTick ?? CurrentTick, fromSnapshot);
+            }
         }
 
         /// <summary>单位渲染树挂维度层（2026-10-25 泄漏修复拍板 A；②b 泛化 dimension 落层）——与

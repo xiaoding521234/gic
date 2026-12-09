@@ -27,10 +27,10 @@ Shader "GIC/Battle/FrozenSprite"
         _PaperdollUvPerHeight ("轮廓采样比例", Vector) = (0, 0, 0, 0)
         _InkOutlineColor ("立牌内墨线", Color) = (0.075, 0.071, 0.089, 1)
         _PaperOutlineColor ("立牌外纸边", Color) = (1, 0.99, 0.966, 1)
-        _ConstructionEnabled ("施工地表裁切", Float) = 0
-        _ConstructionGroundY ("施工地面世界Y", Float) = 0
+        [HideInInspector] _BuildingSurface ("Construction, damage and repair", Vector) = (1, 0, 0, 0)
+        [HideInInspector] _BuildingSpriteCanvas ("SpriteRenderer canvas", Vector) = (0, 0, 0, 0)
         _BuildingCornerMask ("建筑缺角掩码", Vector) = (0, 0, 0, 0)
-        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.24
+        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.22
         _BuildingFragmentMode ("建筑碎片模式", Float) = 0
     }
 
@@ -56,16 +56,13 @@ Shader "GIC/Battle/FrozenSprite"
             #include "UnityCG.cginc"
             #include "FrozenFrost.cginc"
             #include "PaperdollOutline.cginc"
+            #include "BuildingPaperdoll.cginc"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             float4 _SpriteUvRect;
             fixed4 _Color;
-            float _ConstructionEnabled;
-            float _ConstructionGroundY;
-            float4 _BuildingCornerMask;
-            float _BuildingCornerSize;
-            float _BuildingFragmentMode;
+            float4 _BuildingSpriteCanvas;
 
             half4 SampleSprite(float2 uv)
             {
@@ -77,7 +74,7 @@ Shader "GIC/Battle/FrozenSprite"
                 return c;
             }
 
-            half PaperdollShape(float2 uv) { return SampleSprite(uv).a; }
+            half PaperdollShape(float2 uv) { return SampleSprite(uv).a * BuildingNeighborMask(uv); }
 
             struct appdata
             {
@@ -92,6 +89,7 @@ Shader "GIC/Battle/FrozenSprite"
                 float2 uv : TEXCOORD0;
                 float4 color : COLOR0;
                 float3 worldPos : TEXCOORD1;
+                float2 buildUv : TEXCOORD2;
             };
 
             v2f vert(appdata v)
@@ -99,22 +97,20 @@ Shader "GIC/Battle/FrozenSprite"
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = PaperdollCanvasUv(v.uv);
-                o.color = _PaperdollUvPerHeight.y > 0.0 ? _Color : v.color;
+                o.color = _BuildingFragmentMode > 0.5 ? _Color * v.color : (_PaperdollUvPerHeight.y > 0.0 ? _Color : v.color);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
+                o.buildUv = _BuildingSpriteCanvas.z > 0.0
+                    ? (v.vertex.xy - _BuildingSpriteCanvas.xy) * _BuildingSpriteCanvas.zw : o.uv;
                 return o;
             }
 
             fixed4 frag(v2f i) : SV_Target
             {
-                if (_ConstructionEnabled > 0.5 && i.worldPos.y < _ConstructionGroundY) clip(-1);
-                float corner = _BuildingCornerSize;
-                if ((_BuildingCornerMask.x > 0.5 && i.uv.x < corner && i.uv.y > 1.0 - corner)
-                    || (_BuildingCornerMask.y > 0.5 && i.uv.x > 1.0 - corner && i.uv.y > 1.0 - corner)
-                    || (_BuildingCornerMask.z > 0.5 && i.uv.x > 1.0 - corner && i.uv.y < corner)
-                    || (_BuildingCornerMask.w > 0.5 && i.uv.x < corner && i.uv.y < corner)) clip(-1);
+                BuildingClip(i.buildUv);
                 half4 c = SampleSprite(i.uv);
                 half shapeAlpha = c.a;
                 c.rgb *= i.color.rgb;
+                BuildingFinishSurface(c.rgb, i.buildUv, shapeAlpha);
 
                 [branch] if (_FrozenAmount > 0.0)
                 {

@@ -1,198 +1,253 @@
+using System;
+using GIC.Data;
 using UnityEngine;
 
 namespace GIC.Battle
 {
     public partial class UnitView
     {
-        private static readonly int ConstructionEnabledId = Shader.PropertyToID("_ConstructionEnabled");
-        private static readonly int ConstructionGroundYId = Shader.PropertyToID("_ConstructionGroundY");
+        private static readonly int BuildingSurfaceId = Shader.PropertyToID("_BuildingSurface");
+        private static readonly int BuildingSpriteCanvasId = Shader.PropertyToID("_BuildingSpriteCanvas");
         private static readonly int BuildingCornerMaskId = Shader.PropertyToID("_BuildingCornerMask");
-        private static readonly int BuildingCornerSizeId = Shader.PropertyToID("_BuildingCornerSize");
 
-        private Transform _constructionLift;
-        private bool _buildingPaperdoll;
-        private bool _buildingFractured;
-        private float _constructionRiseDistance = 1f;
-        private float _constructionProgress = 1f;
-        private float _constructionFrom = 1f;
-        private float _constructionElapsed;
-        private float _constructionDuration;
-        private bool _constructionAnimating;
-        private bool _constructionEverAnimated;
-        private int _buildingCornerMask;
-        private int _buildingVfxSequence;
+        private BuildingConstructionVisual _construction;
+        private Transform _buildingVfxRoot, _buildingPivot;
+        private Camera _buildingCamera;
+        private Func<bool> _buildingVfxVisible;
+        private bool _buildingFractured, _buildingCore;
+        private int _buildingCornerMask, _buildingVfxSequence;
+        private Vector4 _cornerWeights, _cornerTarget;
+        private float _buildingWear, _hitTime, _hitStrength, _repairTime, _buildingCueCooldown;
+        private Vector3 _buildingPush;
 
-        /// <summary>是否为已接管施工/破碎表现的 2D 建筑；3D 建筑和普通单位恒为 false。</summary>
-        public bool IsBuildingPaperdoll => _buildingPaperdoll && _buildingModel == null;
+        internal bool IsBuilding { get; private set; }
+        internal bool IsBuildingCollapsing { get; private set; }
+        internal bool HasModelCollapse => IsBuildingCollapsing && !_buildingFractured && _buildingModel != null;
+        private bool BuildingVisible => !IsFogHidden && !IsDimensionHidden;
+        private bool CanPlayBuildingCue => BuildingVisible && !HoldDeathPose && !IsBuildingCollapsing;
+        private float BuildingRadius => Mathf.Clamp(Mathf.Max(_cylinderDiameter * 0.60f,
+            _buildingModel?.FootprintRadius ?? _avatarDisplayHeight * 0.61f), 0.27f, _buildingCore ? 1.12f : 0.86f);
 
-        /// <summary>
-        /// 同步施工快照。fromSnapshot=false 用于实时 Summon，可从当前进度渐升；快照/重连传 true，
-        /// 未播放过实时动画时直接显示当前进度，绝不补播完整动画。完成后立即落到完工姿态。
-        /// 此入口同时无损血事件地校准缺角，快照不会重复生成碎片。
-        /// </summary>
-        public void SetConstructionState(UnitState state, int currentTick, bool fromSnapshot = true)
+        internal void ConfigureBuilding(Transform effectsRoot, Camera camera, Func<bool> effectVisibility, bool core)
         {
-            if (state == null || _buildingModel != null || _buildingFractured) return;
-            if (!_buildingPaperdoll) _buildingPaperdoll = true;
-            if (state.constructionFinishTick <= state.constructionStartTick || state.constructionFinishTick <= 0) return;
-            EnsureConstructionLift();
+            IsBuilding = true;
+            _buildingCore = core;
+            _buildingVfxRoot = effectsRoot;
+            _buildingCamera = camera;
+            _buildingVfxVisible = effectVisibility;
+            SetBuildingDamage(_hp, _maxHp);
+        }
 
-            float authoritative = ConstructionProgress(state.isUnderConstruction, currentTick,
-                state.constructionStartTick, state.constructionFinishTick, state.constructionStep);
-            if (!state.isUnderConstruction)
+        internal void SetConstructionState(UnitState state, int currentTick, bool fromSnapshot)
+        {
+            if (!IsBuilding || IsBuildingCollapsing || state == null || HoldDeathPose || state.hp <= 0) return;
+            var cue = _construction.Sync(state.isUnderConstruction, state.constructionStartTick, state.constructionFinishTick,
+                state.constructionStep, currentTick, !fromSnapshot);
+            ApplyBuildingSurface();
+            if (!BuildingVisible) return;
+            if (cue == ConstructionCue.Started) EmitBuildingCue(BuildingCue.Foundation);
+            if (cue == ConstructionCue.Completed) EmitBuildingCue(BuildingCue.Complete);
+        }
+
+        internal void AdvanceBuildingVisual(float? tick, float deltaSeconds)
+        {
+            if (!IsBuilding || IsBuildingCollapsing) return;
+            _buildingCueCooldown = Mathf.Max(0f, _buildingCueCooldown - deltaSeconds);
+            bool motion = _hitTime > 0f || _repairTime > 0f;
+            _hitTime = Mathf.Max(0f, _hitTime - deltaSeconds);
+            _repairTime = Mathf.Max(0f, _repairTime - deltaSeconds);
+            float before = _construction.Progress;
+            bool progressing = _construction.Advance(tick, deltaSeconds);
+            if (motion || progressing) ApplyBuildingSurface();
+            if (progressing && CanPlayBuildingCue
+                && BuildingConstructionVisual.TryGetWorkFace(before, _construction.Progress, out float side))
+                EmitBuildingCue(BuildingCue.Work, side: side);
+        }
+
+        private float BuildHeight => _construction.BuiltHeight;
+
+        private void ApplyBuildingSurface()
+        {
+            float repair = _repairTime / 0.54f;
+            for (int i = 0; i < 4; i++)
+                _cornerWeights[i] = _cornerTarget[i] > 0f ? 1f : Mathf.Min(_cornerWeights[i], repair * repair);
+            float hit = _hitTime / 0.24f;
+            Vector3 axis = transform.InverseTransformDirection(Vector3.Cross(Vector3.up, _buildingPush));
+            Vector3 lean = axis * (_hitStrength * 9f * hit * Mathf.Sin((1f - hit) * 9.5f));
+            float height = BuildHeight;
+            float flash = _hitStrength * hit * hit;
+            if (_buildingModel != null)
             {
-                _constructionAnimating = false;
-                _constructionProgress = 1f;
+                _buildingModel.SetStructurePose(height, lean);
+                _buildingModel.SetStructureSurface(_buildingWear, repair, flash, _construction.Active);
+                return;
             }
-            else if (fromSnapshot && !_constructionEverAnimated)
+
+            if (_buildingPivot != null) _buildingPivot.localRotation = Quaternion.Euler(lean);
+            var surface = new Vector4(height, _construction.Active ? 1f : 0f, _buildingWear, repair);
+            if (_videoMaterial != null)
             {
-                _constructionAnimating = false;
-                _constructionProgress = authoritative;
+                _videoMaterial.SetVector(BuildingSurfaceId, surface);
+                _videoMaterial.SetVector(BuildingCornerMaskId, _cornerWeights);
             }
+            if (_avatarRenderer != null && _avatarRenderer.sharedMaterial != null
+                && _avatarRenderer.sharedMaterial.HasProperty(BuildingSurfaceId))
+            {
+                _avatarMpb ??= new MaterialPropertyBlock();
+                _avatarMpb.SetVector(BuildingSurfaceId, surface);
+                _avatarMpb.SetVector(BuildingCornerMaskId, _cornerWeights);
+                if (_avatarRenderer is SpriteRenderer && _avatarSprite != null)
+                {
+                    var bounds = _avatarSprite.bounds;
+                    _avatarMpb.SetVector(BuildingSpriteCanvasId, new Vector4(bounds.min.x, bounds.min.y,
+                        1f / Mathf.Max(0.001f, bounds.size.x), 1f / Mathf.Max(0.001f, bounds.size.y)));
+                }
+                _avatarRenderer.SetPropertyBlock(_avatarMpb);
+            }
+            // A short warm flash, not a long all-red tint. Frost/corpse/dissolve retain their own tint authority.
+            if (!IsFrozen && !HoldDeathPose)
+                ApplyAvatarTint(Color.Lerp(Color.white, new Color(1f, 0.63f, 0.40f, 1f), flash * 0.46f));
+        }
+
+        private Vector3 BuildingFloor(float radius)
+        {
+            var pos = transform.position;
+            float ground = _groundBoard != null && _groundBoard.Map != null
+                ? _groundBoard.GetFootprintHeight(pos.x, pos.z, radius) : pos.y;
+            pos.y = Mathf.Max(pos.y, ground) + 0.025f;
+            return pos;
+        }
+
+        private BuildingEffectSite EffectSite()
+            => new BuildingEffectSite(_buildingVfxRoot, gameObject.layer, BuildingFloor(BuildingRadius), BuildingRadius, _buildingVfxVisible);
+
+        private void EmitBuildingCue(BuildingCue cue, float strength = 1f, float side = 0f)
+        {
+            var site = EffectSite();
+            var origin = site.Floor;
+            if (cue == BuildingCue.Work || cue == BuildingCue.Complete)
+            {
+                origin = _buildingModel != null ? _buildingModel.WorkFrontPoint(side) : (_tiltGroup ?? transform).TransformPoint(
+                    new Vector3(site.Radius * side, _avatarDisplayHeight * BuildHeight * 0.91f, -0.025f));
+                origin.y = Mathf.Max(site.Floor.y, origin.y);
+            }
+            if (cue == BuildingCue.Hit) origin += Vector3.up * Mathf.Max(0.07f, _avatarDisplayHeight * BuildHeight * 0.58f)
+                - _buildingPush * (site.Radius * 0.37f);
+            if (cue == BuildingCue.Repair) origin += Vector3.up * (_avatarDisplayHeight * BuildHeight * 0.28f);
+            BuildingSiteVfx.Spawn(site, cue, origin, _buildingPush, strength, NextBuildingVfxSeed(), _buildingCamera);
+        }
+
+        private int NextBuildingVfxSeed()
+        {
+            // A stable, local sequence; neither simulation RNG nor UnityEngine.Random is touched.
+            unchecked
+            {
+                int hash = 17;
+                if (UnitId != null) foreach (char c in UnitId) hash = hash * 31 + c;
+                return hash ^ (++_buildingVfxSequence * 7919);
+            }
+        }
+
+        private void SetBuildingDamage(int hp, int maxHp, int appliedDelta = 0, Vector3 push = default, bool critical = false)
+        {
+            if (!IsBuilding || IsBuildingCollapsing) return;
+            int nextMask = hp <= 0 && appliedDelta < 0 ? _buildingCornerMask : BuildingConstructionVisual.CornerMask(hp, maxHp);
+            int added = nextMask & ~_buildingCornerMask;
+            int repaired = _buildingCornerMask & ~nextMask;
+            float wear = maxHp > 0 ? 1f - Mathf.Clamp01(hp / (float)maxHp) : 0f;
+            bool changed = nextMask != _buildingCornerMask || !Mathf.Approximately(_buildingWear, wear);
+            _buildingCornerMask = nextMask;
+            _cornerTarget = BuildingFractureView.MaskVector(nextMask);
+            _buildingWear = wear;
+            if (appliedDelta < 0)
+            {
+                PlayBuildingHit(push, Mathf.Abs(appliedDelta), critical, hp > 0);
+                if (CanPlayBuildingCue && added != 0 && hp > 0 && TryGetFractureSource(out var source))
+                    BuildingFractureView.Spawn(EffectSite(), source, added, false, _buildingPush, NextBuildingVfxSeed());
+            }
+            else if (appliedDelta > 0 && CanPlayBuildingCue)
+            {
+                if (_repairTime <= 0f || repaired != 0) _repairTime = 0.54f;
+                if (repaired != 0 || _buildingCueCooldown <= 0f)
+                {
+                    EmitBuildingCue(BuildingCue.Repair);
+                    _buildingCueCooldown = 0.16f;
+                }
+            }
+            else if (repaired != 0) _cornerWeights = _cornerTarget; // Silent snapshot correction.
+            if (changed || appliedDelta != 0) ApplyBuildingSurface();
+        }
+
+        internal void PlayBuildingHit(Vector3 push, int damage, bool critical, bool shedDebris)
+        {
+            if (!IsBuilding || !CanPlayBuildingCue) return;
+            push.y = 0f;
+            _buildingPush = push.sqrMagnitude > 0.0001f ? push.normalized : transform.right;
+            _hitTime = 0.24f;
+            _hitStrength = Mathf.Lerp(0.28f, 1f, Mathf.Clamp01(damage / Mathf.Max(1f, _maxHp) * 3f + (critical ? 0.32f : 0f)));
+            if (_buildingModel == null && _buildingPivot == null && _tiltGroup != null)
+            {
+                _buildingPivot = new GameObject("Building impact pivot") { layer = gameObject.layer }.transform;
+                _buildingPivot.SetParent(transform, false);
+                _tiltGroup.SetParent(_buildingPivot, false);
+            }
+            ApplyBuildingSurface();
+            if (!shedDebris || _buildingCueCooldown > 0f) return;
+            EmitBuildingCue(BuildingCue.Hit, _hitStrength);
+            _buildingCueCooldown = 0.12f;
+        }
+
+        internal bool BeginBuildingCollapse()
+        {
+            if (!IsBuilding || IsBuildingCollapsing) return false;
+            IsBuildingCollapsing = true;
+            if (BuildingVisible)
+            {
+                // Keep large-event slots for the actual frame slices before emitting secondary dust and grit.
+                if (TryGetFractureSource(out var source))
+                    BuildingFractureView.Spawn(EffectSite(), source, 0, true, _buildingPush, NextBuildingVfxSeed());
+                EmitBuildingCue(BuildingCue.Collapse);
+            }
+            if (_buildingModel != null && BuildingVisible) BeginDeathDissolve();
             else
             {
-                if (!_constructionEverAnimated) _constructionProgress = authoritative;
-                _constructionEverAnimated = true;
-                _constructionAnimating = true;
-                _constructionFrom = _constructionProgress; // 每秒快照只校准速度，不回退或重播已显示部分。
-                _constructionElapsed = 0f;
-                _constructionDuration = Mathf.Max(0.1f,
-                    (state.constructionFinishTick - currentTick) * BattleMetrics.TickSeconds);
+                _buildingFractured = true;
+                ApplyRenderables();
             }
-
-            SetBuildingDamage(state.hp, state.maxHp, spawnFragments: false);
-            ApplyConstructionVisual();
-        }
-
-        /// <summary>
-        /// 同步建筑血量对应的 75%/50%/25% 缺角。实时伤害在 ApplyHpDelta 后传 spawnFragments=true；
-        /// 相同血量重复调用幂等。快照通常由 SetConstructionState 内部调用，不额外生成碎片。
-        /// </summary>
-        public void SetBuildingDamage(int hp, int maxHp, bool spawnFragments = true)
-        {
-            if (!IsBuildingPaperdoll || _buildingFractured) return;
-            int nextMask = BuildingCornerMaskForHealth(hp, maxHp);
-            int addedMask = nextMask & ~_buildingCornerMask;
-            _buildingCornerMask = nextMask;
-            ApplyBuildingCornerMask();
-            if (!spawnFragments || addedMask == 0 || IsFogHidden || IsDimensionHidden) return;
-            if (!TryGetFractureSource(out var source)) return;
-            BuildingFractureView.SpawnCorners(source, addedMask, NextBuildingVfxSeed(addedMask));
-        }
-
-        /// <summary>
-        /// 摧毁 2D 建筑立牌并隐藏原面片。返回 true 表示碎片 VFX 已接管，原视图可继续既有消散清理；
-        /// 非建筑、3D 模型、无可切片纹理或重复调用返回 false，调用方保留旧死亡行为。
-        /// </summary>
-        public bool PlayBuildingDestruction()
-        {
-            if (!IsBuildingPaperdoll || _buildingFractured || IsFogHidden || IsDimensionHidden) return false;
-            if (!TryGetFractureSource(out var source)) return false;
-            var vfx = BuildingFractureView.SpawnDestruction(source, NextBuildingVfxSeed(15));
-            if (vfx == null) return false;
-
-            _buildingFractured = true;
-            _constructionAnimating = false;
-            ApplyRenderables();
-            UpdateVideoPlayback();
             return true;
         }
 
-        private int NextBuildingVfxSeed(int salt)
+        internal void SetModelCollapse(float phase)
         {
-            int identity = UnitId != null ? UnitId.GetHashCode() : 0;
-            int sequence = ++_buildingVfxSequence;
-            return unchecked(identity ^ (sequence * 397) ^ (salt * 7919));
-        }
-
-        private void EnsureConstructionLift()
-        {
-            if (_constructionLift != null || _tiltGroup == null) return;
-            float top = transform.position.y + _avatarDisplayHeight;
-            if (_avatarRenderer != null) top = Mathf.Max(top, _avatarRenderer.bounds.max.y);
-            if (_videoRenderer != null) top = Mathf.Max(top, _videoRenderer.bounds.max.y);
-            _constructionRiseDistance = Mathf.Max(0.1f, top - transform.position.y + 0.05f);
-
-            var lift = new GameObject("BuildingConstructionLift").transform;
-            lift.SetParent(transform, false);
-            lift.localPosition = Vector3.zero;
-            lift.localRotation = Quaternion.identity;
-            _constructionLift = lift;
-            // 新容器初始与 root 同变换，保留 AvatarTilt 的后倾、悬浮和前移参数。
-            _tiltGroup.SetParent(_constructionLift, false);
-        }
-
-        private void AdvanceConstruction()
-        {
-            if (!IsBuildingPaperdoll || _buildingFractured) return;
-            if (_constructionAnimating)
-            {
-                _constructionElapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(_constructionElapsed / Mathf.Max(0.01f, _constructionDuration));
-                _constructionProgress = Mathf.Lerp(_constructionFrom, 1f, t);
-                if (t >= 1f) _constructionAnimating = false;
-            }
-            ApplyConstructionVisual();
-        }
-
-        private void ApplyConstructionVisual()
-        {
-            if (!IsBuildingPaperdoll || _constructionLift == null || _buildingFractured) return;
-            float sink = (1f - Mathf.Clamp01(_constructionProgress)) * _constructionRiseDistance;
-            // 显式使用世界 Y，不把下沉量写进 AvatarTilt 的 localY，因而与 billboard/后倾完全解耦。
-            _constructionLift.position = transform.position + Vector3.down * sink;
-            float groundY = transform.position.y - 0.002f;
-            if (_videoMaterial != null)
-            {
-                _videoMaterial.SetFloat(ConstructionEnabledId, 1f);
-                _videoMaterial.SetFloat(ConstructionGroundYId, groundY);
-            }
-            if (_avatarRenderer == null) return;
-            _avatarMpb ??= new MaterialPropertyBlock();
-            _avatarMpb.SetFloat(ConstructionEnabledId, 1f);
-            _avatarMpb.SetFloat(ConstructionGroundYId, groundY);
-            _avatarRenderer.SetPropertyBlock(_avatarMpb);
-        }
-
-        private void ApplyBuildingCornerMask()
-        {
-            var mask = BuildingFractureView.MaskVector(_buildingCornerMask);
-            if (_videoMaterial != null)
-            {
-                _videoMaterial.SetVector(BuildingCornerMaskId, mask);
-                _videoMaterial.SetFloat(BuildingCornerSizeId, BuildingFractureView.CornerSize);
-            }
-            if (_avatarRenderer == null) return;
-            _avatarMpb ??= new MaterialPropertyBlock();
-            _avatarMpb.SetVector(BuildingCornerMaskId, mask);
-            _avatarMpb.SetFloat(BuildingCornerSizeId, BuildingFractureView.CornerSize);
-            _avatarRenderer.SetPropertyBlock(_avatarMpb);
+            // First the roof pitches; then the bottom gives and the whole silhouette settles into the dust.
+            float pitch = Mathf.SmoothStep(0f, 1f, phase / 0.68f);
+            float drop = Mathf.Clamp01((phase - 0.10f) / 0.90f);
+            var push = _buildingPush.sqrMagnitude > 0.001f ? _buildingPush : transform.right;
+            var axis = transform.InverseTransformDirection(Vector3.Cross(Vector3.up, push));
+            _buildingModel.SetStructurePose(BuildHeight * (1f - 0.90f * drop * drop), axis * (pitch * 29f));
+            _buildingModel.SetStructureSurface(1f, 0f, 0f, false, 1f - pitch);
+            SetDissolveAlpha(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.49f, 1f, phase)));
         }
 
         private bool TryGetFractureSource(out BuildingFractureSource source)
         {
-            source = new BuildingFractureSource
+            source = default;
+            if (_buildingModel != null) return false;
+            source.VisibleHeight = BuildHeight;
+            source.DamageCorners = _cornerWeights;
+            source.UvRect = new Vector4(0f, 0f, 1f, 1f);
+            if (_videoVisible && _videoMaterial != null && _videoMaterial.mainTexture is RenderTexture frame
+                && frame.IsCreated() && _avatarVideoFlip != null)
             {
-                GroundY = transform.position.y,
-                CornerMask = _buildingCornerMask,
-                Tint = Color.white,
-                UvRect = new Vector4(0f, 0f, 1f, 1f),
-            };
-
-            if (_videoVisible && _videoRenderer != null && _videoMaterial != null
-                && _videoMaterial.mainTexture is RenderTexture && _avatarVideoFlip != null)
-            {
-                source.Texture = _videoMaterial.mainTexture;
+                source.Texture = frame;
                 source.Material = _videoMaterial;
-                source.IsVideo = true;
                 source.PackedAlpha = _surfacePacked;
-                source.Rotation = _avatarVideoFlip.rotation;
                 source.Corners = new Vector3[4];
                 for (int i = 0; i < 4; i++) source.Corners[i] = _avatarVideoFlip.TransformPoint(QuadCornerOffsets[i]);
                 return true;
             }
-
-            if (_avatarSprite == null || _avatarSpriteFlip == null || FrostSpriteMaterial == null) return false;
+            // A tightly packed/rotated sprite is kept safe by using only generic site debris.
+            if (!CanUseRect(_avatarSprite) || _avatarSpriteFlip == null || FrostSpriteMaterial == null) return false;
             var texture = _avatarSprite.texture;
             if (texture == null || texture.width <= 0 || texture.height <= 0) return false;
             var rect = _avatarSprite.textureRect;
@@ -200,62 +255,23 @@ namespace GIC.Battle
             source.Material = FrostSpriteMaterial;
             source.UvRect = new Vector4(rect.x / texture.width, rect.y / texture.height,
                 rect.width / texture.width, rect.height / texture.height);
-            source.Rotation = _avatarSpriteFlip.rotation;
-            source.Corners = new Vector3[4];
-            var bounds = _avatarSprite.bounds;
-            var center = bounds.center;
-            var extents = bounds.extents;
-            source.Corners[0] = _avatarSpriteFlip.TransformPoint(new Vector3(center.x - extents.x, center.y - extents.y, 0f));
-            source.Corners[1] = _avatarSpriteFlip.TransformPoint(new Vector3(center.x + extents.x, center.y - extents.y, 0f));
-            source.Corners[2] = _avatarSpriteFlip.TransformPoint(new Vector3(center.x + extents.x, center.y + extents.y, 0f));
-            source.Corners[3] = _avatarSpriteFlip.TransformPoint(new Vector3(center.x - extents.x, center.y + extents.y, 0f));
+            var min = (_avatarSprite.textureRectOffset - _avatarSprite.pivot) / _avatarSprite.pixelsPerUnit;
+            var max = min + rect.size / _avatarSprite.pixelsPerUnit;
+            source.Corners = new[]
+            {
+                _avatarSpriteFlip.TransformPoint(new Vector3(min.x, min.y, 0f)),
+                _avatarSpriteFlip.TransformPoint(new Vector3(max.x, min.y, 0f)),
+                _avatarSpriteFlip.TransformPoint(new Vector3(max.x, max.y, 0f)),
+                _avatarSpriteFlip.TransformPoint(new Vector3(min.x, max.y, 0f)),
+            };
             return true;
         }
 
-        internal static float ConstructionProgress(bool underConstruction, int currentTick,
-            int startTick, int finishTick, int step)
+        private void ClampBuildingPickHeight(Vector3[] corners)
         {
-            if (!underConstruction && (step >= 10 || currentTick >= finishTick)) return 1f;
-            if (finishTick > startTick)
-                return Mathf.Clamp01((currentTick - startTick) / (float)(finishTick - startTick));
-            return Mathf.Clamp01(step / 10f);
+            if (!_construction.Active) return;
+            corners[2] = Vector3.Lerp(corners[1], corners[2], BuildHeight);
+            corners[3] = Vector3.Lerp(corners[0], corners[3], BuildHeight);
         }
-
-        internal static int BuildingCornerMaskForHealth(int hp, int maxHp)
-        {
-            if (maxHp <= 0) return 0;
-            long current = System.Math.Max(0, hp), maximum = maxHp;
-            int mask = 0;
-            if (current * 4 <= maximum * 3) mask |= 1;
-            if (current * 2 <= maximum) mask |= 2;
-            if (current * 4 <= maximum) mask |= 4;
-            return mask;
-        }
-
-        private static bool BuildingPresentationSelfCheck()
-        {
-            bool thresholds = BuildingCornerMaskForHealth(100, 100) == 0
-                && BuildingCornerMaskForHealth(76, 100) == 0
-                && BuildingCornerMaskForHealth(75, 100) == 1
-                && BuildingCornerMaskForHealth(50, 100) == 3
-                && BuildingCornerMaskForHealth(25, 100) == 7
-                && BuildingCornerMaskForHealth(0, 100) == 7;
-            bool progress = Mathf.Approximately(ConstructionProgress(true, 0, 0, 200, 0), 0f)
-                && Mathf.Approximately(ConstructionProgress(true, 100, 0, 200, 5), 0.5f)
-                && Mathf.Approximately(ConstructionProgress(false, 200, 0, 200, 10), 1f);
-            bool geometry = BuildingFractureView.CornerTriangle(0).Length == 3
-                && BuildingFractureView.CornerTriangle(1).Length == 3
-                && BuildingFractureView.CornerTriangle(2).Length == 3;
-            return thresholds && progress && geometry;
-        }
-
-#if UNITY_EDITOR
-        [UnityEditor.InitializeOnLoadMethod]
-        private static void RunBuildingPresentationSelfCheck()
-        {
-            if (!BuildingPresentationSelfCheck())
-                Debug.LogError("[UnitView.Building] 建筑施工/缺角静态自检失败");
-        }
-#endif
     }
 }
