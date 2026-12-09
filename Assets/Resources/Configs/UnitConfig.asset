@@ -3301,11 +3301,12 @@ MonoBehaviour:
   - unitName: 11001
     unitType: 3
     factions: f92a0000
-    avatar: {fileID: 0}
+    avatar: {fileID: 21300000, guid: 35c4a2c1ac1755498d2d95e6d770e088, type: 3}
     cards:
     - {fileID: 21300000, guid: 6de97005878ee954789c493548eb59a2, type: 3}
     nameCard: {fileID: 21300000, guid: adf7df744d721e24bb59f9bed71f89ff, type: 3}
     "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: 74c6d2e77012d7044aa05fa9a8fbcbe0, type: 3}
+    buildingEmission: {fileID: 2800000, guid: 7a1e506605125c94bb296cd10ad68cf5, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3314,8 +3315,8 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1.5
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 1.40
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
     "\u7ACB\u724C\u524D\u79FB": 0.25
     hideInBackpack: 0
@@ -3419,10 +3420,12 @@ MonoBehaviour:
   - unitName: 3013
     unitType: 3
     factions: b90b0000
-    avatar: {fileID: 0}
-    cards: []
-    nameCard: {fileID: 0}
-    "\u7ACB\u724C\u56FE": {fileID: 0}
+    avatar: {fileID: 21300000, guid: 3eb708c439cb5a4e81c801dedb6373ca, type: 3}
+    cards:
+    - {fileID: 21300000, guid: dac8e268fd2359cb96e39291b1eeabfb, type: 3}
+    nameCard: {fileID: 21300000, guid: 93013ee0cbbc5200a0392fdddd00de55, type: 3}
+    "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: 19dd4680b2b85d24946efa2f11dea517, type: 3}
+    buildingEmission: {fileID: 2800000, guid: 82c327648b835034bd8920be913c50d6, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3431,10 +3434,10 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 1.04
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0
+    "\u7ACB\u724C\u524D\u79FB": 0.13
     hideInBackpack: 0
     starLevel: 1
     deployCost: 50
@@ -3532,10 +3535,12 @@ MonoBehaviour:
   - unitName: 3014
     unitType: 3
     factions: b90b0000
-    avatar: {fileID: 0}
-    cards: []
-    nameCard: {fileID: 0}
-    "\u7ACB\u724C\u56FE": {fileID: 0}
+    avatar: {fileID: 21300000, guid: eddc85b8a2885233a385acfeb5944041, type: 3}
+    cards:
+    - {fileID: 21300000, guid: d216e0a03cf25cd2aa1fb695a60ee9c6, type: 3}
+    nameCard: {fileID: 21300000, guid: 3469a9287e4d5e9cbd9f9a63443e797b, type: 3}
+    "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: fbefdd3cf0f555dcb87b57db8d51e204, type: 3}
+    buildingEmission: {fileID: 2800000, guid: 0719b6050ce05b28a7c02f2e2f0196f9, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3544,10 +3549,10 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 0.92
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0
+    "\u7ACB\u724C\u524D\u79FB": 0.18
     hideInBackpack: 0
     starLevel: 2
     deployCost: -64
@@ -3655,10 +3660,12 @@ MonoBehaviour:
   - unitName: 3015
     unitType: 3
     factions: b90b0000
-    avatar: {fileID: 0}
-    cards: []
-    nameCard: {fileID: 0}
+    avatar: {fileID: 21300000, guid: 17f83cc4f31556644ada3bcf8a4a5e7e, type: 3}
+    cards:
+    - {fileID: 21300000, guid: 62b5e0fe89aa540ca99a6020db28c9ef, type: 3}
+    nameCard: {fileID: 21300000, guid: e678d8e8615c5ff498de5830c3313eee, type: 3}
     "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: 068c7ff0eb888a74c85144014e61ae6e, type: 3}
+    buildingEmission: {fileID: 2800000, guid: fbb96b51b4515c2ba22cf4647a1cd5b1, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3667,10 +3674,10 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1.2727273
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 1.28
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.25
+    "\u7ACB\u724C\u524D\u79FB": 0.22
     hideInBackpack: 0
     starLevel: 3
     deployCost: -64
@@ -3759,10 +3766,12 @@ MonoBehaviour:
   - unitName: 3016
     unitType: 3
     factions: b90b0000
-    avatar: {fileID: 0}
-    cards: []
-    nameCard: {fileID: 0}
+    avatar: {fileID: 21300000, guid: 85f1913565c01914389302c7656b6839, type: 3}
+    cards:
+    - {fileID: 21300000, guid: 09f431007d3c5c29a40697b928627170, type: 3}
+    nameCard: {fileID: 21300000, guid: c076ed51f725579b9f902c9bb7633edd, type: 3}
     "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: ef8402da128613a4b8c68fe735137642, type: 3}
+    buildingEmission: {fileID: 2800000, guid: 354bcede24bd560192bdbe65a6d67666, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3771,10 +3780,10 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1.2727273
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 1.35
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.25
+    "\u7ACB\u724C\u524D\u79FB": 0.24
     hideInBackpack: 0
     starLevel: 3
     deployCost: -64
@@ -3869,10 +3878,12 @@ MonoBehaviour:
   - unitName: 3018
     unitType: 3
     factions: b90b0000
-    avatar: {fileID: 0}
-    cards: []
-    nameCard: {fileID: 0}
-    "\u7ACB\u724C\u56FE": {fileID: 0}
+    avatar: {fileID: 21300000, guid: 997d654756a45f7294cfa48b8b65ef91, type: 3}
+    cards:
+    - {fileID: 21300000, guid: d3e95fc2a5a15f2e98b231601fcd03a0, type: 3}
+    nameCard: {fileID: 21300000, guid: 13685770bfdc5a9ea281b90ec655056d, type: 3}
+    "\u7ACB\u724C\u56FE": {fileID: 21300000, guid: eb3b3da7055a53718bb04922c9eed21f, type: 3}
+    buildingEmission: {fileID: 2800000, guid: 7abb42a24fa85d9d97d30dc809cc7ee3, type: 3}
     "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
     "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
     "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
@@ -3881,10 +3892,10 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
-    "\u79BB\u5730\u9AD8\u5EA6": 0.05
-    "\u989D\u5916\u7F29\u653E": 1
+    "\u79BB\u5730\u9AD8\u5EA6": 0
+    "\u989D\u5916\u7F29\u653E": 0.92
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0
+    "\u7ACB\u724C\u524D\u79FB": 0.18
     hideInBackpack: 0
     starLevel: 2
     deployCost: -64

@@ -90,7 +90,7 @@ Shader "GIC/Battle/Curved Meadow"
                 return o;
             }
 
-            half4 Frag(Varyings i) : SV_Target { return half4(i.color, 1); }
+            half4 Frag(Varyings i) : SV_Target { return half4(GicBattleAmbient(i.color, 1.0h), 1); }
             ENDHLSL
         }
     }

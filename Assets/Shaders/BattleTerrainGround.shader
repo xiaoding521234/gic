@@ -122,10 +122,11 @@ Shader "GIC/Battle/Painted Ground"
                 {
                     // The same grade on both sides makes a fully worn shoulder match its neighbor.
                     color = lerp(color, color * _WetColor.rgb, wet * 0.38h);
-                    return half4(color * (slopeLight / 1.047h) * (1.0h - i.paint.z * 0.10h), 1);
+                    return half4(GicBattleAmbient(color, 1.0h) * (slopeLight / 1.047h) * (1.0h - i.paint.z * 0.10h), 1);
                 }
                 color = lerp(color, _WetColor.rgb * (0.76h + tone * 0.38h), wet * (0.31h + stamp.g * 0.19h));
-                return half4(color * slopeLight * (1.0h - i.paint.z * lerp(0.09h, 0.23h, saturate(i.paint.w))), 1);
+                return half4(GicBattleAmbient(color, 1.0h) * slopeLight
+                    * (1.0h - i.paint.z * lerp(0.09h, 0.23h, saturate(i.paint.w))), 1);
             }
             ENDHLSL
         }

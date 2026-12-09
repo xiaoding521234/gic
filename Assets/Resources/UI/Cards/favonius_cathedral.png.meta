@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: WilK4H/+AnlYQrVFpyfZf0TzbAz+iam9HORlABW/zkkYnF/00Gw0wH0=
+guid: 09f431007d3c5c29a40697b928627170
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -163,15 +163,15 @@ TextureImporter:
     spriteID: 5e97eb03825dee720800000000000000
     internalID: 0
     vertices: []
-    indices: 
+    indices:
     edges: []
     weights: []
     secondaryTextures: []
     nameFileIdTable: {}
-  mipmapLimitGroupName: 
+  mipmapLimitGroupName:
   pSDRemoveMatte: 0
   doOverrideTextureManagerOperations: 0
-  platformOperationGroupSettings: 
-  userData: 
-  assetBundleName: 
-  assetBundleVariant: 
+  platformOperationGroupSettings:
+  userData:
+  assetBundleName:
+  assetBundleVariant:

@@ -45,6 +45,9 @@ namespace GIC.Data
             /// <summary>战斗立牌图（纸片人全身立绘，gic-paperdoll 产物）；null 时立牌回落 avatar 头像</summary>
             public Sprite 立牌图;
 
+            /// <summary>建筑立牌夜间发光贴图，与立牌图完整矩形逐像素对齐。黑色不发光。</summary>
+            public Texture2D buildingEmission;
+
             /// <summary>攻击立牌图（2026-11-09 低成本眷属表现；仅 立牌程序化动作 生效）：攻击瞬间换用的
             /// 姿态立牌（挥击/突刺定格姿势），突进收回后换回 立牌图。素材与 立牌图 同画幅、同人物占比、
             /// 脚底线对齐（UnitView 换图不改缩放）。null=攻击只做倾身突进不换图</summary>

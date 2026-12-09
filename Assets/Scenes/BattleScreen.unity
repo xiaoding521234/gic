@@ -185,6 +185,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _board: {fileID: 976017328}
   _viewCamera: {fileID: 1233798859}
+  _battleKey: {fileID: 436431788}
   _playbackSpeed: 1
   "\u88AB\u6321\u649E\u5899\u63A2\u51FA\u5E45\u5EA6": 0.45
   "\u7ACB\u724C\u540E\u503E\u89D2": 55

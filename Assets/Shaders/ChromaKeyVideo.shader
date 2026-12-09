@@ -72,6 +72,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
             #include "FrozenFrost.cginc"
             #include "PaperdollOutline.cginc"
             #include "BuildingPaperdoll.cginc"
+            #include "BattleDaylight.hlsl"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
@@ -164,6 +165,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 c.g = min(c.g, max(c.r, c.b));
                 half4 col = half4(c.rgb * _Color.rgb * i.shade, shapeAlpha);
                 BuildingFinishSurface(col.rgb, i.uv, shapeAlpha);
+                col.rgb = GicBattleAmbient(col.rgb, 0.84h);
 
                 [branch] if (_FrozenAmount > 0.0)
                 {

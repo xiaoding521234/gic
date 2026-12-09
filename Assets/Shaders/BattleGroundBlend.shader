@@ -142,7 +142,7 @@ Shader "GIC/Battle/Blend Ground"
                     smoothstep(0.03h, 0.83h, -i.high.w));
                 submergedSand *= 0.93h + 0.18h * silt.b - 0.12h * silt.g;
                 color = lerp(color, submergedSand, bed);
-                return half4(color * GicGroundLight(i.light.y) * GicTerrainShade(i.landscape.z), 1.0h);
+                return half4(GicBattleAmbient(color, 1.0h) * GicGroundLight(i.light.y) * GicTerrainShade(i.landscape.z), 1.0h);
             }
             ENDHLSL
         }

@@ -32,6 +32,8 @@ Shader "GIC/Battle/FrozenSprite"
         _BuildingCornerMask ("建筑缺角掩码", Vector) = (0, 0, 0, 0)
         _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.22
         _BuildingFragmentMode ("建筑碎片模式", Float) = 0
+        [PerRendererData] _BuildingEmissionMap ("Building emission", 2D) = "black" {}
+        [HideInInspector] _BuildingLampPower ("Building lamp power", Range(0, 1)) = 0
     }
 
     SubShader
@@ -57,12 +59,15 @@ Shader "GIC/Battle/FrozenSprite"
             #include "FrozenFrost.cginc"
             #include "PaperdollOutline.cginc"
             #include "BuildingPaperdoll.cginc"
+            #include "BattleDaylight.hlsl"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
             float4 _SpriteUvRect;
             fixed4 _Color;
             float4 _BuildingSpriteCanvas;
+            sampler2D _BuildingEmissionMap;
+            half _BuildingLampPower;
 
             half4 SampleSprite(float2 uv)
             {
@@ -111,6 +116,9 @@ Shader "GIC/Battle/FrozenSprite"
                 half shapeAlpha = c.a;
                 c.rgb *= i.color.rgb;
                 BuildingFinishSurface(c.rgb, i.buildUv, shapeAlpha);
+                c.rgb = GicBattleAmbient(c.rgb, 0.84h);
+                [branch] if (_BuildingLampPower > 0.0h && shapeAlpha > 0.003h && _BuildingFragmentMode <= 0.5)
+                    c.rgb += tex2D(_BuildingEmissionMap, saturate(i.buildUv)).rgb * _BuildingLampPower * 0.94h;
 
                 [branch] if (_FrozenAmount > 0.0)
                 {

@@ -165,6 +165,7 @@ Shader "GIC/Battle/Painted Lake"
                 water.a = saturate(water.a + foam * 0.30h + mirror * 0.23h) * wetEdge;
                 [branch] if (_LakeIceActive > 0.5h)
                     water = GicApplyLakeIce(water, i.grid, i.uv, smoothstep(0.005h, 0.047h, shore), glint);
+                water.rgb = GicBattleAmbient(water.rgb, 1.0h);
                 return water;
             }
             ENDHLSL

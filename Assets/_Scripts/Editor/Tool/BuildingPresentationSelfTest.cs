@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using GIC.Battle;
+using GIC.Data;
 using UnityEditor;
 using UnityEngine;
 
@@ -15,7 +16,58 @@ namespace GIC.Editor
             VerifyAssemblyMotion();
             VerifyDamage();
             VerifyShards();
-            Debug.Log("[GIC.Buildings] PASS: construction reconciliation, physical assembly, damage tiers and fracture geometry.");
+            VerifyLighting();
+            VerifyBuildingArtwork();
+            Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight and building artwork.");
+        }
+
+        private static void VerifyLighting()
+        {
+            var dawn = BattleDaylight.Sample(360f);
+            var day = BattleDaylight.Sample(720f);
+            var sunset = BattleDaylight.Sample(1110f);
+            var night = BattleDaylight.Sample(1380f);
+            Require(BattleDaylight.MinutesAtSecond(0) == 360f && BattleDaylight.MinutesAtSecond(1080) == 0f,
+                "Lighting must follow the 06:00 battle clock through midnight.");
+            Require(dawn.Lamps > 0f && dawn.Lamps < 1f && day.Lamps == 0f && sunset.Lamps > 0f && night.Lamps == 1f,
+                "Windows must dim at dawn and switch on gradually at dusk.");
+            Require(dawn.Ambient.x > dawn.Ambient.z && day.Ambient == Vector3.one
+                && night.Ambient.z > night.Ambient.x && night.KeyStrength < day.KeyStrength
+                && Vector3.Dot(day.Key, night.Key) < 0.9f,
+                "The board needs a warm dawn, clear day and a cooler, weaker moon from another direction.");
+            for (float m = 0f; m < 1440f; m += 0.5f)
+            {
+                var a = BattleDaylight.Sample(m);
+                var b = BattleDaylight.Sample(m + 0.5f);
+                Require(a.Lamps >= 0f && a.Lamps <= 1f && Near(a.Key.sqrMagnitude, 1f)
+                    && (a.Ambient - b.Ambient).sqrMagnitude < 0.00015f && Mathf.Abs(a.Lamps - b.Lamps) < 0.014f,
+                    "Light must interpolate continuously, including across midnight.");
+            }
+            Require(BattleDaylight.LampPower(1f, true, 0f, false) == 0f && BattleDaylight.LampPower(1f, false, 0f, true) == 0f
+                && BattleDaylight.LampPower(0f, false, 0f, false) == 0f && BattleDaylight.LampPower(1f, false, 0f, false) == 1f
+                && BattleDaylight.LampPower(1f, false, 0.7f, false) < 1f,
+                "Building lamps must be off during construction/collapse and weaken with damage.");
+        }
+
+        private static void VerifyBuildingArtwork()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<UnitConfig>("Assets/Resources/Configs/UnitConfig.asset");
+            Require(config != null, "Missing unit asset.");
+            var buildings = config.unitDataList.Where(x => x != null && x.unitType == UnitType.Building).ToArray();
+            Require(buildings.Length >= 6, "Building art check must cover the playable set.");
+            foreach (var data in buildings)
+            {
+                string label = data.unitName.ToString();
+                Require(data.建筑模型 == null && data.立牌图 != null && data.立牌动画视频 == null
+                    && data.avatar != null && data.nameCard != null && data.cards?.Count > 0 && data.cards.All(x => x != null),
+                    $"{label}: missing a static standee, avatar, card art or namecard.");
+                var emission = data.buildingEmission;
+                Require(emission != null && emission.width == data.立牌图.rect.width && emission.height == data.立牌图.rect.height,
+                    $"{label}: lamp texture must align to the full standee rect.");
+                var importer = AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(emission)) as TextureImporter;
+                Require(importer != null && importer.sRGBTexture && importer.npotScale == TextureImporterNPOTScale.None,
+                    $"{label}: lamp texture must preserve its painted colors and dimensions.");
+            }
         }
 
         private static void VerifyAssemblyMotion()

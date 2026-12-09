@@ -1,6 +1,8 @@
 #ifndef GIC_BATTLE_TERRAIN_COMMON_INCLUDED
 #define GIC_BATTLE_TERRAIN_COMMON_INCLUDED
 
+#include "BattleDaylight.hlsl"
+
 // Board-space macro color; mirrors BattleTerrainSurface.MeadowField for vegetation density.
 float GicMeadowField(float2 p)
 {
@@ -9,7 +11,7 @@ float GicMeadowField(float2 p)
 }
 
 // Same warm key as the painted faces of the environment, with no extra shadow pass.
-static const half3 GicTerrainSun = half3(0.321, 0.766, -0.556);
+#define GicTerrainSun GicBattleLightDirection()
 
 // Linear colors shared by the meadow floor and the foot of every blade.
 half3 GicMeadowBase(half field)

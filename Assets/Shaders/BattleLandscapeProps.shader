@@ -40,7 +40,7 @@ Shader "GIC/Battle/Landscape Props"
                 float2 p = i.local.xz + i.local.y * float2(0.49, -0.63);
                 half brush = sin(p.x * 32.0 + sin(p.y * 67.0) * 1.2) * sin(p.y * 33.0 + p.x * 27.0);
                 half detail = 1.0h + brush * (1.0h - smoothstep(0.045, 0.12, length(fwidth(p)))) * 0.085h;
-                return half4(i.color * detail, 1);
+                return half4(GicBattleAmbient(i.color, 1.0h) * detail, 1);
             }
             ENDHLSL
         }

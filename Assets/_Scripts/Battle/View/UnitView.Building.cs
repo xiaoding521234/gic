@@ -9,12 +9,16 @@ namespace GIC.Battle
         private static readonly int BuildingSurfaceId = Shader.PropertyToID("_BuildingSurface");
         private static readonly int BuildingSpriteCanvasId = Shader.PropertyToID("_BuildingSpriteCanvas");
         private static readonly int BuildingCornerMaskId = Shader.PropertyToID("_BuildingCornerMask");
+        private static readonly int BuildingEmissionMapId = Shader.PropertyToID("_BuildingEmissionMap");
+        private static readonly int BuildingLampPowerId = Shader.PropertyToID("_BuildingLampPower");
 
         private BuildingConstructionVisual _construction;
         private Transform _buildingVfxRoot, _buildingPivot;
         private Camera _buildingCamera;
         private Func<bool> _buildingVfxVisible;
         private bool _buildingFractured, _buildingCore;
+        private bool _hasBuildingLamp;
+        private float _buildingLampPower;
         private int _buildingCornerMask, _buildingVfxSequence;
         private Vector4 _cornerWeights, _cornerTarget;
         private float _buildingWear, _hitTime, _hitStrength, _repairTime, _buildingCueCooldown;
@@ -28,14 +32,41 @@ namespace GIC.Battle
         private float BuildingRadius => Mathf.Clamp(Mathf.Max(_cylinderDiameter * 0.60f,
             _buildingModel?.FootprintRadius ?? _avatarDisplayHeight * 0.61f), 0.27f, _buildingCore ? 1.12f : 0.86f);
 
-        internal void ConfigureBuilding(Transform effectsRoot, Camera camera, Func<bool> effectVisibility, bool core)
+        internal void ConfigureBuilding(Transform effectsRoot, Camera camera, Func<bool> effectVisibility,
+            bool core, Texture2D emission = null)
         {
             IsBuilding = true;
             _buildingCore = core;
             _buildingVfxRoot = effectsRoot;
             _buildingCamera = camera;
             _buildingVfxVisible = effectVisibility;
+            // 发光贴图使用完整立牌画布 UV，不能用紧密打包 sprite 的图集 UV 代替。
+            _hasBuildingLamp = emission != null && _avatarSprite != null && _avatarMpb != null
+                && emission.width == _avatarSprite.rect.width && emission.height == _avatarSprite.rect.height
+                && _avatarRenderer is MeshRenderer
+                && _avatarRenderer.sharedMaterial != null && _avatarRenderer.sharedMaterial.HasProperty(BuildingEmissionMapId);
+            if (_hasBuildingLamp)
+            {
+                _avatarMpb.SetTexture(BuildingEmissionMapId, emission);
+                _avatarRenderer.SetPropertyBlock(_avatarMpb);
+            }
             SetBuildingDamage(_hp, _maxHp);
+        }
+
+        /// <summary>建筑窗灯随昼夜点亮；灯光继承施工、损伤、迷雾和维度的立牌状态。</summary>
+        public void SetNightEmission(float factor)
+        {
+            if (_buildingModel != null)
+            {
+                _buildingModel.SetNightEmission(factor);
+                return;
+            }
+            if (!_hasBuildingLamp || _avatarRenderer == null) return;
+            float power = BattleDaylight.LampPower(factor, _construction.Active, _buildingWear, IsBuildingCollapsing || _hp <= 0);
+            if (power == _buildingLampPower || (power > 0f && Mathf.Abs(power - _buildingLampPower) < 0.001f)) return;
+            _buildingLampPower = power;
+            _avatarMpb.SetFloat(BuildingLampPowerId, power);
+            _avatarRenderer.SetPropertyBlock(_avatarMpb);
         }
 
         internal void SetConstructionState(UnitState state, int currentTick, bool fromSnapshot)

@@ -287,7 +287,8 @@ namespace GIC.Battle
         /// <summary>单位配置（DI 容器 [Bean] 缓存——ConfigManager 产出；2026-09-23 审查 Y10 收口，Bind 时注入）</summary>
         [Autowired] private UnitConfig _unitConfig;
         // P6 残留审计 D1（docs/active/49）：TurnFlowController 已删除——客户端相位恒走消息派生。
-        private float _windowNightFactor = 1f;
+        [SerializeField] private Light _battleKey;
+        private readonly BattleDaylight _daylight = new BattleDaylight();
 
         /// <summary>单位显示色解析器（2026-10-12 用户拍板「单位显示的颜色应当是玩家色，本游戏没有
         /// 队伍色，否则无法区分哪些单位是自己的，哪些是队友的」）：HUD Bind 注入 playerId→Color
@@ -346,8 +347,11 @@ namespace GIC.Battle
             }
         }
 
+        private void OnDisable() => _daylight.Reset();
+
         private void OnDestroy()
         {
+            _daylight.Reset();
             ClearTickSkillVisuals();
             ClearUnitVideos();
             // 维度视角清理（2026-10-26 返修）：相机可能跨对局存活（场景复用/沙盒重开等路径）——退出时
@@ -419,20 +423,26 @@ namespace GIC.Battle
             // 立牌面向战场相机（固定斜俯视，逐帧保持即可；相机不动时开销可忽略）
             _billboardRotation = BattleViewFactory.StandeeFacing(ViewCamera);
 
-            // 建筑窗灯只随战斗独立时钟变化。P6 残留审计修复（docs/active/49 C4/D1）：
-            // 即时制无选择倒计时（selectLimitSeconds 恒 0），旧 LAN 客户端倒数链已删除；
-            // 时钟兜底改按「每秒 +1 分钟」推导——turnNumber 已是逻辑秒，旧回合常量
-            // BattleClockMinutesPerTurn=20 会让昼夜窗灯跑成 20 倍速。
-            int battleMinutes = RTSFlowController.BattleClockStartMinutes + BattleMetrics.BattleClockMinutesPerSecond
-                * Mathf.Max(0, LatestSnapshot?.turnNumber ?? 0);
-            float nightTarget = BuildingModelView.NightTargetForMinutes(battleMinutes);
-            _windowNightFactor = Mathf.MoveTowards(_windowNightFactor, nightTarget, Time.deltaTime * 2f);
             float? constructionTick = _tickSkillFlow?.PresentationTick + 1f;
+            if (LatestSnapshot != null)
+            {
+                // 只在已同步的秒拍内补间；暂停、终局及网络等待不走墙钟。
+                float minutes = BattleDaylight.MinutesAtSecond(LatestSnapshot.turnNumber);
+                if (_tickSkillFlow != null && _tickSkillFlow.Phase != BattlePhase.Idle)
+                {
+                    int tick = _tickSkillFlow.CurrentTick;
+                    float fraction = (tick % BattleMetrics.TicksPerSecond)
+                        + Mathf.Clamp01(constructionTick.GetValueOrDefault() - tick);
+                    minutes = _tickSkillFlow.BattleTimeMinutes
+                        + fraction / BattleMetrics.TicksPerSecond * BattleMetrics.BattleClockMinutesPerSecond;
+                }
+                _daylight.Apply(minutes, _battleKey);
+            }
             foreach (var view in _views.Values)
             {
                 if (view == null || !view.IsBuilding) continue;
                 view.AdvanceBuildingVisual(constructionTick, Time.deltaTime);
-                view.SetNightEmission(_windowNightFactor);
+                view.SetNightEmission(_daylight.Lamps);
             }
 
             // 地脉滤镜灵雾漂移（决策九十一）：滤镜激活（alpha>0）才驱动——锚点慢正弦漂+透明度呼吸
@@ -733,6 +743,7 @@ namespace GIC.Battle
 
             int initialTick = message.initialSnapshot.turnNumber * BattleMetrics.TicksPerSecond;
             _latestSegmentTick = initialTick;
+            _daylight.Apply(BattleDaylight.MinutesAtSecond(message.initialSnapshot.turnNumber), _battleKey);
             foreach (var state in message.initialSnapshot.units)
                 CreateView(state, snapshotTick: initialTick);
 
@@ -2836,8 +2847,10 @@ namespace GIC.Battle
                     () => _currentDimension == dimension && (view != null
                         ? !view.IsFogHidden && !view.IsDimensionHidden
                         : _fog == null || _fog.IsUnitVisibleAt(team, id, originCell)),
-                    unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0);
+                    unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0,
+                    unitData.buildingEmission);
                 view.SetConstructionState(state, snapshotTick ?? CurrentTick, fromSnapshot);
+                view.SetNightEmission(_daylight.Lamps);
             }
         }
 
