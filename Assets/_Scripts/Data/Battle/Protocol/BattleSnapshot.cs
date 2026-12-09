@@ -69,10 +69,7 @@ namespace GIC.Data
         /// 0=未填（旧快照/异常）——消费方回落 UnitConfig 星级换算）</summary>
         public int tier;
 
-        /// <summary>探索视野（2026-10-17 迷雾批追拍六「1命视野真源化」）：Host 从 UnitStats.VisionRange
-        /// 终值填充（=config 基值+命座 StatBoost——安柏 1命 +C1Vision 随此进快照，docs/active/44 §9-③）；
-        /// **P5 视野 cm 化：值域=厘米**（格域消费方 ÷CellMetrics.CellSizeCm）；
-        /// 客户端 BattleFog 首选直读（零配置解析链）。0=未填（旧端/手工构造态）——消费方回落 config 基值链</summary>
+        /// <summary>探索视野终值（厘米，含命座）；逐拍破雾使用模拟的同源属性，而不是从快照推算。</summary>
         public int exploreVision;
 
         // ==================== 连续位置与冷却（决策九十五 P3，蓝图 §8） ====================

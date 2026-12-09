@@ -45,7 +45,104 @@ namespace GIC.Editor
             RunCase("25cm 窄水跨步，松开后在对岸停止且双端与回放逐拍一致", VerifyFineCrossingSync);
             RunCase("脚下融冰与跨步两岸失效均退回原岸", VerifyFineTerrainRetreat);
             RunCase("连续部署在厘米位置结算，失败不扣费", VerifyFineDeployment);
+            RunCase("破雾效率默认/覆写、取最大值、不在视野时续存进度", VerifyFogRates);
+            RunCase("未破雾禁止圆体通过和部署，安柏完成后摇杆可通过", VerifyFogTraversal);
+            RunCase("同批输入下双端与回放的破雾与移动状态一致", VerifyFogSync);
             return report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过").ToString();
+        }
+
+        private static void VerifyFogRates()
+        {
+            var data = new UnitConfig.UnitData { starLevel = 2 };
+            Expect(data.GetEffectiveFogEfficiency() == 50 && data.GetEffectiveFogEfficiency(UnitTier.Companion) == 100,
+                "眷属默认 50%，普通角色默认 100%");
+            data.破雾效率 = 150;
+            Expect(data.GetEffectiveFogEfficiency() == 150, "显式配置须覆盖眷属默认效率");
+            var config = Resources.Load<UnitConfig>("Configs/UnitConfig");
+            Expect(config?.GetUnitData(UnitName.Amber)?.GetEffectiveFogEfficiency() == 200, "安柏资产未设为 200%");
+            var book = new BattleFogExploration(3, 1);
+            var a = book.For(TeamType.A);
+            var b = book.For(TeamType.B);
+            var c = book.For(TeamType.C);
+            var cell = new BattleCell(1, 0);
+            for (int tick = 1; tick <= 120; tick++)
+            {
+                book.BeginTick();
+                a.Offer(cell, 0, 100);
+                a.Offer(cell, 0, 200);
+                a.Offer(cell, 0, 50);
+                b.Offer(cell, 0, 50);
+                c.Offer(cell, 0, 100);
+                book.Advance();
+                Expect(a.IsOpen(1, 0) == (tick >= 30) && b.IsOpen(1, 0) == (tick >= 120) && c.IsOpen(1, 0) == (tick >= 60),
+                    $"第 {tick} 拍破雾效率叠加、越队共享或早开格");
+            }
+            book.BeginTick();
+            a.Offer(new BattleCell(2, 0), 0, 100);
+            book.Advance();
+            book.BeginTick();
+            int prior = a.WorkAt(2);
+            book.Advance();
+            Expect(prior == 100 && a.WorkAt(2) == prior && a.RateAt(2) == 0, "离开视野后仍在推进或进度被清空");
+            for (int tick = 2; tick <= 119; tick++)
+            {
+                book.BeginTick();
+                a.Offer(new BattleCell(2, 0), 0, 50);
+                book.Advance();
+                Expect(a.IsOpen(2, 0) == (tick == 119), $"切换到 50% 继续破雾时，第 {tick} 拍状态不正确");
+            }
+            var dense = BattleFog.SurfaceState(0f, 0f);
+            var thinning = BattleFog.SurfaceState(0.5f, 0f);
+            var finalVeil = BattleFog.SurfaceState(1f, 0f);
+            var fading = BattleFog.SurfaceState(1f, 0.5f);
+            Expect(dense.r < thinning.r && thinning.r < finalVeil.r
+                && dense.g - thinning.g > thinning.g - finalVeil.g && finalVeil.g >= 158,
+                "雾团应逐渐散开，对战雾底保留非线性下限");
+            Expect(dense.a == 255 && thinning.a == 255 && finalVeil.a == 255
+                && fading.a > 0 && fading.a < 255 && BattleFog.SurfaceState(1f, 1f).a == 0,
+                "任务底盖必须在确认破雾后才开始消散");
+        }
+
+        private static void VerifyFogTraversal()
+        {
+            using var f = new AmberTickFixture(fog: BattleFogMode.Skirmish, replay: true, fineTerrain: true);
+            var sim = f.Sim;
+            var cell = new BattleCell(2, 3);
+            var target = new Vector2Int(cell.CenterXCm, cell.CenterYCm);
+            var deploy = new Vector2Int(150, 50);
+            int bank = 200 - CollisionRadius(f.Caster);
+            Expect(sim.IsFogExplored(TeamType.A, sim.GetPosition(f.Caster)) && !sim.IsFogExplored(TeamType.A, cell),
+                "初始站位之外的视野不应立即破雾");
+            foreach (ForceType force in new[] { ForceType.Walk, ForceType.Fly })
+                Expect(!RTSPathfinder.IsReachable(sim, 150, 350, target.x, target.y, force, CollisionRadius(f.Caster)),
+                    "寻路不应通过未破雾区块");
+            Expect(DeployUnitExecutor.CheckDeployPoint(sim, AmberTickFixture.P1, deploy, f.Caster.RawData)
+                == BattleTerrainRules.Placement.Unexplored, "部署绕过迷雾门控");
+            f.Hold(f.Caster, AmberTickFixture.P1, 1000, 0);
+            f.StepTo(29);
+            Expect(sim.GetPosCm(f.Caster).x == bank && !sim.IsFogExplored(TeamType.A, cell), "在破雾前越过了锁定边界");
+            f.StepTo(30);
+            Expect(sim.GetPosCm(f.Caster).x == bank && sim.IsFogExplored(TeamType.A, cell)
+                && !sim.IsFogExplored(TeamType.B, cell), "安柏须恰在 30 拍开格，且仅本队开格");
+            Expect(BattleHeuristics.PathReachable(sim, f.Caster, target.x, target.y), "开格后寻路仍使用旧阻挡图");
+            f.StepTo(31);
+            Expect(sim.GetPosCm(f.Caster).x > bank, "破雾后持续摇杆没有恢复移动");
+        }
+
+        private static void VerifyFogSync()
+        {
+            using var host = new AmberTickFixture(fog: BattleFogMode.Mission, networked: true);
+            using var client = new AmberTickFixture(fog: BattleFogMode.Mission, networked: true, host: false);
+            using var replay = new AmberTickFixture(fog: BattleFogMode.Mission, networked: true, replay: true);
+            host.Hold(host.Caster, AmberTickFixture.P1, 1000, 0);
+            for (int tick = 1; tick <= 65; tick++)
+            {
+                Expect(StepBothTo(host.Flow, host.Wire, client.Flow, tick), $"迷雾联机推进失败 tick={tick}");
+                var batch = BattleJsonSerializer.Instance.Deserialize<InputBatchMessage>(
+                    BattleJsonSerializer.Instance.Serialize(host.Wire.FindBatch(tick)));
+                Expect(replay.Flow.StepReplay(batch) && SameState(host.Sim, client.Sim) && SameState(host.Sim, replay.Sim),
+                    $"探索或位移在第 {tick} 拍分叉");
+            }
         }
 
         private static int CollisionRadius(Unit unit)

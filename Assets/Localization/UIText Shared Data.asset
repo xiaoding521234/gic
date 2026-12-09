@@ -1259,6 +1259,10 @@ MonoBehaviour:
     m_Key: Battle_DeployRejected
     m_Metadata:
       m_Items: []
+  - m_Id: 12109
+    m_Key: Battle_DeployFog
+    m_Metadata:
+      m_Items: []
   - m_Id: 12037
     m_Key: Battle_TipConfirmConstellation
     m_Metadata:

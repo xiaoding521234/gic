@@ -36,7 +36,7 @@ namespace GIC.Data
         public Material 连续地表;
         public Material 手绘湖水;
         public Material 手绘草叶;
-        [Tooltip("每米每轴的植被候选数；会按草甸疏密、岸线和道路筛选。0 仅保留草地表面。")]
+        [Tooltip("岸边点缀的每米每轴采样数；细草叶每轴加密两倍，再按岸线和道路筛选。0 仅保留草地表面。")]
         [Range(0, 10)] public int 草甸采样密度 = 8;
 
         internal bool HasPaintedTerrain => 使用手绘地形 && 连续地表 != null && 手绘湖水 != null;

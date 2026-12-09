@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GIC.Data;
+using UnityEngine;
 namespace GIC.Battle
 {
 
@@ -195,7 +196,8 @@ namespace GIC.Battle
                 }
 
                 var dest = BattleHeuristics.StandoffTargetCm(sim, unit, target, attackRangeCm);
-                if (!BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z)) return false;
+                if (!BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z)
+                    && !BattleHeuristics.TryApproachFogFront(sim, unit, new Vector2Int(dest.x, dest.z), out _)) return false;
                 action = MoveTo(dest.x, dest.z);
                 return true;
             }

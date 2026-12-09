@@ -11,6 +11,22 @@ float GicMeadowField(float2 p)
 // Same warm key as the painted faces of the environment, with no extra shadow pass.
 static const half3 GicTerrainSun = half3(0.321, 0.766, -0.556);
 
+// Linear colors shared by the meadow floor and the foot of every blade.
+half3 GicMeadowBase(half field)
+{
+    return lerp(half3(0.198h, 0.425h, 0.022h), half3(0.323h, 0.562h, 0.009h), field);
+}
+
+half GicGroundLight(half sun)
+{
+    return lerp(0.64h, 1.09h, saturate(sun * 0.72h + 0.39h));
+}
+
+half3 GicTerrainShade(half shadow)
+{
+    return lerp(half3(1, 1, 1), half3(0.34h, 0.58h, 0.76h), shadow);
+}
+
 half3 GicGradeGround(half3 source, half4 paint)
 {
     half luma = saturate(dot(source, half3(0.2126h, 0.7152h, 0.0722h)));

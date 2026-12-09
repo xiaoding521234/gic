@@ -7,6 +7,8 @@ namespace GIC.Battle
     public partial class BattlePlayer
     {
         private RTSFlowController _tickSkillFlow;
+        internal BattleSimState FogSimulation => _tickSkillFlow?.Simulation;
+        internal float FogVisualTick => Mathf.Max(0f, _tickSkillFlow?.PresentationTick ?? 0f);
         private const float MmPerCell = CellMetrics.CellSizeCm * 10f;
 
         private sealed class LiveArrow
@@ -67,8 +69,6 @@ namespace GIC.Battle
                     }
                     break;
                 case BattleCommand.EffectKindTickLineImpact:
-                    if (command.value != 0 && IsAlliedTickEffect((TeamType)command.visibilityScope))
-                        _fog?.RevealCells(command.path);
                     if (!_lineWarnings.TryGetValue(command.tickEffectId, out var warning)) break;
                     bool finished = ConfirmRainImpact(warning.Rain, tick);
                     if (tick >= command.lastImpactTick && finished)

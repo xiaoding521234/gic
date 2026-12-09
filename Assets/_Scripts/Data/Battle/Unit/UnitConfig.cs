@@ -191,11 +191,14 @@ namespace GIC.Data
 
             /// <summary>探索视野（原「迷雾视野」，2026-10-17 迷雾批改名）：可自动破除迷雾的范围
             /// ——**厘米**（决策九十五 P5 视野域 cm 化：回落 1 格→100、安柏/协议核心 2 格→200 已迁资产）
-            /// ——迷雾系统（docs/active/44）真消费方=BattleFog 揭雾半径（两侧同源口径）。
+            /// ——迷雾系统（docs/active/44）按 UnitStats.VisionRange 终值计算探查半径。
             /// StatType.VisionRange 基值管线（安柏 1命「视野提升」休眠数据位挂此管线，C1Vision 参数已迁 cm）。
             /// 序列化兼容：FormerlySerializedAs 保旧资产「迷雾视野」字段值零迁移。</summary>
             [UnityEngine.Serialization.FormerlySerializedAs("迷雾视野")]
             public int 探索视野 = Unspecified;
+
+            [Tooltip("100% 在 3 秒内破雾；未指定时眷属 50%、其余 100%。同队覆盖只取最高效率。")]
+            public int 破雾效率 = Unspecified;
 
             [Header("标签")]
             public UnitTag[] tags;
@@ -342,6 +345,13 @@ namespace GIC.Data
             public int GetEffectiveHP() => IsSpecified(baseHP) ? baseHP : GetHPByStarLevel();
             public int GetEffectiveAttackVision() => IsSpecified(攻击视野) ? 攻击视野 : 500;
             public int GetEffectiveExploreVision() => IsSpecified(探索视野) ? 探索视野 : 100;
+
+            /// <summary>未显式填写时按实际单位层级回落；低星建筑不视为眷属。</summary>
+            public int GetEffectiveFogEfficiency(UnitTier? tier = null)
+            {
+                if (破雾效率 > 0) return 破雾效率;
+                return IsCharacter && (tier ?? UnitTierHelper.FromStars(starLevel)) == UnitTier.Familiar ? 50 : 100;
+            }
             public int GetEffectiveLifeSteal() => IsSpecified(baseLifeSteal) ? baseLifeSteal : 0;
             public int GetEffectiveHealEfficiency() => IsSpecified(baseHealEfficiency) ? baseHealEfficiency : 100;
             public int GetEffectiveHarvestEfficiency() => baseHarvestEfficiency > 0 ? baseHarvestEfficiency : 100;

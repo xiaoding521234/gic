@@ -4,9 +4,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 战斗迷雾模式（2026-10-17 迷雾批，docs/active/44）：对局级表现层配置，随开局链
-    /// （房间名册 → StartBattleEvent/BattleLaunchConfig → BattleScreen）透传，LAN 各端同模式。
-    /// 迷雾=纯表现层系统（客户端本地计算本方探索集），Host 模拟零感知。
+    /// 战斗迷雾模式。启用时，各端在同一模拟拍累计本队探查进度，未破雾区块不可通行。
     /// </summary>
     [Serializable]
     public enum BattleFogMode

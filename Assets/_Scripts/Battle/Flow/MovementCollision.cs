@@ -169,7 +169,8 @@ namespace GIC.Battle
             BattleTerrainRules.Crossing crossing = default)
         {
             soft = null;
-            if (!BattleTerrainRules.ClearSweep(sim.Map, force, from, to, radius, crossing)
+            if (!sim.CanSweepFog(unit, from, to, radius)
+                || !BattleTerrainRules.ClearSweep(sim.Map, force, from, to, radius, crossing)
                 || sim.WaterCrossings.Blocks(unit, force, from, to, radius)) return Obstacle.Fixed;
             foreach (var pair in sim.SortedUnits())
             {

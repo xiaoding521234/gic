@@ -370,7 +370,7 @@ namespace GIC.Battle
             var forceType = MovementCollision.MoveTypeOf(self);
             if (sim.SweptMovementEnabled)
                 return RTSPathfinder.IsReachable(sim, pos.x, pos.y, toXCm, toZCm, forceType,
-                    RTSMovementSystem.RadiusCmOf(self));
+                    RTSMovementSystem.RadiusCmOf(self), sim.TeamOfUnit(self));
             if (pos.x == toXCm && pos.y == toZCm) return true; // 已到=可达
 
             // 同 tick 结果缓存（2026-11-07 后期卡顿 A 批）：位置与占位只在该 tick 开头推进
@@ -397,6 +397,18 @@ namespace GIC.Battle
             bool reachable = RTSPathfinder.IsReachable(sim, pos.x, pos.y, toXCm, toZCm, forceType);
             if (unitId != null && _reachCache.Count < 50000) _reachCache[key] = reachable; // 上限兜底防异常涨
             return reachable;
+        }
+
+        internal static bool TryApproachFogFront(BattleSimState sim, Unit unit, Vector2Int goal, out Vector2Int stop)
+        {
+            stop = default;
+            if (sim.FogMode == BattleFogMode.None || !sim.SweptMovementEnabled) return false;
+            var from = sim.GetPosCm(unit);
+            int radius = RTSMovementSystem.RadiusCmOf(unit);
+            if (sim.CanSweepFog(unit, from, goal, radius)) return false;
+            var graph = sim.Navigation.For(sim, MovementCollision.MoveTypeOf(unit), radius, sim.TeamOfUnit(unit));
+            return graph.TryRoute(from, goal, true, out _, out _, out stop)
+                && (stop - goal).sqrMagnitude < (from - goal).sqrMagnitude;
         }
 
         // PathReachable 同 tick 缓存载体（键含起点与终点——单位位置变化自然换键）

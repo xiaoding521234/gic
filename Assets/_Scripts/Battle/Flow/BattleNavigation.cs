@@ -15,7 +15,7 @@ namespace GIC.Battle
             (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14),
         };
 
-        private readonly Dictionary<(ForceType, int), Graph> _graphs = new();
+        private readonly Dictionary<(ForceType, int, BattleFogExploration.TeamGrid), (int revision, Graph graph)> _graphs = new();
         private List<(Vector2Int pos, int radius, bool air)> _solids = new(), _scratch = new();
         private int _scannedTick = -1;
         private int _terrainRevision = -1;
@@ -28,7 +28,7 @@ namespace GIC.Battle
             BodiesRevision++;
         }
 
-        internal Graph For(BattleSimState sim, ForceType force, int radius)
+        internal Graph For(BattleSimState sim, ForceType force, int radius, TeamType team = TeamType.A)
         {
             if (_scannedTick != sim.CurrentTick)
             {
@@ -55,15 +55,18 @@ namespace GIC.Battle
                 _terrainRevision = sim.Map.TerrainRevision;
                 _graphs.Clear();
             }
-            var key = (force, radius);
-            if (!_graphs.TryGetValue(key, out var graph))
-                _graphs[key] = graph = new Graph(sim.Map, force, radius, _solids);
-            return graph;
+            var fog = sim.FogFor(team);
+            var key = (force, radius, fog);
+            int revision = fog?.OpenRevision ?? 0;
+            if (!_graphs.TryGetValue(key, out var entry) || entry.revision != revision)
+                _graphs[key] = entry = (revision, new Graph(sim.Map, force, radius, _solids, fog));
+            return entry.graph;
         }
 
         internal sealed class Graph
         {
             private readonly BattleMapData _map;
+            private readonly BattleFogExploration.TeamGrid _fog;
             private readonly ForceType _force;
             private readonly int _radius, _size;
             private readonly (Vector2Int pos, int radius)[] _solids;
@@ -72,9 +75,11 @@ namespace GIC.Battle
             internal readonly int Width, Height;
             internal readonly byte[] Edges;
 
-            internal Graph(BattleMapData map, ForceType force, int radius, List<(Vector2Int pos, int radius, bool air)> solids)
+            internal Graph(BattleMapData map, ForceType force, int radius, List<(Vector2Int pos, int radius, bool air)> solids,
+                BattleFogExploration.TeamGrid fog = null)
             {
                 _map = map;
+                _fog = fog;
                 _force = force;
                 _radius = radius;
                 _size = map.TerrainSizeCm;
@@ -164,6 +169,7 @@ namespace GIC.Battle
 
             internal bool CanStand(Vector2Int point)
             {
+                if (!BattleTerrainRules.ClearFogSweep(_map, _fog, point, point, _radius)) return false;
                 if (_map.HasFineTerrain
                     ? BattleTerrainRules.CheckFootprint(_map, point, _radius, _force) != BattleTerrainRules.Placement.Allowed
                     : !MovementCollision.CanStandOnTerrain(_map, _force, point)) return false;
@@ -174,6 +180,7 @@ namespace GIC.Battle
 
             internal bool CanTravel(Vector2Int from, Vector2Int to)
             {
+                if (!BattleTerrainRules.ClearFogSweep(_map, _fog, from, to, _radius)) return false;
                 if (!BattleTerrainRules.ClearSweep(_map, _force, from, to, _radius))
                 {
                     var delta = to - from;

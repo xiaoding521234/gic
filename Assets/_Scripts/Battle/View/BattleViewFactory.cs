@@ -12,6 +12,16 @@ namespace GIC.Battle
     /// </summary>
     public static class BattleViewFactory
     {
+        internal const float StandeeTiltDegrees = 55f;
+
+        internal static Quaternion StandeeFacing(Camera camera)
+        {
+            if (camera == null) return Quaternion.identity;
+            var forward = camera.transform.forward;
+            forward.y = 0f;
+            return forward.sqrMagnitude > 0.001f ? Quaternion.LookRotation(forward, Vector3.up) : Quaternion.identity;
+        }
+
         private static Shader _unlitShader;
 
         /// <summary>URP Unlit（已核验在 GraphicsSettings→Always Included Shaders 清单内，构建不被剥离，docs/14 §63③）</summary>

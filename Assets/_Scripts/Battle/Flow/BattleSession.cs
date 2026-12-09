@@ -225,6 +225,7 @@ namespace GIC.Battle
             _localRouter.Register<BattleOverMessage>(BattleMessageType.BattleOver, m => Player.OnBattleOver(m));
 
             Flow.Bind(sim, loop, isHost: false, isNetworked: true);
+            sim.SeedInitialFog();
             Player.OnBattleStart(msg); // 先绑定模拟，首次建盘就能读取连续位置。
             Flow.StartBattle();
         }
@@ -367,6 +368,7 @@ namespace GIC.Battle
         public void StartBattle()
         {
             if (_disposed || !IsHostSide || Flow.Phase != BattlePhase.Idle) return;
+            Sim.SeedInitialFog();
             Transport.HostSend(BattleMessageType.BattleStart, new BattleStartMessage
             {
                 rulesVersion = BattleStartMessage.CurrentRulesVersion,

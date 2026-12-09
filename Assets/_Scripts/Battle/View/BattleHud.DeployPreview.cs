@@ -102,6 +102,7 @@ namespace GIC.Battle
                 BattleTerrainRules.Placement.OutsideMap => "Battle_DeployEdge",
                 BattleTerrainRules.Placement.Unsupported => "Battle_DeployTerrain",
                 BattleTerrainRules.Placement.Unstable => "Battle_DeployIce",
+                BattleTerrainRules.Placement.Unexplored => "Battle_DeployFog",
                 BattleTerrainRules.Placement.OutsideDeployment => "Battle_DeployRange",
                 BattleTerrainRules.Placement.Occupied => "Battle_DeployOccupied",
                 _ => "Battle_DeployUnavailable",

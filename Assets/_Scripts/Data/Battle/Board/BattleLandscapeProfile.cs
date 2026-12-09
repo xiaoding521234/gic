@@ -4,7 +4,8 @@ using UnityEngine;
 
 namespace GIC.Data
 {
-    public enum BattleLandformKind { Rise, Escarpment, Trail, Shoal, Basin }
+    // 保持旧资产的枚举值：0 的丘坡不再生效，1 的岩崖改作平面岩纹。
+    public enum BattleLandformKind { None = 0, Rock = 1, Trail = 2, Shoal = 3, Basin = 4 }
     public enum BattleSceneryKind { JadeGrove, GoldenGrove, Scrub, Boulder, RiverStone, Waystone }
 
     [Serializable]
@@ -28,12 +29,11 @@ namespace GIC.Data
         [Range(0.04f, 6f)] public float scale;
     }
 
-    /// <summary>与玩法格独立的景观资产。坐标单位为米，以战场西南角为 (0, 0)，可编辑场外布景。</summary>
+    /// <summary>战区内的纯视觉景观。坐标单位为米，以战场西南角为 (0, 0)。</summary>
     [CreateAssetMenu(menuName = "Game/Battle Landscape", fileName = "BattleLandscape")]
     public sealed class BattleLandscapeProfile : ScriptableObject
     {
-        [Header("场外景观")]
-        [Range(0, 24)] public int backdropMetres;
+        [Header("植被")]
         public int seed = 1907;
         [Range(0.10f, 1.3f)] public float grassScale = 1f;
         [Range(0f, 1f)] public float grassCoverage = 1f;
@@ -49,7 +49,7 @@ namespace GIC.Data
         public Material lake;
         public Material meadow;
 
-        [Header("地貌和道具笔划")]
+        [Header("平面地貌、水深和道具笔划")]
         public List<BattleLandform> landforms = new List<BattleLandform>();
         public List<BattleSceneryPatch> scenery = new List<BattleSceneryPatch>();
     }

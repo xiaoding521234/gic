@@ -44,7 +44,7 @@ namespace GIC.Battle
 
         [Header("立牌视觉")]
         [Tooltip("立牌后仰角（饥荒式斜插卡片：倾角=俯角 55° 时立牌面正对视线完全消压扁；0=完全垂直；2026-09-18 两轮目检修正：方向=顶部远离相机后仰）")]
-        [SerializeField, Range(0f, 80f)] private float 立牌后倾角 = 55f;
+        [SerializeField, Range(0f, 80f)] private float 立牌后倾角 = BattleViewFactory.StandeeTiltDegrees;
 
         [Tooltip("弹性推挤补间秒（友军重叠被挤开的滑移时长——Host 5Hz 下发绝对位，客户端在此时间内滑过去）")]
         [SerializeField, Range(0.02f, 0.5f)] private float 推挤补间秒 = 0.18f;
@@ -259,13 +259,13 @@ namespace GIC.Battle
         /// 的让位表（移动中不回拉：补间与模拟同速推进，1s 滞后快照回拉会抖）</summary>
         private readonly HashSet<string> _activeMovePlayback = new HashSet<string>();
 
-        /// <summary>cm 连续位置→世界坐标（BattleBoard.CellToWorld 同基准：BattleCell.zero 格心为原点
-        ///——P4-E 被挡停点/同格移动终点/快照自愈消费）。
-        /// Y=该点所在格的视觉表面高度（地块顶面 0.5、水面/薄冰含波峰带）——2026-11-06「立牌全部陷进地下」
-        /// 修复：旧实现把 Y 写死 0f（地块底面），快照自愈每秒按 0.5 落差判定漂移并把全场立牌拉回 y=0，
-        /// 移动停点同样落到地下；单位站位与 CellToWorld 必须同一表面口径（§176 贴地件起算面教训）</summary>
+        /// <summary>厘米落点转换为特效坐标，水面含波峰余量。</summary>
         private Vector3 BoardCmToWorld(int xCm, int zCm)
             => _board.ContinuousCellToWorld(xCm / (float)CellMetrics.ChunkSizeCm, zCm / (float)CellMetrics.ChunkSizeCm);
+
+        // 单位路径只换算平面坐标；落地高度由 UnitView 在实际绘制位置采样。
+        private Vector3 UnitCmToWorld(float xCm, float zCm)
+            => _board.FlatCellToWorld(xCm / CellMetrics.ChunkSizeCm, zCm / CellMetrics.ChunkSizeCm);
 
         /// <summary>HUD 注入血条填色解析器；单位建场时取一次，血条填充和立牌外纸边同源。
         /// 未注入时回落归属玩家色；底座独立使用归属玩家色。</summary>
@@ -416,14 +416,7 @@ namespace GIC.Battle
             _voiceDirector?.Tick();
 
             // 立牌面向战场相机（固定斜俯视，逐帧保持即可；相机不动时开销可忽略）
-            var cam = _viewCamera != null ? _viewCamera : CameraContext.Resolve();
-            if (cam != null)
-            {
-                var forward = cam.transform.forward;
-                forward.y = 0f;
-                if (forward.sqrMagnitude > 0.001f)
-                    _billboardRotation = Quaternion.LookRotation(forward, Vector3.up);
-            }
+            _billboardRotation = BattleViewFactory.StandeeFacing(ViewCamera);
 
             // 建筑窗灯只随战斗独立时钟变化。P6 残留审计修复（docs/active/49 C4/D1）：
             // 即时制无选择倒计时（selectLimitSeconds 恒 0），旧 LAN 客户端倒数链已删除；
@@ -458,9 +451,7 @@ namespace GIC.Battle
             {
                 if (view == null || _activeMovePlayback.Contains(view.UnitId)) continue;
                 // 静止立牌与建筑不等下一次收到坐标快照，只贴合新显示面，不挪 XZ。
-                var at = view.FormationAnchor;
-                at.y = _board.GetVisualSurfaceHeightAtWorld(at.x, at.z);
-                view.ApplyPosition(at);
+                view.ApplyPosition(view.FormationAnchor);
             }
         }
 
@@ -725,9 +716,12 @@ namespace GIC.Battle
                 return;
             }
 
+            var camera = ViewCamera;
+            camera?.GetComponent<BattleCameraController>()?.FrameBoard(message.map.width, message.map.height);
+            _billboardRotation = BattleViewFactory.StandeeFacing(camera);
+            _board.UseStandeeOrientation(_billboardRotation, 立牌后倾角);
             _board.Build(message.map);
-            ViewCamera?.GetComponent<BattleCameraController>()?.FrameBoard(message.map.width, message.map.height);
-            if (_fog == null) _board.BuildGrassDecor(_viewCamera); // 有雾时直接按首个探索集建植被。
+            if (_fog == null) _board.BuildGrassDecor(camera); // 有雾时直接按首个探索集建植被。
             ClearViews();
             if (Debug.isDebugBuild) _videoStartupMetrics = new VideoStartupMetrics();
 
@@ -736,8 +730,8 @@ namespace GIC.Battle
 
             RefreshAllFormations(); // 开局归位（同格重叠=预期，2026-11-07 拍板）
             LatestSnapshot = message.initialSnapshot;
+            _fog?.OnBattleBuilt();
             SnapshotUpdated?.Invoke(LatestSnapshot);
-            _fog?.OnBattleBuilt(); // 迷雾批 2026-10-17：新战斗探索集归零+初始揭雾（模式 None 时 _fog=null 直通）
             GICLog.Info($"[BattlePlayer] 建盘完成：{_views.Count} 个单位立牌");
         }
 
@@ -785,8 +779,9 @@ namespace GIC.Battle
                     if (!_views.TryGetValue(state.unitId, out var healView) || healView == null) continue;
                     if (UsesSweptMotion && _tickSkillFlow.Simulation.Units.ContainsKey(state.unitId)) continue;
                     if (_activeMovePlayback.Contains(state.unitId) || UsesDirectMovement(state.unitId)) continue;
-                    var snapWorld = BoardCmToWorld(state.PosXCm(), state.PosZCm());
-                    if ((healView.transform.position - snapWorld).sqrMagnitude > 0.15f * 0.15f)
+                    var snapWorld = UnitCmToWorld(state.PosXCm(), state.PosZCm());
+                    var delta = healView.transform.position - snapWorld;
+                    if (delta.x * delta.x + delta.z * delta.z > 0.15f * 0.15f)
                         healView.ApplyPosition(snapWorld);
                 }
             }
@@ -1304,14 +1299,6 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>延迟揭雾（安柏 2命破雾表现）：等首段命中时刻到点揭——「箭矢还未飞到薄冰就融」
-        /// 同款 WYSIWYG 纪律（雾随箭落地揭开，非施放即揭）</summary>
-        private IEnumerator RevealFogDelayedCoroutine(List<BattleCell> cells, float delaySeconds)
-        {
-            if (delaySeconds > 0f) yield return new WaitForSeconds(delaySeconds);
-            _fog?.RevealCells(cells);
-        }
-
         /// <summary>单支落箭：延迟起飞→斜落（落向沿安柏射向「箭雨落下倾斜角」）→落地沿箭轴压入插土
         ///（入土段被地形深度裁掉=尖插表面、尾翘起；水面格落点=波浪表面之上）→原地滞留（2026-09-28
         /// 拍板「插在表面 3 秒」）→淡出销毁</summary>
@@ -1458,7 +1445,7 @@ namespace GIC.Battle
                                     // 弹性推挤：空 path+MovePushed+hitX/hitY=本地模拟计算的**新绝对位**。
                                     // 该单位正在走=**续跑原目标**（世代替换旧补间后从权威位接着走，
                                     // 「两个都在走也不许互相穿过」）；静止=短补间滑过去即可。
-                                    var pushedWorld = BoardCmToWorld(command.hitX, command.hitY);
+                                    var pushedWorld = UnitCmToWorld(command.hitX, command.hitY);
                                     mover.Cell = BattleCell.FromCm(command.hitX, command.hitY);
                                     if (_activeMovePlayback.Contains(command.actorUnitId)
                                         && _moveTargetWorld.TryGetValue(command.actorUnitId, out var moveTarget))
@@ -1481,7 +1468,7 @@ namespace GIC.Battle
                                 _moveGeneration[command.actorUnitId] =
                                     (_moveGeneration.TryGetValue(command.actorUnitId, out var prevGen) ? prevGen : 0) + 1;
                                 _activeMovePlayback.Remove(command.actorUnitId);
-                                var stopWorld = BoardCmToWorld(command.hitX, command.hitY);
+                                var stopWorld = UnitCmToWorld(command.hitX, command.hitY);
                                 mover.ApplyPosition(stopWorld);
                                 mover.Cell = BattleCell.FromCm(command.hitX, command.hitY); // 停点格（勿留旧的路径终点格：
                                 // 迷雾/命中判定等按 Cell 消费）
@@ -1500,8 +1487,8 @@ namespace GIC.Battle
                                 _activeMovePlayback.Add(command.actorUnitId);
                                 // 推挤续跑用：记住本次移动的目标点与移速（世界单位/秒）
                                 _moveTargetWorld[command.actorUnitId] = command.hitX != 0 || command.hitY != 0
-                                    ? BoardCmToWorld(command.hitX, command.hitY)
-                                    : _board.CellToWorld(command.path[command.path.Count - 1]);
+                                    ? UnitCmToWorld(command.hitX, command.hitY)
+                                    : UnitCmToWorld(mover.Cell.CenterXCm, mover.Cell.CenterYCm);
                                 _moveSpeedWorldPerSec[command.actorUnitId] =
                                     (command.speedCm > 0 ? command.speedCm : BattleMetrics.DefaultMoveSpeedCm)
                                     / (float)CellMetrics.CellSizeCm;
@@ -1902,8 +1889,7 @@ namespace GIC.Battle
                             CreateView(command.summonUnit, fromSnapshot: false);
                             _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
                             RefreshAllFormations();
-                            // 迷雾追拍七：视野缓存预热（召唤单位不在当前快照——防部署先揭回落半径）
-                            // +敌方立即隐藏（不等下一帧评估——「闪一下才隐藏」报障根因）
+                            // 敌方立即按迷雾状态隐藏，不等下一帧评估。
                             _fog?.OnUnitSummoned(command.summonUnit);
                         }
                         break;
@@ -1972,8 +1958,6 @@ namespace GIC.Battle
                                 && _tickSkillFlow?.Simulation?.IsCastLocked(command.actorUnitId) == true)
                                 caster.SetMoveAnimation(false); // 先交动作请求，再更新移动意图，避免中途启动一次待机解码。
                         }
-                        if (command.path?.Count > 0 && IsAlliedTickEffect((TeamType)command.visibilityScope))
-                            StartCoroutine(RevealFogDelayedCoroutine(command.path, command.launchMs / (1000f * _playbackSpeed)));
                         if (command.tickJudgment != 0) RegisterRainCues(command, segment.startTick, ref rainCues);
                         else StartCoroutine(PlayLegacySkillVfxCoroutine(command));
                         break;
@@ -2046,7 +2030,7 @@ namespace GIC.Battle
             float dx, dz;
             if (command.hitX != 0 || command.hitY != 0)
             {
-                var to = BoardCmToWorld(command.hitX, command.hitY);
+                var to = UnitCmToWorld(command.hitX, command.hitY);
                 dx = to.x - fromX;
                 dz = to.z - fromZ;
             }
@@ -2096,7 +2080,8 @@ namespace GIC.Battle
                     // 同格移动（起点格=终点格，命令只带 1 个格心）：旧实现无补间→客户端不动、Host 在格内
                     // 走到精确落点，随后每秒快照自愈再拉一次=格内瞬移。按精确落点补间即可（≤1 格行程）。
                     Vector3 sameCellFrom = view.transform.position;
-                    Vector3 sameCellTo = BoardCmToWorld(command.hitX, command.hitY);
+                    Vector3 sameCellTo = UnitCmToWorld(command.hitX, command.hitY);
+                    sameCellFrom.y = sameCellTo.y;
                     float sameCellSec = Mathf.Max(0.05f,
                         Vector3.Distance(sameCellFrom, sameCellTo) / (speedWorldPerSec * _playbackSpeed));
                     if ((sameCellTo - sameCellFrom).sqrMagnitude > 0.0001f)
@@ -2115,10 +2100,11 @@ namespace GIC.Battle
                     // 补间点列（2026-11-05）：末点=命令携带的精确落点 cm（连续空间 Host 真实停点），
                     // 其余=格心——旧实现收尾于格心，静止后与 Host 差最多半格，下一秒快照自愈再拉回=瞬移
                     var points = new List<Vector3>(path.Count);
-                    for (int i = 0; i < path.Count; i++) points.Add(_board.CellToWorld(path[i]));
+                    for (int i = 0; i < path.Count; i++) points.Add(UnitCmToWorld(path[i].CenterXCm, path[i].CenterYCm));
                     if (command.hitX != 0 || command.hitY != 0)
-                        points[points.Count - 1] = BoardCmToWorld(command.hitX, command.hitY);
+                        points[points.Count - 1] = UnitCmToWorld(command.hitX, command.hitY);
                     Vector3 startPos = view != null ? view.transform.position : points[0];
+                    startPos.y = points[0].y;
                     int firstTarget = 1;
                     float bestSqr = float.MaxValue;
                     for (int i = 1; i < points.Count; i++)
@@ -2148,8 +2134,8 @@ namespace GIC.Battle
                 if (path.Count > 1 && view != null
                     && (!_moveGeneration.TryGetValue(command.actorUnitId, out var c3) || c3 == generation))
                     view.ApplyPosition(command.hitX != 0 || command.hitY != 0
-                        ? BoardCmToWorld(command.hitX, command.hitY)
-                        : _board.CellToWorld(path[path.Count - 1]));
+                        ? UnitCmToWorld(command.hitX, command.hitY)
+                        : UnitCmToWorld(path[path.Count - 1].CenterXCm, path[path.Count - 1].CenterYCm));
             }
             finally
             {
@@ -2702,8 +2688,9 @@ namespace GIC.Battle
             float buildingModelWidth = 1f;
             Sprite attackStand = null;      // UnitData.攻击立牌图（程序化动作：攻击瞬间换的姿态立牌）
             bool paperdollAction = false;   // UnitData.立牌程序化动作（低成本眷属表现，2026-11-09）
+            UnitConfig.UnitData unitData = null;
             if (_unitConfig != null && Enum.TryParse<UnitName>(state.unitName, out var unitName) &&
-                _unitConfig.TryGetUnitData(unitName, out var unitData))
+                _unitConfig.TryGetUnitData(unitName, out unitData))
             {
                 _unitNames[state.unitId] = unitName; // 战斗语音：命令只带 unitId，这里登记角色身份
                 // 全身立牌（立牌图）人物占比小，按 Inspector 倍数整体放大；缺立牌图的单位回落头像原尺寸
@@ -2757,7 +2744,9 @@ namespace GIC.Battle
                 (useFullBody ? 全身立牌放大倍数 : 1f) * unitScale * tierVisualScale, idleVideo, hoverHeight,
                 state.cylinderDiameter, standForward, buildingModel, buildingModelWidth,
                 idleContentRatio, attackStand, paperdollAction); // per-unit 受击圆柱直径（协议核心批：快照真源与 Host 判定同源——眷属快照已解析为 0.35）；立牌前移（俯视立牌格心视觉补偿）；主体占比（2026-11-09 尺寸归一化）；攻击立牌图+程序化动作（2026-11-09 低成本眷属表现）
-            if (_board.UsesPaintedSurface) view.BindFootprintHeight(_board.GetFootprintHeight);
+            bool followsSurface = !isSoul && hoverHeight <= 0f && unitData?.unitType != UnitType.Building
+                && (unitData?.normalMoveType ?? ForceType.Walk) == ForceType.Walk;
+            view.BindGrounding(_board, followsSurface);
             view.SetVideoStartupMetrics(_videoStartupMetrics);
             view.OwnerPlayerId = state.playerId; // 归属身份（2026-10-15 血条三色批：三色模式按自己/队友/敌分档判定）
             view.OwnerTeam = team;
@@ -2778,10 +2767,9 @@ namespace GIC.Battle
             {
                 var pos = _tickSkillFlow.Simulation.GetPosCm(logicUnit);
                 view.Cell = BattleCell.FromCm(pos.x, pos.y);
-                view.ApplyPosition(BoardCmToWorld(pos.x, pos.y));
+                view.ApplyPosition(UnitCmToWorld(pos.x, pos.y));
             }
-            else if (state.hasPositionCm) view.ApplyPosition(BoardCmToWorld(state.PosXCm(), state.PosZCm()));
-            else view.ApplyPosition(_board.CellToWorld(state.position));
+            else view.ApplyPosition(UnitCmToWorld(state.PosXCm(), state.PosZCm()));
             _views[state.unitId] = view;
             if (isSoul)
             {
@@ -2855,6 +2843,7 @@ namespace GIC.Battle
 
             float speed = Mathf.Max(0.01f, speedWorldPerSec * _playbackSpeed);
             Vector3 fromPush = view != null ? view.transform.position : pushedWorld;
+            fromPush.y = pushedWorld.y;
             float pushSeconds = Mathf.Min(0.15f,
                 Mathf.Max(0.03f, Vector3.Distance(fromPush, pushedWorld) / speed));
             yield return BattleViewTween.Over(pushSeconds, t =>

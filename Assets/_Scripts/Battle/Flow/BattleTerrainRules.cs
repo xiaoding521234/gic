@@ -6,7 +6,22 @@ namespace GIC.Battle
 {
     internal static class BattleTerrainRules
     {
-        internal enum Placement { Allowed, OutsideMap, Unsupported, Unstable, OutsideDeployment, Occupied, Unavailable }
+        internal enum Placement { Allowed, OutsideMap, Unsupported, Unstable, OutsideDeployment, Occupied, Unavailable, Unexplored }
+
+        internal static Sweep FogSweep(BattleMapData map, Vector2Int from, Vector2Int to, int radius)
+            => new Sweep(CellMetrics.ChunkSizeCm, map.width, map.height, from, to, Math.Max(1, radius));
+
+        internal static bool ClearFogSweep(BattleMapData map, BattleFogExploration.TeamGrid fog,
+            Vector2Int from, Vector2Int to, int radius)
+        {
+            if (fog == null) return true;
+            if (!FitsBounds(map, from, radius) || !FitsBounds(map, to, radius)) return false;
+            var sweep = FogSweep(map, from, to, radius);
+            for (int z = sweep.MinZ; z <= sweep.MaxZ; z++)
+            for (int x = sweep.MinX; x <= sweep.MaxX; x++)
+                if (!fog.IsOpen(x, z) && sweep.Overlaps(x, z)) return false;
+            return true;
+        }
 
         internal static Placement CheckFootprint(BattleMapData map, Vector2Int point, int radius, ForceType force,
             bool requireStable = false)
@@ -127,19 +142,22 @@ namespace GIC.Battle
                 && point.y <= map.height * CellMetrics.ChunkSizeCm - radius;
 
         // 用真实圆与方格相交，不把圆的包围方框当占地；贴边不算重叠。
-        private readonly struct Sweep
+        internal readonly struct Sweep
         {
             private readonly Vector2Int _from, _to;
             private readonly int _size, _radius;
             internal readonly int MinX, MaxX, MinZ, MaxZ;
 
             internal Sweep(BattleMapData map, Vector2Int from, Vector2Int to, int radius)
+                : this(map.TerrainSizeCm, map.TerrainWidth, map.TerrainHeight, from, to, radius) { }
+
+            internal Sweep(int size, int width, int height, Vector2Int from, Vector2Int to, int radius)
             {
-                _from = from; _to = to; _size = map.TerrainSizeCm; _radius = radius;
-                MinX = (Math.Min(from.x, to.x) - radius) / _size;
-                MinZ = (Math.Min(from.y, to.y) - radius) / _size;
-                MaxX = Math.Min(map.TerrainWidth - 1, (Math.Max(from.x, to.x) + radius) / _size);
-                MaxZ = Math.Min(map.TerrainHeight - 1, (Math.Max(from.y, to.y) + radius) / _size);
+                _from = from; _to = to; _size = size; _radius = radius;
+                MinX = Math.Max(0, (Math.Min(from.x, to.x) - radius) / size);
+                MinZ = Math.Max(0, (Math.Min(from.y, to.y) - radius) / size);
+                MaxX = Math.Min(width - 1, (Math.Max(from.x, to.x) + radius) / size);
+                MaxZ = Math.Min(height - 1, (Math.Max(from.y, to.y) + radius) / size);
             }
 
             internal bool Overlaps(int x, int z)

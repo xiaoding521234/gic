@@ -10,17 +10,14 @@ namespace GIC.Battle
     /// <summary>整批生成表现网格，不创建碰撞体；场内道具继承区块的探索显隐。</summary>
     internal sealed class BattleScenery : IDisposable
     {
-        private readonly BattleMapData _map;
         private readonly BattleTerrainSurface _surface;
         private readonly BattleLandscape _layout;
         private readonly Transform _parent;
-        private readonly float _rim, _halfWidth, _halfHeight;
+        private readonly float _halfWidth, _halfHeight;
+        private readonly Quaternion _standeeRotation;
         private readonly Material _propMaterial;
         private readonly List<Batch> _batches = new List<Batch>();
         private readonly Geometry _geometry = new Geometry();
-        private readonly int _apronRate;
-        private readonly int _seamRate;
-        private Mesh _apron;
 
         private sealed class Batch
         {
@@ -30,18 +27,14 @@ namespace GIC.Battle
             internal MeshRenderer Renderer;
         }
 
-        internal BattleScenery(Transform parent, BattleMapData map, BattleTerrainSurface surface, Material ground, float rim)
+        internal BattleScenery(Transform parent, BattleMapData map, BattleTerrainSurface surface, Quaternion standeeRotation)
         {
             _parent = parent;
-            _map = map;
             _surface = surface;
             _layout = surface.Landscape;
-            _rim = rim;
             _halfWidth = map.width * 0.5f;
             _halfHeight = map.height * 0.5f;
-            _apronRate = Mathf.Max(map.width, map.height) > 40 ? 1 : 2;
-            _seamRate = map.TerrainSubdivision * surface.Steps;
-            if (_layout.Apron > 0 && ground != null) BuildApron(ground);
+            _standeeRotation = standeeRotation;
             if (_layout.Props.Count == 0) return;
             var shader = Shader.Find("GIC/Battle/Landscape Props");
             if (shader == null || !shader.isSupported) return;
@@ -67,7 +60,7 @@ namespace GIC.Battle
                 for (int i = 0; i < batch.Props.Count; i++)
                 {
                     var p = batch.Props[i].Position;
-                    if (includeCell == null || !_layout.IsPlayable(p) || includeCell(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y)))
+                    if (includeCell == null || includeCell(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y)))
                         mask |= 1ul << i;
                 }
                 if (mask == batch.Visible) continue;
@@ -90,97 +83,14 @@ namespace GIC.Battle
             }
         }
 
-        #region 外围地景
-
-        private void BuildApron(Material material)
-        {
-            int margin = _layout.Apron * _apronRate;
-            int innerW = _map.width * _seamRate, innerH = _map.height * _seamRate;
-            int width = innerW + margin * 2 + 1, height = innerH + margin * 2 + 1;
-            var indices = new int[width * height];
-            var xyz = new List<Vector3>();
-            var metres = new List<Vector2>();
-            var weights = new List<Vector4>();
-            var secondary = new List<Vector4>();
-            var empty = new List<Vector4>();
-            var grade = new List<Vector4>();
-            var normals = new List<Vector3>();
-            var triangles = new List<int>();
-            for (int z = 0; z < height - 1; z++)
-            for (int x = 0; x < width - 1; x++)
-            {
-                if (x >= margin && z >= margin && x < margin + innerW && z < margin + innerH) continue;
-                int a = Corner(x, z), b = Corner(x + 1, z), c = Corner(x + 1, z + 1), d = Corner(x, z + 1);
-                triangles.Add(a); triangles.Add(c); triangles.Add(b);
-                triangles.Add(a); triangles.Add(d); triangles.Add(c);
-            }
-            _apron = new Mesh { name = "Landscape apron", hideFlags = HideFlags.DontSave,
-                indexFormat = xyz.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-            _apron.SetVertices(xyz);
-            _apron.SetNormals(normals);
-            _apron.SetUVs(0, metres);
-            _apron.SetUVs(1, weights);
-            _apron.SetUVs(2, secondary);
-            _apron.SetUVs(3, empty);
-            _apron.SetUVs(4, empty);
-            _apron.SetUVs(5, grade);
-            _apron.SetTriangles(triangles, 0);
-            _apron.UploadMeshData(true);
-            AddRenderer(_apron, material, "Landscape apron");
-
-            int Corner(int x, int z)
-            {
-                int i = z * width + x;
-                if (indices[i] != 0) return indices[i] - 1;
-                int at = xyz.Count;
-                indices[i] = at + 1;
-                float gx = Coordinate(x - margin, innerW), gz = Coordinate(z - margin, innerH);
-                var paint = _layout.Sample(gx, gz, false);
-                float field = BattleTerrainSurface.MeadowField(gx * 0.87f + 7.6f, gz * 0.87f - 11f);
-                float border = BattleLandscape.Smooth(0f, 1.7f, -_layout.RimDistance(gx, gz));
-                float dry = BattleLandscape.Smooth(0.54f, 0.91f, field) * 0.33f * border;
-                xyz.Add(new Vector3(gx - _halfWidth, ApronVertexHeight(gx, gz, paint), gz - _halfHeight));
-                metres.Add(new Vector2(gx - _halfWidth, gz - _halfHeight));
-                weights.Add(new Vector4(1f - dry, dry * 0.55f, dry * 0.45f, 0f));
-                secondary.Add(new Vector4(0f, 0f, 0f, 2.25f));
-                empty.Add(Vector4.zero);
-                grade.Add(BattleLandscape.Grade(paint, _layout.Shadow(gx, gz), 0f, false));
-                const float step = 0.21f;
-                float dx = Height(gx + step, gz) - Height(gx - step, gz);
-                float dz = Height(gx, gz + step) - Height(gx, gz - step);
-                normals.Add(new Vector3(-dx, step * 2f, -dz).normalized);
-                return at;
-            }
-
-            // Match every fine board-edge vertex; continue at coarser spacing away from the fight.
-            float Coordinate(int i, int inner) => i < 0 ? (float)i / _apronRate : i <= inner
-                ? (float)i / _seamRate : (float)inner / _seamRate + (float)(i - inner) / _apronRate;
-            float Height(float gx, float gz) => _layout.LandHeight(gx, gz, _rim, _layout.Sample(gx, gz, false));
-        }
-
-        private float ApronVertexHeight(float x, float z, BattleLandscape.Paint paint)
-        {
-            if (x >= 0f && z >= 0f && x <= _map.width && z <= _map.height && _layout.RimDistance(x, z) == 0f)
-                return _surface.GroundHeight(Mathf.RoundToInt(x * _seamRate), Mathf.RoundToInt(z * _seamRate));
-            return _layout.LandHeight(x, z, _rim, paint);
-        }
-
-        #endregion
-
         #region 植被、裸岩和地标
 
         private void AddProp(Geometry geo, BattleLandscape.Prop prop)
         {
             var p = prop.Position;
-            bool inMap = _layout.IsPlayable(p);
             bool river = prop.Kind == BattleSceneryKind.RiverStone;
-            float y;
-            if (inMap)
-            {
-                if (!_surface.TrySampleWorld(p.x, p.y, out y, out float shore, out bool lake) || lake != river) return;
-                if (river && shore < 0.075f) return;
-            }
-            else y = SampleApron(p.x, p.y);
+            if (!_surface.TrySampleWorld(p.x, p.y, out float y, out float shore, out bool lake) || lake != river
+                || (river && shore < 0.075f)) return;
             var root = new Vector3(p.x - _halfWidth, y, p.y - _halfHeight);
             float s = prop.Size;
             int seed = prop.Seed;
@@ -192,40 +102,19 @@ namespace GIC.Battle
             {
                 case BattleSceneryKind.JadeGrove:
                 case BattleSceneryKind.GoldenGrove:
+                    AddTree(geo, new Card(root - Vector3.up * 0.005f, _standeeRotation), prop);
+                    break;
+                case BattleSceneryKind.Scrub:
                 {
-                    bool gold = prop.Kind == BattleSceneryKind.GoldenGrove;
-                    Color32 leaf = gold ? new Color32(180, 151, 35, 255) : new Color32(54, 133, 84, 255);
-                    Color32 fresh = gold ? new Color32(240, 206, 76, 255) : new Color32(101, 166, 93, 255);
-                    Color32 bark = new Color32(117, 101, 74, 255);
-                    var trunk = root + Dir(prop.Angle) * (s * 0.12f) + Vector3.up * (s * 0.89f);
-                    geo.Beam(root - Vector3.up * (s * 0.08f), trunk, s * 0.091f, s * 0.025f, bark);
-                    for (int i = 0; i < 6; i++)
+                    var card = new Card(root - Vector3.up * 0.008f, _standeeRotation);
+                    for (int i = 0; i < 4; i++)
                     {
-                        float a = prop.Angle + i * 2.39996f;
-                        var bough = trunk + Dir(a) * (i == 0 ? 0.04f : 0.29f + Roll(i + 3) * 0.17f) * s
-                            + Vector3.up * (i == 0 ? s * 0.36f : (Roll(i + 19) - 0.49f) * s * 0.40f);
-                        geo.Beam(Vector3.Lerp(root, trunk, i == 0 ? 0.62f : 0.48f), bough, s * 0.046f, s * 0.014f, bark);
-                        var colour = Color32.Lerp(leaf, fresh, Roll(i + 50) * 0.73f);
-                        float r = s * (0.25f + Roll(i + 9) * 0.12f);
-                        geo.Lobe(bough, new Vector3(r * 1.16f, r * 0.79f, r), colour, seed + i * 8, a, 9, true);
-                        for (int j = 0; j < 3; j++)
-                        {
-                            float tilt = a + j * 2.05f;
-                            var tip = bough + Dir(tilt) * (r * (0.42f + Roll(i * 13 + j) * 0.44f)) + Vector3.up * (r * (0.37f + j * 0.11f));
-                            geo.Lobe(tip, new Vector3(r * 0.55f, r * 0.44f, r * 0.61f),
-                                Color32.Lerp(colour, fresh, 0.24f + Roll(i * 7 + j) * 0.38f), seed + i * 9 + j, tilt, 7, true);
-                        }
+                        float h = Mathf.Lerp(0.13f, 0.30f, Roll(i + 4));
+                        geo.CardCrown(card, new Vector2((i - 1.5f) * 0.28f, h * 0.62f) * s, new Vector2(0.24f, h) * s,
+                            Color32.Lerp(new Color32(47, 105, 78, 255), new Color32(116, 161, 98, 255), Roll(i)), seed + i, i * 0.0015f);
                     }
                     break;
                 }
-                case BattleSceneryKind.Scrub:
-                    for (int i = 0; i < 4; i++)
-                    {
-                        float a = prop.Angle + i * 2.4f;
-                        geo.Lobe(root + Dir(a) * s * 0.21f + Vector3.up * s * 0.14f, new Vector3(s * 0.31f, s * 0.22f, s * 0.30f),
-                            Color32.Lerp(new Color32(45, 118, 83, 255), new Color32(112, 164, 101, 255), Roll(i)), seed + i, a, 7, true);
-                    }
-                    break;
                 case BattleSceneryKind.Boulder:
                 case BattleSceneryKind.RiverStone:
                 {
@@ -234,13 +123,13 @@ namespace GIC.Battle
                     {
                         float r = i == 0 ? s : s * (0.27f + Roll(i + 6) * 0.26f);
                         var pos = root + Dir(prop.Angle + i * 2.49f) * (i == 0 ? 0f : s * (0.62f + Roll(i + 12) * 0.23f));
-                        if (i > 0 && inMap)
+                        if (i > 0)
                         {
                             if (!_surface.TrySampleWorld(pos.x + _halfWidth, pos.z + _halfHeight, out pos.y, out _, out bool wet) || wet != river) continue;
                         }
                         float relief = river ? Mathf.Min(r * 0.38f, Mathf.Max(0.015f, _surface.WaterLevel - pos.y - 0.006f) * 0.52f) : r * 0.48f;
                         geo.Lobe(pos + Vector3.up * (relief * 0.50f), new Vector3(r * 0.65f, relief, r * (0.43f + Roll(i) * 0.27f)),
-                            rock, seed + i * 17, prop.Angle + i, 7, false);
+                            rock, seed + i * 17, prop.Angle + i, 7);
                     }
                     break;
                 }
@@ -250,29 +139,61 @@ namespace GIC.Battle
                     geo.Beam(root - Vector3.up * (s * 0.05f), root + Vector3.up * (s * 0.17f), s * 0.66f, s * 0.55f, baseTone, 10);
                     geo.Beam(root + Vector3.up * (s * 0.17f), root + Vector3.up * (s * 0.28f), s * 0.47f, s * 0.38f, baseTone, 10);
                     geo.Lobe(root + Vector3.up * s * 0.63f, new Vector3(s * 0.19f, s * 0.45f, s * 0.18f),
-                        new Color32(148, 172, 182, 255), seed, prop.Angle, 6, false);
+                        new Color32(148, 172, 182, 255), seed, prop.Angle, 6);
                     geo.Lobe(root + Vector3.up * s * 0.96f, new Vector3(s * 0.13f, s * 0.18f, s * 0.13f),
-                        new Color32(151, 226, 211, 255), seed, prop.Angle, 6, false);
+                        new Color32(151, 226, 211, 255), seed, prop.Angle, 6);
                     break;
                 }
             }
         }
 
-        private float SampleApron(float x, float z)
+        private static void AddTree(Geometry geo, Card card, BattleLandscape.Prop prop)
         {
-            int rateX = x >= 0f && x < _map.width ? _seamRate : _apronRate;
-            int rateZ = z >= 0f && z < _map.height ? _seamRate : _apronRate;
-            float sx = x * rateX, sz = z * rateZ;
-            int i = Mathf.FloorToInt(sx), j = Mathf.FloorToInt(sz);
-            float u = sx - i, v = sz - j;
-            return Height(i, j) * (1f - Mathf.Max(u, v)) + Height(i + 1, j + 1) * Mathf.Min(u, v)
-                + (u > v ? Height(i + 1, j) : Height(i, j + 1)) * Mathf.Abs(u - v);
+            bool gold = prop.Kind == BattleSceneryKind.GoldenGrove;
+            float s = prop.Size;
+            float mirror = Roll(0) < 0.5f ? -1f : 1f;
+            float spread = (gold ? 1.10f : 0.89f) * Mathf.Lerp(0.83f, 1.10f, Roll(1));
+            float height = Mathf.Lerp(0.90f, 1.11f, Roll(2));
+            var shade = gold ? new Color32(148, 119, 48, 255) : new Color32(45, 100, 72, 255);
+            var leaf = gold ? new Color32(210, 169, 60, 255) : new Color32(70, 137, 83, 255);
+            var light = gold ? new Color32(237, 197, 91, 255) : new Color32(110, 169, 98, 255);
+            var bark = new Color32(112, 90, 62, 255);
+            var fork = At(0.045f, 0.46f);
+            geo.CardStroke(card, fork, At(-0.31f, 0.89f), s * 0.040f, s * 0.011f, bark, 0f);
+            geo.CardStroke(card, fork, At(0.30f, 0.96f), s * 0.039f, s * 0.011f, bark, 0.0015f);
+            geo.CardStroke(card, At(0, 0), At(0.046f, 0.53f), s * 0.067f, s * 0.035f, bark, 0.003f);
+            geo.CardStroke(card, fork, At(-0.05f, 1.10f), s * 0.039f, s * 0.012f, bark, 0.0045f);
+            Crown(0, -0.30f, 0.87f, 0.26f, 0.24f, shade);
+            Crown(1, 0.28f, 0.91f, 0.29f, 0.26f, shade);
+            Crown(2, 0.05f, 0.88f, 0.32f, 0.27f, Color32.Lerp(shade, leaf, 0.35f));
+            Crown(3, -0.26f, 1.01f, 0.28f, 0.25f, leaf);
+            Crown(4, 0.23f, 1.07f, 0.25f, 0.27f, Color32.Lerp(leaf, light, 0.24f));
+            Crown(5, -0.06f, 1.20f, 0.28f, 0.27f, Color32.Lerp(leaf, light, 0.50f));
+            Crown(6, -0.19f, 1.21f, 0.16f, 0.16f, light);
+            Crown(7, 0.13f, 1.13f, 0.12f, 0.14f, Color32.Lerp(leaf, light, 0.62f));
 
-            float Height(int a, int b)
+            float Roll(int i) => BattleTerrainSurface.Hash01(prop.Seed, i, 48);
+            Vector2 At(float x, float y) => new Vector2(x * spread * mirror, y * height) * s;
+            void Crown(int i, float x, float y, float w, float h, Color32 color)
+                => geo.CardCrown(card, At(x + (Roll(i + 10) - 0.5f) * 0.13f, y + (Roll(i + 20) - 0.5f) * 0.12f),
+                    new Vector2(w * spread, h * height) * s, color, prop.Seed + i * 43, 0.006f + i * 0.0015f);
+        }
+
+        private readonly struct Card
+        {
+            private readonly Vector3 _root, _right, _up;
+            internal readonly Vector3 Normal;
+
+            internal Card(Vector3 root, Quaternion rotation)
             {
-                float gx = (float)a / rateX, gz = (float)b / rateZ;
-                return ApronVertexHeight(gx, gz, _layout.Sample(gx, gz, false));
+                _root = root;
+                _right = rotation * Vector3.right;
+                _up = rotation * Vector3.up;
+                Normal = rotation * Vector3.back;
             }
+
+            // 纸层仅沿法线错开几毫米，避免互相闪烁；所有枝叶仍与角色立牌平行。
+            internal Vector3 Point(Vector2 p, float layer) => _root + _right * p.x + _up * p.y + Normal * layer;
         }
 
         private sealed class Geometry
@@ -282,7 +203,37 @@ namespace GIC.Battle
             private readonly List<int> _faces = new List<int>();
             internal float Shade;
 
-            internal void Lobe(Vector3 center, Vector3 scale, Color32 color, int seed, float yaw, int sides, bool foliage)
+            internal void CardStroke(Card card, Vector2 from, Vector2 to, float baseWidth, float tipWidth, Color32 color, float layer)
+            {
+                var axis = to - from;
+                var side = new Vector2(-axis.y, axis.x).normalized;
+                var a = card.Point(from + side * baseWidth, layer);
+                var b = card.Point(from - side * baseWidth, layer);
+                var c = card.Point(to - side * tipWidth, layer);
+                var d = card.Point(to + side * tipWidth, layer);
+                Triangle(a, c, b, card.Normal, color, 0.93f);
+                Triangle(a, d, c, card.Normal, color, 1.06f);
+            }
+
+            internal void CardCrown(Card card, Vector2 center, Vector2 size, Color32 color, int seed, float layer)
+            {
+                const int sides = 12;
+                var hub = card.Point(center + new Vector2(-0.13f * size.x, 0.16f * size.y), layer);
+                for (int i = 0; i < sides; i++)
+                {
+                    float gain = 0.90f + 0.18f * BattleTerrainSurface.Hash01(seed, i, 649);
+                    Triangle(hub, Edge((i + 1) % sides), Edge(i), card.Normal, color, gain);
+                }
+
+                Vector3 Edge(int i)
+                {
+                    float angle = (i + BattleTerrainSurface.Hash01(seed, i, 680) * 0.36f) * (2f * Mathf.PI / sides);
+                    float r = Mathf.Lerp(0.80f, 1.09f, BattleTerrainSurface.Hash01(seed, i, 715));
+                    return card.Point(center + new Vector2(Mathf.Cos(angle) * size.x, Mathf.Sin(angle) * size.y) * r, layer);
+                }
+            }
+
+            internal void Lobe(Vector3 center, Vector3 scale, Color32 color, int seed, float yaw, int sides)
             {
                 var bottom = center + Vector3.down * scale.y * 0.64f;
                 var top = center + new Vector3(scale.x * 0.12f, scale.y * 0.98f, -scale.z * 0.10f);
@@ -300,7 +251,7 @@ namespace GIC.Battle
                 Vector3 Ring(int i, bool upper)
                 {
                     i %= sides;
-                    float r = Gain(i + (upper ? 3 : 0), upper ? 0.67f : 0.96f, foliage ? 0.19f : 0.29f);
+                    float r = Gain(i + (upper ? 3 : 0), upper ? 0.67f : 0.96f, 0.29f);
                     float a = yaw + (i + (upper ? 0.24f : 0f)) * (2f * Mathf.PI / sides);
                     return center + new Vector3(Mathf.Cos(a) * r * scale.x,
                         scale.y * Gain(i + 32, upper ? 0.49f : -0.13f, 0.24f), Mathf.Sin(a) * r * scale.z);
@@ -331,6 +282,11 @@ namespace GIC.Battle
             {
                 Vector3 n = Vector3.Cross(b - a, c - a).normalized;
                 if (Vector3.Dot(n, (a + b + c) / 3f - center) < 0f) { n = -n; (b, c) = (c, b); }
+                Triangle(a, b, c, n, color, gain);
+            }
+
+            private void Triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 n, Color32 color, float gain)
+            {
                 int i = _points.Count;
                 _points.Add(a); _points.Add(b); _points.Add(c);
                 _normals.Add(n); _normals.Add(n); _normals.Add(n);
@@ -366,7 +322,6 @@ namespace GIC.Battle
 
         public void Dispose()
         {
-            Release(_apron);
             Release(_propMaterial);
             foreach (var batch in _batches) Release(batch.Mesh);
             _batches.Clear();

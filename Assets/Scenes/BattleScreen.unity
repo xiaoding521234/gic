@@ -391,7 +391,7 @@ MonoBehaviour:
   _cobbleTilePrefab: {fileID: 1338634653829532485, guid: f831fcf74a86ee14d8b95aac0bbec3d9, type: 3}
   _tileVisuals: {fileID: 11400000, guid: bbfa2fb27b391454aa294e09de4ddced, type: 2}
   _tileTopHeight: 0.5
-  _waterSurfaceHeight: 0.36
+  _waterSurfaceHeight: 0.45
   _waterSurfaceSubdiv: 4
 --- !u!4 &976017329
 Transform:

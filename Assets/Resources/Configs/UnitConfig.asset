@@ -480,6 +480,7 @@ MonoBehaviour:
     selfElement: 1
     "\u653B\u51FB\u89C6\u91CE": 800
     "\u63A2\u7D22\u89C6\u91CE": 200
+    "\u7834\u96FE\u6548\u7387": 200
     tags: 72170000a10f0000ba0b0000e9030000ed030000
     skills:
     - {fileID: 11400000, guid: 8eaea0381581b5948b39b95386f6cc6d, type: 2}

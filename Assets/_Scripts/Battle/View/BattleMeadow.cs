@@ -6,10 +6,13 @@ using UnityEngine.Rendering;
 
 namespace GIC.Battle
 {
-    /// <summary>Builds opaque, curved grass blades in chunks; fog only refreshes chunks whose cell mask changed.</summary>
+    /// <summary>成批生成贴地的弯叶草甸；迷雾仅重建探索状态变动的区块。</summary>
     internal sealed class BattleMeadow : IDisposable
     {
         private const int ChunkSize = 5;
+        // 对应草甸材质的顶点分类；芦苇、碎石和花瓣复用同一批次。
+        private const byte DistantBlade = 1, ReedStem = 4;
+        private static readonly Vector3 WindDirection = new Vector3(0.87f, 0f, 0.50f);
 
         private sealed class Chunk
         {
@@ -57,7 +60,7 @@ namespace GIC.Battle
                 mesh.SetTriangles(Triangles, 0, false);
                 mesh.RecalculateBounds();
                 var bounds = mesh.bounds;
-                bounds.Expand(0.24f); // 顶点风摆余量；山坡也要纳入剔除范围。
+                bounds.Expand(0.24f); // 顶点风摆余量。
                 mesh.bounds = bounds;
                 Positions.Clear(); Normals.Clear(); Wind.Clear(); Tint.Clear(); Paint.Clear(); Triangles.Clear();
             }
@@ -74,12 +77,12 @@ namespace GIC.Battle
         private readonly Geometry _far = new Geometry();
 
         internal BattleMeadow(Transform parent, BattleMapData map, BattleTerrainSurface surface,
-            TileVisualsConfig config, Material material, float tileHeight)
+            TileVisualsConfig config, Material material)
         {
             _parent = parent;
             _map = map;
             _surface = surface;
-            _tileHeight = tileHeight;
+            _tileHeight = surface.LandLevel;
             _material = material;
             _density = Mathf.Clamp(config.草甸采样密度, 0, 10);
             if (_density == 0) return;
@@ -131,7 +134,7 @@ namespace GIC.Battle
             chunk.Root.transform.SetParent(_parent, false);
             chunk.Root.transform.localPosition = chunk.Center;
             chunk.Root.layer = _parent.gameObject.layer;
-            chunk.NearMesh = new Mesh { name = "Curved meadow blades" };
+            chunk.NearMesh = new Mesh { name = "Meadow ribbons" };
             chunk.FarMesh = new Mesh { name = "Distant meadow blades" };
             chunk.NearMesh.MarkDynamic();
             chunk.FarMesh.MarkDynamic();
@@ -159,6 +162,63 @@ namespace GIC.Battle
 
         private void AddCell(Chunk chunk, int x, int z)
         {
+            AddShoreDetails(chunk, x, z);
+            float coverage = _surface.Landscape?.GrassCoverage ?? 1f;
+            if (coverage <= 0f) return;
+            float scale = _surface.Landscape?.GrassScale ?? 1f;
+            int sub = _map.TerrainSubdivision;
+            // 独立分层取样，不从一个根点张开几片扇形。每米仍有固定的近景网格预算。
+            int density = _density * 2;
+            float step = 1f / density;
+            for (int j = 0; j < density; j++)
+            for (int i = 0; i < density; i++)
+            {
+                int keyX = x * density + i, keyZ = z * density + j;
+                float gx = x + (i + 0.06f + 0.88f * Sample(keyX, keyZ, 201)) * step;
+                float gz = z + (j + 0.06f + 0.88f * Sample(keyX, keyZ, 202)) * step;
+                if (!BattleTerrainSurface.IsLand(_map.GetBaseTerrain((int)(gx * sub), (int)(gz * sub)))) continue;
+
+                var point = _surface.SampleGround(gx, gz, out float grass, out float shore, out var finishes, out var tint, out float shade);
+                float fringe = BattleLandscape.Smooth(0.19f, 0.89f, grass);
+                float dry = BattleLandscape.Smooth(0.08f, 0.46f, shore);
+                float field = BattleTerrainSurface.MeadowField(point.x, point.z);
+                float edge = fringe * dry;
+                if (Sample(keyX, keyZ, 203) >= Mathf.Lerp(0.72f, 0.98f, field) * edge * coverage) continue;
+
+                var anchor = new Vector2(point.x, point.z);
+                var root = point - chunk.Center - Vector3.up * 0.004f;
+                float phase = Sample(keyX, keyZ, 204);
+                float yaw = Sample(keyX, keyZ, 205) * (2f * Mathf.PI);
+                var heading = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
+                var across = new Vector3(heading.z, 0f, -heading.x);
+                var normal = (Vector3.up + heading * 0.54f).normalized;
+                float heightSeed = Sample(keyX, keyZ, 206);
+                float height = Mathf.Lerp(0.095f, 0.235f, heightSeed * heightSeed) * scale
+                    * Mathf.Lerp(0.82f, 1.10f, field) * Mathf.Lerp(0.27f, 1f, edge) * (1f - 0.31f * finishes.w);
+                float width = Mathf.Lerp(0.016f, 0.034f, Sample(keyX, keyZ, 207))
+                    * Mathf.Lerp(0.56f, 1f, edge) * Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(scale));
+                var rise = Vector3.up * height;
+                var bend = (heading * Mathf.Lerp(0.33f, 0.85f, Sample(keyX, keyZ, 208)) + WindDirection * 0.25f) * height;
+                var paint = new Color32(Byte(field), Byte(Sample(keyX, keyZ, 209)), Byte(shade), 0);
+                float dryTint = Mathf.Max(0.40f * finishes.w, (1f - edge) * 0.16f);
+                tint += new Vector4(0.44f, 0.35f, 0.08f, 1f) * (dryTint * (1f - tint.w));
+                AddBlade(_near, root, rise, bend, across, normal, width, anchor, phase, paint, heightSeed > 0.87f ? 3 : 2, tint);
+                if (Sample(keyX, keyZ, 210) < 0.44f)
+                {
+                    var distantPaint = paint;
+                    distantPaint.a = DistantBlade;
+                    AddBlade(_far, root, rise, bend, across, normal, width * 1.53f, anchor, phase, distantPaint, 1, tint);
+                }
+
+                if (edge < 0.92f || shore < 0.48f || Sample(keyX, keyZ, 211) >= 0.042f) continue;
+                float flowers = BattleTerrainSurface.MeadowField(point.x * 2.2f - 7f, point.z * 2.2f + 3f);
+                if (Sample(keyX, keyZ, 212) < BattleLandscape.Smooth(0.66f, 0.93f, flowers))
+                    AddFlower(root, anchor, heading, across, phase, paint, tint, scale);
+            }
+        }
+
+        private void AddShoreDetails(Chunk chunk, int x, int z)
+        {
             float step = 1f / _density;
             int sub = _map.TerrainSubdivision;
             for (int j = 0; j < _density; j++)
@@ -169,12 +229,10 @@ namespace GIC.Battle
                 float gz = z + (j + 0.12f + 0.76f * Sample(keyX, keyZ, 2)) * step;
                 var tile = _map.GetBaseTerrain(Mathf.FloorToInt(gx * sub), Mathf.FloorToInt(gz * sub));
                 if (!BattleTerrainSurface.IsLand(tile)) continue;
-                var point = _surface.SampleGround(gx, gz, out float grass, out float shore, out var finishes, out var tint);
+                var point = _surface.SampleGround(gx, gz, out float grass, out float shore, out var finishes, out var tint, out _);
                 var anchor = new Vector2(point.x, point.z);
                 float field = BattleTerrainSurface.MeadowField(point.x, point.z);
-                float shade = _surface.Landscape?.Shadow(gx, gz) ?? 0f;
                 float fringe = Mathf.SmoothStep(0f, 1f, (grass - 0.17f) / 0.66f);
-                float dry = Mathf.SmoothStep(0f, 1f, (shore - 0.045f) / 0.24f);
                 float rocky = finishes.x + finishes.z * 0.55f;
                 float rocks = shore > 0.13f && shore < 0.52f && grass < 0.82f ? 0.036f : 0f;
                 rocks += Mathf.SmoothStep(0f, 1f, (rocky - 0.30f) / 0.52f) * 0.060f;
@@ -189,45 +247,6 @@ namespace GIC.Battle
                 if (_map.HasFineTerrain && (tile == TileType.Sand || fringe > 0.20f)
                     && shore > 0.095f && shore < 0.41f && Sample(keyX, keyZ, 68) < 0.12f * field)
                     AddReeds(point - chunk.Center, anchor, keyX, keyZ);
-                float coverage = Mathf.Lerp(0.29f, 0.88f, field) * fringe * dry * (_surface.Landscape?.GrassCoverage ?? 1f);
-                if (Sample(keyX, keyZ, 3) >= coverage) continue;
-
-                float landscapeScale = _surface.Landscape?.GrassScale ?? 1f;
-                float scale = Mathf.Lerp(0.64f, 1.12f, field) * Mathf.Lerp(0.35f, 1f, fringe) * (1f - 0.29f * finishes.w) * landscapeScale;
-                // 枯草和地表共用画笔色，未单独调色时也保留暖色穗尖。
-                tint += new Vector4(0.64f, 0.54f, 0.26f, 1f) * (0.36f * finishes.w * (1f - tint.w));
-                tint = Vector4.Lerp(tint, new Vector4(0.025f, 0.075f, 0.055f, 0.35f), shade * 0.28f);
-                float phase = Sample(keyX, keyZ, 5);
-                float angle = Sample(keyX, keyZ, 4) * (2f * Mathf.PI);
-                int count = fringe < 0.75f ? 2 : field > 0.75f ? 4 : 3;
-                for (int blade = 0; blade < count; blade++)
-                {
-                    int salt = blade * 8 + 11;
-                    bool canopy = blade == 0;
-                    // 高草顺风形成整片轮廓，低层草叶保留不同朝向。
-                    float yaw = canopy ? 0.57f + (Sample(keyX, keyZ, salt) - 0.5f) * 3.2f
-                        : angle + blade * 2.40f + Sample(keyX, keyZ, salt) * 0.7f;
-                    var pointing = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
-                    float offset = 0.009f + 0.034f * Sample(keyX, keyZ, salt + 1);
-                    // 根部可以越过细格；迷雾所有权仍按米制区块。
-                    float rx = Mathf.Clamp(gx + pointing.x * offset, x + 0.0001f, x + 0.9999f);
-                    float rz = Mathf.Clamp(gz + pointing.z * offset, z + 0.0001f, z + 0.9999f);
-                    var root = point;
-                    if (BattleTerrainSurface.IsLand(_map.GetBaseTerrain(Mathf.FloorToInt(rx * sub), Mathf.FloorToInt(rz * sub))))
-                        root = _surface.SampleGround(rx, rz, out _, out _);
-                    float heightSeed = Sample(keyX, keyZ, salt + 2);
-                    float height = (canopy ? Mathf.Lerp(0.22f, 0.42f, heightSeed) : Mathf.Lerp(0.085f, 0.28f, heightSeed)) * scale;
-                    float width = Mathf.Lerp(0.027f, canopy ? 0.066f : 0.054f, Sample(keyX, keyZ, salt + 3));
-                    width *= Mathf.Lerp(0.66f, 1f, fringe) * Mathf.Lerp(0.50f, 1f, Mathf.Clamp01(landscapeScale));
-                    float reach = height * Mathf.Lerp(0.46f, 0.85f, Sample(keyX, keyZ, salt + 4));
-                    root -= chunk.Center + Vector3.up * 0.004f;
-                    var paint = new Color32(Byte(field * (1f - shade * 0.37f)), Byte(Sample(keyX, keyZ, salt + 5)), Byte(phase), 0);
-                    AddBlade(_near, root, pointing, height, width, reach, anchor, phase, paint, canopy ? 3 : 2, tint);
-                    if (canopy) AddBlade(_far, root, pointing, height * 0.86f, width * 1.32f, reach, anchor, phase, paint, 1, tint);
-                }
-
-                if (field > 0.56f && fringe > 0.90f && shore > 0.38f && Sample(keyX, keyZ, 60) < 0.018f)
-                    AddFlower(point - chunk.Center - Vector3.up * 0.004f, anchor, angle, phase, field);
             }
         }
 
@@ -297,77 +316,75 @@ namespace GIC.Battle
                 int salt = 70 + i * 3;
                 float yaw = angle + i * 2.4f;
                 var forward = new Vector3(Mathf.Cos(yaw), 0f, Mathf.Sin(yaw));
-                float height = Mathf.Lerp(0.23f, 0.47f, Sample(keyX, keyZ, salt));
+                var across = new Vector3(forward.z, 0f, -forward.x);
+                var normal = (Vector3.up + forward * 0.54f).normalized;
+                float height = Mathf.Lerp(0.20f, 0.39f, Sample(keyX, keyZ, salt));
                 float phase = Sample(keyX, keyZ, salt + 1);
-                float reach = 0.082f + phase * 0.068f;
-                var root = origin - forward * 0.035f;
-                var stem = new Color32(195, Byte(phase), 16, 0);
+                var rise = Vector3.up * height;
+                var bend = forward * (0.044f + phase * 0.065f);
+                var root = origin - forward * 0.035f - Vector3.up * 0.004f;
+                var stem = new Color32(195, Byte(phase), 16, ReedStem);
                 var seed = new Color32(195, Byte(phase), 255, 255);
-                var tip = root + Vector3.up * (height * 0.9f) + forward * (reach * 0.9f);
-                AddBlade(_near, root, forward, height, 0.018f, reach, anchor, phase, stem, 3);
-                AddBlade(_near, tip, forward, 0.075f, 0.036f, 0.045f, anchor, phase, seed, 2);
-                AddBlade(_far, root, forward, height, 0.02f, reach, anchor, phase, stem, 1);
-                AddBlade(_far, tip, forward, 0.075f, 0.036f, 0.045f, anchor, phase, seed, 1);
+                var tip = root + rise + bend;
+                var seedRise = Vector3.up * 0.065f;
+                AddBlade(_near, root, rise, bend, across, normal, 0.018f, anchor, phase, stem, 3);
+                AddBlade(_near, tip, seedRise, bend * 0.36f, across, normal, 0.029f, anchor, phase, seed, 2, baseFlex: 1f);
+                AddBlade(_far, root, rise, bend, across, normal, 0.02f, anchor, phase, stem, 1);
+                AddBlade(_far, tip, seedRise, bend * 0.36f, across, normal, 0.029f, anchor, phase, seed, 1, baseFlex: 1f);
             }
         }
 
-        private static void AddBlade(Geometry mesh, Vector3 root, Vector3 forward, float height, float width,
-            float reach, Vector2 anchor, float phase, Color32 paint, int segments, Vector4 tint = default)
+        private static void AddBlade(Geometry mesh, Vector3 root, Vector3 rise, Vector3 bend, Vector3 across, Vector3 normal,
+            float width, Vector2 anchor, float phase, Color32 paint, int segments, Vector4 tint = default, float baseFlex = 0f)
         {
-            int start = mesh.Count;
-            var across = new Vector3(-forward.z, 0f, forward.x);
-            var normal = (forward * 0.74f + Vector3.up * 0.52f).normalized;
-            mesh.Vertex(root - across * (width * 0.43f), normal, anchor, 0f, phase, paint, tint);
-            mesh.Vertex(root + across * (width * 0.43f), normal, anchor, 0f, phase, paint, tint);
-            var tip = root + Vector3.up * (height * 0.97f) + forward * reach;
-            if (segments == 1)
+            Row(0f, 0.39f);
+            if (segments > 1) Connect(0.46f, 0.46f);
+            if (segments > 2) Connect(0.78f, 0.23f);
+            int end = mesh.Count;
+            mesh.Vertex(root + rise + bend, normal, anchor, 1f, phase, paint, tint);
+            mesh.Triangle(end - 2, end, end - 1);
+
+            void Connect(float t, float halfWidth)
             {
-                mesh.Vertex(tip, normal, anchor, 1f, phase, paint, tint);
-                mesh.Triangle(start, start + 2, start + 1);
-                return;
+                int next = mesh.Count;
+                Row(t, halfWidth);
+                mesh.Triangle(next - 2, next, next - 1);
+                mesh.Triangle(next - 1, next, next + 1);
             }
 
-            var mid = root + Vector3.up * (height * 0.45f) + forward * (reach * 0.18f);
-            var neck = root + Vector3.up * (height * 0.79f) + forward * (reach * 0.53f);
-            mesh.Vertex(mid - across * (width * 0.58f), normal, anchor, 0.44f, phase, paint, tint);
-            mesh.Vertex(mid + across * (width * 0.47f), normal, anchor, 0.44f, phase, paint, tint);
-            mesh.Triangle(start, start + 2, start + 1);
-            mesh.Triangle(start + 1, start + 2, start + 3);
-            var tipNormal = (forward * 0.52f + Vector3.up * 0.85f).normalized;
-            if (segments == 2)
+            void Row(float t, float halfWidth)
             {
-                mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint, tint);
-                mesh.Triangle(start + 2, start + 4, start + 3);
-                return;
+                var p = root + rise * t + bend * (t * t);
+                var wing = across * (width * halfWidth);
+                float flex = Mathf.Lerp(baseFlex, 1f, t);
+                mesh.Vertex(p - wing, normal, anchor, flex, phase, paint, tint);
+                mesh.Vertex(p + wing, normal, anchor, flex, phase, paint, tint);
             }
-            mesh.Vertex(neck - across * (width * 0.25f), tipNormal, anchor, 0.77f, phase, paint, tint);
-            mesh.Vertex(neck + across * (width * 0.32f), tipNormal, anchor, 0.77f, phase, paint, tint);
-            mesh.Vertex(tip, tipNormal, anchor, 1f, phase, paint, tint);
-            mesh.Triangle(start + 2, start + 4, start + 3);
-            mesh.Triangle(start + 3, start + 4, start + 5);
-            mesh.Triangle(start + 4, start + 6, start + 5);
         }
 
-        private void AddFlower(Vector3 root, Vector2 anchor, float angle, float phase, float field)
+        private void AddFlower(Vector3 root, Vector2 anchor, Vector3 heading, Vector3 across, float phase, Color32 paint, Vector4 tint, float scale)
         {
-            var forward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            float height = 0.20f + phase * 0.10f;
-            var paint = new Color32(Byte(field), Byte(phase), 0, 0);
-            AddBlade(_near, root, forward, height, 0.012f, 0.038f, anchor, phase, paint, 2);
-            var center = root + Vector3.up * (height * 0.97f) + forward * 0.038f;
-            float radius = 0.028f + phase * 0.012f;
+            var rise = Vector3.up * ((0.15f + phase * 0.12f) * scale);
+            var bend = heading * (0.018f + phase * 0.023f);
+            var normal = (Vector3.up - heading * 0.46f).normalized;
+            var petalUp = Vector3.Cross(across, normal);
+            AddBlade(_near, root, rise, bend, across, normal, 0.009f, anchor, phase, paint, 2, tint);
+            var center = root + rise + bend;
+            float radius = (0.019f + phase * 0.012f) * scale;
+            paint.b = 0;
             for (int i = 0; i < 5; i++)
             {
-                float theta = angle + i * Mathf.PI * 0.4f;
-                var ray = new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta));
-                var wing = new Vector3(-ray.z, 0f, ray.x) * (radius * 0.43f);
+                float theta = (phase * 2f + i * 0.4f) * Mathf.PI;
+                float c = Mathf.Cos(theta), s = Mathf.Sin(theta);
+                var ray = across * c + petalUp * s;
+                var wing = (petalUp * c - across * s) * (radius * 0.43f);
                 int start = _near.Count;
                 paint.a = 255;
-                _near.Vertex(center + ray * 0.004f, Vector3.up, anchor, 1f, phase, paint);
-                paint.a = phase < 0.72f ? (byte)127 : (byte)191;
-                _near.Vertex(center + ray * (radius * 0.66f) - wing, Vector3.up, anchor, 1f, phase, paint);
-                _near.Vertex(center + ray * radius + Vector3.up * (radius * 0.24f), Vector3.up, anchor, 1f, phase, paint);
-                _near.Vertex(center + ray * (radius * 0.66f) + wing, Vector3.up, anchor, 1f, phase, paint);
+                _near.Vertex(center + ray * 0.002f, normal, anchor, 1f, phase, paint);
+                paint.a = 127;
+                _near.Vertex(center + ray * (radius * 0.66f) - wing, normal, anchor, 1f, phase, paint);
+                _near.Vertex(center + ray * radius, normal, anchor, 1f, phase, paint);
+                _near.Vertex(center + ray * (radius * 0.66f) + wing, normal, anchor, 1f, phase, paint);
                 _near.Triangle(start, start + 2, start + 1);
                 _near.Triangle(start, start + 3, start + 2);
             }

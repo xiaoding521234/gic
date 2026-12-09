@@ -18,21 +18,21 @@ namespace GIC.Battle
         /// 返回实际可用的厘米路点。精确目标非法或不可达时，可钳到可达的合法停点；无路返回 null。
         /// </summary>
         public static List<Vector2IntCm> FindPath(BattleSimState sim, int fromXCm, int fromZCm,
-            int toXCm, int toZCm, ForceType forceType, int radiusCm = 25)
+            int toXCm, int toZCm, ForceType forceType, int radiusCm = 25, TeamType team = TeamType.A)
         {
             if (!sim.SweptMovementEnabled) return FindLegacyPath(sim, fromXCm, fromZCm, toXCm, toZCm, forceType);
             return FindSweptPath(sim, new Vector2Int(fromXCm, fromZCm), new Vector2Int(toXCm, toZCm),
-                forceType, radiusCm, clamp: true);
+                forceType, radiusCm, team, clamp: true);
         }
 
         internal static List<Vector2IntCm> FindExactPath(BattleSimState sim, Vector2Int from, Vector2Int to,
-            ForceType forceType, int radiusCm)
-            => FindSweptPath(sim, from, to, forceType, radiusCm, clamp: false);
+            ForceType forceType, int radiusCm, TeamType team = TeamType.A)
+            => FindSweptPath(sim, from, to, forceType, radiusCm, team, clamp: false);
 
         private static List<Vector2IntCm> FindSweptPath(BattleSimState sim, Vector2Int from, Vector2Int to,
-            ForceType forceType, int radiusCm, bool clamp)
+            ForceType forceType, int radiusCm, TeamType team, bool clamp)
         {
-            var graph = sim.Navigation.For(sim, forceType, radiusCm);
+            var graph = sim.Navigation.For(sim, forceType, radiusCm, team);
             if (!graph.TryRoute(from, to, clamp, out int first, out int last, out var destination)) return null;
             if (first < 0 || graph.CanTravel(from, destination))
                 return new List<Vector2IntCm> { new Vector2IntCm(destination.x, destination.y) };
@@ -222,11 +222,11 @@ namespace GIC.Battle
 
         /// <summary>使用同一通行图测试精确驻位点，不把另找的钳制停点计为可达。</summary>
         public static bool IsReachable(BattleSimState sim, int fromXCm, int fromZCm, int toXCm, int toZCm,
-            ForceType forceType, int radiusCm = 25)
+            ForceType forceType, int radiusCm = 25, TeamType team = TeamType.A)
         {
             if (sim == null || sim.Map == null) return false;
             if (sim.SweptMovementEnabled)
-                return sim.Navigation.For(sim, forceType, radiusCm).TryRoute(new Vector2Int(fromXCm, fromZCm),
+                return sim.Navigation.For(sim, forceType, radiusCm, team).TryRoute(new Vector2Int(fromXCm, fromZCm),
                     new Vector2Int(toXCm, toZCm), false, out _, out _, out _);
             var start = BattleCell.FromCm(fromXCm, fromZCm);
             var goal = BattleCell.FromCm(toXCm, toZCm);

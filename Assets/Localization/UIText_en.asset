@@ -1278,6 +1278,10 @@ MonoBehaviour:
     m_Localized: Placement failed. Choose a spot and try again.
     m_Metadata:
       m_Items: []
+  - m_Id: 12109
+    m_Localized: Clear the fog before deploying
+    m_Metadata:
+      m_Items: []
   - m_Id: 12037
     m_Localized: The only option is selected. Confirm to upgrade.
     m_Metadata:

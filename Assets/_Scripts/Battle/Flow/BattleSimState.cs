@@ -851,115 +851,83 @@ namespace GIC.Battle
             return _playerTeams.TryGetValue(playerId, out var team) ? team : TeamType.A;
         }
 
-        // ==================== 迷雾账本（2026-10-17 追拍三「AI 也受雾限」，docs/active/44 §5b） ====================
-        // Host 权威探索集：按队伍记已探索格——**仅 AI 三脑/威胁图消费**（玩家侧迷雾=客户端表现层
-        // BattleFog 独立计算，两端同源口径=config 探索视野基值）；结算真值（EffectCompiler/执行器）**永不
-        // 消费**——雾只限 AI 决策输入，不改变命中/移动结算。
+        #region 迷雾探索
 
-        /// <summary>迷雾模式（装配期注入，BattleScreen：房间对战=Skirmish/任务=Mission/调试直开与沙盒
-        /// =None）。None=AI 不受雾限（全知，观察局/沙盒零回归）</summary>
+        /// <summary>部署、移动、AI 和画面从同一个逐拍账本读各队的探索状态。</summary>
         public BattleFogMode FogMode { get; set; } = BattleFogMode.None;
+        private BattleFogExploration _fogExploration;
 
-        private Dictionary<TeamType, bool[]> _fogExplored;
+        internal BattleFogExploration.TeamGrid FogFor(TeamType team)
+            => FogMode == BattleFogMode.None || Map == null ? null
+                : (_fogExploration ??= new BattleFogExploration(Map.width, Map.height)).For(team);
 
-        /// <summary>全量幂等揭雾（单调有进无出）：**每 AI 节拍（RTSFlow.RunAiBeat，0.5s）AI 决策前**调——
-        /// 各队伍以存活单位（含协议核心等建筑；尸体不探索）为心、探索视野
-        /// （UnitStats.VisionRange 终值=config 基值+1命 StatBoost，与快照 exploreVision 同源——追拍六
-        /// 「两侧统一升档」；stats 缺失回落 RawData 基值）揭雾——**P5 视野 cm 化：视野值=厘米，
-        /// 揭雾半径=÷CellSizeCm 回格域方块**（与客户端 BattleFog.EvaluateReveal 同形）。即时制无回合边界
-        /// 全量同步=每拍增量揭雾，决策时态恒新鲜</summary>
-        public void RevealFog()
+        internal TeamType TeamOfUnit(Unit unit) => unit?.GetUnitComponent<UnitIdentity>()?.Team ?? TeamType.A;
+
+        internal bool CanSweepFog(Unit unit, Vector2Int from, Vector2Int to, int radius)
+            => BattleTerrainRules.ClearFogSweep(Map, FogFor(TeamOfUnit(unit)), from, to, radius);
+
+        // 仅开局已在场的占地区块免读条；周边仍按探索视野耗时探查。
+        internal void SeedInitialFog()
         {
             if (FogMode == BattleFogMode.None || Map == null) return;
-            if (_fogExplored == null) _fogExplored = new Dictionary<TeamType, bool[]>();
+            foreach (var kv in SortedUnits())
+            {
+                var unit = kv.Value;
+                if (unit == null || IsDead(unit)) continue;
+                var cells = BattleTerrainRules.FogSweep(Map, GetPosCm(unit), GetPosCm(unit), RTSMovementSystem.RadiusCmOf(unit));
+                var fog = FogFor(TeamOfUnit(unit));
+                for (int z = cells.MinZ; z <= cells.MaxZ; z++)
+                for (int x = cells.MinX; x <= cells.MaxX; x++)
+                    if (cells.Overlaps(x, z)) fog.Reveal(x, z);
+            }
+        }
+
+        internal void AdvanceFog()
+        {
+            if (FogMode == BattleFogMode.None || Map == null) return;
+            _fogExploration?.BeginTick();
             foreach (var kv in SortedUnits())
             {
                 var unit = kv.Value;
                 var identity = unit?.GetUnitComponent<UnitIdentity>();
                 if (identity == null || IsDead(unit)) continue;
-                if (!_fogExplored.TryGetValue(identity.Team, out var explored))
+                var cell = GetPosition(unit);
+                int vision = unit.GetUnitComponent<UnitStats>()?.VisionRange
+                    ?? unit.RawData?.GetEffectiveExploreVision() ?? CellMetrics.ChunkSizeCm;
+                if (vision > 0)
                 {
-                    explored = new bool[Map.width * Map.height];
-                    _fogExplored[identity.Team] = explored;
+                    var tier = BattleHeuristics.TierOf(unit);
+                    int efficiency = unit.RawData?.GetEffectiveFogEfficiency(tier) ?? 100;
+                    FogFor(identity.Team).Offer(cell, vision / CellMetrics.ChunkSizeCm, efficiency);
                 }
-                // 探索视野真源=UnitStats.VisionRange 终值（config 基值+1命 StatBoost——与快照 exploreVision
-                // 同源，追拍六「两侧统一升档」）；stats 缺失回落 RawData 基值。
-                // 决策九十五 P5 视野 cm 化：值域=厘米——揭雾格半径=÷CellSizeCm（两侧与客户端 BattleFog 同口径）
-                var stats = unit.GetUnitComponent<UnitStats>();
-                int radiusCm = stats != null ? stats.VisionRange
-                    : (unit.RawData != null ? unit.RawData.GetEffectiveExploreVision() : CellMetrics.CellSizeCm);
-                int radius = radiusCm / CellMetrics.CellSizeCm;
-                if (radius <= 0) continue;
-                var pos = GetPosition(unit);
-                for (int dy = -radius; dy <= radius; dy++)
-                {
-                    int y = pos.y + dy;
-                    if (y < 0 || y >= Map.height) continue;
-                    for (int dx = -radius; dx <= radius; dx++)
-                    {
-                        int x = pos.x + dx;
-                        if (x < 0 || x >= Map.width) continue;
-                        explored[y * Map.width + x] = true;
-                    }
-                }
+                // 显式破雾技能仍在结算点直接开格，不属于被动视野探查。
+                foreach (var buff in unit.Buffs)
+                    if (buff?.Type == BuffType.VisionExposed && buff.source?.GetUnitComponent<UnitIdentity>() is UnitIdentity source)
+                        FogFor(source.Team).Reveal(cell.x, cell.y);
             }
-
-            // 视野暴露（安柏变奏「全面侦查」，追拍七）：持有者所在格揭给施加者阵营（**非全队公开**
-            // ——与客户端 BattleFog 随行揭雾同口径；BeginSelectPhase 全量同步已覆盖决策时点）
-            foreach (var kv in SortedUnits())
-            {
-                var unit = kv.Value;
-                if (unit == null || IsDead(unit)) continue;
-                foreach (var b in unit.Buffs)
-                {
-                    if (b == null || b.Type != BuffType.VisionExposed) continue;
-                    var srcIdentity = b.source?.GetUnitComponent<UnitIdentity>();
-                    if (srcIdentity == null) continue;
-                    var cell = GetPosition(unit);
-                    if (!_fogExplored.TryGetValue(srcIdentity.Team, out var explored))
-                    {
-                        explored = new bool[Map.width * Map.height];
-                        _fogExplored[srcIdentity.Team] = explored;
-                    }
-                    if (Map.InBounds(cell.x, cell.y))
-                        explored[cell.y * Map.width + cell.x] = true;
-                    break;
-                }
-            }
+            _fogExploration?.Advance();
         }
 
-        /// <summary>该格是否已被该队伍探索（None 恒 true；越界恒 true——边角格不参与雾语义）</summary>
         public bool IsFogExplored(TeamType team, BattleCell cell)
-        {
-            if (FogMode == BattleFogMode.None || Map == null) return true;
-            if (!Map.InBounds(cell.x, cell.y)) return true;
-            return _fogExplored != null && _fogExplored.TryGetValue(team, out var explored)
-                && explored[cell.y * Map.width + cell.x];
-        }
+            => Map == null || !Map.InBounds(cell.x, cell.y) || (FogFor(team)?.IsOpen(cell.x, cell.y) ?? true);
 
-        /// <summary>按队伍批量揭雾（安柏 2命「爆发破雾」Host 消费，docs/active/44 §9-②）：把格集并入
-        /// 该队探索账本（AI 雾限同享），返回**新探索格数**（供破雾计元能——每 C2FogEnergyThreshold 格
-        /// +C2FogEnergyGain）；单调有进无出、幂等，与 RevealFog 同账本。None/越界直通返回 0</summary>
+        /// <summary>显式技能破雾，返回本次新破除的区块数。</summary>
         public int RevealFogCells(TeamType team, List<BattleCell> cells)
         {
-            if (FogMode == BattleFogMode.None || Map == null || cells == null || cells.Count == 0) return 0;
-            if (_fogExplored == null) _fogExplored = new Dictionary<TeamType, bool[]>();
-            if (!_fogExplored.TryGetValue(team, out var explored))
-            {
-                explored = new bool[Map.width * Map.height];
-                _fogExplored[team] = explored;
-            }
+            if (cells == null || cells.Count == 0) return 0;
+            var fog = FogFor(team);
+            if (fog == null) return 0;
             int added = 0;
-            foreach (var c in cells)
-            {
-                if (!Map.InBounds(c.x, c.y)) continue;
-                int idx = c.y * Map.width + c.x;
-                if (explored[idx]) continue;
-                explored[idx] = true;
-                added++;
-            }
+            foreach (var cell in cells)
+                if (fog.Reveal(cell.x, cell.y)) added++;
             return added;
         }
+
+        internal int FoldFogHash(int hash)
+            => FogMode == BattleFogMode.None ? hash : _fogExploration?.FoldHash(hash * 31 + (int)FogMode)
+                ?? hash * 31 + (int)FogMode;
+
+        #endregion
 
         /// <summary>AI 迷雾可见性单出口（追拍三拍板「AI 也受雾限，但自带透视协议核心的位置，否则无法
         /// 自主攻城」）：同队恒可见；**敌方核心（Core tag）恒可见**（攻城锚/终局判据/战力核心 HP 全靠它
@@ -991,7 +959,7 @@ namespace GIC.Battle
         /// **追拍八拍板「解除隐身应当是清除掉这个buff，因此是所有人可见」**：隐匿态清除=对全部队伍
         /// 可见（不按施加者阵营过滤；将来实装真·隐身 Buff 时 OnApplied 顺手驱散之——数据钩子注记）；
         /// 尸体持有者同判（Buff 族 RemoveOnHolderDeath=false，暴露不因倒下消失）。
-        /// 所在格揭雾仍=施加者阵营独享（RevealFog 暴露段，非本判定）</summary>
+        /// 所在格揭雾仍=施加者阵营独享（AdvanceFog 暴露段，非本判定）</summary>
         public static bool IsExposed(Unit unit)
         {
             if (unit == null || unit.Buffs == null) return false;
@@ -1762,7 +1730,7 @@ namespace GIC.Battle
                 cylinderDiameter = BattleMetrics.CylinderDiameterOf(unit),
                 constellation = unit.ConstellationLevel, // 命座（B8 批：展示/升命门控真源）
                 tier = (int)BattleHeuristics.TierOf(unit), // 操控层级单源（TierOverrideStars 覆盖随此进快照——客户端门控同源）
-                exploreVision = stats?.VisionRange ?? 0, // 探索视野真源（迷雾批追拍六：stats 终值=config 基值+1命 StatBoost；0=未填→客户端回落 config 链）
+                exploreVision = stats?.VisionRange ?? 0, // 与探查同源的视野终值，画面破雾进度不从快照推算。
                 hasPositionCm = SweptMovementEnabled,
                 posX = GetPosCm(unit).x,   // 连续位置（决策九十五 P3，蓝图 §8）：弹道求交/欧氏域真值源
                 posZ = GetPosCm(unit).y,

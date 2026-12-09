@@ -65,7 +65,7 @@ namespace GIC.Editor
             _painted = Create(width, height, FilterMode.Bilinear);
             _pixels = new Color32[width * height];
             _points = new Point[_pixels.Length];
-            var contour = new BattleTerrainSurface(map, 0.5f, 0.36f,
+            var contour = new BattleTerrainSurface(map, 0.5f, 0.45f,
                 landscape: profile != null ? new BattleLandscape(map, profile) : null);
             for (int z = 0; z < height; z++)
             for (int x = 0; x < width; x++)

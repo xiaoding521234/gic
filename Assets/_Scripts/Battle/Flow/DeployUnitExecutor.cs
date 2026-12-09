@@ -184,10 +184,16 @@ namespace GIC.Battle
         internal static BattleTerrainRules.Placement CheckDeployPoint(BattleSimState sim, string playerId,
             Vector2Int point, UnitConfig.UnitData data, Func<Unit, bool> visible = null)
         {
+            int radius = RadiusOf(data);
+            var fog = sim.FogFor(sim.GetTeamOf(playerId));
+            if (fog != null)
+            {
+                if (!BattleTerrainRules.FitsBounds(sim.Map, point, radius)) return BattleTerrainRules.Placement.OutsideMap;
+                if (!BattleTerrainRules.ClearFogSweep(sim.Map, fog, point, point, radius)) return BattleTerrainRules.Placement.Unexplored;
+            }
             var terrain = CheckDeployTerrain(sim.Map, point, data);
             if (terrain != BattleTerrainRules.Placement.Allowed) return terrain;
             var plane = CollisionPlaneOf(data);
-            int radius = RadiusOf(data);
             bool anchor = false, occupied = false;
             foreach (var kv in sim.SortedUnits())
             {
@@ -524,7 +530,7 @@ namespace GIC.Battle
         /// 扩散（固定方向序=CrossDirections 枚举序、距离升序=确定性），取首个合法格（地形按召唤单位
         /// 常态移动类型+体积+碰撞原语——与 IsDeployCellValid 的格内判定同源，**不带核心半径**：
         /// 召唤锚=建筑格非核心）；找不到合法格=召唤落空零动作。消费方=骑士团部署即召+周期召唤。
-        /// exploreVision 揭雾预热走 Summon 命令既有链（命令携带 exploreVision）</summary>
+        /// 新单位从在场后的模拟 tick 起贡献探索效率。</summary>
         public static bool TrySummonAtNearestCell(BattleSimState sim, string playerId, UnitName unitName,
             BattleCell origin, out BattleCommand summonCommand)
         {
@@ -646,6 +652,7 @@ namespace GIC.Battle
         {
             var point = new Vector2Int(cell.CenterXCm, cell.CenterYCm);
             if (CheckDeployTerrain(sim.Map, point, data) != BattleTerrainRules.Placement.Allowed
+                || !BattleTerrainRules.ClearFogSweep(sim.Map, sim.FogFor(sim.GetTeamOf(playerId)), point, point, RadiusOf(data))
                 || sim.WaterCrossings.Occupies(point, RadiusOf(data), CollisionPlaneOf(data))) return false;
             // P6 残留审计 B2（docs/active/49）：召唤落格同步退役「格体积上限 3」，与部署/自由落点
             // 统一走碰撞圆重叠判定（蓝图 §3.2 格容量退役）。

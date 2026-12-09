@@ -19,7 +19,7 @@ namespace GIC.Editor
 
         internal BattleMapWorkshopPreview(BattleMapConfig config, BattleMapData data)
         {
-            _fit = Mathf.Max(data.width, data.height) * (config.landscape != null && config.landscape.backdropMetres > 0 ? 0.76f : 0.56f);
+            _fit = Mathf.Max(data.width, data.height) * 0.56f;
             _view = new PreviewRenderUtility();
             var root = new GameObject("Battle workshop preview") { hideFlags = HideFlags.HideAndDontSave };
             _view.AddSingleGO(root);
@@ -29,7 +29,7 @@ namespace GIC.Editor
             _board.Build(data.Clone());
             _board.BuildGrassDecor(_view.camera);
             _view.camera.clearFlags = CameraClearFlags.SolidColor;
-            _view.camera.backgroundColor = new Color(0.30f, 0.43f, 0.44f);
+            _view.camera.backgroundColor = new Color(0.055f, 0.075f, 0.11f);
             _view.camera.orthographic = true;
             _view.camera.nearClipPlane = 0.1f;
             _view.camera.farClipPlane = 200f;
@@ -44,7 +44,7 @@ namespace GIC.Editor
             _lastFrame = now < _animateUntil;
             var camera = _view.camera;
             camera.orthographicSize = Mathf.Max(1.2f, _fit * zoom);
-            var rotation = Quaternion.Euler(overhead ? 89.7f : 55f, 0f, 0f);
+            var rotation = Quaternion.Euler(overhead ? 89.7f : BattleViewFactory.StandeeTiltDegrees, 0f, 0f);
             camera.transform.SetPositionAndRotation(Vector3.up * 0.42f - rotation * Vector3.forward * 60f, rotation);
             _view.BeginPreview(rect, GUIStyle.none);
             _view.Render(true);

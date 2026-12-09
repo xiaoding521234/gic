@@ -204,7 +204,7 @@ namespace GIC.Battle
         private Transform _tiltGroup;
 
         /// <summary>立牌后倾角缓存</summary>
-        private float _tiltDegrees = 55f;
+        private float _tiltDegrees = BattleViewFactory.StandeeTiltDegrees;
 
         /// <summary>立牌底世界高度（含悬浮离地——AvatarTilt 世界 y；无倾斜组回落根 y）：箭矢等贴牌
         /// 视觉件的起算基准——投射物箭高从立牌底起算=预览贴地坐标系校准值实战直接复用
@@ -538,7 +538,7 @@ namespace GIC.Battle
         /// <param name="paperdollAction">程序化立牌动作（UnitData.立牌程序化动作）：无待机视频的静态立牌
         /// 单位启用「移动上下跳动 + 攻击倾身突进」——视频单位/3D 建筑模型路径自动忽略</param>
         public static UnitView Create(Transform parent, string unitId, Sprite avatar, Color ownerColor,
-            Quaternion billboardRotation, float tiltDegrees = 55f, int hp = 0, int maxHp = 0,
+            Quaternion billboardRotation, float tiltDegrees = BattleViewFactory.StandeeTiltDegrees, int hp = 0, int maxHp = 0,
             float avatarScale = 1f, VideoClip idleVideo = null,
             float hoverHeight = 0f, float cylinderDiameter = 0f, float standForward = 0f,
             GameObject buildingModel = null, float buildingModelWidth = 1f, float idleContentRatio = 1f,
@@ -696,12 +696,23 @@ namespace GIC.Battle
         /// <summary>权威世界位（最近一次 ApplyPosition）——连续空间下单位可停在任意 cm 点，
         /// 队形偏移必须以此锚点叠加，不得回落到格心（2026-11-05 闪烁修复）</summary>
         public Vector3 FormationAnchor { get; private set; }
-        private Func<float, float, float, float> _sampleFootprintHeight;
+        private BattleBoard _groundBoard;
+        private bool _followsSurface;
 
-        internal void BindFootprintHeight(Func<float, float, float, float> sample) => _sampleFootprintHeight = sample;
-
-        public void ApplyPosition(Vector3 worldPosition)
+        internal void BindGrounding(BattleBoard board, bool followsSurface)
         {
+            _groundBoard = board;
+            _followsSurface = followsSurface;
+        }
+
+        /// <summary>落地时只修正视图的 Y，权威移动、碰撞和范围仍用 XZ。</summary>
+        public void ApplyPosition(Vector3 worldPosition) => ApplyPosition(worldPosition, false);
+
+        internal void ApplyPosition(Vector3 worldPosition, bool onlyIfChanged)
+        {
+            if (_groundBoard != null)
+                worldPosition.y = _groundBoard.GetUnitSurfaceHeightAtWorld(worldPosition.x, worldPosition.z, _followsSurface);
+            if (onlyIfChanged && FormationAnchor == worldPosition) return;
             FormationAnchor = worldPosition;
             PlaceAt(worldPosition);
         }
@@ -716,8 +727,8 @@ namespace GIC.Battle
         private void PlaceAt(Vector3 world)
         {
             transform.position = world;
-            if (_sampleFootprintHeight == null || _baseDisc == null || _baseDiscOutline == null) return;
-            float y = _sampleFootprintHeight(world.x, world.z, _cylinderDiameter * 0.535f);
+            if (_groundBoard == null || !_groundBoard.UsesPaintedSurface || _baseDisc == null || _baseDiscOutline == null) return;
+            float y = _groundBoard.GetFootprintHeight(world.x, world.z, _cylinderDiameter * 0.535f);
             float lift = Mathf.Max(0f, y - world.y);
             _baseDisc.localPosition = Vector3.up * (lift + 0.02f);
             _baseDiscOutline.localPosition = Vector3.up * (lift + 0.019f);

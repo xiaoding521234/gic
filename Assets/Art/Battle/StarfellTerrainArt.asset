@@ -496,26 +496,34 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 811905477
   - first: 1468
-    count: 3
+    count: 2
     stamp:
       finish: 9
       coverage: 224
       tint:
         serializedVersion: 2
         rgba: 811905477
+  - first: 1470
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
   - first: 1471
     count: 1
     stamp:
-      finish: 9
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 811905477
   - first: 1472
     count: 2
     stamp:
-      finish: 9
-      coverage: 160
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021
@@ -578,24 +586,24 @@ MonoBehaviour:
   - first: 1548
     count: 2
     stamp:
-      finish: 9
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 811905477
   - first: 1550
     count: 1
     stamp:
-      finish: 9
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021
   - first: 1551
     count: 1
     stamp:
-      finish: 9
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021
@@ -642,8 +650,8 @@ MonoBehaviour:
   - first: 1627
     count: 3
     stamp:
-      finish: 9
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021
@@ -682,16 +690,16 @@ MonoBehaviour:
   - first: 1706
     count: 1
     stamp:
-      finish: 9
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 275034565
   - first: 1707
     count: 3
     stamp:
-      finish: 9
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021
@@ -834,24 +842,24 @@ MonoBehaviour:
   - first: 1864
     count: 2
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 1866
     count: 1
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 1867
     count: 1
     stamp:
-      finish: 7
-      coverage: 160
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -978,16 +986,16 @@ MonoBehaviour:
   - first: 1943
     count: 1
     stamp:
-      finish: 7
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 1944
     count: 2
     stamp:
-      finish: 7
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -1114,16 +1122,16 @@ MonoBehaviour:
   - first: 2023
     count: 1
     stamp:
-      finish: 7
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 2024
     count: 2
     stamp:
-      finish: 7
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -1250,16 +1258,16 @@ MonoBehaviour:
   - first: 2102
     count: 1
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 2103
     count: 1
     stamp:
-      finish: 7
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -1330,16 +1338,16 @@ MonoBehaviour:
   - first: 2180
     count: 2
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 2182
     count: 1
     stamp:
-      finish: 7
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -1402,16 +1410,16 @@ MonoBehaviour:
   - first: 2259
     count: 1
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 2260
     count: 3
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -1466,16 +1474,16 @@ MonoBehaviour:
   - first: 2339
     count: 1
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 2340
     count: 3
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -2498,8 +2506,8 @@ MonoBehaviour:
   - first: 3136
     count: 2
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -2632,10 +2640,18 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 549829030
   - first: 3216
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 3217
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -2776,10 +2792,18 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 549829030
   - first: 3296
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 3297
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -2904,10 +2928,18 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 278640327
   - first: 3376
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 3377
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -2984,10 +3016,18 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 547075783
   - first: 3408
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 192
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 3409
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -3016,10 +3056,18 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 278640327
   - first: 3456
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 224
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 3457
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -4335,14 +4383,6 @@ MonoBehaviour:
       tint:
         serializedVersion: 2
         rgba: 1355996497
-  - first: 4378
-    count: 1
-    stamp:
-      finish: 7
-      coverage: 64
-      tint:
-        serializedVersion: 2
-        rgba: 0
   - first: 4379
     count: 3
     stamp:
@@ -4418,8 +4458,8 @@ MonoBehaviour:
   - first: 4458
     count: 1
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -4546,16 +4586,16 @@ MonoBehaviour:
   - first: 4536
     count: 2
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 4538
     count: 1
     stamp:
-      finish: 7
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -4658,16 +4698,16 @@ MonoBehaviour:
   - first: 4616
     count: 2
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 4618
     count: 1
     stamp:
-      finish: 7
-      coverage: 192
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -4784,7 +4824,15 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 550690129
   - first: 4695
-    count: 3
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
+  - first: 4696
+    count: 2
     stamp:
       finish: 7
       coverage: 224
@@ -4802,16 +4850,16 @@ MonoBehaviour:
   - first: 4758
     count: 1
     stamp:
-      finish: 7
-      coverage: 96
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
   - first: 4759
     count: 4
     stamp:
-      finish: 7
-      coverage: 224
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 547075783
@@ -4826,8 +4874,8 @@ MonoBehaviour:
   - first: 4774
     count: 1
     stamp:
-      finish: 7
-      coverage: 128
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
@@ -4936,29 +4984,29 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 278640327
   - first: 4844
-    count: 2
+    count: 1
     stamp:
       finish: 7
       coverage: 192
       tint:
         serializedVersion: 2
         rgba: 547075783
+  - first: 4845
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 547075783
   - first: 4846
     count: 1
     stamp:
-      finish: 7
-      coverage: 160
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
-  - first: 4847
-    count: 1
-    stamp:
-      finish: 7
-      coverage: 64
-      tint:
-        serializedVersion: 2
-        rgba: 0
   - first: 4907
     count: 1
     stamp:
@@ -5050,19 +5098,11 @@ MonoBehaviour:
   - first: 4926
     count: 1
     stamp:
-      finish: 7
-      coverage: 160
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 278640327
-  - first: 4927
-    count: 1
-    stamp:
-      finish: 7
-      coverage: 64
-      tint:
-        serializedVersion: 2
-        rgba: 0
   - first: 4988
     count: 2
     stamp:
@@ -5120,18 +5160,26 @@ MonoBehaviour:
         serializedVersion: 2
         rgba: 811905477
   - first: 5000
-    count: 8
+    count: 7
     stamp:
       finish: 9
       coverage: 224
       tint:
         serializedVersion: 2
         rgba: 811905477
+  - first: 5007
+    count: 1
+    stamp:
+      finish: 0
+      coverage: 0
+      tint:
+        serializedVersion: 2
+        rgba: 811905477
   - first: 5008
     count: 2
     stamp:
-      finish: 9
-      coverage: 160
+      finish: 0
+      coverage: 0
       tint:
         serializedVersion: 2
         rgba: 543470021

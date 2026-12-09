@@ -15,7 +15,7 @@ namespace GIC.Editor
         private enum GroundTool { Paint, Spawn, Resource }
         private static readonly string[] Tabs = { "玩法地形", "地貌布景", "三维预览" };
         private static readonly string[] Brushes = { "草地", "泥土", "沙地", "水域", "石路", "圆石", "平原", "沼泽", "虚空", "继承区块" };
-        private static readonly string[] Forms = { "丘坡", "岩崖", "泥沙小径", "浅滩", "深槽" };
+        private static readonly string[] Forms = { "岩纹", "泥沙小径", "浅滩", "深槽" };
         private static readonly string[] Props = { "青树群", "金树群", "灌木", "裸岩", "水下卵石", "地标石柱" };
         private const string MapFolder = "Assets/Resources/Configs";
 
@@ -207,20 +207,20 @@ namespace GIC.Editor
             }
 
             EditorGUI.BeginChangeCheck();
-            int apron = EditorGUILayout.IntSlider("场外延伸（米）", _profile.backdropMetres, 0, 24);
             float clarity = EditorGUILayout.Slider("水体清澈度", _profile.waterClarity, 0f, 1f);
             float depth = EditorGUILayout.Slider("基础盆深（米）", _profile.maximumDepth, 0.18f, 1.2f);
             float shelf = EditorGUILayout.Slider("浅滩宽度（米）", _profile.shelfWidth, 0.6f, 5f);
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RecordObject(_profile, "调整景观参数");
-                _profile.backdropMetres = apron; _profile.waterClarity = clarity; _profile.maximumDepth = depth; _profile.shelfWidth = shelf;
+                _profile.waterClarity = clarity; _profile.maximumDepth = depth; _profile.shelfWidth = shelf;
                 LandscapeChanged();
             }
 
             bool scenery = GUILayout.Toolbar(_placeScenery ? 1 : 0, new[] { "地貌笔", "道具笔" }) == 1;
             if (scenery != _placeScenery) { _placeScenery = scenery; _kind = 0; }
-            _kind = EditorGUILayout.Popup("类型", _kind, _placeScenery ? Props : Forms);
+            var kinds = _placeScenery ? Props : Forms;
+            _kind = EditorGUILayout.Popup("类型", Mathf.Clamp(_kind, 0, kinds.Length - 1), kinds);
             _radiusX = EditorGUILayout.FloatField("横向半径（米）", _radiusX);
             _radiusZ = EditorGUILayout.FloatField("纵向半径（米）", _radiusZ);
             _yaw = EditorGUILayout.Slider("旋转", _yaw, -180f, 180f);
@@ -229,10 +229,16 @@ namespace GIC.Editor
                 _count = EditorGUILayout.IntSlider("数量", _count, 1, 64);
                 _propScale = EditorGUILayout.Slider("尺寸", _propScale, 0.08f, 3f);
             }
-            else _strength = EditorGUILayout.Slider(_kind == 2 ? "覆土强度" : "变化幅度（米）", _strength, 0.02f, _kind == 2 ? 1f : _kind < 2 ? 6f : 1.2f);
-            EditorGUILayout.HelpBox("左键盖印，右键移除当前通道中最近的印记。浅滩和深槽不改地形类型。共享景观会同步修改；要独立调整请先复制资产。", MessageType.None);
+            else
+            {
+                bool lake = FormKind >= BattleLandformKind.Shoal;
+                _strength = EditorGUILayout.Slider(lake ? "水深变化（米）" : "纹理强度", _strength, 0.02f, lake ? 1.2f : 1f);
+            }
+            EditorGUILayout.HelpBox("只在战区内布景。岩纹与小径只改地表纹理，浅滩与深槽只改水下表现。左键放置，右键移除。", MessageType.None);
             if (GUILayout.Button("在检视器编辑全部景观参数")) Selection.activeObject = _profile;
         }
+
+        private BattleLandformKind FormKind => (BattleLandformKind)((int)BattleLandformKind.Rock + _kind);
 
         private void Attach(BattleLandscapeProfile profile)
         {
@@ -289,16 +295,13 @@ namespace GIC.Editor
 
         private void DrawPlan(Rect canvas)
         {
-            int apron = _tab == Tab.Landscape && _profile != null ? Mathf.Clamp(_profile.backdropMetres, 0, 24) : 0;
-            float metre = Mathf.Min((canvas.width - 28f) / (_map.width + apron * 2), (canvas.height - 28f) / (_map.height + apron * 2));
+            float metre = Mathf.Min((canvas.width - 28f) / _map.width, (canvas.height - 28f) / _map.height);
             var size = new Vector2(metre * _map.width, metre * _map.height);
             var board = new Rect(canvas.center - size * 0.5f, size);
-            var region = new Rect(board.x - apron * metre, board.y - apron * metre, board.width + 2 * apron * metre, board.height + 2 * apron * metre);
             var e = Event.current;
             if (e.type == EventType.Repaint)
             {
                 EditorGUI.DrawRect(canvas, new Color32(32, 42, 43, 255));
-                if (apron > 0) EditorGUI.DrawRect(region, new Color32(76, 105, 77, 255));
                 if (_tab == Tab.Terrain)
                 {
                     EnsureGrid();
@@ -322,7 +325,7 @@ namespace GIC.Editor
                     Pin(node.cell, "$", new Color32(250, 183, 68, 255));
             }
             else if (_tab == Tab.Terrain) HandleGround(board, metre);
-            else if (e.type == EventType.MouseDown && region.Contains(e.mousePosition) && _profile != null && (e.button == 0 || e.button == 1))
+            else if (e.type == EventType.MouseDown && board.Contains(e.mousePosition) && _profile != null && (e.button == 0 || e.button == 1))
             {
                 var p = WorldAt(e.mousePosition, board, metre);
                 Stamp(p, e.button == 1);
@@ -348,8 +351,9 @@ namespace GIC.Editor
             Handles.BeginGUI();
             var prev = Handles.color;
             if (!_placeScenery && _profile.landforms != null)
-                foreach (var form in _profile.landforms) Draw(form.center, form.radii, form.rotation, form.kind >= BattleLandformKind.Shoal
-                    ? new Color32(128, 236, 255, 180) : new Color32(249, 228, 161, 167));
+                foreach (var form in _profile.landforms)
+                    if (form.kind != BattleLandformKind.None) Draw(form.center, form.radii, form.rotation, form.kind >= BattleLandformKind.Shoal
+                        ? new Color32(128, 236, 255, 180) : new Color32(249, 228, 161, 167));
             if (_placeScenery && _profile.scenery != null)
                 foreach (var prop in _profile.scenery) Draw(prop.center, prop.radii, prop.rotation, new Color32(205, 241, 160, 183));
             Handles.color = prev;
@@ -373,7 +377,7 @@ namespace GIC.Editor
         private void Stamp(Vector2 p, bool remove)
         {
             if (_profile == null || _config == null) return;
-            if (!remove && !_placeScenery && _kind >= (int)BattleLandformKind.Shoal
+            if (!remove && !_placeScenery && FormKind >= BattleLandformKind.Shoal
                 && !BattleTerrainSurface.IsWater(_map.GetBaseTerrain(Mathf.FloorToInt(p.x * _map.TerrainSubdivision), Mathf.FloorToInt(p.y * _map.TerrainSubdivision))))
             {
                 _check = "请把浅滩或深槽印记放在水面上。"; _valid = false; Repaint(); return;
@@ -392,7 +396,7 @@ namespace GIC.Editor
             {
                 _profile.landforms ??= new List<BattleLandform>();
                 if (remove) RemoveNearest(_profile.landforms, p, item => item.center, item => item.radii);
-                else if (_profile.landforms.Count < 96) _profile.landforms.Add(new BattleLandform { kind = (BattleLandformKind)_kind, center = p,
+                else if (_profile.landforms.Count < 96) _profile.landforms.Add(new BattleLandform { kind = FormKind, center = p,
                     radii = r, rotation = _yaw, strength = _strength });
             }
             LandscapeChanged();

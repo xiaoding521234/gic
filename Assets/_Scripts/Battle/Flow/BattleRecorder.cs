@@ -210,7 +210,7 @@ namespace GIC.Battle
         public const int BuildingCommerceFormat = 21;
         public const int NaturalResourceCadenceFormat = 22;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 22;
+        public const int CurrentFormat = 23;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;

@@ -33,14 +33,14 @@ namespace GIC.Battle
             {
                 if (!_views.TryGetValue(driver.UnitId, out var view) || view == null) continue;
                 var pos = sim.GetPosCm(sim.GetUnit(driver.UnitId));
-                float x = Mathf.Lerp(driver.PreviousCm.x, pos.x, alpha) / CellMetrics.CellSizeCm;
-                float z = Mathf.Lerp(driver.PreviousCm.y, pos.y, alpha) / CellMetrics.CellSizeCm;
+                float x = Mathf.Lerp(driver.PreviousCm.x, pos.x, alpha);
+                float z = Mathf.Lerp(driver.PreviousCm.y, pos.y, alpha);
                 if (flow.Phase != BattlePhase.Selecting || sim.IsCastLocked(driver.UnitId))
                 {
-                    x = pos.x / (float)CellMetrics.CellSizeCm;
-                    z = pos.y / (float)CellMetrics.CellSizeCm;
+                    x = pos.x;
+                    z = pos.y;
                 }
-                view.ApplyPosition(_board.ContinuousCellToWorld(x, z));
+                view.ApplyPosition(UnitCmToWorld(x, z), onlyIfChanged: true);
                 view.Cell = BattleCell.FromCm(pos.x, pos.y);
                 bool moving = flow.Phase == BattlePhase.Selecting && driver.Moved && !sim.IsCastLocked(driver.UnitId);
                 view.SetMoveAnimation(moving);
@@ -62,18 +62,9 @@ namespace GIC.Battle
                 Vector2 draw = trace != null && trace.Points[trace.Points.Count - 1] == pos
                     ? (sim.CombatRevisionEnabled ? SampleTimedTrace(trace, alpha) : SampleMovementTrace(trace.Points, alpha))
                     : (Vector2)pos;
-                var world = _board.ContinuousCellToWorld(draw.x / CellMetrics.CellSizeCm, draw.y / CellMetrics.CellSizeCm);
-                bool stepping = sim.WaterCrossings.TryGetPresentation(pair.Key, out var crossing);
-                if (stepping)
-                {
-                    float start = crossing.Horizontal ? crossing.Takeoff.x : crossing.Takeoff.y;
-                    float end = crossing.Horizontal ? crossing.Landing.x : crossing.Landing.y;
-                    float t = Mathf.InverseLerp(start, end, crossing.Horizontal ? draw.x : draw.y);
-                    float takeoff = _board.GetVisualSurfaceHeightAtCm(crossing.Takeoff.x, crossing.Takeoff.y);
-                    float landing = _board.GetVisualSurfaceHeightAtCm(crossing.Landing.x, crossing.Landing.y);
-                    world.y = Mathf.Max(world.y, Mathf.Lerp(takeoff, landing, t) + 0.46f * t * (1f - t));
-                }
-                if (view.FormationAnchor != world) view.ApplyPosition(world);
+                // 跨水照旧消费已验证的平面轨迹；脚底只随浅水下移，不再额外播放跳跃弧。
+                view.ApplyPosition(UnitCmToWorld(draw.x, draw.y), onlyIfChanged: true);
+                bool stepping = sim.WaterCrossings.TryGetPresentation(pair.Key, out _);
                 view.Cell = BattleCell.FromCm(pos.x, pos.y);
                 bool walking = trace != null && trace.Walked && BattleSimState.CanAct(unit) && !sim.IsCastLocked(pair.Key);
                 bool moving = playing && (stepping || walking);

@@ -202,7 +202,7 @@ namespace GIC.Battle
             if (CheckBattleEnded()) return;
 
             bool aiBeat = CurrentTick % BattleMetrics.AiBeatTicks == 0;
-            if (IsHost && aiBeat) _sim.RevealFog();
+            _sim.AdvanceFog();
             if (IsReplay)
             {
                 if (_replayDecisions.TryGetValue(CurrentTick, out var recordedAi))
@@ -781,6 +781,7 @@ namespace GIC.Battle
         {
             CurrentTick = 0;
             _sim.CurrentTick = 0;
+            _sim.SeedInitialFog();
             _accumulator = 0f;
             _inputTimeline = IsNetworked ? new BattleInputTimeline() : null;
             _inputSeq.Clear();
@@ -993,6 +994,7 @@ namespace GIC.Battle
             if (sim.SkillBufferEnabled) hash = sim.SkillInputs.FoldHash(hash);
             if (sim.SwitchOutroEnabled) hash = sim.CharacterSwitch.FoldHash(hash);
             if (sim.SweptMovementEnabled) hash = RTSMovementSystem.FoldHash(sim, hash);
+            hash = sim.FoldFogHash(hash);
             return TickSkillResolver.FoldHash(sim, hash);
         }
 

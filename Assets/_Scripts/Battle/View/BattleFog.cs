@@ -1,37 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 using GIC.Data;
-using GIC.Framework;
 
 namespace GIC.Battle
 {
 
 
-    /// <summary>
-    /// 战场迷雾控制器（2026-10-17 迷雾批，docs/active/44）——**纯表现层系统**：
-    /// 客户端本地计算本方阵营探索集，Host 模拟/协议/快照零感知（LAN 各端独立计算=天然各自视角）。
-    ///
-    /// 探索集（单调有进无出，docs/03 §3.6「探索过永久可见」）：以本方阵营**存活单位**（含协议核心等
-    /// 建筑；尸体不探索）的**当前视觉位置**为心、探索视野（UnitData.探索视野，切比雪夫，**回落 1**
-    /// 〔2026-10-17 追拍默认 2→1；安柏/协议核心=2 走资产〕）逐帧
-    /// 画圈标记——移动播放途中按视觉位置即时揭雾（走一路揭一路）；队友单位共享揭雾（TeamType 聚合）。
-    ///
-    /// 两种迷雾（BattleFogMode）：Skirmish=半透明雾面（地形完整可见）+敌方单位隐藏；
-    /// Mission=不透明混沌盖（地形类型零泄露，虚空同罩）+敌方单位隐藏。渲染归 BattleBoard
-    /// （RebuildSkirmishFog/RebuildMissionFog/RebuildGrassDecor——**两模式同过滤草簇**：草簇是
-    /// 立牌式竖直面，穿出贴地雾面在未探索格漏亮，2026-10-17 追拍四修复），本控制器只管探索集、
-    /// 脏检查与消费方 API。
-    ///
-    /// 单位隐藏：敌方单位所在格未探索=UnitView.SetFogHidden（渲染件意图态覆盖层）+头顶条同步自隐；
-    /// 我方/队友恒可见。**单位类信息零泄露**（用户拍板 D4）：瞄准候选/预判描边/推荐色/执行预览行
-    /// 等规划期消费方一律按 IsUnitVisible 过滤——地形类信息（移动路径绕行/部署合法性）允许泄露。
-    /// **执行期反馈按归属方**（2026-10-17 追拍二）：敌方施放的世界特效（投射物/箭雨/落地箭——
-    /// RegisterProjectileVisual 注册逐格门控，飞到已探索格才显示）与敌方自增益数字隐藏；
-    /// 我方特效恒显（我方箭矢全程可见、**我方命中的伤害数字不隐藏**——即便目标在迷雾内）。
-    /// 资源点（2026-10-28 返拍「摩拉堆在迷雾中应当隐藏」）：未探索格堆件整体隐藏
-    /// （EvaluateResourceNodeVisibility——渲染层；采集角色的资源点透视=AI 感知层豁免，
-    /// CompanionBrain 采集候选不查探索账本，核心透视同构，两层分口径勿混）。
-    /// </summary>
+    /// <summary>只读本队的模拟探索账本，驱动雾面、探查提示和单位/资源显隐。</summary>
     public class BattleFog : MonoBehaviour
     {
         private BattleFogMode _mode = BattleFogMode.None;
@@ -40,26 +15,16 @@ namespace GIC.Battle
         private System.Func<string> _localPlayerIdResolver;
         private System.Func<string, GIC.Data.TeamType> _teamOfResolver;
 
-        private bool[] _explored;          // 探索集（行优先 width*height；单调有进无出）
-        private bool _dirty;               // 探索集变化 → 重建雾面/混沌盖/草簇
-        private float _dirtyAge;           // #1 审查批：脏龄（秒）——重建合并间隔节流用
-
-        [Tooltip("#1 审查批：探索集变化的重建合并间隔（秒）——移动期多单位交错揭格原会逐事件全量重建雾面+草簇（多单位同拍移动≈每帧重建的卡顿源），按本间隔合并；揭格随移动渐进、100ms 粒度肉眼不可辨；0=立即（旧行为）")]
-        [SerializeField] private float 迷雾重建合并间隔 = 0.1f;
-
-        /// <summary>#1 审查批：未探索格列表缓冲复用（ApplyFogChanges 每次全图扫描产物）</summary>
-        private readonly List<BattleCell> _unexploredBuffer = new List<BattleCell>();
-
-        private string _myPlayerId;        // 本端玩家（SelfPlayerID→P1 回落，BattleHud 同口径）
-        private GIC.Data.TeamType _myTeam = GIC.Data.TeamType.A;
-        private bool _identityResolved;
-
-        /// <summary>unitId → 探索视野缓存（快照 unitName→UnitConfig 解析，缺配置回落 1）</summary>
-        private readonly Dictionary<string, int> _visionByUnit = new Dictionary<string, int>();
-
-        /// <summary>视野缓存对应的快照代（换代即失效——见 Update；追拍六：升命 1命 C1Vision 中途
-        /// 生效/新召唤单位次快照补齐均自愈）</summary>
-        private BattleSnapshot _lastVisionSnapshot;
+        private const float DissolveTicks = 5f;
+        private bool _boardReady, _identityResolved, _fogMeshDirty;
+        private TeamType _myTeam = TeamType.A;
+        private BattleFogExploration.TeamGrid _grid;
+        private int _openRevision = -1;
+        private bool[] _opened;
+        private float[] _finishAt;
+        private Color32[] _surface;
+        private readonly List<BattleCell> _fogCells = new List<BattleCell>();
+        private BattleFogScanView _scans;
 
         /// <summary>敌方特效门控注册表（2026-10-17 追拍二「敌方安柏射出的箭矢应当只有飞到已探索格
         /// 才显示」）：CreateProjectileVisual 全箭矢工厂单点注册；对象销毁按 Unity null 探测自动剪除
@@ -75,79 +40,56 @@ namespace GIC.Battle
             public bool Hidden;
         }
 
-        [Autowired] private UnitConfig _unitConfig;
-
-        /// <summary>迷雾激活（None=直通：全图可见、零隐藏）</summary>
-        public bool Active => _mode != BattleFogMode.None && _explored != null;
-
+        public bool Active => _mode != BattleFogMode.None && _boardReady;
         public BattleFogMode Mode => _mode;
 
-        /// <summary>初始化（BattlePlayer.EnsureFog 建件后由 ConfigureFog 注入；board/player 引用随建盘就位）。
-        /// 身份解析器惰性求值（ConfigureFog 早于 session 创建——lambda 捕获字段延后取值）</summary>
         public void Init(BattleFogMode mode, BattleBoard board, BattlePlayer player,
-            System.Func<string> localPlayerIdResolver, System.Func<string, GIC.Data.TeamType> teamOfResolver)
+            System.Func<string> localPlayerIdResolver, System.Func<string, TeamType> teamOfResolver)
         {
             _mode = mode;
             _board = board;
             _player = player;
             _localPlayerIdResolver = localPlayerIdResolver;
             _teamOfResolver = teamOfResolver;
-            Wargame.Instance?.Context?.Inject(this); // 运行时建件不走场景注入扫描（docs/14 §78）
             _identityResolved = false;
         }
 
-        /// <summary>建盘钩子（BattlePlayer.OnBattleStart）：新战斗探索集归零+立即评估——
-        /// 初始态同步落地（核心单位周界揭雾），避免首帧全雾闪烁</summary>
         public void OnBattleBuilt()
         {
-            if (_board == null || _board.Map == null) return;
+            var map = _board?.Map;
+            if (map == null) return;
             _identityResolved = false;
-            _visionByUnit.Clear();
-            _lastVisionSnapshot = _player != null ? _player.LatestSnapshot : null;
-            _explored = new bool[_board.Map.width * _board.Map.height];
-            _dirty = true; // 空探索集也重建（全图雾）→ 随后 EvaluateReveal 即时揭初始区
-            ResolveIdentity();
-            if (!_identityResolved) return; // 身份未就绪——Update 循环解析成功后补齐首评估
-            EvaluateReveal();
-            LogResolvedVisions(); // 揭雾视野诊断（开局一次——「配置值≠实际揭雾半径」分歧排查锚点，追拍六）
-            ApplyFogChanges();
-            EvaluateUnitHiding();
-            EvaluateResourceNodeVisibility();
+            _boardReady = true;
+            _fogMeshDirty = true;
+            _openRevision = -1;
+            _grid = null;
+            int count = map.width * map.height;
+            _opened = new bool[count];
+            _finishAt = new float[count];
+            System.Array.Fill(_finishAt, -1f);
+            _surface = new Color32[count];
+            Update();
         }
 
-        /// <summary>清场钩子（BattlePlayer.ClearViews）：探索集/雾面/隐藏态/特效注册表全清</summary>
         public void Clear()
         {
-            _explored = null;
-            _visionByUnit.Clear();
+            _boardReady = false;
+            _grid = null;
             _projectiles.Clear();
-            _dirty = false;
+            _scans?.Dispose();
+            _scans = null;
             if (_board != null) _board.ClearFogOverlay();
         }
 
+        private void OnDestroy() => Clear();
+
         private void Update()
         {
-            if (_mode == BattleFogMode.None || _board == null || _board.Map == null || _player == null) return;
-            if (_explored == null) return;
-
+            if (!Active || _player == null || _board == null || _board.Map == null) return;
             ResolveIdentity();
-            if (!_identityResolved) return; // 身份未就绪勿用默认队 A 评估（LAN 客户端短暂误判防线）
-            // 快照换代=视野缓存失效（追拍六：升命 1命 C1Vision 当拍快照起生效/新召唤单位次拍快照补齐）
-            if (!ReferenceEquals(_player.LatestSnapshot, _lastVisionSnapshot))
-            {
-                _lastVisionSnapshot = _player.LatestSnapshot;
-                _visionByUnit.Clear();
-            }
-            EvaluateReveal();
-            // #1 审查批节流：探索集变化按「迷雾重建合并间隔」合并重建（移动期多单位交错揭格
-            // 原逐事件触发雾面+草簇全量重建；节流后重建频率上限 1/间隔，配合 mesh 复用消卡顿）
-            if (_dirty)
-            {
-                _dirtyAge += Time.deltaTime;
-                if (_dirtyAge >= 迷雾重建合并间隔)
-                    ApplyFogChanges();
-            }
-            else _dirtyAge = 0f;
+            if (!_identityResolved) return;
+            _grid = _player.FogSimulation?.FogFor(_myTeam);
+            RefreshPresentation();
             EvaluateUnitHiding();
             EvaluateResourceNodeVisibility();
         }
@@ -164,7 +106,7 @@ namespace GIC.Battle
         {
             if (!Active || _board == null || _board.Map == null) return true;
             if (!_board.Map.InBounds(x, y)) return true;
-            return _explored[y * _board.Map.width + x];
+            return _identityResolved && (_player?.FogSimulation?.IsFogExplored(_myTeam, new BattleCell(x, y)) ?? false);
         }
 
         public bool IsExplored(BattleCell cell) => IsExplored(cell.x, cell.y);
@@ -229,36 +171,12 @@ namespace GIC.Battle
                     _projectiles.RemoveAt(i);
         }
 
-        /// <summary>应用战斗命令确认的探索区域；未激活或越界的格子不处理。</summary>
-        public void RevealCells(IEnumerable<BattleCell> cells)
-        {
-            if (!Active || _board == null || _board.Map == null || cells == null) return;
-            var map = _board.Map;
-            foreach (var c in cells)
-            {
-                if (!map.InBounds(c.x, c.y)) continue;
-                int idx = c.y * map.width + c.x;
-                if (!_explored[idx]) { _explored[idx] = true; _dirty = true; }
-            }
-        }
-
-        /// <summary>召唤登场钩（BattlePlayer Summon 命令位调用，追拍七）：①视野缓存预热——召唤单位
-        /// 不在当前快照（次快照才收录），直接吃命令携带的 exploreVision（BuildUnitState 已填），
-        /// 防「部署先揭半径 1（回落值）次拍才扩到半径 2」；②敌方立即隐藏——不等下一帧
-        /// EvaluateUnitHiding（建件到逐帧评估间的渲染帧=「闪一下才隐藏」报障根因）</summary>
+        /// <summary>召唤首帧也按本队账本过滤，不让隐藏单位先闪一下。</summary>
         public void OnUnitSummoned(UnitState state)
         {
-            if (!Active || state == null) return;
-            if (state.isSoul != 0) return; // 灵魂在地脉维度（决策九十一）：不入雾域——灵界视角恒显、不揭雾不被雾隐藏
-            if (state.exploreVision > 0)
-                _visionByUnit[state.unitId] = state.exploreVision;
-            else if (_unitConfig != null && System.Enum.TryParse<UnitName>(state.unitName, out var name)
-                && _unitConfig.TryGetUnitData(name, out var data))
-                _visionByUnit[state.unitId] = data.GetEffectiveExploreVision();
+            if (!Active || state == null || state.isSoul != 0) return;
             if (_player != null && _player.Views.TryGetValue(state.unitId, out var view) && view != null)
-                view.SetFogHidden(view.OwnerTeam != _myTeam
-                    && !IsExposed(view)
-                    && !IsExplored(_board.WorldToCell(view.transform.position)));
+                view.SetFogHidden(view.OwnerTeam != _myTeam && !IsExposed(view) && !IsExplored(state.position));
         }
 
         /// <summary>该敌方单位是否处于视野暴露（安柏变奏「全面侦查」，追拍七；追拍八拍板「解除隐身
@@ -273,149 +191,78 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>该敌方单位的视野暴露是否由本方阵营施加（**仅「所在格随行揭雾」trail 消费**——
-        /// 格子探索情报=施加者阵营独享非全队公开，与单位现身的「所有人可见」分口径，追拍八）</summary>
-        private bool IsExposedToMyTeam(UnitView view)
-        {
-            if (view == null || view.Buffs == null) return false;
-            foreach (var b in view.Buffs)
-            {
-                if (b == null || b.type != (int)BuffType.VisionExposed) continue;
-                if (string.IsNullOrEmpty(b.sourceUnitId)) continue;
-                if (_player != null && _player.Views.TryGetValue(b.sourceUnitId, out var src)
-                    && src != null && src.OwnerTeam == _myTeam)
-                    return true;
-            }
-            return false;
-        }
-
-        // ==================== 内部：身份/揭雾/重建/隐藏 ====================
-
         private void ResolveIdentity()
         {
             if (_identityResolved) return;
-            var id = _localPlayerIdResolver != null ? _localPlayerIdResolver() : null;
-            if (string.IsNullOrEmpty(id)) return; // PlayerManager 未就绪——下帧再试
-            _myPlayerId = id;
-            _myTeam = _teamOfResolver != null ? _teamOfResolver(id) : GIC.Data.TeamType.A;
+            var id = _localPlayerIdResolver?.Invoke();
+            if (string.IsNullOrEmpty(id)) return;
+            _myTeam = _teamOfResolver?.Invoke(id) ?? TeamType.A;
             _identityResolved = true;
         }
 
-        /// <summary>揭雾评估（每帧）：本方存活单位（含建筑；尸体不探索）按**视觉位置**画圈标记探索集。
-        /// 移动播放途中即时揭雾；标记单调有进无出</summary>
-        private void EvaluateReveal()
+        internal static Color32 SurfaceState(float progress, float dissolve)
         {
-            var views = _player.Views;
-            if (views == null || views.Count == 0) return;
-            var map = _board.Map;
-            foreach (var view in views.Values)
-            {
-                if (view == null || view.IsCorpse) continue;
-                if (view.IsSoulView) continue; // 灵魂不揭雾（决策九十一：地脉驻留体无探索语义——灵界透视）
-                if (view.OwnerTeam != _myTeam) continue; // 敌方不为本端揭雾
+            progress = Mathf.Clamp01(progress);
+            float left = 1f - progress;
+            // R 控制雾团疏密，G 保留对战雾底；A 只在规则确认开格之后衰减。
+            return new Color32(Byte(progress), Byte(Mathf.Lerp(0.62f, 1f, left * left)), 0,
+                Byte(1f - Mathf.SmoothStep(0f, 1f, dissolve)));
 
-                int vision = ResolveVision(view.UnitId);
-                if (vision <= 0) continue;
-                var cell = _board.WorldToCell(view.transform.position); // 视觉位置（移动途中随行揭雾）
-                int r = Mathf.Max(1, vision / CellMetrics.CellSizeCm); // P5 视野 cm 化：厘米→格域方块半径（Host RevealFog 同形）
-                for (int dy = -r; dy <= r; dy++)
+            static byte Byte(float value) => (byte)Mathf.RoundToInt(value * 255f);
+        }
+
+        private void RefreshPresentation()
+        {
+            var map = _board.Map;
+            float clock = _player.FogVisualTick;
+            int revision = _grid?.OpenRevision ?? 0;
+            if (_openRevision != revision)
+            {
+                for (int i = 0; i < _opened.Length; i++)
                 {
-                    int y = cell.y + dy;
-                    if (y < 0 || y >= map.height) continue;
-                    for (int dx = -r; dx <= r; dx++)
-                    {
-                        int x = cell.x + dx;
-                        if (x < 0 || x >= map.width) continue;
-                        int idx = y * map.width + x;
-                        if (!_explored[idx]) { _explored[idx] = true; _dirty = true; }
-                    }
+                    bool open = _grid?.WorkAt(i) == BattleFogExploration.RequiredWork;
+                    if (open && !_opened[i] && _openRevision >= 0) _finishAt[i] = clock;
+                    _opened[i] = open;
+                }
+                _openRevision = revision;
+                _board.RebuildGrassDecor((x, z) => _opened[z * map.width + x], _player.ViewCamera);
+            }
+
+            bool mission = _mode == BattleFogMode.Mission;
+            float fraction = Mathf.Clamp01(clock + 1f - (_player.FogSimulation?.CurrentTick ?? 0));
+            if (_scans == null) _scans = new BattleFogScanView(_board);
+            _scans.Begin();
+            for (int i = 0; i < _opened.Length; i++)
+            {
+                if (_opened[i])
+                {
+                    float dissolve = _finishAt[i] < 0f ? 1f : Mathf.Clamp01((clock - _finishAt[i]) / DissolveTicks);
+                    if (_finishAt[i] >= 0f && dissolve >= 1f) { _finishAt[i] = -1f; _fogMeshDirty = true; }
+                    _surface[i] = SurfaceState(1f, dissolve);
+                }
+                else
+                {
+                    int work = _grid?.WorkAt(i) ?? 0;
+                    int rate = _grid?.RateAt(i) ?? 0;
+                    float progress = (work - rate * (1f - fraction)) / BattleFogExploration.RequiredWork;
+                    _surface[i] = SurfaceState(progress, 0f);
+                    if (rate <= 0) continue;
+                    var cell = new BattleCell(i % map.width, i / map.width);
+                    if (mission || map.HasTile(cell.x, cell.y)) _scans.Add(cell);
                 }
             }
-
-            // 视野暴露 trail（追拍七，安柏变奏「全面侦查」）：被**本方施加**视野暴露的敌方——所在格
-            // 随行揭雾（**格子探索情报=施加者阵营独享**非全队公开——与单位现身的「所有人可见」分口径，
-            // 追拍八；徽章数据=快照权威+ApplyBuffBadge 命令流增量，施加即生效）
-            foreach (var view in views.Values)
+            if (_fogMeshDirty)
             {
-                if (view == null || view.IsCorpse || view.OwnerTeam == _myTeam) continue;
-                if (!IsExposedToMyTeam(view)) continue;
-                var cell = _board.WorldToCell(view.transform.position);
-                if (!map.InBounds(cell.x, cell.y)) continue;
-                int idx = cell.y * map.width + cell.x;
-                if (!_explored[idx]) { _explored[idx] = true; _dirty = true; }
+                _fogMeshDirty = false;
+                _fogCells.Clear();
+                for (int i = 0; i < _opened.Length; i++)
+                    if (!_opened[i] || _finishAt[i] >= 0f) _fogCells.Add(new BattleCell(i % map.width, i / map.width));
+                if (mission) _board.RebuildMissionFog(_fogCells);
+                else _board.RebuildSkirmishFog(_fogCells);
             }
-        }
-
-        /// <summary>单位探索视野解析（缓存，追拍六「1命视野真源化」）：**首选快照 exploreVision**
-        /// （Host 从 UnitStats.VisionRange 终值填充=config 基值+1命 StatBoost——升命中途生效随快照
-        /// 到达，docs/active/44 §9-③）；0=未填（旧端/手工构造态）回落旧链（快照 unitName→UnitConfig
-        /// 基值）。**P5 视野 cm 化：值域=厘米**（回落 CellMetrics.CellSizeCm=100=1 格）。缓存随快照换代
-        /// 整体失效（Update 口）——新召唤单位/升命视野变化自愈</summary>
-        private int ResolveVision(string unitId)
-        {
-            if (_visionByUnit.TryGetValue(unitId, out int cached)) return cached;
-            int vision = CellMetrics.CellSizeCm;
-            var snapshot = _player != null ? _player.LatestSnapshot : null;
-            if (snapshot?.units != null)
-            {
-                foreach (var u in snapshot.units)
-                {
-                    if (u == null || u.unitId != unitId) continue;
-                    if (u.exploreVision > 0)
-                        vision = u.exploreVision;
-                    else if (_unitConfig != null
-                        && System.Enum.TryParse<UnitName>(u.unitName, out var name)
-                        && _unitConfig.TryGetUnitData(name, out var data))
-                        vision = data.GetEffectiveExploreVision();
-                    break;
-                }
-            }
-            _visionByUnit[unitId] = vision;
-            return vision;
-        }
-
-        /// <summary>开局诊断（追拍六加）：本方各单位揭雾视野解析值一行入控制台——「配置值≠实际揭雾
-        /// 半径」类分歧直接对答案（如 [迷雾] 揭雾视野: Amber=3 ProtocolCore=2）；每场战斗一次</summary>
-        private void LogResolvedVisions()
-        {
-            var snapshot = _player != null ? _player.LatestSnapshot : null;
-            if (snapshot?.units == null) return;
-            var sb = new System.Text.StringBuilder();
-            foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂不揭雾不入诊断）
-            {
-                if (u == null || (TeamType)u.team != _myTeam || u.isCorpse != 0) continue;
-                sb.Append(' ').Append(u.unitName).Append('=').Append(ResolveVision(u.unitId));
-            }
-            if (sb.Length > 0) GICLog.Info("[迷雾] 揭雾视野:" + sb);
-        }
-
-        /// <summary>探索集变化落地：重建雾面（Skirmish）/混沌盖（Mission）+草簇探索过滤（两模式同过滤
-        /// ——追拍四：草簇是立牌式竖直面，穿出贴地雾面在未探索格漏亮）</summary>
-        private void ApplyFogChanges()
-        {
-            _dirty = false;
-            _dirtyAge = 0f; // #1 审查批：节流脏龄归零
-            var map = _board.Map;
-            var unexplored = _unexploredBuffer; // 缓冲复用（#1 审查批：原每次 new List）
-            unexplored.Clear();
-            for (int y = 0; y < map.height; y++)
-                for (int x = 0; x < map.width; x++)
-                    if (!_explored[y * map.width + x])
-                        unexplored.Add(new BattleCell(x, y));
-
-            if (_mode == BattleFogMode.Skirmish)
-            {
-                // 对战迷雾：雾面只盖实格（虚空豁口正常可见——拍板 D6）
-                _board.RebuildSkirmishFog(unexplored);
-            }
-            else
-            {
-                // 任务迷雾：混沌盖含虚空格（未知区域浑然一体不泄露地图轮廓）
-                _board.RebuildMissionFog(unexplored);
-            }
-            // 草簇探索过滤（两模式同款）：未探索格不生成草簇——竖直草尖穿出贴地雾面=雾里漏亮（追拍四）
-            bool[] explored = _explored;
-            _board.RebuildGrassDecor((x, y) => explored[y * map.width + x], _player.ViewCamera);
+            float seconds = clock * BattleMetrics.TickSeconds;
+            _board.UpdateFogSurface(_surface, seconds);
+            _scans.Draw(_player.ViewCamera, seconds);
         }
 
         /// <summary>单位隐藏评估（每帧）：敌方单位所在格（视觉位置）未探索=隐藏。走进已探索区现身、

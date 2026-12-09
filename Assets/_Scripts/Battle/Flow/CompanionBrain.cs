@@ -985,7 +985,7 @@ namespace GIC.Battle
                 {
                     if (node == null || node.remainingCharges <= 0) continue;
                     var path = RTSPathfinder.FindPath(sim, from.x, from.y,
-                        node.cell.CenterXCm, node.cell.CenterYCm, forceType, radius);
+                        node.cell.CenterXCm, node.cell.CenterYCm, forceType, radius, sim.TeamOfUnit(unit));
                     if (path == null || path.Count == 0) continue;
                     int value = 0;
                     var seenPiles = new HashSet<string>();
@@ -1242,10 +1242,11 @@ namespace GIC.Battle
                     continue;
                 }
 
-                // 驻位点+可达性（不可达=围死换下一锚——最近可达优先，眷属 v4 换目标巡逻同语义）
+                // 雾内的驻位点先走到探索边界，避免双方 AI 只能站在出生区等待。
                 var dest = BattleHeuristics.StandoffTargetCm(sim, unit, anchor, anchorEngageCm);
-                bool reachable = BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z);
-                if (!reachable) continue;
+                var stop = new Vector2Int(dest.x, dest.z);
+                if (!BattleHeuristics.PathReachable(sim, unit, dest.x, dest.z)
+                    && !BattleHeuristics.TryApproachFogFront(sim, unit, stop, out stop)) continue;
 
                 // 逼近进度（格域折算保持 AITuning「每格 X 分」语义；钳搜索半径=远锚进度有界）
                 int progressCells = Math.Min(maxSearchCm, distance - anchorEngageCm) / CellMetrics.CellSizeCm;
@@ -1256,12 +1257,12 @@ namespace GIC.Battle
                 if (emptyFieldAdvance && !isAllyAnchor)
                     score += EmptyFieldAdvanceScore; // 无敌环境推进分（议题①）
 
-                var destCell = BattleCell.FromCm(dest.x, dest.z);
+                var destCell = BattleCell.FromCm(stop.x, stop.y);
                 if (WouldHaveFiringLineFrom(sim, unit, playerId, team, destCell))
                     score += MoveLineUpScore; // 走位进射击线（P5=落点射程内有可见敌——自由角近似）
                 int threatPenalty = ThreatPenaltyAt(threat, destCell);
                 if (threatPenalty > 0) score = Mathf.Max(1, score - threatPenalty); // E-1 避险（钳 1 保底 Offer）
-                score -= SelfPreservePenalty(sim, unit, team, dest.x, dest.z, profile); // F-1 支援自保（cm 域）
+                score -= SelfPreservePenalty(sim, unit, team, stop.x, stop.y, profile); // F-1 支援自保（cm 域）
                 score = Mathf.RoundToInt(score * profile.移动优先权重);
                 if (auraTighten)
                     score = Math.Max(score, SupportAuraTakePositionScore); // J-3：收紧就位托底（压攻击档先就位，斩杀恒赢）

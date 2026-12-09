@@ -26,7 +26,7 @@ namespace GIC.Battle
             if (units?.unitDataList == null || items?.itemDataList == null || ai == null || elements == null) return null;
             var catalog = buffs.ToArray();
             if (catalog.Length == 0) return null;
-            return Digest("GIC/battle-content/1", w =>
+            return Digest("GIC/battle-content/2", w =>
             {
                 // 目录按 ID 定序；技能槽、命座选项、原子和其他有语义的列表保留资产顺序。
                 w.List(units.unitDataList.OrderBy(u => (int?)u?.unitName).ToArray(), w.Unit);
@@ -102,7 +102,7 @@ namespace GIC.Battle
                 List(u.tags, t => Int((int)t));
                 Ints(u.baseHP, u.baseAttack, u.baseDefense, u.baseAttackSpeed, u.baseMoveSpeed,
                     u.baseLuck, u.baseTenacity, u.baseMastery, u.baseSanity, u.baseLifeSteal, u.baseHealEfficiency,
-                    u.baseHarvestEfficiency, u.baseEnergy, u.初始元能, u.攻击视野, u.探索视野);
+                    u.baseHarvestEfficiency, u.baseEnergy, u.初始元能, u.攻击视野, u.探索视野, u.破雾效率);
                 Ints((int)u.normalMoveType, u.重量);
                 Present(u.blockAllies);
                 Present(u.blockEnemies);

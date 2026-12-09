@@ -19,6 +19,7 @@ namespace GIC.Editor
             VerifyContour(map, isStarfell: true);
             VerifyStarfellScale(map);
             VerifyFineRules();
+            VerifyUnitGrounding();
             VerifyJunctions();
             VerifyPaintBlend();
             BattleTerrainPaletteSelfTest.VerifyBrush();
@@ -27,8 +28,9 @@ namespace GIC.Editor
             var stamps = BattleTerrainPaletteSelfTest.VerifyArtAsset(config, map);
             VerifyPaintedMesh(map, VerifySurfaceMaterials(), stamps);
             BattleLandscapeSelfTest.VerifyAuthoring(config, map);
+            BattleLandscapeSelfTest.VerifyVegetation();
             BattleLandscapeSelfTest.VerifyIce(map);
-            Debug.Log("[GIC.Terrain] PASS: 连续地表、景观水深、地图工坊、视觉拾取及薄冰冻融。");
+            Debug.Log("[GIC.Terrain] PASS: 平面战场、草甸与树立牌、单位贴地、水深、地图工坊、视觉拾取及薄冰冻融。");
         }
 
         internal static void VerifyStarfellScale(BattleMapData map)
@@ -64,11 +66,12 @@ namespace GIC.Editor
         internal static void VerifyContour(BattleMapData map, bool isStarfell)
         {
             const float ground = 0.5f;
-            const float water = 0.36f;
+            const float water = ground - BattleTerrainSurface.MaxWaterDrop;
             var contour = new BattleTerrainContour(map);
-            var surface = new BattleTerrainSurface(map, ground, water);
+            var surface = new BattleTerrainSurface(map, ground, 0.36f); // 旧存档的深水面也必须被钳到浅水高度。
             int n = contour.Steps, scale = map.TerrainSubdivision;
-            float maxDepth = 0f, largestTurn = 0f, highest = water;
+            float maxDepth = 0f, largestTurn = 0f;
+            Require(Mathf.Abs(surface.WaterLevel - water) < 1e-5f, "Water level was not clamped to the shallow surface.");
             for (int z = 0; z < contour.Height; z++)
             for (int x = 0; x < contour.Width; x++)
             {
@@ -86,7 +89,6 @@ namespace GIC.Editor
                         Require(surface.TrySampleWorld(logical.x / scale, logical.y / scale, out float y, out float d, out bool lake)
                             && lake == BattleTerrainSurface.IsWater(tile) && Mathf.Abs(y - at.y) < 1e-5f && Mathf.Abs(d - shore) < 1e-5f,
                             "Position and vegetation sampling must agree with the selected mesh triangle.");
-                        highest = Mathf.Max(highest, at.y);
                         if (lake) at.y = water;
                         var dir = new Vector3(0.12f, -1f, 0.7f).normalized;
                         Require(surface.TryPick(new Ray(at - dir * 4f, dir), out var hit) && (hit - at).sqrMagnitude < 1e-8f,
@@ -116,6 +118,13 @@ namespace GIC.Editor
                     Require(surface.GroundHeight(x, z) <= water - BattleTerrainSurface.WaveFade(paint.x) * 0.0255f + 1e-5f,
                         "A wave trough can pass below the bed.");
                 }
+                else
+                {
+                    float y = surface.GroundHeight(x, z);
+                    Require(y >= water - 1e-5f && y <= ground + 1e-5f, "Dry ground goes outside the shallow shore band.");
+                    if (contour.Shore(x, z) > 0.5f)
+                        Require(Mathf.Abs(y - ground) < 1e-5f, "Inland ground must stay flat.");
+                }
             }
 
             bool TouchesWater(int x, int z)
@@ -131,7 +140,6 @@ namespace GIC.Editor
             {
                 Require(largestTurn > 0.20f * 0.20f, "Starfell Lake is still showing its square shoreline.");
                 Require(maxDepth > 0.22f, "The underlying lake bed has no depth variation.");
-                Require(highest > ground + 0.025f, "Starfell has lost its inland relief.");
             }
 
             void VerifyShoreEdge(int x, int z, int dx, int dz, TileType before, TileType after)
@@ -149,6 +157,33 @@ namespace GIC.Editor
                         "Dry bank, submerged bed and water must meet with no vertical wall or animated seam.");
                 }
             }
+        }
+
+        internal static void VerifyUnitGrounding()
+        {
+            var map = new BattleMapData { width = 3, height = 1,
+                tiles = { (int)TileType.Grassland, (int)TileType.Swamp, (int)TileType.Grassland } };
+            var owner = new GameObject("Shallow water grounding check");
+            try
+            {
+                var board = owner.AddComponent<BattleBoard>();
+                board.UseTileVisuals(Resources.Load<TileVisualsConfig>("Configs/TileVisualsConfig"));
+                board.Build(map);
+                var bank = board.FlatCellToWorld(0.5f, 0.5f);
+                var water = board.FlatCellToWorld(1.5f, 0.5f);
+                float step = board.GetUnitSurfaceHeightAtWorld(water.x, water.z, true);
+                Require(board.UsesPaintedSurface && bank.y == water.y
+                    && Mathf.Abs(board.GetUnitSurfaceHeightAtWorld(bank.x, bank.z, true) - bank.y) < 1e-5f
+                    && Mathf.Abs(bank.y - step - BattleTerrainSurface.MaxWaterDrop) < 1e-5f
+                    && board.GetUnitSurfaceHeightAtWorld(water.x, water.z, false) == bank.y,
+                    "Only walking presentation should descend to the still-water height.");
+                Require(!map.IsTerrainPassable(1, 0, ForceType.Walk), "Presentation mistakenly allowed walking on swamp.");
+                board.ApplyTerrainChangeAt(new BattleCell(1, 0), TileType.ThinIce, 0);
+                Require(map.IsTerrainPassable(1, 0, ForceType.Walk)
+                    && Mathf.Abs(board.GetUnitSurfaceHeightAtWorld(water.x, water.z, true) - step) < 1e-5f,
+                    "Thin ice should change support without changing the walking render plane.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(owner); }
         }
 
         internal static void VerifyFineRules()
@@ -248,7 +283,7 @@ namespace GIC.Editor
 
         internal static void VerifyPaintedMesh(BattleMapData map, Material material, BattleTerrainStamp[] stamps = null)
         {
-            var surface = new BattleTerrainSurface(map, 0.5f, 0.36f, stamps);
+            var surface = new BattleTerrainSurface(map, 0.5f, 0.45f, stamps);
             var mesh = surface.BuildGroundMesh(material, null, out var materials);
             Require(mesh != null, "Starfell has no painted ground.");
             try
@@ -257,8 +292,8 @@ namespace GIC.Editor
                 int height = map.TerrainHeight * surface.Steps + 1;
                 Require(mesh.vertexCount == width * height && mesh.subMeshCount == 1 && materials[0] == material,
                     "Starfell terrain is not welded into one continuously shaded surface.");
-                Require(Mathf.Abs(mesh.bounds.size.x - map.width) < 0.25f && Mathf.Abs(mesh.bounds.size.z - map.height) < 0.25f,
-                    "Increasing terrain precision changed the physical map size.");
+                Require(Mathf.Abs(mesh.bounds.size.x - map.width) < 1e-5f && Mathf.Abs(mesh.bounds.size.z - map.height) < 1e-5f,
+                    "The ground mesh must end exactly at the board edge.");
                 var positions = mesh.vertices;
                 var uv = mesh.uv;
                 var low = new List<Vector4>(); mesh.GetUVs(1, low);

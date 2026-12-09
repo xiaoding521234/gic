@@ -6,11 +6,12 @@ using UnityEngine.Rendering;
 
 namespace GIC.Battle
 {
-    /// <summary>岸坡、湖床和绘制权重只服务表现层，不写回地图或碰撞。</summary>
+    /// <summary>只有水缘和水下有高差；网格与绘制权重不写回地图或碰撞。</summary>
     internal sealed class BattleTerrainSurface
     {
         internal int Steps => _contour.Steps;
-        private const float ShoreSlopeWidth = 0.82f;
+        internal const float MaxWaterDrop = 0.05f;
+        private const float ShoreSlopeWidth = 0.42f;
         // 与 Painted Lake 的岸边波幅衰减一致。浪在坡脚收平，不需要水边挡墙。
         private const float WaveFadeWidth = 0.62f;
         private const byte Land = 1, Lake = 2;
@@ -22,7 +23,7 @@ namespace GIC.Battle
         private readonly Vector4[] _finishes, _tint, _waterTint;
         private readonly Vector4[] _scenery;
         internal BattleLandscape Landscape { get; }
-        internal float HighestGround { get; }
+        internal float LandLevel { get; }
         internal float WaterLevel { get; }
 
         internal BattleTerrainSurface(BattleMapData map, float landLevel, float waterLevel,
@@ -33,8 +34,9 @@ namespace GIC.Battle
             _halfWidth = map.width * 0.5f;
             _halfHeight = map.height * 0.5f;
             Landscape = landscape;
-            WaterLevel = Mathf.Min(landLevel, waterLevel);
-            _contour = new BattleTerrainContour(map, (landscape?.Apron ?? 0) > 0);
+            LandLevel = landLevel;
+            WaterLevel = ClampWaterLevel(landLevel, waterLevel);
+            _contour = new BattleTerrainContour(map);
             _low = new Vector4[_contour.Width * _contour.Height];
             _high = new Vector4[_low.Length];
             _scenery = new Vector4[_low.Length];
@@ -57,7 +59,6 @@ namespace GIC.Battle
             }
 
             var brush = new BattleGroundPaint(map, stamps, opening);
-            float highest = landLevel;
             for (int z = 0; z < _contour.Height; z++)
             for (int x = 0; x < _contour.Width; x++)
             {
@@ -81,25 +82,25 @@ namespace GIC.Battle
                 _low[index].x -= sandFromGrass;
                 _low[index].z += sandFromGrass;
                 _high[index].w = underWater ? -shore : shore;
-                // 陆地连成缓坡，湾底沿同一条线下沉。别把每个 25cm 格的中心钉成一个坡顶。
-                var relief = Landscape?.Sample(gx, gz, false) ?? default;
-                float upland = Mathf.Max(WaterLevel, Landscape?.LandHeight(gx, gz, landLevel, relief)
-                    ?? landLevel + 0.125f * MeadowField(p.x + 2.5f, p.z - 1.8f) - 0.055f);
-                float rise = Mathf.SmoothStep(0f, 1f, shore / ShoreSlopeWidth);
-                float depth = Landscape?.BedDepth(gx, gz, shore) ?? 0.34f * BattleLandscape.Smooth(0f, 1.88f, shore);
-                float y = underWater ? WaterLevel - depth : Mathf.Lerp(WaterLevel, upland, rise);
-                _heights[index] = y;
+                // 陆地同高，只在水缘用不超过 5cm 的过渡接上水面，避免硬挡墙和波浪接缝。
+                float bank = Mathf.SmoothStep(0f, 1f, shore / ShoreSlopeWidth);
+                _heights[index] = underWater
+                    ? WaterLevel - (Landscape?.BedDepth(gx, gz, shore) ?? 0.34f * BattleLandscape.Smooth(0f, 1.88f, shore))
+                    : Mathf.Lerp(WaterLevel, landLevel, bank);
+                var accents = default(BattleLandscape.Paint);
                 if (!underWater && Landscape != null)
                 {
-                    relief.Rock *= rise;
-                    relief.Trail *= rise;
+                    accents = Landscape.Sample(gx, gz, false);
+                    accents.Rock *= bank;
+                    accents.Trail *= bank;
                 }
-                _scenery[index] = BattleLandscape.Grade(underWater ? default : relief,
+                _scenery[index] = BattleLandscape.Grade(accents,
                     Landscape?.Shadow(gx, gz) ?? 0f, Landscape?.Clarity ?? 0.68f, underWater);
-                highest = Mathf.Max(highest, y);
             }
-            HighestGround = highest;
         }
+
+        internal static float ClampWaterLevel(float landLevel, float waterLevel)
+            => Mathf.Clamp(waterLevel, landLevel - MaxWaterDrop, landLevel);
 
         internal static bool IsWater(TileType tile) => BattleMapData.IsWater(tile) || tile == TileType.ThinIce;
 
@@ -155,9 +156,10 @@ namespace GIC.Battle
 
         // 米制候选点与地面三角形用同一个映射及权重；草丛密度不再按所属格的枚举跳变。
         internal Vector3 SampleGround(float gx, float gz, out float grass, out float shore)
-            => SampleGround(gx, gz, out grass, out shore, out _, out _);
+            => SampleGround(gx, gz, out grass, out shore, out _, out _, out _);
 
-        internal Vector3 SampleGround(float gx, float gz, out float grass, out float shore, out Vector4 finishes, out Vector4 tint)
+        internal Vector3 SampleGround(float gx, float gz, out float grass, out float shore,
+            out Vector4 finishes, out Vector4 tint, out float shade)
         {
             float sx = gx * Steps / _worldPerTile, sz = gz * Steps / _worldPerTile;
             int x = Mathf.Clamp(Mathf.FloorToInt(sx), 0, _contour.Width - 2);
@@ -173,6 +175,7 @@ namespace GIC.Battle
             grass += finishes.w * 0.70f;
             var landscape = _scenery[ia] * a + _scenery[ib] * b + _scenery[ic] * c;
             grass *= (1f - landscape.x * 0.94f) * (1f - landscape.y * 0.87f);
+            shade = landscape.z;
             shore = Mathf.Abs(_high[ia].w * a + _high[ib].w * b + _high[ic].w * c);
             var p = _contour.Point(x, z) * a + _contour.Point(bx, bz) * b + _contour.Point(x + 1, z + 1) * c;
             return new Vector3(p.x * _worldPerTile - _halfWidth, _heights[ia] * a + _heights[ib] * b + _heights[ic] * c,
@@ -224,7 +227,7 @@ namespace GIC.Battle
         {
             point = default;
             if (localRay.direction.y >= -1e-4f) return false;
-            float entry = Mathf.Max(0f, (HighestGround - localRay.origin.y) / localRay.direction.y);
+            float entry = Mathf.Max(0f, (LandLevel - localRay.origin.y) / localRay.direction.y);
             float exit = (WaterLevel - localRay.origin.y) / localRay.direction.y;
             if (exit < entry) return false;
             var near = localRay.GetPoint(entry);

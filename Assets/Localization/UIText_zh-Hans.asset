@@ -1263,6 +1263,10 @@ MonoBehaviour:
     m_Localized: "\u90E8\u7F72\u672A\u6210\u529F\uFF0C\u8BF7\u91CD\u65B0\u9009\u62E9\u843D\u70B9\u3002"
     m_Metadata:
       m_Items: []
+  - m_Id: 12109
+    m_Localized: "\u8BE5\u533A\u5757\u5C1A\u672A\u7834\u96FE"
+    m_Metadata:
+      m_Items: []
   - m_Id: 12037
     m_Localized: "\u5DF2\u81EA\u52A8\u9009\u4E2D\u672C\u7EA7\u552F\u4E00\u547D\u5EA7\uFF0C\u786E\u8BA4\u540E\u5347\u547D\u3002"
     m_Metadata:

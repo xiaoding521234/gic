@@ -24,6 +24,7 @@ namespace GIC.Battle
         internal int CrowdWaitTicks;
         internal Vector2Int RequestedCm;
         internal int RouteTerrainRevision = -1, RouteBodiesRevision;
+        internal int RouteFogRevision;
         internal Vector2Int LegStart, LegPosition;
         internal int LegLengthCm, LegProgressCm;
     }
@@ -46,7 +47,7 @@ namespace GIC.Battle
 
             var posCm = sim.GetPosCm(unit);
             var waypoints = RTSPathfinder.FindPath(sim, posCm.x, posCm.y,
-                action.targetX, action.targetZ, forceType, RadiusCmOf(unit));
+                action.targetX, action.targetZ, forceType, RadiusCmOf(unit), sim.TeamOfUnit(unit));
             if (waypoints == null || waypoints.Count == 0) return null;
             // 被完全钳回原地不是主动停步；不能覆盖仍在执行的旧路线。
             if (sim.SweptMovementEnabled && waypoints.Count == 1 && waypoints[0].x == posCm.x && waypoints[0].z == posCm.y)
@@ -71,6 +72,7 @@ namespace GIC.Battle
                 RequestedCm = new Vector2Int(action.targetX, action.targetZ),
                 RouteTerrainRevision = sim.Map.TerrainRevision,
                 RouteBodiesRevision = sim.Navigation.BodiesRevision,
+                RouteFogRevision = sim.FogFor(sim.TeamOfUnit(unit))?.OpenRevision ?? 0,
             };
 
             // 启动 Move 命令（旧协议格式：格路径+方向——客户端按实际移速逐段补间〔P4-E：speedCm 载荷，
@@ -220,7 +222,7 @@ namespace GIC.Battle
             // 已钳制的在途指令可趁冰冻或建筑/尸体消散恢复；无关变化不替换仍有效的路线。
             RememberRouteObstacles(sim, mover);
             var path = RTSPathfinder.FindExactPath(sim, pos, mover.RequestedCm,
-                MovementCollision.MoveTypeOf(mover.Unit), RadiusCmOf(mover.Unit));
+                MovementCollision.MoveTypeOf(mover.Unit), RadiusCmOf(mover.Unit), sim.TeamOfUnit(mover.Unit));
             if (path == null) return goal;
             ReplaceRoute(sim, mover, pos, path);
             return mover.RequestedCm;
@@ -228,12 +230,14 @@ namespace GIC.Battle
 
         private static bool RouteObstaclesChanged(BattleSimState sim, RTSMoveState mover)
             => mover.RouteTerrainRevision >= 0 && (mover.RouteTerrainRevision != sim.Map.TerrainRevision
-                || mover.RouteBodiesRevision != sim.Navigation.BodiesRevision);
+                || mover.RouteBodiesRevision != sim.Navigation.BodiesRevision
+                || mover.RouteFogRevision != (sim.FogFor(sim.TeamOfUnit(mover.Unit))?.OpenRevision ?? 0));
 
         private static void RememberRouteObstacles(BattleSimState sim, RTSMoveState mover)
         {
             mover.RouteTerrainRevision = sim.Map.TerrainRevision;
             mover.RouteBodiesRevision = sim.Navigation.BodiesRevision;
+            mover.RouteFogRevision = sim.FogFor(sim.TeamOfUnit(mover.Unit))?.OpenRevision ?? 0;
         }
 
         private static bool RecoverStaticRoute(BattleSimState sim, RTSMoveState mover, Vector2Int pos, Vector2Int waypoint,
@@ -241,7 +245,7 @@ namespace GIC.Battle
         {
             var force = MovementCollision.MoveTypeOf(mover.Unit);
             int radius = RadiusCmOf(mover.Unit);
-            var graph = sim.Navigation.For(sim, force, radius);
+            var graph = sim.Navigation.For(sim, force, radius, sim.TeamOfUnit(mover.Unit));
             // An integer projection can end a centimeter off a valid continuous segment, e.g. at a tile vertex.
             // Take a checked neighboring step that restores a clear route without discarding the player's order.
             var best = pos;
@@ -262,7 +266,7 @@ namespace GIC.Battle
             }
             // A new corpse/terrain change or a displacement off the route can invalidate the next segment.
             if (graph.CanTravel(pos, waypoint)) return false;
-            var path = RTSPathfinder.FindPath(sim, pos.x, pos.y, goal.x, goal.y, force, radius);
+            var path = RTSPathfinder.FindPath(sim, pos.x, pos.y, goal.x, goal.y, force, radius, sim.TeamOfUnit(mover.Unit));
             if (path == null || (path.Count == 1 && path[0].x == pos.x && path[0].z == pos.y)) return false;
             ReplaceRoute(sim, mover, pos, path);
             return true;

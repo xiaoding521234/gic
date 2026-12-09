@@ -89,7 +89,7 @@ Shader "GIC/Battle/Blend Ground"
             half4 Frag(Varyings i) : SV_Target
             {
                 // Use the same coordinates across the mesh; the brush weights never reset a layer's UVs.
-                half3 meadow = SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, i.metres * _MeadowScale).rgb;
+                half3 meadowDetail = SAMPLE_TEXTURE2D(_MeadowMap, sampler_MeadowMap, i.metres * _MeadowScale).rgb;
                 half3 earth = SAMPLE_TEXTURE2D(_EarthMap, sampler_EarthMap, i.metres * _EarthScale).rgb;
                 half3 silt = SAMPLE_TEXTURE2D(_SandMap, sampler_SandMap, i.metres * _SandScale).rgb;
                 half3 flagstone = SAMPLE_TEXTURE2D(_FlagstoneMap, sampler_FlagstoneMap, i.metres * _FlagstoneScale).rgb;
@@ -97,7 +97,9 @@ Shader "GIC/Battle/Blend Ground"
                 half4 geology = SAMPLE_TEXTURE2D(_GeologyMap, sampler_GeologyMap, i.metres * _GeologyScale);
 
                 half field = i.light.x;
-                meadow *= lerp(half3(0.82h, 1.02h, 0.94h), half3(1.03h, 1.11h, 0.88h), field);
+                // Keep the painted blade detail but let the large color patches flow through the real blades.
+                half textureGain = 1.0h + clamp((dot(meadowDetail, half3(0.2126h, 0.7152h, 0.0722h)) - 0.465h) * 0.88h, -0.12h, 0.12h);
+                half3 meadow = GicMeadowBase(field) * textureGain;
                 earth = earth * lerp(0.91h, 1.05h, field) * half3(1.09h, 1.05h, 0.93h);
                 half sandTone = saturate(0.28h + silt.r * 0.49h + field * 0.28h - silt.g * 0.24h);
                 half3 sand = lerp(_SandShade.rgb, _SandSun.rgb, sandTone + (1.0h - sandTone) * silt.b * 0.3h);
@@ -140,9 +142,7 @@ Shader "GIC/Battle/Blend Ground"
                     smoothstep(0.03h, 0.83h, -i.high.w));
                 submergedSand *= 0.93h + 0.18h * silt.b - 0.12h * silt.g;
                 color = lerp(color, submergedSand, bed);
-                half hillLight = lerp(0.64h, 1.09h, saturate(i.light.y * 0.72h + 0.39h));
-                half3 grade = lerp(half3(1, 1, 1), half3(0.34h, 0.58h, 0.76h), i.landscape.z);
-                return half4(color * hillLight * grade, 1.0h);
+                return half4(color * GicGroundLight(i.light.y) * GicTerrainShade(i.landscape.z), 1.0h);
             }
             ENDHLSL
         }

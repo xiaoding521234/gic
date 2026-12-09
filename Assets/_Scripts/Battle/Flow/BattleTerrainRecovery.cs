@@ -118,6 +118,7 @@ namespace GIC.Battle
                 long distance = Dot(delta, delta);
                 if (distance >= best || point == from || Dot(delta, retreat.Forward) > 0
                     || !Available(sim, unit, point, radius)
+                    || !sim.CanSweepFog(unit, bank, point, radius)
                     || !BattleTerrainRules.ClearSweep(sim.Map, ForceType.Walk, bank, point, radius, evacuating: true)) return;
                 result = point;
                 best = distance;
@@ -134,7 +135,8 @@ namespace GIC.Battle
 
         private static bool Available(BattleSimState sim, Unit unit, Vector2Int point, int radius, bool stable = true)
         {
-            if (BattleTerrainRules.CheckFootprint(sim.Map, point, radius, ForceType.Walk, stable)
+            if (!sim.CanSweepFog(unit, point, point, radius)
+                || BattleTerrainRules.CheckFootprint(sim.Map, point, radius, ForceType.Walk, stable)
                 != BattleTerrainRules.Placement.Allowed
                 || sim.WaterCrossings.Occupies(point, radius, ForceType.Walk, ignored: unit)) return false;
             foreach (var pair in sim.SortedUnits())

@@ -26,8 +26,8 @@ namespace GIC.Battle
         [Header("表面高度")]
         [Tooltip("陆地表现的基准高度，不参与地形或碰撞判定")]
         [SerializeField] private float _tileTopHeight = 0.5f;
-        [Tooltip("水面表现高程，不参与地形或碰撞判定")]
-        [SerializeField] private float _waterSurfaceHeight = 0.36f;
+        [Tooltip("水面表现高程，最多比陆地低 5cm，不参与地形或碰撞判定")]
+        [SerializeField] private float _waterSurfaceHeight = 0.45f;
 
         [Header("水面")]
         [Tooltip("旧水面每格细分数。手绘水面固定与岸线使用同一网格密度。")]
@@ -64,16 +64,14 @@ namespace GIC.Battle
         [Tooltip("格线贴地抬升（世界单位；须小于瞄准贴片抬升，避免压住交互件）")]
         [SerializeField] private float 格线抬升 = 0.004f;
 
-        [Header("迷雾（2026-10-17 迷雾批，docs/active/44：对战=半透明雾面盖未探索格 / 任务=不透明混沌盖替换地形）")]
+        [Header("迷雾（对战雾面 / 任务混沌盖）")]
         [Tooltip("对战迷雾色（半透明暗雾——RA2 式：地形完整可见，雾面只作「没去过」标记）")]
         [SerializeField] private Color 对战迷雾色 = new Color(0.031f, 0.055f, 0.110f, 0.52f);
         [Tooltip("雾面抬升（世界单位——雾面悬在地形视觉表面之上防 z-fight；水格视觉表面已含波峰带）")]
         [SerializeField] private float 迷雾面抬升 = 0.012f;
         [Tooltip("任务迷雾混沌盖顶面高度（盖体自 y=0 全包围真地块；顶面略高于地块顶 0.5）")]
         [SerializeField] private float 混沌盖高 = 0.505f;
-        [Tooltip("混沌盖边界外扩（世界单位——盖侧越过格界盖住邻格地块侧面：防真地形缝隙泄露、避共面 z-fight）")]
-        [SerializeField] private float 混沌盖外扩 = 0.005f;
-        [Tooltip("任务迷雾混沌盖材质（null=运行时 Resources/UI/Battle/ChaosFog 贴图自建 Unlit 材质；再缺=深暗纯色兜底）")]
+        [Tooltip("任务迷雾的纹理来源（未指定时用 Resources/UI/Battle/ChaosFog）")]
         [SerializeField] private Material 混沌盖材质;
 
         public BattleMapData Map { get; private set; }
@@ -82,9 +80,10 @@ namespace GIC.Battle
         public float TileTopHeight => _tileTopHeight;
         internal bool UsesPaintedSurface => _paintedTerrain != null;
         internal int SurfaceRevision { get; private set; }
-        internal float OverlayPlane => _paintedTerrain == null ? _tileTopHeight : Mathf.Max(_paintedTerrain.HighestGround,
-            _paintedTerrain.WaterLevel + GetWaterWaveMaxHeight());
-        private float WaterRenderHeight => _paintedTerrain?.WaterLevel ?? _waterSurfaceHeight;
+        internal float OverlayPlane => _paintedTerrain == null ? _tileTopHeight : Mathf.Max(_tileTopHeight,
+            WaterRenderHeight + GetWaterWaveMaxHeight());
+        private float WaterRenderHeight => _paintedTerrain?.WaterLevel
+            ?? BattleTerrainSurface.ClampWaterLevel(_tileTopHeight, _waterSurfaceHeight);
 
         private Transform _tilesRoot;
 
@@ -102,6 +101,7 @@ namespace GIC.Battle
         private BattleTerrainStamp[] _artCells;
         private bool _baseTerrainDirty, _buildDecor;
         private Func<int, int, bool> _includeDecorCell;
+        private Quaternion _standeeRotation = Quaternion.Euler(BattleViewFactory.StandeeTiltDegrees, 0f, 0f);
 
         private BattleLakeIce _lakeIce;
         private readonly List<Vector3> _surfacePositions = new List<Vector3>();
@@ -116,6 +116,7 @@ namespace GIC.Battle
         private GameObject _fogOverlayGo;
         private Mesh _fogOverlayMesh;
         private Material _skirmishFogMaterial;
+        private Material _missionFogMaterial;
         private Material _chaosFogFallbackMaterial;
         private static Texture2D _chaosFogTexture; // 混沌贴图静态缓存（Resources/UI/Battle/ChaosFog）
 
@@ -146,6 +147,7 @@ namespace GIC.Battle
             _runtimeMeshes.Clear();
             _lakeIce?.Dispose();
             DestroyBoardObject(_skirmishFogMaterial);
+            DestroyBoardObject(_missionFogMaterial);
             DestroyBoardObject(_chaosFogFallbackMaterial);
             DestroyBoardObject(_moraPileMaterial);
             DestroyBoardObject(_bannerChestMaterial);
@@ -176,6 +178,7 @@ namespace GIC.Battle
             _baseTerrainDirty = _buildDecor = false;
             _includeDecorCell = null;
             _fogCells = null;
+            _fogSurface = null;
 
             if (_tilesRoot == null)
             {
@@ -216,6 +219,9 @@ namespace GIC.Battle
         }
 
         internal void UseTileVisuals(TileVisualsConfig config) => _tileVisuals = config;
+
+        internal void UseStandeeOrientation(Quaternion yaw, float tilt)
+            => _standeeRotation = yaw * Quaternion.Euler(tilt, 0f, 0f);
 
         private void ClearTerrainGeometry()
         {
@@ -263,7 +269,7 @@ namespace GIC.Battle
                     ground.UploadMeshData(true);
                     _terrainMeshes.Add(ground);
                 }
-                if (landscape != null) _scenery = new BattleScenery(_terrainRoot, map, _paintedTerrain, groundMaterial, _tileTopHeight);
+                if (landscape != null) _scenery = new BattleScenery(_terrainRoot, map, _paintedTerrain, _standeeRotation);
             }
             else
             {
@@ -585,6 +591,10 @@ namespace GIC.Battle
         public void ClearFogOverlay()
         {
             _fogCells = null;
+            _fogSurface = null;
+            _fogSpans.Clear();
+            _fogColors.Clear();
+            _fogLids.Clear();
             if (_fogOverlayGo != null) { DestroyBoardObject(_fogOverlayGo); _fogOverlayGo = null; }
             if (_fogOverlayMesh != null) { _runtimeMeshes.Remove(_fogOverlayMesh); DestroyBoardObject(_fogOverlayMesh); _fogOverlayMesh = null; }
             _fogOverlayIntent = false; // 决策九十一：GO 已毁，意图复位（重建后按雾格集重评）
@@ -600,6 +610,54 @@ namespace GIC.Battle
         private bool _dimensionFogHidden;
         private List<BattleCell> _fogCells;
         private bool _missionFog;
+        private Color32[] _fogSurface;
+        private static readonly Color32 UnscannedFog = new Color32(0, 255, 0, 255);
+        private readonly List<(int cell, int start, int end)> _fogSpans = new();
+        private readonly List<Color32> _fogColors = new();
+        private readonly HashSet<BattleCell> _fogLids = new();
+        internal bool CanDrawFogMarkers => !_dimensionFogHidden;
+
+        internal void UpdateFogSurface(Color32[] state, float time)
+        {
+            _fogSurface = state;
+            if (!_fogOverlayIntent || _fogOverlayMesh == null) return;
+            var material = _missionFog ? _missionFogMaterial : _skirmishFogMaterial;
+            if (material != null && material.HasProperty("_FogTime")) material.SetFloat("_FogTime", time);
+            bool dirty = false;
+            foreach (var span in _fogSpans)
+            {
+                var color = state[span.cell];
+                var previous = _fogColors[span.start];
+                if (previous.r == color.r && previous.g == color.g && previous.a == color.a) continue;
+                for (int i = span.start; i < span.end; i++) _fogColors[i] = color;
+                dirty = true;
+            }
+            if (dirty) _fogOverlayMesh.SetColors(_fogColors);
+        }
+
+        private void RecordFogSpan(BattleCell cell, int start, int end)
+        {
+            if (start < end) _fogSpans.Add((cell.y * Map.width + cell.x, start, end));
+        }
+
+        private void ApplyFogMesh(List<Vector3> verts, List<Vector2> uvs, List<int> tris)
+        {
+            _fogOverlayMesh.Clear();
+            _fogOverlayMesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            _fogOverlayMesh.SetVertices(verts);
+            _fogOverlayMesh.SetUVs(0, uvs);
+            _fogColors.Clear();
+            if (_fogColors.Capacity < verts.Count) _fogColors.Capacity = verts.Count;
+            // 地表重建也沿用当前雾量，不让仍在探查的格子闪回全雾。
+            foreach (var span in _fogSpans)
+            {
+                var color = _fogSurface?[span.cell] ?? UnscannedFog;
+                for (int i = span.start; i < span.end; i++) _fogColors.Add(color);
+            }
+            _fogOverlayMesh.SetColors(_fogColors);
+            _fogOverlayMesh.SetTriangles(tris, 0);
+            _fogOverlayMesh.RecalculateBounds();
+        }
 
         /// <summary>雾面可见性落地单出口：意图 && !地脉视角隐藏——重建方与维度切换方共用</summary>
         private void SetFogOverlayActive(bool intent)
@@ -648,9 +706,11 @@ namespace GIC.Battle
         {
             if (_fogOverlayGo != null && _fogOverlayMesh != null) return;
             _fogOverlayMesh = new Mesh { name = meshName };
+            _fogOverlayMesh.MarkDynamic();
             _runtimeMeshes.Add(_fogOverlayMesh);
             _fogOverlayGo = new GameObject("FogOverlay");
             _fogOverlayGo.transform.SetParent(_tilesRoot, false);
+            _fogOverlayGo.layer = _tilesRoot.gameObject.layer;
             _fogOverlayGo.AddComponent<MeshFilter>().sharedMesh = _fogOverlayMesh;
             var mr = _fogOverlayGo.AddComponent<MeshRenderer>();
             mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -666,11 +726,15 @@ namespace GIC.Battle
         {
             _fogCells = cells;
             _missionFog = false;
+            _fogSpans.Clear();
             EnsureFogOverlayGO("BattleFogOverlay");
             if (_skirmishFogMaterial == null)
-                _skirmishFogMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(对战迷雾色);
-            else
-                _skirmishFogMaterial.color = 对战迷雾色; // Inspector 热改后重建沿用新值
+            {
+                var shader = Shader.Find(BattleFogScanView.ShaderName);
+                _skirmishFogMaterial = shader != null && shader.isSupported ? new Material(shader)
+                    : BattleViewFactory.CreateTransparentUnlitMaterial(对战迷雾色);
+            }
+            _skirmishFogMaterial.color = 对战迷雾色;
             var mr = _fogOverlayGo.GetComponent<MeshRenderer>();
             mr.sharedMaterial = _skirmishFogMaterial;
             mr.sortingOrder = BattleMetrics.FogOverlaySortingOrder;
@@ -688,9 +752,11 @@ namespace GIC.Battle
             foreach (var cell in cells)
             {
                 if (!Map.HasFineTerrain && !Map.HasTile(cell.x, cell.y)) continue; // 虚空格不盖
+                int first = verts.Count;
                 if (_paintedTerrain != null)
                 {
                     AddPaintedFogCell(verts, uvs, tris, cell, 迷雾面抬升, false);
+                    RecordFogSpan(cell, first, verts.Count);
                     continue;
                 }
                 float h = GetVisualSurfaceHeight(cell) + 迷雾面抬升;
@@ -704,6 +770,7 @@ namespace GIC.Battle
                 uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f));
                 uvs.Add(new Vector2(1f, 1f)); uvs.Add(new Vector2(0f, 1f));
                 tris.AddRange(new[] { d, c, b, d, b, a });
+                RecordFogSpan(cell, first, verts.Count);
             }
             if (tris.Count == 0)
             {
@@ -712,23 +779,16 @@ namespace GIC.Battle
             }
 
             SetFogOverlayActive(true);
-            _fogOverlayMesh.Clear();
-            _fogOverlayMesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            _fogOverlayMesh.SetVertices(verts);
-            _fogOverlayMesh.SetUVs(0, uvs);
-            _fogOverlayMesh.SetTriangles(tris, 0);
-            _fogOverlayMesh.RecalculateBounds();
+            ApplyFogMesh(verts, uvs, tris);
         }
 
-        /// <summary>任务迷雾混沌盖重建（cells=未探索格，**含虚空格**——整片未知区域浑然一体不泄露
-        /// 地图轮廓，拍板 D6）：合并单 Mesh 不透明箱盖（顶+四侧，y 0→混沌盖高），边界外扩越过格界
-        /// ——真地块全部暴露面（顶/四侧/水面/薄冰）被罩住=地形类型零泄露；外扩同时避免与邻格地块
-        /// 侧面共面 z-fight（盖侧在邻侧面前 5mm 恒遮挡）。不透明+深度写=与透明件排序体系正交。
-        /// 每面独立 4 顶点（UV 0..1 全幅——侧面不与顶面共享顶点防贴图压扁）。</summary>
+        /// <summary>任务迷雾覆盖未知区（含虚空），只在外缘补侧面，避免半透明内墙叠色。</summary>
         public void RebuildMissionFog(List<BattleCell> cells)
         {
             _fogCells = cells;
             _missionFog = true;
+            _fogSpans.Clear();
+            _fogLids.Clear();
             EnsureFogOverlayGO("BattleFogLids");
             if (Map == null || cells == null || cells.Count == 0)
             {
@@ -736,6 +796,7 @@ namespace GIC.Battle
                 return;
             }
 
+            _fogLids.UnionWith(cells);
             var verts = new List<Vector3>(cells.Count * 20);
             var uvs = new List<Vector2>(cells.Count * 20);
             var tris = new List<int>(cells.Count * 30);
@@ -743,26 +804,29 @@ namespace GIC.Battle
             foreach (var cell in cells)
             {
                 if (!Map.InBounds(cell.x, cell.y)) continue;
+                int first = verts.Count;
                 if (_paintedTerrain != null)
                 {
                     AddPaintedFogCell(verts, uvs, tris, cell, Mathf.Max(混沌盖高, OverlayPlane + 0.005f), true);
+                    RecordFogSpan(cell, first, verts.Count);
                     continue;
                 }
-                float x0 = cell.x - halfW - 混沌盖外扩, x1 = cell.x + 1f - halfW + 混沌盖外扩;
-                float z0 = cell.y - halfH - 混沌盖外扩, z1 = cell.y + 1f - halfH + 混沌盖外扩;
+                float x0 = cell.x - halfW, x1 = x0 + 1f;
+                float z0 = cell.y - halfH, z1 = z0 + 1f;
                 float y0 = 0f, y1 = 混沌盖高;
                 // 顶面（法线 +Y 朝上）
                 AddFogQuad(verts, uvs, tris,
                     new Vector3(x0, y1, z0), new Vector3(x1, y1, z0), new Vector3(x1, y1, z1), new Vector3(x0, y1, z1));
                 // 四侧面（法线朝外；a=左下 b=右下 c=右上 d=左上，绕向 a→c→b / a→d→c）
-                AddFogQuad(verts, uvs, tris,
+                if (!HasFogLidNeighbor(cell, 0, -1)) AddFogQuad(verts, uvs, tris,
                     new Vector3(x0, y0, z0), new Vector3(x1, y0, z0), new Vector3(x1, y1, z0), new Vector3(x0, y1, z0)); // -Z
-                AddFogQuad(verts, uvs, tris,
+                if (!HasFogLidNeighbor(cell, 0, 1)) AddFogQuad(verts, uvs, tris,
                     new Vector3(x1, y0, z1), new Vector3(x0, y0, z1), new Vector3(x0, y1, z1), new Vector3(x1, y1, z1)); // +Z
-                AddFogQuad(verts, uvs, tris,
+                if (!HasFogLidNeighbor(cell, -1, 0)) AddFogQuad(verts, uvs, tris,
                     new Vector3(x0, y0, z1), new Vector3(x0, y0, z0), new Vector3(x0, y1, z0), new Vector3(x0, y1, z1)); // -X
-                AddFogQuad(verts, uvs, tris,
+                if (!HasFogLidNeighbor(cell, 1, 0)) AddFogQuad(verts, uvs, tris,
                     new Vector3(x1, y0, z0), new Vector3(x1, y0, z1), new Vector3(x1, y1, z1), new Vector3(x1, y1, z0)); // +X
+                RecordFogSpan(cell, first, verts.Count);
             }
             if (verts.Count == 0)
             {
@@ -770,29 +834,34 @@ namespace GIC.Battle
                 return;
             }
 
-            var mat = EnsureChaosFogMaterial();
-            if (mat == null)
+            if (_missionFogMaterial == null)
             {
-                SetFogOverlayActive(false);
-                return;
+                var shader = Shader.Find(BattleFogScanView.ShaderName);
+                var source = EnsureChaosFogMaterial();
+                if (shader != null && shader.isSupported)
+                {
+                    _missionFogMaterial = new Material(shader);
+                    _missionFogMaterial.SetFloat("_Mode", 1f);
+                    if (source.mainTexture != null) _missionFogMaterial.mainTexture = source.mainTexture;
+                    _missionFogMaterial.color = new Color(0.13f, 0.20f, 0.29f, 1f);
+                }
+                else _missionFogMaterial = new Material(source);
             }
-            _fogOverlayGo.GetComponent<MeshRenderer>().sharedMaterial = mat;
-
+            var renderer = _fogOverlayGo.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = _missionFogMaterial;
+            renderer.sortingOrder = BattleMetrics.FogOverlaySortingOrder;
             SetFogOverlayActive(true);
-            _fogOverlayMesh.Clear();
-            _fogOverlayMesh.indexFormat = verts.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
-            _fogOverlayMesh.SetVertices(verts);
-            _fogOverlayMesh.SetUVs(0, uvs);
-            _fogOverlayMesh.SetTriangles(tris, 0);
-            _fogOverlayMesh.RecalculateBounds();
+            ApplyFogMesh(verts, uvs, tris);
         }
+
+        private bool HasFogLidNeighbor(BattleCell cell, int dx, int dz)
+            => _fogLids.Contains(new BattleCell(cell.x + dx, cell.y + dz));
 
         private void AddPaintedFogCell(List<Vector3> verts, List<Vector2> uvs, List<int> tris, BattleCell cell,
             float heightOrLift, bool lid)
         {
             int n = _paintedTerrain.Steps * Map.TerrainSubdivision;
             int x0 = cell.x * n, z0 = cell.y * n, start = verts.Count;
-            float expand = lid ? 混沌盖外扩 : 0f;
             for (int j = 0; j <= n; j++)
             for (int i = 0; i <= n; i++)
             {
@@ -800,7 +869,7 @@ namespace GIC.Battle
                 int x = x0 + i, z = z0 + j;
                 float height = lid ? heightOrLift : PaintedOverlayAtLattice(x, z) + heightOrLift;
                 var p = _paintedTerrain.LatticePosition(x, z, height);
-                verts.Add(p + new Vector3((u * 2f - 1f) * expand, 0f, (v * 2f - 1f) * expand));
+                verts.Add(p);
                 uvs.Add(new Vector2(u, v));
             }
             for (int j = 0; j < n; j++)
@@ -813,12 +882,14 @@ namespace GIC.Battle
                 tris.Add(a); tris.Add(a + n + 1); tris.Add(a + n + 2);
             }
             if (!lid) return;
+            bool south = !HasFogLidNeighbor(cell, 0, -1), east = !HasFogLidNeighbor(cell, 1, 0);
+            bool north = !HasFogLidNeighbor(cell, 0, 1), west = !HasFogLidNeighbor(cell, -1, 0);
             for (int s = 0; s < n; s++)
             {
-                AddWall(start + s, start + s + 1);
-                AddWall(start + s * (n + 1) + n, start + (s + 1) * (n + 1) + n);
-                AddWall(start + n * (n + 1) + s + 1, start + n * (n + 1) + s);
-                AddWall(start + (s + 1) * (n + 1), start + s * (n + 1));
+                if (south) AddWall(start + s, start + s + 1);
+                if (east) AddWall(start + s * (n + 1) + n, start + (s + 1) * (n + 1) + n);
+                if (north) AddWall(start + n * (n + 1) + s + 1, start + n * (n + 1) + s);
+                if (west) AddWall(start + (s + 1) * (n + 1), start + s * (n + 1));
             }
 
             void AddWall(int a, int b)
@@ -1306,21 +1377,22 @@ namespace GIC.Battle
         private static float WaterWavePeak(Material material) => material != null && material.HasProperty("_WaveAmplitude")
             ? 1.5f * Mathf.Abs(material.GetFloat("_WaveAmplitude")) : 0.03f;
 
-        /// <summary>区块贴片高度，覆盖区块的面片不会被视觉坡面切断。</summary>
+        /// <summary>区块贴片高度，覆盖区块的面片不会被岸缘或波峰切断。</summary>
         public float GetDecalHeight(BattleCell cell, float lift)
         {
             return GetFootprintHeight(cell.x + 0.5f - Map.width * 0.5f, cell.y + 0.5f - Map.height * 0.5f, 0.65f) + lift;
         }
 
-        /// <summary>显示面高度，供站位、贴片、弹道表现使用；不参与模拟判定。</summary>
+        /// <summary>显示面高度，供贴片、弹道等表现使用；水面预留波峰余量。</summary>
         public float GetVisualSurfaceHeight(BattleCell cell)
             => GetVisualSurfaceHeightAtCm(cell.CenterXCm, cell.CenterYCm);
 
         internal float GetVisualSurfaceHeightAtCm(int x, int z)
             => RenderSurfaceAt(x / (float)CellMetrics.ChunkSizeCm, z / (float)CellMetrics.ChunkSizeCm, true);
 
-        internal float GetVisualSurfaceHeightAtWorld(float x, float z)
-            => RenderSurfaceAt(x + Map.width * 0.5f, z + Map.height * 0.5f, true);
+        // 步行立牌沿静水面略微下移；不随浪起伏，也从不取湖床高程。
+        internal float GetUnitSurfaceHeightAtWorld(float x, float z, bool followsSurface)
+            => followsSurface ? RenderSurfaceAt(x + Map.width * 0.5f, z + Map.height * 0.5f, false) : _tileTopHeight;
 
         internal float GetFootprintHeight(float x, float z, float radius)
         {
@@ -1342,14 +1414,14 @@ namespace GIC.Battle
 
         private float RenderSurfaceAt(float gx, float gz, bool waveClearance)
         {
-            var tile = DisplayedTerrain?.GetTerrainAtCm(Mathf.FloorToInt(gx * CellMetrics.ChunkSizeCm + 0.001f),
-                Mathf.FloorToInt(gz * CellMetrics.ChunkSizeCm + 0.001f)) ?? TileType.None;
             if (_paintedTerrain != null && _paintedTerrain.TrySampleWorld(gx, gz, out float ground, out float shore, out bool lake))
             {
                 if (!lake) return ground;
                 float clearance = waveClearance ? GetWaterWaveMaxHeight() * BattleTerrainSurface.WaveFade(shore) : 0f;
                 return WaterRenderHeight + clearance;
             }
+            var tile = DisplayedTerrain?.GetTerrainAtCm(Mathf.FloorToInt(gx * CellMetrics.ChunkSizeCm + 0.001f),
+                Mathf.FloorToInt(gz * CellMetrics.ChunkSizeCm + 0.001f)) ?? TileType.None;
             if (!IsWaterLikeTile(tile)) return _tileTopHeight;
             return WaterRenderHeight + (waveClearance ? GetWaterWaveMaxHeight() + 0.01f : 0f);
         }
@@ -1425,7 +1497,7 @@ namespace GIC.Battle
                 _scenery?.SetVisibleCells(includeCell);
                 var meadowMaterial = _landscapeProfile?.meadow != null ? _landscapeProfile.meadow : _tileVisuals?.手绘草叶;
                 if (_tileVisuals == null || meadowMaterial == null) return;
-                if (_meadow == null) _meadow = new BattleMeadow(_terrainRoot, DisplayedTerrain, _paintedTerrain, _tileVisuals, meadowMaterial, _tileTopHeight);
+                if (_meadow == null) _meadow = new BattleMeadow(_terrainRoot, DisplayedTerrain, _paintedTerrain, _tileVisuals, meadowMaterial);
                 _meadow.SetVisibleCells(includeCell);
                 return;
             }
@@ -1455,13 +1527,15 @@ namespace GIC.Battle
         /// </summary>
         public Vector3 ContinuousCellToWorld(float gx, float gy)
         {
-            float x = gx - Map.width / 2f;
-            float z = gy - Map.height / 2f;
-            return new Vector3(x, RenderSurfaceAt(gx, gy, true), z);
+            var point = FlatCellToWorld(gx, gy);
+            point.y = RenderSurfaceAt(gx, gy, true);
+            return point;
         }
 
+        internal Vector3 FlatCellToWorld(float gx, float gz) => new Vector3(gx - Map.width * 0.5f, _tileTopHeight, gz - Map.height * 0.5f);
+
         /// <summary>
-        /// 该格表面高度（单位站立面）
+        /// 该格的静态显示面高度（水面不含波峰）。
         /// </summary>
         public float GetSurfaceHeight(BattleCell cell)
             => GetSurfaceHeightAtCm(cell.CenterXCm, cell.CenterYCm);

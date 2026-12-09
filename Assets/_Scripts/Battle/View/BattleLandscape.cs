@@ -4,11 +4,11 @@ using UnityEngine;
 
 namespace GIC.Battle
 {
-    /// <summary>Resolves the same authored strokes for the board, apron, props and editor.</summary>
+    /// <summary>为战区渲染和工坊解析同一套地表、水深和道具笔划。</summary>
     internal sealed class BattleLandscape
     {
         private const float Epsilon = 0.0001f;
-        internal readonly int Apron, Seed;
+        private readonly int _seed;
         internal readonly float GrassScale, GrassCoverage, ShelfWidth, MaximumDepth, Clarity, Pebbles;
         internal readonly List<Prop> Props = new List<Prop>();
         private readonly List<Form> _forms = new List<Form>();
@@ -17,7 +17,7 @@ namespace GIC.Battle
 
         internal struct Paint
         {
-            internal float Rise, Rock, Trail, Depth;
+            internal float Rock, Trail, Depth;
         }
 
         internal struct Prop
@@ -45,8 +45,7 @@ namespace GIC.Battle
         {
             _width = map.width;
             _height = map.height;
-            Apron = Mathf.Clamp(profile.backdropMetres, 0, 24);
-            Seed = profile.seed;
+            _seed = profile.seed;
             GrassScale = Mathf.Clamp(profile.grassScale, 0.1f, 1.3f);
             GrassCoverage = Mathf.Clamp01(profile.grassCoverage);
             ShelfWidth = Mathf.Clamp(profile.shelfWidth, 0.6f, 5f);
@@ -58,6 +57,7 @@ namespace GIC.Battle
             foreach (var entry in profile.landforms)
             {
                 if (_forms.Count >= 96) break;
+                if (entry.kind < BattleLandformKind.Rock || entry.kind > BattleLandformKind.Basin) continue;
                 if (!Valid(entry.center, entry.radii, entry.rotation) || !Finite(entry.strength) || entry.strength <= 0f) continue;
                 float angle = entry.rotation * Mathf.Deg2Rad;
                 _forms.Add(new Form { Center = entry.center, Axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)),
@@ -67,7 +67,7 @@ namespace GIC.Battle
             }
             if (profile.scenery != null)
             {
-                // Hand-placed landmarks and lakebed detail should survive the budget for distant groves.
+                // 优先保留手摆地标和水下细节，再用剩余预算生成成片装饰。
                 for (int priority = 0; priority < 2; priority++)
                 for (int i = 0; i < profile.scenery.Count && Props.Count < 512; i++)
                 {
@@ -94,17 +94,14 @@ namespace GIC.Battle
                 float v = (d.y * form.Axis.x - d.x * form.Axis.y) * form.InverseSize.y;
                 float radial = Mathf.Sqrt(u * u + v * v) + shoreNoise;
                 if (radial >= 1f) continue;
-                if (form.Kind == BattleLandformKind.Escarpment)
+                if (form.Kind == BattleLandformKind.Rock)
                 {
-                    paint.Rise += (1f - Smooth(0.53f, 0.96f, radial)) * form.Strength;
-                    float exposed = Smooth(0.48f, 0.68f, radial) * (1f - Smooth(0.84f, 0.99f, radial));
-                    paint.Rock = Mathf.Max(paint.Rock, exposed * Mathf.Min(1f, form.Strength * 0.90f));
+                    paint.Rock = Mathf.Max(paint.Rock, (1f - Smooth(0.18f, 0.98f, radial)) * Mathf.Clamp01(form.Strength));
                     continue;
                 }
                 float w = 1f - Smooth(0.05f, 1f, radial);
                 switch (form.Kind)
                 {
-                    case BattleLandformKind.Rise: paint.Rise += w * form.Strength; break;
                     case BattleLandformKind.Trail: paint.Trail = Mathf.Max(paint.Trail, w * Mathf.Clamp01(form.Strength)); break;
                     case BattleLandformKind.Shoal: paint.Depth -= w * form.Strength; break;
                     case BattleLandformKind.Basin: paint.Depth += w * form.Strength; break;
@@ -123,22 +120,9 @@ namespace GIC.Battle
 
         internal bool IsPlayable(Vector2 p) => p.x >= 0f && p.y >= 0f && p.x < _width && p.y < _height;
 
-        internal bool IsInsideApron(Vector2 p) => p.x >= -Apron && p.y >= -Apron && p.x <= _width + Apron && p.y <= _height + Apron;
-
-        internal float RimDistance(float x, float z) => Mathf.Min(Mathf.Min(x, _width - x), Mathf.Min(z, _height - z));
-
-        internal float LandHeight(float x, float z, float referenceY, Paint paint)
-        {
-            // Keep high scenery outside the fight, but sample the same curve across the board's edge.
-            float outside = Smooth(0f, 4.25f, -RimDistance(x, z));
-            float roll = BattleTerrainSurface.MeadowField(x * 0.70f + Seed % 97, z * 0.70f + 5f);
-            float height = Mathf.Min(paint.Rise, Mathf.Lerp(1.45f, 8f, outside));
-            return referenceY + height + (roll - 0.50f) * Mathf.Lerp(0.19f, 0.56f, outside);
-        }
-
         internal float Shadow(float x, float z)
         {
-            float cloud = Mathf.Sin(x * 0.214f + z * 0.305f + Seed * 0.041f)
+            float cloud = Mathf.Sin(x * 0.214f + z * 0.305f + _seed * 0.041f)
                 + 0.56f * Mathf.Sin(x * 0.43f - z * 0.168f + 1.6f)
                 + 0.27f * Mathf.Sin(x * 0.81f + z * 0.63f);
             float shade = 0f;
@@ -154,8 +138,7 @@ namespace GIC.Battle
                     shade = Mathf.Max(shade, (1f - Smooth(0.28f, 1f, distance)) * shadow.Strength);
                 }
             }
-            float strength = Mathf.Lerp(0.26f, 0.46f, Smooth(0f, 4.25f, -RimDistance(x, z)));
-            return Mathf.Max(shade, Smooth(0.45f, 1.47f, cloud) * strength);
+            return Mathf.Max(shade, Smooth(0.45f, 1.47f, cloud) * 0.20f);
         }
 
         private static Vector2Int ShadowBucket(float x, float z) => new Vector2Int(Mathf.FloorToInt(x * 0.5f), Mathf.FloorToInt(z * 0.5f));
@@ -164,9 +147,9 @@ namespace GIC.Battle
         {
             if (prop.Kind == BattleSceneryKind.RiverStone) return;
             bool tree = prop.Kind == BattleSceneryKind.JadeGrove || prop.Kind == BattleSceneryKind.GoldenGrove;
-            float radius = prop.Size * (tree ? 0.62f : 0.48f);
-            var shadow = new CastShadow { Centre = prop.Position + new Vector2(-0.32f, 0.56f) * prop.Size * (tree ? 1f : 0.28f),
-                Radius = radius, Strength = tree ? 0.67f : 0.44f };
+            float radius = prop.Size * (tree ? 0.45f : 0.48f);
+            var shadow = new CastShadow { Centre = prop.Position + new Vector2(-0.14f, 0.22f) * prop.Size,
+                Radius = radius, Strength = tree ? 0.47f : 0.35f };
             var low = ShadowBucket(shadow.Centre.x - radius * 1.45f, shadow.Centre.y - radius * 1.45f);
             var high = ShadowBucket(shadow.Centre.x + radius * 1.45f, shadow.Centre.y + radius * 1.45f);
             for (int z = low.y; z <= high.y; z++)
@@ -188,26 +171,21 @@ namespace GIC.Battle
             int count = Mathf.Clamp(patch.count, 1, 64);
             float theta = patch.rotation * Mathf.Deg2Rad;
             float cos = Mathf.Cos(theta), sin = Mathf.Sin(theta);
+            int salt = unchecked(_seed ^ (index * 421) ^ ((int)patch.kind * 73));
             for (int i = 0; i < count && Props.Count < 512; i++)
             {
-                int salt = unchecked(Seed ^ (index * 421) ^ ((int)patch.kind * 73));
                 float radius = count == 1 ? 0f : Mathf.Sqrt((i + 0.08f + Rand(i, salt, 9) * 0.75f) / count);
                 float a = (i + Rand(i, salt, 10) * 0.31f) * 2.399963f + Rand(0, salt, 11) * 6.283185f;
                 float u = Mathf.Cos(a) * radius * patch.radii.x, v = Mathf.Sin(a) * radius * patch.radii.y;
                 var pos = patch.center + new Vector2(u * cos - v * sin, v * cos + u * sin);
-                if (!IsInsideApron(pos)) continue;
-                bool inBoard = IsPlayable(pos);
-                if (inBoard)
-                {
-                    int sub = map.TerrainSubdivision;
-                    var type = map.GetBaseTerrain(Mathf.FloorToInt(pos.x * sub), Mathf.FloorToInt(pos.y * sub));
-                    if (patch.kind == BattleSceneryKind.RiverStone ? !BattleTerrainSurface.IsWater(type)
-                        : !BattleTerrainSurface.IsLand(type)) continue;
-                    // Keep the areas around starting structures and resource piles legible.
-                    if (patch.kind != BattleSceneryKind.RiverStone && patch.kind != BattleSceneryKind.Scrub
-                        && (Near(pos, map.spawnCenters, 1.33f) || NearResource(pos, map.resourceNodes))) continue;
-                }
-                else if (patch.kind == BattleSceneryKind.RiverStone) continue;
+                if (!IsPlayable(pos)) continue;
+                int sub = map.TerrainSubdivision;
+                var type = map.GetBaseTerrain(Mathf.FloorToInt(pos.x * sub), Mathf.FloorToInt(pos.y * sub));
+                if (patch.kind == BattleSceneryKind.RiverStone ? !BattleTerrainSurface.IsWater(type)
+                    : !BattleTerrainSurface.IsLand(type)) continue;
+                // 给核心和资源点留出视线；不改变它们的通行范围。
+                if (patch.kind != BattleSceneryKind.RiverStone && patch.kind != BattleSceneryKind.Scrub
+                    && (Near(pos, map.spawnCenters, 1.33f) || NearResource(pos, map.resourceNodes))) continue;
                 Props.Add(new Prop { Position = pos, Kind = patch.kind, Seed = salt + i * 43,
                     Angle = a + theta, Size = Mathf.Clamp(patch.scale, 0.04f, 6f) * (count == 1 ? 1f : 0.67f + 0.52f * Rand(i, salt, 12)) });
             }
