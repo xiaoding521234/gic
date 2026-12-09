@@ -24,6 +24,14 @@ namespace GIC.Data
         /// <summary>普通采集基础读条时间（秒；0=旧数据回落默认值）</summary>
         public int harvestSeconds = ResourceNodeMetrics.DefaultHarvestSeconds;
 
+        /// <summary>旗帜宝箱所属队伍；仅其它队伍可开启。摩拉堆不使用此字段。</summary>
+        public int ownerTeam = -1;
+
+        /// <summary>可选开箱奖励。默认 0/0/0=无奖励，避免未拍板数值进入战斗。</summary>
+        public int rewardCardType;
+        public int rewardCardValue;
+        public int rewardCardCount;
+
         public ResourceNodeKind Kind => (ResourceNodeKind)kind;
         public int EffectiveHarvestSeconds => harvestSeconds > 0 ? harvestSeconds : ResourceNodeMetrics.DefaultHarvestSeconds;
 
@@ -35,6 +43,10 @@ namespace GIC.Data
                 cell = cell,
                 remainingCharges = remainingCharges,
                 harvestSeconds = harvestSeconds,
+                ownerTeam = ownerTeam,
+                rewardCardType = rewardCardType,
+                rewardCardValue = rewardCardValue,
+                rewardCardCount = rewardCardCount,
             };
         }
     }

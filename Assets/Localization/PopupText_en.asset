@@ -151,12 +151,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966593
-    m_Localized: Requires a surviving building of the previous star tier on the field
-      first
+    m_Localized: "Requires your Protocol Core on the field"
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966594
-    m_Localized: Limit of this building type reached
+    m_Localized: "Up to 3 buildings can be under construction at once"
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966595
@@ -165,6 +164,14 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 39566126329966596
     m_Localized: Not enough Mora
+    m_Metadata:
+      m_Items: []
+  - m_Id: 39566126329966597
+    m_Localized: "Out of stock"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 39566126329966598
+    m_Localized: "No valid deployment position"
     m_Metadata:
       m_Items: []
   - m_Id: 20

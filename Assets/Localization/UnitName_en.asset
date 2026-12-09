@@ -214,6 +214,10 @@ MonoBehaviour:
     m_Localized: Knight of Favonius
     m_Metadata:
       m_Items: []
+  - m_Id: 3018
+    m_Localized: "Alchemy Workshop"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

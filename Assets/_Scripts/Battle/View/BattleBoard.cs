@@ -148,6 +148,7 @@ namespace GIC.Battle
             DestroyBoardObject(_skirmishFogMaterial);
             DestroyBoardObject(_chaosFogFallbackMaterial);
             DestroyBoardObject(_moraPileMaterial);
+            DestroyBoardObject(_bannerChestMaterial);
             DestroyBoardObject(_shoreMaterial);
             DestroyBoardObject(_shoreTexture);
             DestroyBoardObject(_gridMaterial);
@@ -327,6 +328,7 @@ namespace GIC.Battle
 
         /// <summary>摩拉件共享材质（OnDestroy 清理实例——运行时材质同款纪律）</summary>
         private Material _moraPileMaterial;
+        private Material _bannerChestMaterial;
 
         /// <summary>摩拉件 55° 面旋转（布局面内坐标→世界偏移的变换单源；yaw 抖动只转件自身
         /// 不改堆叠面——「堆叠在他们自己的55度平面内」2026-10-28 返拍的本体）</summary>
@@ -430,9 +432,13 @@ namespace GIC.Battle
             rootGo.transform.SetParent(_tilesRoot, false);
             rootGo.transform.localPosition = CellToWorld(node.cell);
             BattleViewFactory.SetMainWorldLayer(rootGo); // 地脉视角自动隐藏（子件层随根同步见 SpawnMoraChunk）
-            int count = Mathf.Clamp(node.remainingCharges, 0, MoraChunkLayout.Length);
-            for (int i = 0; i < count; i++)
-                SpawnMoraChunk(rootGo.transform, i);
+            if (node.Kind == ResourceNodeKind.BannerChest) SpawnBannerChest(rootGo.transform);
+            else
+            {
+                int count = Mathf.Clamp(node.remainingCharges, 0, MoraChunkLayout.Length);
+                for (int i = 0; i < count; i++)
+                    SpawnMoraChunk(rootGo.transform, i);
+            }
             if (_resourceNodeFogHidden.TryGetValue(node.cell, out var fogHidden) && fogHidden)
                 rootGo.SetActive(false); // 迷雾隐藏态跨重建保持（防秒拍头快照重建未探索堆闪现一帧）
             return rootGo;
@@ -465,6 +471,29 @@ namespace GIC.Battle
                 if (_resourceNodeFogHidden.TryGetValue(kv.Key, out var prev) && prev == hidden) continue;
                 _resourceNodeFogHidden[kv.Key] = hidden;
                 kv.Value.SetActive(!hidden);
+            }
+        }
+
+        /// <summary>旗帜宝箱的灰盒实体表现：箱体+箱盖，纯视觉，不带碰撞。</summary>
+        private void SpawnBannerChest(Transform parent)
+        {
+            if (_bannerChestMaterial == null)
+                _bannerChestMaterial = BattleViewFactory.CreateUnlitMaterial(new Color(0.58f, 0.38f, 0.13f, 1f));
+            CreatePart("BannerChestBody", new Vector3(0f, 0.18f, 0f), new Vector3(0.44f, 0.30f, 0.36f));
+            CreatePart("BannerChestLid", new Vector3(0f, 0.36f, 0f), new Vector3(0.48f, 0.09f, 0.40f));
+
+            void CreatePart(string name, Vector3 position, Vector3 scale)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name;
+                var collider = part.GetComponent<Collider>();
+                if (Application.isPlaying) Destroy(collider);
+                else DestroyImmediate(collider);
+                part.transform.SetParent(parent, false);
+                part.transform.localPosition = position;
+                part.transform.localScale = scale;
+                part.layer = parent.gameObject.layer;
+                part.GetComponent<MeshRenderer>().sharedMaterial = _bannerChestMaterial;
             }
         }
 

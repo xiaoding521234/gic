@@ -81,6 +81,9 @@ namespace GIC.Data
 
         [InspectorName("西风骑士")]
         KnightOfFavonius = 3017,
+
+        [InspectorName("炼金工坊")]
+        AlchemyWorkshop = 3018,
         #endregion
 
         #region Liyue (4001-4999)

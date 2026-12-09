@@ -511,7 +511,8 @@ namespace GIC.Editor
                 if (pl.hand == null) continue;
                 foreach (var h in pl.hand)
                     sim.GainCard(pl.playerId, h.AsCardId(), h.count,
-                        header.formatVersion >= ReplayHeaderLine.ExactEndTickFormat ? h.durability : -1);
+                        header.formatVersion >= ReplayHeaderLine.ExactEndTickFormat ? h.durability : -1,
+                        h.Source);
             }
             return sim;
         }

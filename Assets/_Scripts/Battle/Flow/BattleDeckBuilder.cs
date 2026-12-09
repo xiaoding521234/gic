@@ -22,9 +22,9 @@ namespace GIC.Battle
         {
             return new List<HandCard>
             {
-                new HandCard(new CardId(UnitName.Amber), 1),
-                new HandCard(new CardId(UnitName.Kaeya), 1),
-                new HandCard(new CardId(UnitName.Barbara), 1),
+                new HandCard(new CardId(UnitName.Amber), 1, HandCardSource.InitialInfinite),
+                new HandCard(new CardId(UnitName.Kaeya), 1, HandCardSource.InitialInfinite),
+                new HandCard(new CardId(UnitName.Barbara), 1, HandCardSource.InitialInfinite),
                 new HandCard(new CardId(UnitName.GoodHunter), 1),
                 new HandCard(new CardId(UnitName.KnightsOfFavonius), 1),
                 new HandCard(new CardId(UnitName.FavoniusCathedral), 1),
@@ -60,16 +60,25 @@ namespace GIC.Battle
                                 saveManager?.CurrentSave?.GetItemCount(card.id.AsItemName()) ?? 0,
                                 itemData?.maxPrepareCount ?? 0);
                         }
-                        result.Add(new HandCard(card.id, count));
+                        result.Add(new HandCard(card.id, count, InitialSourceOf(card.id)));
                     }
                 }
             }
             if (result.Count == 0)
             {
-                result.Add(new HandCard(new CardId(UnitName.Hilichurl), 1));
-                result.Add(new HandCard(new CardId(UnitName.Hilichurl), 1));
+                result.Add(new HandCard(new CardId(UnitName.Hilichurl), 1, HandCardSource.InitialInfinite));
+                result.Add(new HandCard(new CardId(UnitName.Hilichurl), 1, HandCardSource.InitialInfinite));
             }
             return result;
+        }
+
+        /// <summary>只有开局卡组中的角色获得 InitialInfinite；建筑和物品保持普通来源，避免把
+        /// “初始持有”误当成“不消耗且共享角色 CD”的角色卡语义。</summary>
+        private static HandCardSource InitialSourceOf(CardId id)
+        {
+            if (id.cardType != CardType.Unit) return HandCardSource.Regular;
+            var data = Wargame.Instance?.Context?.Get<UnitConfig>()?.GetUnitData(id.AsUnitName());
+            return data?.IsCharacter == true ? HandCardSource.InitialInfinite : HandCardSource.Regular;
         }
     }
 }

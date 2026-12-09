@@ -129,11 +129,11 @@ namespace GIC.Battle
         /// 灵魂的盘/环恒禁（幽灵不落地）；光晕随灵魂意图。重新可见时先显示可用兜底，再等待视频首帧。</summary>
         private void ApplyRenderables()
         {
-            if (_buildingModel != null) _buildingModel.SetVisible(!IsFogHidden && !IsDimensionHidden);
-            if (_avatarRenderer != null) _avatarRenderer.enabled = _spriteVisible && !IsFogHidden && !IsDimensionHidden;
-            if (_videoRenderer != null) _videoRenderer.enabled = _videoVisible && !IsFogHidden && !IsDimensionHidden;
-            if (_baseDiscRenderer != null) _baseDiscRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView;
-            if (_baseDiscOutlineRenderer != null) _baseDiscOutlineRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView;
+            if (_buildingModel != null) _buildingModel.SetVisible(!IsFogHidden && !IsDimensionHidden && !_buildingFractured);
+            if (_avatarRenderer != null) _avatarRenderer.enabled = _spriteVisible && !IsFogHidden && !IsDimensionHidden && !_buildingFractured;
+            if (_videoRenderer != null) _videoRenderer.enabled = _videoVisible && !IsFogHidden && !IsDimensionHidden && !_buildingFractured;
+            if (_baseDiscRenderer != null) _baseDiscRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView && !_buildingFractured;
+            if (_baseDiscOutlineRenderer != null) _baseDiscOutlineRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView && !_buildingFractured;
             if (_soulGlowRenderer != null) _soulGlowRenderer.enabled = !IsFogHidden && !IsDimensionHidden;
             SetFrostBurstVisibility();
         }
@@ -288,6 +288,7 @@ namespace GIC.Battle
         private void Update()
         {
             UpdatePaperdollAction();
+            AdvanceConstruction();
             if (IsSoulView && _tiltGroup != null)
             {
                 _soulBobPhase += Time.deltaTime * _soulBobSpeed * Mathf.Deg2Rad;
@@ -982,12 +983,14 @@ namespace GIC.Battle
         {
             _hp = hp;
             _maxHp = maxHp;
+            SetBuildingDamage(hp, maxHp, spawnFragments: false);
         }
 
         /// <summary>命令流增量血量（Damage/Heal 播放期间即时反馈；下个快照自然校正）</summary>
         public void ApplyHpDelta(int delta)
         {
             _hp = Mathf.Clamp(_hp + delta, 0, Mathf.Max(1, _maxHp));
+            SetBuildingDamage(_hp, _maxHp, spawnFragments: delta < 0);
         }
 
         // ==================== 元能（B6a：快照权威 + StatChange 命令增量；视觉=BattleOverheadBars 元能条，2026-09-24） ====================

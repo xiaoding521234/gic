@@ -100,6 +100,24 @@ namespace GIC.Data
         public int harvestStartTick;
         public int harvestFinishTick;
 
+        /// <summary>建筑施工状态。部署即入场；完工后 isUnderConstruction=false，但绝对工期与最终档位保留，
+        /// 供客户端表现、断线对账和回放 hash 使用。非卡牌部署的核心等旧单位各字段保持默认值。</summary>
+        public bool isUnderConstruction;
+        public int constructionStartTick;
+        public int constructionFinishTick;
+
+        /// <summary>施工前的配置基础生命；十档生命推进以此值为唯一基准，不受当前生命变化影响。</summary>
+        public int constructionBaseHp;
+
+        /// <summary>已应用的施工档位（0~10）。0=初始 50%，10=完工 100%；重复推进不得重复治疗。</summary>
+        public int constructionStep;
+
+        /// <summary>完工赠卡与首批货已结算标记。</summary>
+        public bool commercialInitialized;
+
+        /// <summary>该建筑实例已购买的升级 optionId。</summary>
+        public List<string> buildingUpgradeIds = new List<string>();
+
         /// <summary>武器（装备批 2026-10-18）：ItemName 枚举值，0=空槽（武器槽恒 1，docs/05 §5.2）。
         /// Host BuildUnitState 从 UnitEquipment 填充；客户端=血条右侧装备图标行（首个图标）+瞄准域槽位预判</summary>
         public int weaponItem;
@@ -143,10 +161,25 @@ namespace GIC.Data
         public int handCardCount;
         public int deckCardCount;
 
+        /// <summary>该玩家全部角色手牌共享的下次可打出 tick；建筑卡与物品卡不读取此字段。</summary>
+        public int characterCardReadyTick;
+
+        /// <summary>该玩家按建筑类型共享的货仓。</summary>
+        public List<BuildingStockState> buildingStocks = new List<BuildingStockState>();
+
         /// <summary>手牌条目（卡+持有数量；2026-09-25 拍板：初始手牌=初始卡组按顺序获得+开局送
         /// 200 摩拉+60 体力，编没编货币卡都送。物品/角色条目 count=局内真源；
         /// 货币条目 count=资源池镜像（快照序列化时映射））</summary>
         public List<HandCard> handCards = new List<HandCard>();
+    }
+
+    /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。</summary>
+    public enum HandCardSource
+    {
+        Unspecified = 0,
+        Regular = 1,
+        InitialInfinite = 2,
+        PurchasedFreeDeploy = 3,
     }
 
     /// <summary>
@@ -170,14 +203,30 @@ namespace GIC.Data
         /// <summary>装备实例耐久（Weapon/Accessory 条目=实例身份之一；非装备恒 0）</summary>
         public int durability;
 
+        /// <summary>手牌来源（HandCardSource 枚举值），与 cardType/value/durability 共同构成合并键。
+        /// 旧快照缺省 Unspecified；重建权威手牌时必须归一为 Regular。</summary>
+        public int source;
+
         public HandCard() { }
 
-        public HandCard(CardId id, int count)
+        public HandCard(CardId id, int count, HandCardSource source = HandCardSource.Regular)
         {
             cardType = (int)id.cardType;
             value = id.value;
             this.count = count;
+            this.source = (int)source;
         }
+
+        /// <summary>权威手牌来源；旧条目读取时可由重建入口归一，不在此隐式修改序列化字段。</summary>
+        public HandCardSource Source => (HandCardSource)source;
+        public bool IsInitialInfinite => Source == HandCardSource.InitialInfinite;
+        public bool HasFreeDeploy => Source == HandCardSource.PurchasedFreeDeploy;
+
+        /// <summary>复制完整条目身份，避免快照或 Replay header 丢失来源。</summary>
+        public HandCard Clone() => new HandCard(AsCardId(), count, Source)
+        {
+            durability = durability,
+        };
 
         public CardId AsCardId() => new CardId((CardType)cardType, value);
         public ItemName AsItemName() => (ItemName)value;
@@ -187,6 +236,42 @@ namespace GIC.Data
         /// <summary>货币物品牌（摩拉/体力——数量走资源池的牌堆）</summary>
         public bool IsCurrency => (CardType)cardType == CardType.Item
             && (value == (int)ItemName.Mora || value == (int)ItemName.Stamina);
+    }
+
+    /// <summary>共享货仓中的单种商品。</summary>
+    [Serializable]
+    public class BuildingStockCardState
+    {
+        public int cardType;
+        public int cardValue;
+        public int count;
+
+        public BuildingStockCardState Clone() => new BuildingStockCardState
+        {
+            cardType = cardType,
+            cardValue = cardValue,
+            count = count,
+        };
+    }
+
+    /// <summary>玩家与建筑类型共同确定的一条共享货仓。</summary>
+    [Serializable]
+    public class BuildingStockState
+    {
+        public string buildingUnitName;
+        public int nextRestockTick;
+        public List<BuildingStockCardState> cards = new List<BuildingStockCardState>();
+
+        public BuildingStockState Clone()
+        {
+            var copy = new BuildingStockState
+            {
+                buildingUnitName = buildingUnitName,
+                nextRestockTick = nextRestockTick,
+            };
+            foreach (var card in cards) copy.cards.Add(card.Clone());
+            return copy;
+        }
     }
 
     /// <summary>

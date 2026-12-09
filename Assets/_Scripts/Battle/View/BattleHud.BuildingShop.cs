@@ -47,8 +47,10 @@ namespace GIC.Battle
             if (buildingState.playerId != _myPlayerId) return; // 仅我方建筑（2v2 队友建筑=纯查看）
             var unitData = _unitConfig != null ? _unitConfig.GetUnitData(ResolveUnitName(buildingState.unitName)) : null;
             if (unitData == null || unitData.unitType != UnitType.Building) return;
-            if (unitData.可购买卡片 == null || unitData.可购买卡片.Count == 0) return; // 协议核心等无列表=纯查看
-            OpenBuildingShop(unitData);
+            bool hasGoods = ShopCardIds(unitData).Count > 0;
+            bool hasUpgrades = unitData.commercialConfig?.upgrades?.Count > 0;
+            if (!hasGoods && !hasUpgrades) return;
+            OpenBuildingShop(unitData, unitId);
         }
 
         private static UnitName ResolveUnitName(string name)
@@ -60,13 +62,16 @@ namespace GIC.Battle
         /// 末尾重估 ApplyStateVisibility：SelectUnit 的调用序在面板创建**之前**（当时 BuildingShopOpen
         /// 尚 false，手牌被 acting 态隐藏）——面板激活后重估才吃到「面板开=手牌显示」规则
         /// （2026-10-22 报障①返修：顺序 bug）</summary>
-        private void OpenBuildingShop(UnitConfig.UnitData buildingData)
+        private void OpenBuildingShop(UnitConfig.UnitData buildingData, string unitId)
         {
             if (_shopRoot == null) BuildBuildingShop();
             if (_shopRoot == null || _shopRow == null) return;
+            _shopBuildingData = buildingData;
+            _shopBuildingUnitId = unitId;
             _shopRoot.SetActive(true);
             RebuildShopCards(buildingData);
-            ApplyStateVisibility(); // 面板开态重估（手牌显示）
+            RebuildShopUpgrades();
+            ApplyStateVisibility();
         }
 
         /// <summary>单位卡入手后按已更新的手牌镜像重建；物品卡统一走 OnItemGainedHandler。</summary>
@@ -79,6 +84,16 @@ namespace GIC.Battle
             foreach (var r in snapshot.resources)
                 if (r.playerId == _myPlayerId) { myRes = r; break; }
             if (myRes != null) RebuildHandCards(myRes);
+        }
+
+        /// <summary>角色卡打出后按已更新的来源镜像重建；初始无限卡仅共享 CD 变化也走同一刷新。</summary>
+        private void OnUnitCardPlayedHandler(string playerId)
+        {
+            if (playerId != _myPlayerId) return;
+            var snapshot = _session?.Player?.LatestSnapshot;
+            if (snapshot?.resources == null) return;
+            foreach (var r in snapshot.resources)
+                if (r.playerId == _myPlayerId) { RebuildHandCards(r); break; }
         }
 
         /// <summary>面板收口单出口（DeselectUnit/OnPhaseChanged/ExitAiming 同族调用；幂等）</summary>
@@ -117,6 +132,7 @@ namespace GIC.Battle
             _shopRow = _shopRoot.transform.Find("ShopRow") as RectTransform; // 槽寻址（prefab 契约）
             if (_shopRow == null)
                 GICLog.Warn("[BuildingShop] prefab 缺 ShopRow 槽——卡行不可用");
+            EnsureShopUpgradeRow();
         }
 
         /// <summary>开面板时构建卡行；摩拉变化只更新购买状态。</summary>
@@ -125,18 +141,20 @@ namespace GIC.Battle
             foreach (var entry in _shopCards)
                 if (entry.wrapper != null) Destroy(entry.wrapper);
             _shopCards.Clear();
+            _shopStockLabels.Clear();
 
             if (_handCardPrefab == null)
                 _handCardPrefab = Resources.Load<GameObject>("Prefabs/Backpack/Card");
             if (_handCardPrefab == null) { GICLog.Warn("[BuildingShop] Card.prefab 未找到"); return; }
 
             var itemConfig = CardConfigResolver.Instance?.ItemConfig;
-            int count = buildingData.可购买卡片.Count;
+            var cardIds = ShopCardIds(buildingData);
+            int count = cardIds.Count;
             const float cardW = 150f, cardH = 225f, gap = 24f;
             float totalW = count * cardW + (count - 1) * gap;
             for (int i = 0; i < count; i++)
             {
-                var cardId = buildingData.可购买卡片[i];
+                var cardId = cardIds[i];
                 if (!cardId.TryGetPurchaseCost(_unitConfig, itemConfig, out int cost)) continue;
                 bool locked = IsShopCardLocked(cardId);
 
@@ -185,6 +203,9 @@ namespace GIC.Battle
 
                 var dragHandler = wrapperGo.AddComponent<ShopCardDragHandler>();
                 dragHandler.Setup(this, cardId);
+                var stockLabel = CreateShopText(wrapperGo.transform, "Stock",
+                    new Vector2(0f, -91f), new Vector2(142f, 30f), 20f);
+                _shopStockLabels[dragHandler] = stockLabel;
 
                 _shopCards.Add((wrapperGo, dragHandler, gray, cost, locked));
             }
@@ -208,40 +229,22 @@ namespace GIC.Battle
             foreach (var entry in _shopCards)
             {
                 bool noMora = _myMora < entry.cost;
-                entry.gray.enabled = entry.locked || noMora;
-                entry.gray.raycastTarget = entry.gray.enabled;
-                entry.drag.SetAvailability(entry.locked, noMora);
+                int stock = ShopStockCount(entry.drag.CardId);
+                bool noStock = stock <= 0;
+                entry.gray.enabled = entry.locked || noMora || noStock;
+                entry.gray.raycastTarget = false; // 灰显也要允许长按查看详情，实际点击由手势层拦截。
+                entry.drag.SetAvailability(entry.locked, noMora, noStock);
+                if (_shopStockLabels.TryGetValue(entry.drag, out var label))
+                {
+                    label.text = $"库存 {stock}/{ShopStockCap(entry.drag.CardId)}";
+                    label.color = noStock ? new Color(1f, 0.55f, 0.48f) : Color.white;
+                }
             }
+            RefreshShopUpgrades();
         }
 
-        /// <summary>购买上交（ShopCardDragHandler 拖入手牌区松手调用——客户端预检+toast）</summary>
-        private void SubmitShopPurchase(CardId cardId)
-        {
-            if (_session == null) return;
-            var itemConfig = CardConfigResolver.Instance?.ItemConfig;
-            if (!cardId.TryGetPurchaseCost(_unitConfig, itemConfig, out int cost)) return;
-            if (IsShopCardLocked(cardId))
-            {
-                GICLog.Info($"[BuildingShop] 购买拦截（未解锁）：{cardId}");
-                ShowBattleToast("Battle_PurchaseLocked");
-                return;
-            }
-            if (_myMora < cost)
-            {
-                GICLog.Info($"[BuildingShop] 购买拦截（摩拉 {_myMora}/{cost}）：{cardId}");
-                ShowBattleToast("Battle_PurchaseNoMora");
-                return;
-            }
-            GICLog.Info($"[BuildingShop] 购买上交：{cardId}（{cost} 摩拉）");
-            _session.SubmitAction(new ActionData
-            {
-                playerId = _myPlayerId,
-                actionType = ActionType.BuyCard,
-                buyCardType = (int)cardId.cardType,
-                buyCardValue = cardId.value,
-            });
-            // 不做预测：手牌和摩拉由本地模拟产出的购买段更新。
-        }
+        /// <summary>单击或拖入手牌区=购买入手牌；拖出战场的重载在 BuildingCommerce 分件。</summary>
+        private void SubmitShopPurchase(CardId cardId) => SubmitShopPurchase(cardId, null);
 
         // ==================== 拖拽（拖入手牌区=购买）====================
 
@@ -256,15 +259,23 @@ namespace GIC.Battle
         }
 
         /// <summary>面板卡拖拽承载（IBeginDrag/IDrag/IEndDrag——拖入手牌区松手=购买；拖回面板=反悔弹回）</summary>
-        private class ShopCardDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+        private class ShopCardDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler,
+            IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
         {
             private BattleHud _hud;
             private CardId _cardId;
             private bool _locked;
             private bool _noMora;
+            private bool _noStock;
             private Vector2 _homePos;
             private RectTransform _rt;
             private bool _dragging;
+            private bool _dragConsumed;
+            private bool _pressed;
+            private bool _longTriggered;
+            private float _pressedAt;
+
+            public CardId CardId => _cardId;
 
             public void Setup(BattleHud hud, CardId cardId)
             {
@@ -274,26 +285,71 @@ namespace GIC.Battle
                 _homePos = _rt.anchoredPosition;
             }
 
-            public void SetAvailability(bool locked, bool noMora)
+            public void SetAvailability(bool locked, bool noMora, bool noStock = false)
             {
                 _locked = locked;
                 _noMora = noMora;
+                _noStock = noStock;
             }
 
             public void ResetPosition()
             {
                 if (_rt != null) _rt.anchoredPosition = _homePos;
                 _dragging = false;
+                _pressed = false;
+            }
+
+            private void Update()
+            {
+                if (!_pressed || _longTriggered) return;
+                if (Time.unscaledTime - _pressedAt < 0.45f) return;
+                _pressed = false;
+                _longTriggered = true;
+                _hud.OpenShopCardDetail(_cardId);
+            }
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (eventData.button != PointerEventData.InputButton.Left) return;
+                _pressed = true;
+                _longTriggered = false;
+                _dragConsumed = false;
+                _pressedAt = Time.unscaledTime;
+            }
+
+            public void OnPointerUp(PointerEventData eventData) => _pressed = false;
+
+            public void OnPointerClick(PointerEventData eventData)
+            {
+                _pressed = false;
+                if (_longTriggered || _dragConsumed)
+                {
+                    _longTriggered = false;
+                    _dragConsumed = false;
+                    return;
+                }
+                if (!Unavailable()) _hud.SubmitShopPurchase(_cardId);
+                else ShowUnavailable();
+            }
+
+            private bool Unavailable() => _locked || _noMora || _noStock;
+
+            private void ShowUnavailable()
+            {
+                if (_noStock) BattleHud.ShowBattleToast("Battle_StockEmpty");
+                else BattleHud.ShowBattleToast(_locked ? "Battle_PurchaseLocked" : "Battle_PurchaseNoMora");
             }
 
             public void OnBeginDrag(PointerEventData eventData)
             {
-                if (_locked || _noMora)
+                _pressed = false;
+                if (Unavailable())
                 {
-                    BattleHud.ShowBattleToast(_locked ? "Battle_PurchaseLocked" : "Battle_PurchaseNoMora");
+                    ShowUnavailable();
                     return;
                 }
                 _dragging = true;
+                _dragConsumed = true;
                 _hud._shopDragGhost = _rt;
             }
 
@@ -308,16 +364,18 @@ namespace GIC.Battle
                 if (!_dragging) return;
                 _dragging = false;
                 _hud._shopDragGhost = null;
-                // 手牌热区内松手=购买（IsPointerNearHand 手牌拖拽同源热区）；否则弹回原位
                 bool inHandZone = _hud.IsPointerNearHand(_hud.CanvasRect);
-                GICLog.Info($"[BuildingShop] 拖拽松手：{_cardId} → {(inHandZone ? "手牌区（购买）" : "区外（弹回）")}");
                 ResetPosition();
                 if (inHandZone)
+                {
                     _hud.SubmitShopPurchase(_cardId);
+                    return;
+                }
+                if (_cardId.cardType == CardType.Unit
+                    && _hud.TryPickBoardCm(eventData.position, out var point, out _))
+                    _hud.SubmitShopPurchase(_cardId, point);
             }
 
-            /// <summary>Canvas 缩放补偿（ eventData.delta 为屏幕像素；恒近似=Canvas scale，
-            /// 简化为 GetCanvasScale 倒数——观感级跟随无需精确）</summary>
             private float GetCanvasScale()
             {
                 var canvas = GetComponentInParent<Canvas>();

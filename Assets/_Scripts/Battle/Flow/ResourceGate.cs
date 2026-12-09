@@ -180,7 +180,8 @@ namespace GIC.Battle
         /// <summary>编译期支付账本。每次施放先预留全部资源；失败只撤销本次预留，不改战场。</summary>
         internal sealed class Reservations
         {
-            private readonly List<(CostKind Kind, string Owner, int Amount, ItemName Item, int Durability)> _entries = new();
+            private readonly List<(CostKind Kind, string Owner, int Amount, ItemName Item, int Durability,
+                HandCardSource Source)> _entries = new();
 
             internal bool TryReserve(BattleSimState sim, Unit actor, string playerId, List<SkillCostEntry> costs,
                 out SkillCostEntry missing, int? staminaOverride = null)
@@ -237,14 +238,17 @@ namespace GIC.Battle
                         return false;
                     }
                 // 一个技能的元能支出只发一笔，避免按来源去重吞掉重复消耗条目。
-                if (energyCost > 0) _entries.Add((CostKind.Energy, unitId, energyCost, default, 0));
+                if (energyCost > 0) _entries.Add((CostKind.Energy, unitId, energyCost, default, 0,
+                    HandCardSource.Unspecified));
                 return true;
             }
 
-            private int Left(int total, CostKind kind, string owner, ItemName item = default, int durability = 0)
+            private int Left(int total, CostKind kind, string owner, ItemName item = default, int durability = 0,
+                HandCardSource source = HandCardSource.Unspecified)
             {
                 foreach (var entry in _entries)
-                    if (entry.Kind == kind && entry.Owner == owner && entry.Item == item && entry.Durability == durability)
+                    if (entry.Kind == kind && entry.Owner == owner && entry.Item == item
+                        && entry.Durability == durability && entry.Source == source)
                         total -= entry.Amount;
                 return total;
             }
@@ -253,7 +257,7 @@ namespace GIC.Battle
             {
                 if (amount <= 0) return true;
                 if (Left(pool, kind, owner) < amount) return false;
-                _entries.Add((kind, owner, amount, default, 0));
+                _entries.Add((kind, owner, amount, default, 0, HandCardSource.Unspecified));
                 return true;
             }
 
@@ -267,9 +271,10 @@ namespace GIC.Battle
                     var item = (ItemName)card.value;
                     if (item == ItemName.Mora || item == ItemName.Stamina) continue;
                     if (exact.HasValue ? exact.Value != item : !IsItemOfType(items, item, subType.Value)) continue;
-                    int take = Math.Min(amount, Left(card.count, CostKind.Item, owner, item, card.durability));
+                    var source = card.Source == HandCardSource.Unspecified ? HandCardSource.Regular : card.Source;
+                    int take = Math.Min(amount, Left(card.count, CostKind.Item, owner, item, card.durability, source));
                     if (take <= 0) continue;
-                    _entries.Add((CostKind.Item, owner, take, item, card.durability));
+                    _entries.Add((CostKind.Item, owner, take, item, card.durability, source));
                     amount -= take;
                     if (amount == 0) return true;
                 }
@@ -299,7 +304,8 @@ namespace GIC.Battle
                         CostKind.Energy => new EnergyEffect(entry.Owner, -entry.Amount, EnergyEffect.CategoryCost),
                         CostKind.Stamina => new StaminaEffect(entry.Owner, -entry.Amount),
                         CostKind.Mora => new MoraSpendEffect(entry.Owner, entry.Amount),
-                        _ => new ItemConsumeEffect(entry.Owner, entry.Item, entry.Amount) { Durability = entry.Durability },
+                        _ => new ItemConsumeEffect(entry.Owner, entry.Item, entry.Amount)
+                        { Durability = entry.Durability, Source = entry.Source },
                     };
                     costs.Add(effect);
                 }
@@ -362,12 +368,11 @@ namespace GIC.Battle
 
         /// <summary>同类物品条目收集（AnyItem 应用用）：手牌列表序=确定性扣减顺序（零随机）。
         /// **物化列表返回（非惰性枚举）**——扣减循环内 LoseCard 会移除手牌条目，惰性枚举=集合修改异常。
-        /// 三元组含实例耐久（决策八十一——装备条目按耐久分实例，LoseCard/Consumed 明细需实例匹配；
-        /// 非装备恒 0）</summary>
-        public static List<(ItemName item, int count, int durability)> CollectAnyItems(BattleSimState sim,
-            string playerId, ItemSubType subType)
+        /// 明细含实例耐久和来源（LoseCard/Consumed/原子回滚均需精确匹配同一条目）。</summary>
+        public static List<(ItemName item, int count, int durability, HandCardSource source)> CollectAnyItems(
+            BattleSimState sim, string playerId, ItemSubType subType)
         {
-            var result = new List<(ItemName, int, int)>();
+            var result = new List<(ItemName, int, int, HandCardSource)>();
             var hand = sim.GetHand(playerId);
             if (hand == null) return result;
             var itemConfig = Wargame.Instance?.Context?.Get<ItemConfig>();
@@ -383,7 +388,8 @@ namespace GIC.Battle
                 if (name == ItemName.Mora || name == ItemName.Stamina) continue;
                 var data = itemConfig.GetItemData(name);
                 if (data != null && data.subType == subType && entry.count > 0)
-                    result.Add((name, entry.count, entry.durability));
+                    result.Add((name, entry.count, entry.durability,
+                        entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source));
             }
             return result;
         }

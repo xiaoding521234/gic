@@ -210,6 +210,10 @@ MonoBehaviour:
     m_Localized: "\u54CD\u5E94\u9A91\u58EB\u56E2\u53F7\u53EC\u800C\u6218\u7684\u9A91\u58EB\u3002\u4EE5\u5355\u624B\u5251\u8FD1\u8EAB\u4F5C\u6218\uFF0C\u80FD\u591F\u81EA\u4E3B\u884C\u52A8\uFF0C\u65E0\u9700\u73A9\u5BB6\u64CD\u63A7\u3002"
     m_Metadata:
       m_Items: []
+  - m_Id: 3018
+    m_Localized: "蒙德炼金术士们研究与调配素材的工坊，如今也为前线提供稳定的后勤支援。"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

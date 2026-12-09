@@ -89,6 +89,21 @@ namespace GIC.Data
 
         [InspectorName("发现资源点")]
         ResourceNodeDiscovered = 26,
+
+        [InspectorName("角色卡打出")]
+        CardPlay = 27, // 角色新部署/升命成功：来源、实际消耗数量与共享 readyTick 同条原子下发。
+
+        [InspectorName("建筑货仓变化")]
+        BuildingStockChange = 28,
+
+        [InspectorName("建筑升级")]
+        BuildingUpgrade = 29,
+
+        [InspectorName("旗帜宝箱掉落")]
+        BannerChestSpawn = 30,
+
+        [InspectorName("旗帜宝箱开启")]
+        BannerChestOpen = 31,
     }
 
     /// <summary>
@@ -144,6 +159,19 @@ namespace GIC.Data
         public int metadata;
         public int direction;
         public BattleCell cell;
+
+        /// <summary>CardGain/ItemGain/CardPlay/ItemConsume 的手牌来源（HandCardSource 枚举值）。
+        /// 旧命令缺省 Unspecified，客户端镜像按 Regular 归一。</summary>
+        public int cardSource;
+
+        /// <summary>BuildingStockChange 的建筑 UnitName；用于按玩家与建筑类型定位共享货仓。</summary>
+        public int buildingUnitName;
+
+        /// <summary>BuildingUpgrade 的实例升级 optionId。</summary>
+        public string buildingUpgradeId;
+
+        /// <summary>CardPlay 成功后的玩家级角色共享绝对 readyTick；其它命令保持 0。</summary>
+        public int characterCardReadyTick;
         // SkillCast（快照判定）/逐拍落地也可携带确认的揭雾格；visibilityScope 是受益队伍。
         public List<BattleCell> path = new List<BattleCell>();
 
@@ -533,7 +561,7 @@ namespace GIC.Data
         /// 掠夺物耐久不变保留——客户端按 (物品,耐久) 条目镜像；新鲜授予 0=按配置满值建条目）。
         /// 客户端=本地手牌镜像新增（有则加数量/无则加卡，GainCard 对偶）+手牌刷新（快照权威自愈）</summary>
         public static BattleCommand ItemGain(string playerId, int sliceIndex, int indexInSlice,
-            int itemName, int amount, int durability = 0)
+            int itemName, int amount, int durability = 0, HandCardSource source = HandCardSource.Regular)
         {
             return new BattleCommand
             {
@@ -545,6 +573,7 @@ namespace GIC.Data
                 metadata = itemName,
                 value = amount,
                 buffLevel = durability,
+                cardSource = (int)source,
             };
         }
 
@@ -552,7 +581,7 @@ namespace GIC.Data
         /// 入手牌）。actorUnitId=targetUnitId=获得玩家（同 ItemGain 口径）；metadata=UnitName 枚举值、
         /// value=数量。客户端=本地手牌镜像新增+手牌刷新（快照权威自愈）</summary>
         public static BattleCommand CardGain(string playerId, int sliceIndex, int indexInSlice,
-            int unitName, int count)
+            int unitName, int count, HandCardSource source = HandCardSource.Regular)
         {
             return new BattleCommand
             {
@@ -563,6 +592,24 @@ namespace GIC.Data
                 indexInSlice = indexInSlice,
                 metadata = unitName,
                 value = count,
+                cardSource = (int)source,
+            };
+        }
+
+        /// <summary>角色卡打出事实。value=实际消耗数量（初始无限卡为 0，其余来源为 1），
+        /// metadata=UnitName，cardSource=精确来源，characterCardReadyTick=本次结算后的共享 CD。</summary>
+        public static BattleCommand CardPlay(string playerId, int unitName, int consumed,
+            HandCardSource source, int readyTick)
+        {
+            return new BattleCommand
+            {
+                type = BattleCommandType.CardPlay,
+                actorUnitId = playerId,
+                targetUnitId = playerId,
+                metadata = unitName,
+                value = consumed,
+                cardSource = (int)source,
+                characterCardReadyTick = readyTick,
             };
         }
 
@@ -652,7 +699,7 @@ namespace GIC.Data
         /// buffLevel=装备实例耐久（决策八十一：客户端按 (物品,耐久) 条目扣镜像；非装备恒 0）。
         /// 客户端应用=本地 handCards 镜像条目扣减（减尽移除）+手牌角标即时刷新（不等下一拍快照）</summary>
         public static BattleCommand ItemConsume(string playerId, int sliceIndex, int indexInSlice,
-            int itemName, int amount, int durability = 0)
+            int itemName, int amount, int durability = 0, HandCardSource source = HandCardSource.Regular)
         {
             return new BattleCommand
             {
@@ -664,6 +711,7 @@ namespace GIC.Data
                 metadata = itemName,
                 value = amount,
                 buffLevel = durability,
+                cardSource = (int)source,
             };
         }
 

@@ -122,6 +122,13 @@ namespace GIC.Data
             /// 建筑自 2026-10-23 起默认表自含，无需逐座显式配置</summary>
             public int deployCost = Unspecified;
 
+            /// <summary>角色卡打出后，该玩家全部角色手牌共享的冷却秒数。Unspecified=按眷属/伙伴/魔神星级回落；
+            /// 安柏等角色的显式覆写由资产配置负责，代码不在此按具体 UnitName 特判。</summary>
+            public int 打出CD秒 = Unspecified;
+
+            /// <summary>建筑从入场到完工的秒数。Unspecified=按 1~5 星回落 3/8/12/20/30 秒。</summary>
+            public int 建造时间秒 = Unspecified;
+
             [Header("武器")]
             public WeaponType weaponType = WeaponType.Claymore;
 
@@ -284,6 +291,9 @@ namespace GIC.Data
             /// 旗帜/协议核心列表不含自己（部署不消耗手牌，拍板 #12/#17）</summary>
             public List<CardId> 可购买卡片 = new List<CardId>();
 
+            /// <summary>共享货仓、周期补货、完工赠卡与实例升级配置。</summary>
+            public BuildingCommercialConfig commercialConfig = new BuildingCommercialConfig();
+
             private bool IsSpecified(int value) => value != Unspecified;
 
             public int GetDeployCost()
@@ -350,6 +360,32 @@ namespace GIC.Data
                 return 1;
             }
             public int GetEffectiveDeployCost() => IsSpecified(deployCost) ? deployCost : GetDeployCost();
+
+            /// <summary>角色共享打出 CD：显式配置优先；未配置时按 1~2★眷属 2 秒、3~4★伙伴 15 秒、
+            /// 5★魔神 30 秒回落。非角色返回 0，建筑与造物不会误触角色 CD。</summary>
+            public int GetEffectiveDeployCooldownSeconds()
+            {
+                if (!IsCharacter) return 0;
+                if (IsSpecified(打出CD秒)) return System.Math.Max(0, 打出CD秒);
+                if (starLevel >= 5) return 30;
+                return starLevel >= 3 ? 15 : 2;
+            }
+
+            /// <summary>建筑施工秒数：显式配置优先；未配置时按 1~5★回落 3/8/12/20/30 秒。
+            /// 非建筑返回 0；异常高星按 5★档回落，避免意外得到零工期。</summary>
+            public int GetEffectiveConstructionSeconds()
+            {
+                if (unitType != UnitType.Building) return 0;
+                if (IsSpecified(建造时间秒)) return System.Math.Max(0, 建造时间秒);
+                switch (starLevel)
+                {
+                    case 1: return 3;
+                    case 2: return 8;
+                    case 3: return 12;
+                    case 4: return 20;
+                    default: return 30;
+                }
+            }
 
             /// <summary>单位体积单出口（2026-09-27 复审收口：原「Building?2:1」在 Unit.Volume 与部署校验各写一份=双源，
             /// 违反 docs/20 §1.6 判定规则字段单源）。docs/05 §5.3：角色/造物=1、建筑=2，格子体积容量 3——

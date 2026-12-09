@@ -38,6 +38,11 @@ Shader "GIC/Battle/ChromaKeyVideo"
         // 色彩区上半（打包高 2/3，v∈[0,2/3)）、alpha 区下半（v∈[2/3,1]，垂直 ½ 分辨率灰度）——
         // PlayActionVideo/SetMoveVideo 按片置位、回待机时归零（待机恒绿幕运行时抠色）
         _PackedAlpha ("Alpha打包模式", Range(0, 1)) = 0
+        _ConstructionEnabled ("施工地表裁切", Float) = 0
+        _ConstructionGroundY ("施工地面世界Y", Float) = 0
+        _BuildingCornerMask ("建筑缺角掩码", Vector) = (0, 0, 0, 0)
+        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.24
+        _BuildingFragmentMode ("建筑碎片模式", Float) = 0
     }
 
     SubShader
@@ -72,6 +77,11 @@ Shader "GIC/Battle/ChromaKeyVideo"
             float4 _MainTex_TexelSize;
             fixed4 _Color;
             float _PackedAlpha;
+            float _ConstructionEnabled;
+            float _ConstructionGroundY;
+            float4 _BuildingCornerMask;
+            float _BuildingCornerSize;
+            float _BuildingFragmentMode;
 
             // 抠色形状 alpha（=1-键值）：抽帧管线同参 excess 平滑带+暗部亮度门；霜化边缘/冰缘共用
             half ChromaShape(half3 c)
@@ -139,6 +149,12 @@ Shader "GIC/Battle/ChromaKeyVideo"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                if (_ConstructionEnabled > 0.5 && i.worldPos.y < _ConstructionGroundY) clip(-1);
+                float corner = _BuildingCornerSize;
+                if ((_BuildingCornerMask.x > 0.5 && i.uv.x < corner && i.uv.y > 1.0 - corner)
+                    || (_BuildingCornerMask.y > 0.5 && i.uv.x > 1.0 - corner && i.uv.y > 1.0 - corner)
+                    || (_BuildingCornerMask.z > 0.5 && i.uv.x > 1.0 - corner && i.uv.y < corner)
+                    || (_BuildingCornerMask.w > 0.5 && i.uv.x < corner && i.uv.y < corner)) clip(-1);
                 half4 c;
                 half shapeAlpha;
                 if (_PackedAlpha > 0.5)
@@ -163,7 +179,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
                     FrostApply(col, i.worldPos.y, i.uv, aspect, shapeAlpha, neighbor);
                 }
 
-                PaperdollApplyOutline(col, i.uv, shapeAlpha);
+                if (_BuildingFragmentMode <= 0.5) PaperdollApplyOutline(col, i.uv, shapeAlpha);
                 col.a *= _Color.a;
                 return col;
             }

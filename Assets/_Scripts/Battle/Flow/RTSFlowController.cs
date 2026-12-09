@@ -171,6 +171,8 @@ namespace GIC.Battle
                 if (IsHost && !IsReplay) BattleRecorder.CaptureInputBatch(batch);
                 if (ApplyInputBatch(batch.inputs)) return;
             }
+            // 输入落地后先推进施工；完工建筑从本拍起才可作为产效/部署锚，移动等提前返回也不会漏拍。
+            _resolver.ResolveConstructionTick();
             // 同拍换招/撤销先处理；缓冲技能紧接着起手，不多等一拍，也不在两招间偷走一步。
             if (ResolveBufferedSkills()) return;
 
@@ -407,7 +409,8 @@ namespace GIC.Battle
 
             // 玩家级行动无行动单位；其执行器根据结算时的状态判定是否成功。
             if (action.actionType == ActionType.DeployUnit || action.actionType == ActionType.UseItem
-                || action.actionType == ActionType.EquipItem || action.actionType == ActionType.BuyCard)
+                || action.actionType == ActionType.EquipItem || action.actionType == ActionType.BuyCard
+                || action.actionType == ActionType.BuildingUpgrade)
                 return true;
             if (action.actionType == ActionType.CancelSkillBuffer) return _sim.SkillBufferEnabled;
             if (action.actionType == ActionType.SwitchCharacter)
@@ -472,6 +475,7 @@ namespace GIC.Battle
         private void RememberPlayerAction(ActionData action)
         {
             if (action.actionType != ActionType.BuyCard
+                && action.actionType != ActionType.BuildingUpgrade
                 && action.actionType != ActionType.CancelSkillBuffer
                 && action.actionType != ActionType.SwitchCharacter
                 && !(_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action))
@@ -836,6 +840,15 @@ namespace GIC.Battle
                 var posCm = sim.GetPosCm(unit);
 
                 hash = hash * 31 + stats.HP;
+                hash = hash * 31 + stats.GetStatStruct(StatType.HP).Max;
+                hash = hash * 31 + (unit.IsUnderConstruction ? 1 : 0);
+                hash = hash * 31 + unit.ConstructionStartTick;
+                hash = hash * 31 + unit.ConstructionFinishTick;
+                hash = hash * 31 + unit.ConstructionBaseHp;
+                hash = hash * 31 + unit.ConstructionStep;
+                hash = hash * 31 + (unit.CommercialInitialized ? 1 : 0);
+                foreach (var upgrade in unit.BuildingUpgradeIds)
+                    foreach (char c in upgrade) hash = hash * 31 + c;
                 hash = hash * 31 + stats.Energy;
                 hash = hash * 31 + stats.Sanity;
                 hash = hash * 31 + posCm.x;
@@ -894,6 +907,7 @@ namespace GIC.Battle
                 hash = hash * 31 + (sim.IsPlayerEliminated(pid) ? 1 : 0);
                 hash = hash * 31 + sim.GetMora(pid);
                 hash = hash * 31 + sim.GetStamina(pid);
+                hash = hash * 31 + sim.GetCharacterCardReadyTick(pid);
                 var hand = sim.GetHand(pid);
                 if (hand != null)
                 {
@@ -903,6 +917,20 @@ namespace GIC.Battle
                         hash = hash * 31 + card.value;
                         hash = hash * 31 + card.count;
                         hash = hash * 31 + card.durability;
+                        hash = hash * 31 + card.source;
+                    }
+                }
+                var resourceState = sim.GetResourceState(pid);
+                if (resourceState == null) continue;
+                foreach (var stock in resourceState.buildingStocks)
+                {
+                    foreach (char c in stock.buildingUnitName) hash = hash * 31 + c;
+                    hash = hash * 31 + stock.nextRestockTick;
+                    foreach (var card in stock.cards)
+                    {
+                        hash = hash * 31 + card.cardType;
+                        hash = hash * 31 + card.cardValue;
+                        hash = hash * 31 + card.count;
                     }
                 }
             }
@@ -915,6 +943,10 @@ namespace GIC.Battle
                 hash = hash * 31 + node.cell.y;
                 hash = hash * 31 + node.remainingCharges;
                 hash = hash * 31 + node.harvestSeconds;
+                hash = hash * 31 + node.ownerTeam;
+                hash = hash * 31 + node.rewardCardType;
+                hash = hash * 31 + node.rewardCardValue;
+                hash = hash * 31 + node.rewardCardCount;
             }
             foreach (var channel in sim.SortedHarvestChannels())
             {

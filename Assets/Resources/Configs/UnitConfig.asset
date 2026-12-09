@@ -455,6 +455,7 @@ MonoBehaviour:
     hideInBackpack: 0
     starLevel: 3
     deployCost: -64
+    "\u6253\u51FACD\u79D2": 5
     weaponType: 5
     baseHP: -64
     baseAttack: -64
@@ -3378,6 +3379,39 @@ MonoBehaviour:
     "\u6548\u679C\u9608\u503C": 50
     "\u53EC\u5524\u5355\u4F4D": 3001
     "\u521D\u59CB\u5143\u80FD": 0
+    commercialConfig:
+      stockCards:
+      - card: {cardType: 1, value: 3013}
+        initialStock: 1
+        stockCap: 3
+      restockIntervalSeconds: 60
+      restockMode: 0
+      completionGiftCards: []
+      upgrades:
+      - optionId: A
+        cost: 100
+        mutexGroup:
+        effect: 1
+        value: 50
+        secondaryValue: 20
+        radiusCm: 300
+        durationSeconds: 0
+      - optionId: B
+        cost: 60
+        mutexGroup:
+        effect: 2
+        value: 5
+        secondaryValue: 5
+        radiusCm: 0
+        durationSeconds: 2
+      - optionId: C
+        cost: 60
+        mutexGroup:
+        effect: 3
+        value: 0
+        secondaryValue: 0
+        radiusCm: 300
+        durationSeconds: 3
     "\u53EF\u8D2D\u4E70\u5361\u7247":
     - cardType: 1
       value: 3013
@@ -3456,13 +3490,37 @@ MonoBehaviour:
       "\u76EE\u6807\u504F\u597D": 1
       "\u5019\u9009\u7C7B\u522B": 1
     "\u5EFA\u7B51\u6548\u679C": 1
-    "\u6548\u679C\u534A\u5F84": 3
-    "\u6548\u679C\u6570\u503C": 1
+    "\u6548\u679C\u534A\u5F84": 200
+    "\u6548\u679C\u6570\u503C": 2
     effectIntervalSeconds: 2
     summonIntervalSeconds: 0
     "\u6548\u679C\u9608\u503C": 50
     "\u53EC\u5524\u5355\u4F4D": 3001
     "\u521D\u59CB\u5143\u80FD": 0
+    commercialConfig:
+      stockCards: []
+      restockIntervalSeconds: 0
+      restockMode: 0
+      completionGiftCards:
+      - {cardType: 1, value: 3014}
+      - {cardType: 1, value: 3018}
+      upgrades:
+      - optionId: A
+        cost: 30
+        mutexGroup: BannerAura
+        effect: 4
+        value: 0
+        secondaryValue: 0
+        radiusCm: 200
+        durationSeconds: 0
+      - optionId: B
+        cost: 30
+        mutexGroup: BannerAura
+        effect: 5
+        value: 2
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
     "\u53EF\u8D2D\u4E70\u5361\u7247":
     - cardType: 1
       value: 3014
@@ -3544,7 +3602,7 @@ MonoBehaviour:
       "\u5148\u950B\u4F34\u968F\u6743\u91CD": 0
       "\u76EE\u6807\u504F\u597D": 1
       "\u5019\u9009\u7C7B\u522B": 1
-    "\u5EFA\u7B51\u6548\u679C": 2
+    "\u5EFA\u7B51\u6548\u679C": 6
     "\u6548\u679C\u534A\u5F84": 0
     "\u6548\u679C\u6570\u503C": 5
     effectIntervalSeconds: 2
@@ -3552,6 +3610,40 @@ MonoBehaviour:
     "\u6548\u679C\u9608\u503C": 50
     "\u53EC\u5524\u5355\u4F4D": 3001
     "\u521D\u59CB\u5143\u80FD": 0
+    commercialConfig:
+      stockCards:
+      - card: {cardType: 0, value: 4002}
+        initialStock: 10
+        stockCap: 20
+      - card: {cardType: 0, value: 4003}
+        initialStock: 10
+        stockCap: 20
+      - card: {cardType: 0, value: 4005}
+        initialStock: 10
+        stockCap: 20
+      - card: {cardType: 0, value: 4001}
+        initialStock: 10
+        stockCap: 20
+      restockIntervalSeconds: 10
+      restockMode: 0
+      completionGiftCards: []
+      upgrades:
+      - optionId: A
+        cost: 30
+        mutexGroup:
+        effect: 6
+        value: 5
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
+      - optionId: B
+        cost: 30
+        mutexGroup:
+        effect: 7
+        value: 0
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
     "\u53EF\u8D2D\u4E70\u5361\u7247":
     - cardType: 0
       value: 4002
@@ -3641,6 +3733,21 @@ MonoBehaviour:
     "\u6548\u679C\u9608\u503C": 100
     "\u53EC\u5524\u5355\u4F4D": 3017
     "\u521D\u59CB\u5143\u80FD": 80
+    commercialConfig:
+      stockCards:
+      - card: {cardType: 1, value: 3001}
+        initialStock: 1
+        stockCap: 1
+      - card: {cardType: 1, value: 3002}
+        initialStock: 1
+        stockCap: 1
+      - card: {cardType: 1, value: 3011}
+        initialStock: 1
+        stockCap: 1
+      restockIntervalSeconds: 30
+      restockMode: 1
+      completionGiftCards: []
+      upgrades: []
     "\u53EF\u8D2D\u4E70\u5361\u7247":
     - cardType: 1
       value: 3001
@@ -3724,15 +3831,155 @@ MonoBehaviour:
       "\u5019\u9009\u7C7B\u522B": 1
     "\u5EFA\u7B51\u6548\u679C": 4
     "\u6548\u679C\u534A\u5F84": 0
-    "\u6548\u679C\u6570\u503C": 10
+    "\u6548\u679C\u6570\u503C": 15
     effectIntervalSeconds: 2
     summonIntervalSeconds: 0
     "\u6548\u679C\u9608\u503C": 50
     "\u53EC\u5524\u5355\u4F4D": 3001
     "\u521D\u59CB\u5143\u80FD": 0
+    commercialConfig:
+      stockCards:
+      - card: {cardType: 1, value: 3003}
+        initialStock: 1
+        stockCap: 1
+      restockIntervalSeconds: 0
+      restockMode: 0
+      completionGiftCards: []
+      upgrades:
+      - optionId: A
+        cost: 100
+        mutexGroup:
+        effect: 10
+        value: 30
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
+      - optionId: B
+        cost: 100
+        mutexGroup:
+        effect: 11
+        value: 20
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
     "\u53EF\u8D2D\u4E70\u5361\u7247":
     - cardType: 1
       value: 3003
+  - unitName: 3018
+    unitType: 3
+    factions: b90b0000
+    avatar: {fileID: 0}
+    cards: []
+    nameCard: {fileID: 0}
+    "\u7ACB\u724C\u56FE": {fileID: 0}
+    "\u653B\u51FB\u7ACB\u724C\u56FE": {fileID: 0}
+    "\u7ACB\u724C\u7A0B\u5E8F\u5316\u52A8\u4F5C": 0
+    "\u7ACB\u724C\u52A8\u753B\u89C6\u9891": {fileID: 0}
+    "\u5EFA\u7B51\u6A21\u578B": {fileID: 0}
+    "\u5EFA\u7B51\u6A21\u578B\u5BBD\u5EA6": 1
+    "\u4E13\u5C5E\u5F39\u5C04\u7269": {fileID: 0}
+    "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
+    "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
+    "\u79BB\u5730\u9AD8\u5EA6": 0.05
+    "\u989D\u5916\u7F29\u653E": 1
+    "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
+    "\u7ACB\u724C\u524D\u79FB": 0
+    hideInBackpack: 0
+    starLevel: 2
+    deployCost: -64
+    weaponType: 3
+    baseHP: -64
+    baseAttack: -64
+    baseDefense: -64
+    baseAttackSpeed: -64
+    baseMoveSpeed: -64
+    baseLuck: -64
+    baseTenacity: -64
+    baseMastery: -64
+    baseSanity: -64
+    baseLifeSteal: -64
+    baseHealEfficiency: -64
+    baseEnergy: 0
+    normalMoveType: 1
+    blockAllies: 0
+    blockEnemies: 0
+    blockedByEnemies: 0
+    "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u91CD\u91CF": 20
+    selfElement: 0
+    "\u653B\u51FB\u89C6\u91CE": -64
+    "\u63A2\u7D22\u89C6\u91CE": -64
+    tags:
+    skills: []
+    voices:
+      onGoWar:
+        clips: []
+      onChooseHighHP:
+        clips: []
+      onChooseLowHP:
+        clips: []
+      onHitLight:
+        clips: []
+      onHitHeavy:
+        clips: []
+      onDie:
+        clips: []
+      skillVoices: []
+    "\u884C\u4E3A\u6863\u6848":
+      "\u504F\u597D\u4EA4\u6218\u8DDD\u79BB": 0
+      "\u6218\u6280\u4F18\u5148\u6743\u91CD": 1
+      "\u7206\u53D1\u4F18\u5148\u6743\u91CD": 1
+      "\u79FB\u52A8\u4F18\u5148\u6743\u91CD": 1
+      "\u6FC0\u8FDB\u5EA6": 1
+      "\u96C6\u706B\u6743\u91CD": 0
+      "\u652F\u63F4\u8D34\u8FD1\u8DDD\u79BB": 0
+      "\u81EA\u4FDD\u6743\u91CD": 0
+      "\u5149\u73AF\u8D34\u654C\u6743\u91CD": 0
+      "\u5148\u950B\u4F34\u968F\u6743\u91CD": 0
+      "\u76EE\u6807\u504F\u597D": 1
+      "\u5019\u9009\u7C7B\u522B": 1
+    "\u5EFA\u7B51\u6548\u679C": 2
+    "\u6548\u679C\u534A\u5F84": 0
+    "\u6548\u679C\u6570\u503C": 5
+    effectIntervalSeconds: 2
+    summonIntervalSeconds: 0
+    "\u6548\u679C\u9608\u503C": 50
+    "\u53EC\u5524\u5355\u4F4D": 3001
+    "\u521D\u59CB\u5143\u80FD": 0
+    commercialConfig:
+      stockCards:
+      - card: {cardType: 1, value: 3016}
+        initialStock: 1
+        stockCap: 1
+      - card: {cardType: 1, value: 3015}
+        initialStock: 1
+        stockCap: 1
+      restockIntervalSeconds: 30
+      restockMode: 1
+      completionGiftCards: []
+      upgrades:
+      - optionId: A
+        cost: 50
+        mutexGroup:
+        effect: 8
+        value: 5
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
+      - optionId: B
+        cost: 50
+        mutexGroup:
+        effect: 9
+        value: 20
+        secondaryValue: 0
+        radiusCm: 0
+        durationSeconds: 0
+    "\u53EF\u8D2D\u4E70\u5361\u7247":
+    - cardType: 1
+      value: 3016
+    - cardType: 1
+      value: 3015
   - unitName: 3017
     unitType: 1
     factions: b90b0000

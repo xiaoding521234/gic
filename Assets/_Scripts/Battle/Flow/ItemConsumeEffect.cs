@@ -28,16 +28,19 @@ namespace GIC.Battle
         /// <summary>指定物品模式的手牌条目实例耐久（装备条目按耐久分实例——决策八十一；非装备恒 0）</summary>
         public int Durability;
 
+        /// <summary>指定物品模式的手牌来源；未指定时由 BattleSimState 按固定优先级回落。</summary>
+        public HandCardSource Source = HandCardSource.Unspecified;
+
         /// <summary>申请消耗量</summary>
         public int Amount;
 
         /// <summary>实际扣减总量（ApplyEffects 回填；0=不足零命令）</summary>
         public int AppliedAmount;
 
-        /// <summary>实际消耗明细（ApplyEffects 回填：(物品, 数量, 实例耐久) 逐条——命令发射/对账/
-        /// 原子回滚遍历用；指定模式=单条，同类任意模式=按手牌序逐条凑量；耐久=装备条目实例（非装备恒 0）</summary>
-        public readonly List<(int item, int count, int durability)> Consumed
-            = new List<(int item, int count, int durability)>();
+        /// <summary>实际消耗明细（ApplyEffects 回填：(物品, 数量, 实例耐久, 来源) 逐条——命令发射/对账/
+        /// 原子回滚遍历用；指定模式=单条，同类任意模式=按手牌序逐条凑量。</summary>
+        public readonly List<(int item, int count, int durability, int source)> Consumed
+            = new List<(int item, int count, int durability, int source)>();
 
         /// <summary>指定物品模式构造（kind=Item）</summary>
         public ItemConsumeEffect(string playerId, ItemName item, int amount)

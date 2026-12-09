@@ -309,7 +309,7 @@ namespace GIC.UI
                 foreach (var handCard in BuildHandForPlayer(setup, remoteHuman))
                 {
                     var card = handCard.AsCardId();
-                    _session.Sim.GainCard(setup.PlayerId, card, handCard.count);
+                    _session.Sim.GainCard(setup.PlayerId, card, handCard.count, -1, handCard.Source);
                 }
                 _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Mora), BattleMetrics.InitialMora);
                 _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Stamina), BattleMetrics.InitialStamina);

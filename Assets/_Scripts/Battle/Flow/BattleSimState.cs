@@ -537,6 +537,10 @@ namespace GIC.Battle
 
         public IReadOnlyList<string> PlayerIds => _playerIds;
 
+        /// <summary>建筑经营系统读取的玩家权威资源；仅返回本局已注册对象。</summary>
+        public PlayerResourceState GetResourceState(string playerId)
+            => playerId != null && _resources.TryGetValue(playerId, out var res) ? res : null;
+
         // ==================== 局内手牌与资源（2026-09-25 拍板：获得卡片=手牌构建唯一入口，完全统一） ====================
 
         private readonly Dictionary<string, List<HandCard>> _hands = new Dictionary<string, List<HandCard>>();
@@ -553,6 +557,21 @@ namespace GIC.Battle
         {
             return _hands.TryGetValue(playerId, out var hand) ? hand : null;
         }
+
+        /// <summary>该玩家全部角色手牌共享的绝对可打出 tick；0 表示立即可打出。</summary>
+        public int GetCharacterCardReadyTick(string playerId)
+            => _resources.TryGetValue(playerId, out var res) ? res.characterCardReadyTick : 0;
+
+        /// <summary>设置角色共享 CD。只在角色卡完整结算成功后调用，失败路径不得提前写入。</summary>
+        public void SetCharacterCardReadyTick(string playerId, int readyTick)
+        {
+            if (_resources.TryGetValue(playerId, out var res))
+                res.characterCardReadyTick = Math.Max(0, readyTick);
+        }
+
+        /// <summary>当前 tick 是否仍受角色共享打出 CD 限制。</summary>
+        public bool IsCharacterCardCoolingDown(string playerId)
+            => CurrentTick < GetCharacterCardReadyTick(playerId);
 
         /// <summary>手牌条目列表（未注册手牌时建空表——GainCard 可先于 RegisterHand 安全调用）</summary>
         private List<HandCard> HandList(string playerId)
@@ -622,9 +641,11 @@ namespace GIC.Battle
         /// Accessory）条目按耐久分实例——durability≥0=携带实例耐久（掠夺物保留）；-1（默认）=新鲜卡
         /// 解析配置 Durability 满值；非装备物品恒 0。同物同耐久合并数量、异耐久分行目。
         /// </summary>
-        public void GainCard(string playerId, CardId cardId, int count, int durability = -1)
+        public void GainCard(string playerId, CardId cardId, int count, int durability = -1,
+            HandCardSource source = HandCardSource.Regular)
         {
             if (string.IsNullOrEmpty(playerId) || cardId.value <= 0 || count <= 0) return;
+            if (source == HandCardSource.Unspecified) source = HandCardSource.Regular;
 
             // 装备实例耐久解析：-1=新鲜（配置满值——卡组投影/命座授予共用）；≥0=掠夺携带耐久
             int entryDurability = durability;
@@ -637,7 +658,7 @@ namespace GIC.Battle
                     entryDurability = itemData.GetInt(nameof(SkillParamKey.Durability), 0);
             }
 
-            var entry = FindHandEntry(playerId, cardId, entryDurability);
+            var entry = FindHandEntry(playerId, cardId, entryDurability, source);
             if (entry != null && !IsCurrencyCard(cardId))
             {
                 entry.count += count; // 普通卡：有则加数量（装备=同物同耐久实例合并）
@@ -654,11 +675,21 @@ namespace GIC.Battle
 
             // 普通卡：没有则加上这个卡
             var hand = HandList(playerId);
-            var newCard = new HandCard(cardId, count);
+            var newCard = new HandCard(cardId, count, source);
             newCard.durability = entryDurability;
             hand.Add(newCard);
             if (_resources.TryGetValue(playerId, out var res))
                 res.handCardCount = hand.Count;
+        }
+
+        /// <summary>商店单击购买后把对应条目移到手牌中间；合并键保持来源与耐久不变。</summary>
+        public void MoveHandCardToMiddle(string playerId, CardId cardId, HandCardSource source)
+        {
+            var entry = FindHandEntry(playerId, cardId, 0, source);
+            if (entry == null) return;
+            var hand = HandList(playerId);
+            hand.Remove(entry);
+            hand.Insert(hand.Count / 2, entry);
         }
 
         /// <summary>
@@ -668,7 +699,8 @@ namespace GIC.Battle
         /// **装备实例匹配（决策八十一）**：durability 参数=手牌条目实例耐久（装备按 (物,耐久) 分条目；
         /// 非装备恒 0——默认值兼容既有调用方）。
         /// </summary>
-        public bool LoseCard(string playerId, CardId cardId, int count, int durability = 0)
+        public bool LoseCard(string playerId, CardId cardId, int count, int durability = 0,
+            HandCardSource source = HandCardSource.Unspecified)
         {
             if (count <= 0) return true;
 
@@ -681,7 +713,7 @@ namespace GIC.Battle
                 return true;
             }
 
-            var entry = FindHandEntry(playerId, cardId, durability);
+            var entry = FindHandEntry(playerId, cardId, durability, source);
             if (entry == null || entry.count < count) return false;
             entry.count -= count;
             if (entry.count <= 0)
@@ -732,20 +764,65 @@ namespace GIC.Battle
             }
         }
 
-        private HandCard FindHandEntry(string playerId, CardId cardId, int durability = 0)
+        private HandCard FindHandEntry(string playerId, CardId cardId, int durability = 0,
+            HandCardSource source = HandCardSource.Unspecified)
         {
             if (!_hands.TryGetValue(playerId, out var hand)) return null;
+            HandCard fallback = null;
+            int fallbackRank = int.MaxValue;
             foreach (var entry in hand)
             {
-                if ((CardType)entry.cardType == cardId.cardType && entry.value == cardId.value
-                    && entry.durability == durability)
-                    return entry;
+                if ((CardType)entry.cardType != cardId.cardType || entry.value != cardId.value
+                    || entry.durability != durability) continue;
+                var entrySource = entry.Source == HandCardSource.Unspecified
+                    ? HandCardSource.Regular : entry.Source;
+                if (source != HandCardSource.Unspecified)
+                {
+                    if (entrySource == source) return entry;
+                    continue;
+                }
+                int rank = entrySource == HandCardSource.Regular ? 0
+                    : entrySource == HandCardSource.InitialInfinite ? 1 : 2;
+                if (rank < fallbackRank)
+                {
+                    fallback = entry;
+                    fallbackRank = rank;
+                }
             }
-            return null;
+            return source == HandCardSource.Unspecified ? fallback : null;
         }
 
-        internal bool HasCard(string playerId, CardId cardId, int durability = 0)
-            => playerId != null && FindHandEntry(playerId, cardId, durability)?.count > 0;
+        /// <summary>部署手牌选择单源。新行动精确匹配来源；旧行动按普通→初始无限→购买免费部署的
+        /// 固定顺序回落，同来源内保持手牌序，确保 Host、客户端与回放选择一致。</summary>
+        internal HandCard FindDeployCard(string playerId, CardId cardId, HandCardSource requestedSource)
+        {
+            if (cardId.cardType != CardType.Unit || !_hands.TryGetValue(playerId, out var hand)) return null;
+            HandCard fallback = null;
+            int fallbackRank = int.MaxValue;
+            foreach (var entry in hand)
+            {
+                if (entry == null || !entry.IsUnit || entry.value != cardId.value || entry.count <= 0) continue;
+                var entrySource = entry.Source == HandCardSource.Unspecified
+                    ? HandCardSource.Regular : entry.Source;
+                if (requestedSource != HandCardSource.Unspecified)
+                {
+                    if (entrySource == requestedSource) return entry;
+                    continue;
+                }
+                int rank = entrySource == HandCardSource.Regular ? 0
+                    : entrySource == HandCardSource.InitialInfinite ? 1 : 2;
+                if (rank < fallbackRank)
+                {
+                    fallback = entry;
+                    fallbackRank = rank;
+                }
+            }
+            return requestedSource == HandCardSource.Unspecified ? fallback : null;
+        }
+
+        internal bool HasCard(string playerId, CardId cardId, int durability = 0,
+            HandCardSource source = HandCardSource.Unspecified)
+            => playerId != null && FindHandEntry(playerId, cardId, durability, source)?.count > 0;
 
         /// <summary>玩家核心位置（B6c 部署落点判定基准）。核心 tag 化（2026-10-13）：真源=该玩家
         /// 存活的核心单位位置（多核心取 unitId 升序首个；核心免疫强制位移、永不移动）；
@@ -1691,8 +1768,15 @@ namespace GIC.Battle
                 posZ = GetPosCm(unit).y,
                 attackCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Normal), // 攻击 CD 剩余（HUD CD 转圈 P4 接线）
                 burstCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Burst),   // 爆发 CD 剩余
+                isUnderConstruction = unit.IsUnderConstruction,
+                constructionStartTick = unit.ConstructionStartTick,
+                constructionFinishTick = unit.ConstructionFinishTick,
+                constructionBaseHp = unit.ConstructionBaseHp,
+                constructionStep = unit.ConstructionStep,
+                commercialInitialized = unit.CommercialInitialized,
             };
             state.constellationChoices.AddRange(unit.ConstellationChoices);
+            state.buildingUpgradeIds.AddRange(unit.BuildingUpgradeIds);
             var harvest = GetHarvestChannel(unitId);
             if (harvest != null)
             {
@@ -1754,16 +1838,16 @@ namespace GIC.Battle
                     stamina = res.stamina,
                     handCardCount = res.handCardCount,
                     deckCardCount = res.deckCardCount,
+                    characterCardReadyTick = res.characterCardReadyTick,
                 };
+                foreach (var stock in res.buildingStocks)
+                    snapshotRes.buildingStocks.Add(stock.Clone());
                 if (_hands.TryGetValue(kv.Key, out var hand))
                 {
                     // 货币条目 count=资源池镜像（真源=池）；普通条目 count=局内真源
                     foreach (var entry in hand)
                     {
-                        var copy = new HandCard(entry.AsCardId(), entry.count);
-                        copy.durability = entry.durability; // 装备实例耐久（决策八十一——构造器不拷字段，
-                                                             // 上批漏拷=客户端快照条目恒 0 → equipDurability
-                                                             // 上交 0 → Host 实例匹配拒绝=「打出装备没反应」根因）
+                        var copy = entry.Clone(); // 来源、装备耐久与数量必须一起进入快照和 Replay header。
                         if (copy.IsCurrency)
                             copy.count = copy.AsItemName() == ItemName.Mora ? res.mora : res.stamina;
                         snapshotRes.handCards.Add(copy);

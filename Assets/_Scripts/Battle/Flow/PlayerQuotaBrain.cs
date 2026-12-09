@@ -360,31 +360,36 @@ namespace GIC.Battle
             var config = Wargame.Instance?.Context?.Get<UnitConfig>();
             if (config == null) return null;
 
-            // 手牌单位卡收集（同卡多张去重=一次只出一张；物品/货币卡不可部署）
-            var unitCards = new List<(int unitName, UnitConfig.UnitData data)>();
+            // 同 ID 不同来源是不同候选；一次行动只消费选中的那一条来源。
+            var unitCards = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
             foreach (var card in hand)
             {
-                if (!card.IsUnit) continue;
-                if (unitCards.Exists(c => c.unitName == card.value)) continue;
+                if (!card.IsUnit || card.count <= 0) continue;
+                var source = card.Source == HandCardSource.Unspecified ? HandCardSource.Regular : card.Source;
+                if (unitCards.Exists(c => c.unitName == card.value && c.source == source)) continue;
                 var data = config.GetUnitData((UnitName)card.value);
                 if (data == null) continue;
-                unitCards.Add((card.value, data));
+                unitCards.Add((card.value, source, data));
             }
 
             // 三桶分拣（桶内排序见各桶注释）
-            var firstLowStarBuildings = new List<(int unitName, UnitConfig.UnitData data)>(); // ① 1★ 建筑首铺
-            var characters = new List<(int unitName, UnitConfig.UnitData data)>();           // ② 角色
-            var otherBuildings = new List<(int unitName, bool sameNameAlive, UnitConfig.UnitData data)>(); // ③ 其余建筑
+            var firstLowStarBuildings = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
+            var characters = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
+            var otherBuildings = new List<(int unitName, HandCardSource source, bool sameNameAlive, UnitConfig.UnitData data)>();
             foreach (var card in unitCards)
             {
-                if (sim.GetMora(_playerId) < card.data.GetEffectiveDeployCost()) continue; // 摩拉不足先攒
-                if (card.data.unitType != UnitType.Building) { characters.Add(card); continue; }
-                // 建筑消散不留尸体=同名在场即存活（FindOwnUnitByName 含尸体口径对建筑等效存活）
+                int cost = card.source == HandCardSource.PurchasedFreeDeploy ? 0 : card.data.GetEffectiveDeployCost();
+                if (sim.GetMora(_playerId) < cost) continue;
+                if (card.data.unitType != UnitType.Building)
+                {
+                    if (!sim.IsCharacterCardCoolingDown(_playerId)) characters.Add(card);
+                    continue;
+                }
                 bool sameNameAlive = DeployUnitExecutor.FindOwnUnitByName(sim, _playerId, (UnitName)card.unitName) != null;
                 if (card.data.starLevel <= 1 && !sameNameAlive)
                     firstLowStarBuildings.Add(card);
                 else
-                    otherBuildings.Add((card.unitName, sameNameAlive, card.data));
+                    otherBuildings.Add((card.unitName, card.source, sameNameAlive, card.data));
             }
             firstLowStarBuildings.Sort((a, b) => a.unitName.CompareTo(b.unitName)); // unitName 升序（枚举序铁律）
             characters.Sort((a, b) => a.unitName.CompareTo(b.unitName));
@@ -447,7 +452,7 @@ namespace GIC.Battle
                     case DeployBucket.Flag:
                         foreach (var candidate in firstLowStarBuildings)
                         {
-                            var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.data);
+                            var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.source, candidate.data);
                             if (action != null) return action;
                         }
                         break;
@@ -456,14 +461,14 @@ namespace GIC.Battle
                         foreach (var candidate in characters)
                         {
                             if (OwnUnitOnField(sim, (UnitName)candidate.unitName)) continue;
-                            var action = BuildPointDeploy(sim, turn, candidate.unitName, candidate.data);
+                            var action = BuildPointDeploy(sim, turn, candidate.unitName, candidate.source, candidate.data);
                             if (action != null) return action;
                         }
                         break;
                     case DeployBucket.OtherBuildings:
                         foreach (var candidate in otherBuildings)
                         {
-                            var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.data);
+                            var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.source, candidate.data);
                             if (action != null) return action;
                         }
                         break;
@@ -475,14 +480,15 @@ namespace GIC.Battle
         /// <summary>建筑卡出战尝试（星级链+每种上限+合法落点三重校验——与 Host 执行器同源；
         /// 任一不满足=本候选跳过，摩拉已在分桶时过滤）</summary>
         private ActionData TryDeployBuildingCard(BattleSimState sim, int turn, int unitNameValue,
-            UnitConfig.UnitData data)
+            HandCardSource source, UnitConfig.UnitData data)
         {
-            if (!DeployUnitExecutor.PassesBuildingStarGate(sim, _playerId, data)) return null; // 星级链
-            if (!DeployUnitExecutor.PassesBuildingLimit(sim, _playerId, data)) return null;     // 每种上限 3
-            return BuildPointDeploy(sim, turn, unitNameValue, data);
+            if (!DeployUnitExecutor.PassesBuildingStarGate(sim, _playerId, data)) return null;
+            if (!DeployUnitExecutor.PassesBuildingLimit(sim, _playerId, data)) return null;
+            return BuildPointDeploy(sim, turn, unitNameValue, source, data);
         }
 
-        private ActionData BuildPointDeploy(BattleSimState sim, int turn, int unitNameValue, UnitConfig.UnitData data)
+        private ActionData BuildPointDeploy(BattleSimState sim, int turn, int unitNameValue,
+            HandCardSource source, UnitConfig.UnitData data)
         {
             var options = data.GetConstellationOptions(0);
             if (options == null) return null;
@@ -495,6 +501,7 @@ namespace GIC.Battle
                 playerId = _playerId,
                 actionType = ActionType.DeployUnit,
                 deployUnitName = unitNameValue,
+                deployCardSource = (int)source,
                 constellationChoice = (int)(starting?.skill.data.skillID ?? SkillName.None),
                 deployCell = BattleCell.FromCm(point.Value.x, point.Value.y),
                 deployAtPoint = sim.Map.HasFineTerrain,
@@ -566,7 +573,7 @@ namespace GIC.Battle
             foreach (var kv in sim.SortedUnits())
             {
                 var unit = kv.Value;
-                if (unit == null || BattleSimState.IsDead(unit)) continue;
+                if (unit == null || BattleSimState.IsDead(unit) || unit.IsUnderConstruction) continue;
                 var identity = unit.GetUnitComponent<UnitIdentity>();
                 if (identity == null || identity.OwnerPlayerID != _playerId) continue;
                 var data = unit.RawData;
@@ -652,24 +659,29 @@ namespace GIC.Battle
             var config = Wargame.Instance?.Context?.Get<UnitConfig>();
             if (config == null) return;
 
-            var candidates = new List<(int unitName, UnitConfig.UnitData data)>();
+            if (sim.IsCharacterCardCoolingDown(_playerId)) return;
+            var candidates = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
             foreach (var card in hand)
             {
-                if (!card.IsUnit) continue;
-                if (candidates.Exists(c => c.unitName == card.value)) continue; // 同卡去重=一次只评一级
+                if (!card.IsUnit || card.count <= 0) continue;
+                var source = card.Source == HandCardSource.Unspecified ? HandCardSource.Regular : card.Source;
+                if (candidates.Exists(c => c.unitName == card.value && c.source == source)) continue;
                 var data = config.GetUnitData((UnitName)card.value);
                 if (data?.HasConstellation != true) continue;
-                candidates.Add((card.value, data));
+                candidates.Add((card.value, source, data));
             }
             if (candidates.Count == 0) return;
-            candidates.Sort((a, b) => a.unitName.CompareTo(b.unitName)); // unitName 升序（枚举序铁律）
+            candidates.Sort((a, b) => a.unitName != b.unitName
+                ? a.unitName.CompareTo(b.unitName) : a.source.CompareTo(b.source));
 
             foreach (var candidate in candidates)
             {
                 var existing = DeployUnitExecutor.FindConstellationUpgradeTarget(sim, _playerId, candidate.data);
                 if (existing == null) continue; // 未出战：归 TryBuildDeploy 部署分支（⓪ 优先），此处不辖
                 if (BattleSimState.IsDead(existing)) continue; // 尸体升命=烧配额（复苏前置投资后置批次）
-                if (sim.GetMora(_playerId) < candidate.data.GetEffectiveDeployCost()) continue; // 摩拉不足先攒
+                int cost = candidate.source == HandCardSource.PurchasedFreeDeploy
+                    ? 0 : candidate.data.GetEffectiveDeployCost();
+                if (sim.GetMora(_playerId) < cost) continue; // 摩拉不足先攒
                 var options = ConstellationRules.NextOptions(existing);
                 var selected = ConstellationRules.PreferredOption(options);
                 if (selected == null || !sim.TryGetUnitId(existing, out var targetId)) continue;
@@ -683,6 +695,7 @@ namespace GIC.Battle
                     playerId = _playerId,
                     actionType = ActionType.DeployUnit,
                     deployUnitName = candidate.unitName,
+                    deployCardSource = (int)candidate.source,
                     targetUnitId = targetId,
                     constellationChoice = (int)selected.skill.data.skillID,
                     constellationLevel = existing.ConstellationLevel + 1,
@@ -728,6 +741,7 @@ namespace GIC.Battle
             {
                 var anchor = pair.Value;
                 if (!MovementCollision.IsBuilding(anchor) || BattleSimState.IsDead(anchor)
+                    || anchor.IsUnderConstruction
                     || anchor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID != _playerId) continue;
                 var center = sim.GetPosCm(anchor);
                 int size = sim.Map.TerrainSizeCm;

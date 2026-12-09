@@ -15,6 +15,9 @@ namespace GIC.Data
 
         [InspectorName("摩拉堆")]
         MoraPile = 1, // 可采 ResourceNodeMetrics.MoraPileMaxCharges 次、每次 MoraPerHarvest 摩拉；耗尽从地图消失（SC2 矿脉同构）
+
+        [InspectorName("旗帜宝箱")]
+        BannerChest = 2, // 旗帜被敌毁后原地生成；仅敌方采集式开启，奖励由节点载荷配置。
     }
 
     /// <summary>

@@ -36,7 +36,8 @@ namespace GIC.Battle
             }
 
             if (_constellationSelection == null
-                || !_constellationSelection.TryBuildAction(null, _myPlayerId, out var action)) return;
+                || !_constellationSelection.TryBuildAction(null, _myPlayerId, out var action,
+                    (HandCardSource)(_playedHandCard?.source ?? (int)HandCardSource.Unspecified))) return;
             action.deployCell = BattleCell.FromCm(point.x, point.y);
             action.deployAtPoint = true;
             action.deployX = point.x;
@@ -74,15 +75,19 @@ namespace GIC.Battle
         {
             var snapshot = _session?.Player?.LatestSnapshot;
             if (data == null) return BattleTerrainRules.Placement.Unavailable;
+            int cost = _playedHandCard?.source == (int)HandCardSource.PurchasedFreeDeploy
+                ? 0 : data.GetEffectiveDeployCost();
+            if (data.IsCharacter && IsCharacterHandCoolingDown(snapshot))
+                return BattleTerrainRules.Placement.Unavailable;
             var sim = _session?.Sim;
             if (sim != null)
             {
-                if (sim.GetMora(_myPlayerId) < data.GetEffectiveDeployCost()
+                if (sim.GetMora(_myPlayerId) < cost
                     || !DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)
                     || !DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data)) return BattleTerrainRules.Placement.Unavailable;
                 return DeployUnitExecutor.CheckDeployPoint(sim, _myPlayerId, point, data, DeployBodyVisible);
             }
-            if (snapshot == null || _myMora < data.GetEffectiveDeployCost()
+            if (snapshot == null || _myMora < cost
                 || !PassesBuildingStarPreview(data, snapshot) || !PassesBuildingLimitPreview(data, snapshot))
                 return BattleTerrainRules.Placement.Unavailable;
             return DeployUnitExecutor.IsDeployPointValid(_board.Map, FogFilteredSnapshot(snapshot), _unitConfig,

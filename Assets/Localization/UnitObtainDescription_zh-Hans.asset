@@ -214,6 +214,10 @@ MonoBehaviour:
     m_Localized: "\u6218\u6597\u5185\u7531\u897F\u98CE\u9A91\u58EB\u56E2\u53EC\u5524\u4EA7\u751F\u3002"
     m_Metadata:
       m_Items: []
+  - m_Id: 3018
+    m_Localized: "由完工的西风旗帜直接提供。"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

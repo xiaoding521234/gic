@@ -257,6 +257,10 @@ MonoBehaviour:
       \u0432\u043E \u0432\u0440\u0435\u043C\u044F \u0431\u043E\u044F."
     m_Metadata:
       m_Items: []
+  - m_Id: 3018
+    m_Localized: "Выдаётся напрямую после завершения строительства Знамени Фавониуса."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

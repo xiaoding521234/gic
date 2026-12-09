@@ -36,7 +36,8 @@ namespace GIC.Battle
             //（cardType==Item + value）——旧校验只比 value 不比 cardType，手牌条目形态异常
             //（cardType 既非 Item 也非 Unit）时「校验通过而扣减失败」分裂=效果生效+数量不扣的
             // 半生效态（日志实锤：两次「未足额回滚零命令」）；同口径后校验直接拒绝+手牌 dump 定位
-            bool inHand = sim.HasCard(action.playerId, new CardId(itemName));
+            var source = (HandCardSource)action.itemCardSource;
+            bool inHand = sim.HasCard(action.playerId, new CardId(itemName), 0, source);
             if (!sim.CombatSystemsEnabled && !inHand)
             {
                 var hand = sim.GetHand(action.playerId);
@@ -83,7 +84,7 @@ namespace GIC.Battle
             }
 
             // 消耗 1 张（指定物品模式 ItemConsumeEffect——Consumed 明细→ItemConsume 命令客户端镜像扣）
-            effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1));
+            effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1) { Source = source });
 
             // 物品效果编译（单出口：目标=饮用者）
             EffectCompiler.CompileItemUse(sim, action.playerId, drinker, sliceSnapshot, data, effects);

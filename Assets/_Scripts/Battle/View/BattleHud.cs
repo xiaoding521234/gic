@@ -209,6 +209,10 @@ namespace GIC.Battle
         /// 哪个实例，提交载荷 equipDurability 由此携带）</summary>
         private int _equipAimDurability;
 
+        /// <summary>使用/装备瞄准会话的手牌来源；拖出哪条来源，ActionData 就精确提交哪条。</summary>
+        private int _itemUseAimSource;
+        private int _equipAimSource;
+
         /// <summary>手牌卡按钮容器（hand 布局件内；RebuildHandCards 重建。
         /// 2026-09-23 审查 R1：滚动壳四层结构上移 prefab hand 槽，代码只寻址 _handScroll/_handContent+建卡条目）</summary>
         private readonly List<UnityEngine.UI.Button> _handCardButtons = new List<UnityEngine.UI.Button>();
@@ -232,8 +236,8 @@ namespace GIC.Battle
         ///（酒/苹果）时 OnItemConsumed 事件即时重 Init 刷新对应卡数量角标；货币走
         /// _moraHandCard/_staminaHandCard 既有链。**键含实例耐久**（决策八十一——装备条目按耐久
         /// 分实例，同物异耐久=不同卡）</summary>
-        private readonly Dictionary<(ItemName item, int durability), Card> _handItemCards
-            = new Dictionary<(ItemName, int), Card>();
+        private readonly Dictionary<(ItemName item, int durability, int source), Card> _handItemCards
+            = new Dictionary<(ItemName, int, int), Card>();
 
         // 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移）：
         // 只动 HandCards.anchoredPosition（槽内件）——hand 槽锚点/布局方案数据零接触
@@ -441,6 +445,8 @@ namespace GIC.Battle
             _session.Player.OnItemConsumed += OnItemConsumedHandler;  // C-1：技能吃物品（酒/苹果）手牌角标即时刷新
             _session.Player.OnItemGained += OnItemGainedHandler;      // 装备批：命座授予物品（兔兔伯爵）手牌即时并入
             _session.Player.OnUnitCardGained += OnUnitCardGainedHandler;
+            _session.Player.OnUnitCardPlayed += OnUnitCardPlayedHandler;
+            _session.Player.BuildingCommerceChanged += RefreshShopAffordability;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
             _session.Player.SkillCasted += OnSkillCastedHandler;        // P4-D：新施放=CD 转圈即时起点
             // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
@@ -527,6 +533,8 @@ namespace GIC.Battle
                     _session.Player.OnItemConsumed -= OnItemConsumedHandler;
                     _session.Player.OnItemGained -= OnItemGainedHandler;
                     _session.Player.OnUnitCardGained -= OnUnitCardGainedHandler;
+                    _session.Player.OnUnitCardPlayed -= OnUnitCardPlayedHandler;
+                    _session.Player.BuildingCommerceChanged -= RefreshShopAffordability;
                     _session.Player.BattleOver -= OnBattleOverHandler;
                     _session.Player.SkillCasted -= OnSkillCastedHandler;       // P4-D CD 转圈
                 }
@@ -558,7 +566,11 @@ namespace GIC.Battle
 
         // ==================== 数据回调 ====================
 
-        private void OnSnapshotUpdated(BattleSnapshot snapshot) => RefreshFromSnapshot(snapshot);
+        private void OnSnapshotUpdated(BattleSnapshot snapshot)
+        {
+            RefreshFromSnapshot(snapshot);
+            RefreshShopAffordability();
+        }
 
         private bool _skillPaymentDirty;
 
@@ -598,10 +610,10 @@ namespace GIC.Battle
         /// 本地 handCards 镜像重 Init 对应卡（数量角标即时刷新；条目减尽=下一拍快照重建移除，
         /// 本帧卡残留一拍属可接受——Host 权威镜像已在，签名比对到点自然重建）。
         /// durability=装备实例耐久（决策八十一——装备条目按耐久分实例，同物异耐久=不同卡）</summary>
-        private void OnItemConsumedHandler(string playerId, int itemName, int amount, int durability)
+        private void OnItemConsumedHandler(string playerId, int itemName, int amount, int durability, int source)
         {
             if (playerId != _myPlayerId) return;
-            if (!_handItemCards.TryGetValue(((ItemName)itemName, durability), out var card) || card == null) return;
+            if (!_handItemCards.TryGetValue(((ItemName)itemName, durability, source), out var card) || card == null) return;
             // 镜像数量（BattlePlayer 已扣）：非货币物品牌 count=条目真源——从本地快照读当前值
             var snapshot = _session?.Player?.LatestSnapshot;
             PlayerResourceState myRes = null;
@@ -618,7 +630,8 @@ namespace GIC.Battle
                 foreach (var entry in myRes.handCards)
                 {
                     if ((CardType)entry.cardType == CardType.Item && entry.value == itemName
-                        && entry.durability == durability)
+                        && entry.durability == durability
+                        && (entry.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : entry.source) == source)
                     {
                         count = entry.count;
                         break;
@@ -631,7 +644,7 @@ namespace GIC.Battle
         /// <summary>获得物品卡命令（命座授予/死亡掠夺）：已有实例卡=刷数量角标（镜像已并，同
         /// OnItemConsumedHandler 模式读本地快照条目——按 (物品,实例耐久) 匹配，掠夺物新耐久=新实例）；
         /// **新实例=全量重建**（卡列表签名已变——新槽位长出来，下一拍快照自然对账）</summary>
-        private void OnItemGainedHandler(string playerId, int itemName, int amount, int durability)
+        private void OnItemGainedHandler(string playerId, int itemName, int amount, int durability, int source)
         {
             if (playerId != _myPlayerId) return;
             var snapshot = _session?.Player?.LatestSnapshot;
@@ -644,13 +657,14 @@ namespace GIC.Battle
                 }
             }
             if (myRes == null) return;
-            if (_handItemCards.TryGetValue(((ItemName)itemName, durability), out var card) && card != null)
+            if (_handItemCards.TryGetValue(((ItemName)itemName, durability, source), out var card) && card != null)
             {
                 int count = 0;
                 foreach (var entry in myRes.handCards)
                 {
                     if ((CardType)entry.cardType == CardType.Item && entry.value == itemName
-                        && entry.durability == durability)
+                        && entry.durability == durability
+                        && (entry.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : entry.source) == source)
                     {
                         count = entry.count;
                         break;
@@ -743,6 +757,7 @@ namespace GIC.Battle
                 _session.SelectTimerPaused = BrowseUiOpen;
 
             UpdateHandHover(); // 手牌下沉/接近上移（独立于阶段轮询，自带空守卫）
+            UpdateHandCardPresentation(); // 角色共享 CD、恢复遮罩与就绪高闪
             if (_keyboardSkillDef == null)
             {
                 UpdateAimHover(); // 键盘会话在 LateUpdate 独占技能瞄准预览。
@@ -1072,7 +1087,9 @@ namespace GIC.Battle
                     {
                         // 普通物品牌持有引用（C-1 统一消耗模型）：技能吃物品时即时刷新数量角标
                         //（**键含实例耐久**——决策八十一：装备条目按耐久分实例）
-                        _handItemCards[(cardId.AsItemName(), handEntry.durability)] = card;
+                        int source = handEntry.source == (int)HandCardSource.Unspecified
+                            ? (int)HandCardSource.Regular : handEntry.source;
+                        _handItemCards[(cardId.AsItemName(), handEntry.durability, source)] = card;
                     }
                 }
 
@@ -1106,7 +1123,8 @@ namespace GIC.Battle
                 var capturedKey = HandEntryKey(handEntry); // 装备条目键含实例耐久（决策八十一）
                 btn.onClick.AddListener(() => OnHandCardClicked(capturedKey));
                 _handCardButtons.Add(btn);
-                AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value, handEntry.durability);
+                AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value,
+                    handEntry.durability, handEntry.source);
                 builtIndex++;
             }
             WriteBackHandDisplayOrder(); // 显示序缓存=本次实铺序（剪除已不存在的键；拖拽重排经此跨重建保持）
@@ -1222,11 +1240,12 @@ namespace GIC.Battle
         /// 物品分支）：点格=同格多候选轮换+precise 立牌直选、待定目标描边、「完成选择」=确认提交
         /// （SubmitAim 物品分支单出口）、拖回手牌区/点非可选格/取消钮/阶段切换=反悔弹回（ExitAiming
         /// 统一收口）。</summary>
-        private void EnterItemUseAim(int itemNameValue)
+        private void EnterItemUseAim(int itemNameValue, int source)
         {
             if (_state != HudState.Idle) return; // 仅手牌态可起（同部署）
             ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：起物品瞄准自动切回主世界
             _itemUseAimItem = itemNameValue;
+            _itemUseAimSource = source;
             _state = HudState.Aiming;
             _aimDef = null; // 玩家级会话（无技能按钮定义——同部署/升命）
             _pendingAimCell = null; // 新会话待定清零（防陈旧提交）
@@ -1262,12 +1281,13 @@ namespace GIC.Battle
         /// 同格多候选轮换+precise 立牌直选+待定目标描边、「完成选择」=确认提交 SubmitAim 装备分支
         /// 单出口、拖回/点非可选格/取消钮/阶段切换=反悔弹回）。durability=拖出卡的实例耐久（提交
         /// 载荷 equipDurability——决策八十一：装备条目按耐久分实例）</summary>
-        private void EnterEquipAim(int itemNameValue, int durability)
+        private void EnterEquipAim(int itemNameValue, int durability, int source)
         {
             if (_state != HudState.Idle) return; // 仅手牌态可起（同部署/饮用）
             ReturnToMainWorldForAim(); // 地脉视角=纯观察（决策九十一）：起装备瞄准自动切回主世界
             _equipAimItem = itemNameValue;
             _equipAimDurability = durability;
+            _equipAimSource = source;
             _state = HudState.Aiming;
             _aimDef = null; // 玩家级会话（无技能按钮定义——同部署/饮用/升命）
             _pendingAimCell = null; // 新会话待定清零（防陈旧提交）
@@ -1901,8 +1921,10 @@ namespace GIC.Battle
             bool wasEquipAim = _equipAimItem != 0; // 装备会话同构收口（装备批 2026-10-18）
             _deployAimUnit = 0;
             _itemUseAimItem = 0;
+            _itemUseAimSource = 0;
             _equipAimItem = 0;
             _equipAimDurability = 0; // 装备实例耐久随会话清（决策八十一）
+            _equipAimSource = 0;
             if (wasDeployAim || wasItemUseAim || wasEquipAim)
             {
                 _state = HudState.Idle;
@@ -2131,33 +2153,26 @@ namespace GIC.Battle
         {
             if (deployData == null || deployData.unitType != UnitType.Building) return true;
             if (snapshot == null) return false;
-            bool hasCoreAlive = false, hasRequiredStar = false;
-            int requiredStar = deployData.starLevel - 1;
             foreach (var u in snapshot.units)
             {
                 if (u.playerId != _myPlayerId || u.isCorpse != 0) continue;
                 var data = TryGetUnitData(u.unitName);
-                if (data == null || data.unitType != UnitType.Building) continue;
-                bool isCore = data.tags != null
-                    && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0;
-                if (isCore) { hasCoreAlive = true; continue; } // 核心=5★，恒≠N-1(≤4) 不占链位
-                if (data.starLevel == requiredStar) hasRequiredStar = true;
+                if (data != null && data.unitType == UnitType.Building && data.tags != null
+                    && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0) return true;
             }
-            return deployData.starLevel <= 1 ? hasCoreAlive : hasRequiredStar;
+            return false;
         }
 
-        /// <summary>建筑上限镜像（Host PassesBuildingLimit 快照同口径）：我方存活非核心建筑
-        /// &lt; DeployUnitExecutor.MaxBuildingsPerPlayer(3)</summary>
+        /// <summary>建筑上限镜像（Host PassesBuildingLimit 快照同口径）：我方同时施工建筑
+        /// &lt; DeployUnitExecutor.MaxBuildingsPerPlayer(3)；完工和同名建筑不占额度。</summary>
         private bool PassesBuildingLimitPreview(UnitConfig.UnitData deployData, BattleSnapshot snapshot)
         {
             if (deployData == null || deployData.unitType != UnitType.Building) return true;
             if (snapshot == null) return false;
             int count = 0;
-            string deployName = deployData.unitName.ToString();
             foreach (var u in snapshot.units)
             {
-                if (u.playerId != _myPlayerId || u.isCorpse != 0) continue;
-                if (u.unitName != deployName) continue; // 同种（同名）计数——拍板 #4 勘正 2026-10-22：每种上限 3
+                if (u.playerId != _myPlayerId || u.isCorpse != 0 || !u.isUnderConstruction) continue;
                 var data = TryGetUnitData(u.unitName);
                 if (data == null || data.unitType != UnitType.Building) continue;
                 if (data.tags != null && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0) continue;
@@ -2191,6 +2206,7 @@ namespace GIC.Battle
                     playerId = _myPlayerId,
                     actionType = ActionType.UseItem,
                     useItemId = _itemUseAimItem,
+                    itemCardSource = _itemUseAimSource,
                     targetUnitId = drinker.unitId,
                 };
                 // 日志先于 SubmitAction（同部署分支勘正——ExitAiming 同步清零会把物品读成 None）
@@ -2233,6 +2249,7 @@ namespace GIC.Battle
                     actionType = ActionType.EquipItem,
                     equipItemId = _equipAimItem,
                     equipDurability = _equipAimDurability, // 实例耐久（决策八十一——Host 按此实例消耗）
+                    itemCardSource = _equipAimSource,
                     targetUnitId = equipTarget.unitId,
                 };
                 // 日志先于 SubmitAction（同饮用分支勘正——ExitAiming 同步清零）

@@ -261,6 +261,10 @@ MonoBehaviour:
       sword and acts on his own, requiring no command.
     m_Metadata:
       m_Items: []
+  - m_Id: 3018
+    m_Localized: "A workshop where Mondstadt's alchemists research and prepare materials, now supporting the front lines with a steady stream of supplies."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

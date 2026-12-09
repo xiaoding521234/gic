@@ -57,6 +57,27 @@ namespace GIC.Battle
         /// <summary>周期召唤从部署 tick 起计时，以最近一次成功召唤 tick 重置。</summary>
         internal int PeriodicSummonAnchorTick;
 
+        // ==================== 建筑施工（卡牌建筑大改 M2） ====================
+
+        /// <summary>是否仍在施工。施工中仍是可受击的正常在场单位，但不产效、不售货、不提供部署锚。</summary>
+        [NonSerialized] public bool IsUnderConstruction;
+
+        /// <summary>施工开始与完工的绝对 tick；完工后保留用于快照和确定性对账。</summary>
+        [NonSerialized] public int ConstructionStartTick;
+        [NonSerialized] public int ConstructionFinishTick;
+
+        /// <summary>施工生命档位计算使用的配置基础生命。</summary>
+        [NonSerialized] public int ConstructionBaseHp;
+
+        /// <summary>已幂等应用的施工档位（0~10）；10 表示已经完工。</summary>
+        [NonSerialized] public int ConstructionStep;
+
+        /// <summary>完工赠卡与首批货是否已经结算；用于快照恢复后防止重复补货。</summary>
+        [NonSerialized] public bool CommercialInitialized;
+
+        /// <summary>当前建筑实例已购买的升级 optionId；按配置中的互斥组校验。</summary>
+        public readonly List<string> BuildingUpgradeIds = new List<string>();
+
         // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
 
         /// <summary>当前维度（多维度体系：主世界单位恒 MainWorld〔默认零赋值〕；灵魂=LeyLine；

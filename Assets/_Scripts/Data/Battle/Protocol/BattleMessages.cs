@@ -42,7 +42,7 @@ namespace GIC.Data
     public class BattleStartMessage
     {
         // 模拟代码或协议变更时递增；规则资产另由指纹识别。
-        public const int CurrentRulesVersion = 12;
+        public const int CurrentRulesVersion = 13;
         public const string RulesMismatchMessage = "战斗规则版本或配置不一致，请使用同一版本和同一套规则配置。";
         public int rulesVersion;
         public string rulesFingerprint;

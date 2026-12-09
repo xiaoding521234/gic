@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using GIC.Data;
 namespace GIC.Battle
@@ -37,7 +38,7 @@ namespace GIC.Battle
             foreach (var kv in _sim.SortedUnits())
             {
                 var unit = kv.Value;
-                if (unit == null || BattleSimState.IsDead(unit)) continue;
+                if (unit == null || BattleSimState.IsDead(unit) || unit.IsUnderConstruction) continue;
                 var data = unit.RawData;
                 if (data == null || data.unitType != UnitType.Building || data.建筑效果 == BuildingEffectKind.None) continue;
                 var identity = unit.GetUnitComponent<UnitIdentity>();
@@ -56,19 +57,26 @@ namespace GIC.Battle
                     case BuildingEffectKind.EnergyAura:
                     {
                         if (data.效果半径 <= 0 || data.效果数值 <= 0) break;
+                        int auraRadiusCm = data.效果半径;
+                        if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.BannerRange))
+                            auraRadiusCm += BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.BannerRange)?.radiusCm ?? 200;
+                        int energyGain = data.效果数值;
+                        if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.BannerEnergy))
+                            energyGain += BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.BannerEnergy)?.value ?? 2;
                         var center = _sim.GetPosition(building.unit);
                         foreach (var tkv in _sim.SortedUnits())
                         {
                             var target = tkv.Value;
                             if (target == null) continue;
                             var targetIdentity = target.GetUnitComponent<UnitIdentity>();
-                            if (targetIdentity == null || targetIdentity.Team != building.identity.Team) continue; // 我方（Team 域，歌声之环同口径）
+                            if (targetIdentity == null || targetIdentity.Team != building.identity.Team) continue;
                             var targetData = target.RawData;
-                            if (targetData != null && targetData.unitType == UnitType.Building) continue; // 非建筑（拍板 #8）
-                            // 倒下角色照常（拍板 #8 含倒下；眷属/建筑无尸体=自然缺席）
-                            long auraR = (long)data.效果半径 * CellMetrics.CellSizeCm; // 欧氏平方（决策九十五迁移：切比雪夫→欧氏）
+                            if (targetData != null && targetData.unitType == UnitType.Building) continue;
+                            long auraR = auraRadiusCm;
                             if (_sim.GetPosition(target).SquaredEuclideanCmTo(center) > auraR * auraR) continue;
-                            effects.Add(new EnergyEffect(tkv.Key, data.效果数值, EnergyEffect.CategoryBuildingGain)
+                            effects.Add(new EnergyEffect(tkv.Key, energyGain, EnergyEffect.CategoryBuildingGain)
                             {
                                 SourceUnitId = building.id,
                             });
@@ -78,10 +86,26 @@ namespace GIC.Battle
                     case BuildingEffectKind.MoraIncome:
                     {
                         if (data.效果数值 <= 0) break;
-                        int moraGain = _sim.ScaleMoraIncome(building.identity.OwnerPlayerID, data.效果数值);
+                        int baseGain = data.效果数值;
+                        if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.AlchemyMora))
+                            baseGain += BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.AlchemyMora)?.value ?? 5;
+                        int moraGain = _sim.ScaleMoraIncome(building.identity.OwnerPlayerID, baseGain);
                         _sim.ApplyMoraDelta(building.identity.OwnerPlayerID, moraGain);
                         extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
                             BattleCommand.StatKindMora, moraGain));
+                        break;
+                    }
+                    case BuildingEffectKind.StaminaIncome:
+                    {
+                        if (data.效果数值 <= 0) break;
+                        int staminaGain = data.效果数值;
+                        if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.RestaurantStamina))
+                            staminaGain += BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.RestaurantStamina)?.value ?? 5;
+                        _sim.ApplyStaminaDelta(building.identity.OwnerPlayerID, staminaGain);
+                        extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
+                            BattleCommand.StatKindStamina, staminaGain));
                         break;
                     }
                     case BuildingEffectKind.PeriodicSummon:
@@ -113,19 +137,34 @@ namespace GIC.Battle
                     case BuildingEffectKind.HealWounded:
                     {
                         if (data.效果数值 <= 0) break;
-                        int healAmount = data.效果数值 * data.GetEffectiveAttack() / 100; // 末点截断（整数除法）
+                        int healPercent = data.效果数值;
+                        if (BuildingCommerceSystem.HasUpgrade(building.unit, BuildingUpgradeEffectKind.CathedralHealing))
+                            healPercent = BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.CathedralHealing)?.value ?? 30;
+                        int healAmount = healPercent * data.GetEffectiveAttack() / 100;
                         if (healAmount <= 0) break;
+                        bool overflowToSanity = BuildingCommerceSystem.HasUpgrade(building.unit,
+                            BuildingUpgradeEffectKind.CathedralOverflowSanity);
                         foreach (var tkv in _sim.SortedUnits())
                         {
                             var target = tkv.Value;
-                            if (target == null || BattleSimState.IsDead(target)) continue; // 存活（拍板 #9）
+                            if (target == null || BattleSimState.IsDead(target) || target.RawData?.IsCharacter != true)
+                                continue;
                             var targetIdentity = target.GetUnitComponent<UnitIdentity>();
                             if (targetIdentity == null || targetIdentity.Team != building.identity.Team) continue;
                             var stats = target.GetUnitComponent<UnitStats>();
                             if (stats == null) continue;
                             var hp = stats.GetStatStruct(StatType.HP);
-                            if (hp.Max <= 0 || hp.Value * 100 >= data.效果阈值 * hp.Max) continue; // 低于阈值才奶
-                            effects.Add(new HealEffect(building.id, tkv.Key, healAmount));
+                            int missing = hp.Max - hp.Value;
+                            if (hp.Max <= 0 || missing <= 0) continue;
+                            int actualHeal = Math.Min(missing, healAmount);
+                            effects.Add(new HealEffect(building.id, tkv.Key, actualHeal));
+                            int overflow = healAmount - actualHeal;
+                            if (!overflowToSanity || overflow <= 0) continue;
+                            int sanityPercent = BuildingCommerceSystem.FindEffectOption(building.unit,
+                                BuildingUpgradeEffectKind.CathedralOverflowSanity)?.value ?? 20;
+                            int sanityGain = overflow * sanityPercent / 100;
+                            if (sanityGain > 0) effects.Add(new SanityEffect(tkv.Key, sanityGain));
                         }
                         break;
                     }
@@ -140,7 +179,7 @@ namespace GIC.Battle
         /// 等效果拍（用户拍板「注意建筑的效果不一定是在回合结束才生效了」——拍板原文照录）</summary>
         public void CollectEnergySummon(Unit unit, float hitSeconds)
         {
-            if (unit == null) return;
+            if (unit == null || unit.IsUnderConstruction) return;
             var data = unit.RawData;
             if (data == null || data.unitType != UnitType.Building
                 || data.建筑效果 != BuildingEffectKind.EnergySummon) return;
@@ -170,7 +209,8 @@ namespace GIC.Battle
             foreach (var (buildingId, hitSeconds) in _pendingSummons)
             {
                 var building = _sim.GetUnit(buildingId);
-                if (building == null || BattleSimState.IsDead(building)) continue; // 同段死亡=取消
+                if (building == null || BattleSimState.IsDead(building) || building.IsUnderConstruction)
+                    continue; // 同段死亡或仍在施工=取消，不发消费/召唤事实
                 var data = building.RawData;
                 if (data == null || data.召唤单位 == UnitName.Amber) continue; // 召唤缺省防误配
                 var identity = building.GetUnitComponent<UnitIdentity>();
@@ -180,8 +220,12 @@ namespace GIC.Battle
                 BattleResolver.ApplyHitMs(consume, hitSeconds);
                 segment.commands.Add(consume);
                 facts.Add(new BuildingSummonFactEffect(buildingId)); // 过阈事实（对账凭据——消费命令必产）
-                if (DeployUnitExecutor.TrySummonAtNearestCell(_sim, identity.OwnerPlayerID, data.召唤单位,
-                        _sim.GetPosition(building), out var summonCommand))
+                bool summoned = data.unitName == UnitName.KnightsOfFavonius
+                    ? DeployUnitExecutor.TrySummonNearEnemy(_sim, identity.OwnerPlayerID, data.召唤单位,
+                        _sim.GetPosition(building), out var summonCommand)
+                    : DeployUnitExecutor.TrySummonAtNearestCell(_sim, identity.OwnerPlayerID, data.召唤单位,
+                        _sim.GetPosition(building), out summonCommand);
+                if (summoned)
                 {
                     summonCommand.sliceIndex = sliceIndex;
                     summonCommand.indexInSlice = segment.commands.Count;

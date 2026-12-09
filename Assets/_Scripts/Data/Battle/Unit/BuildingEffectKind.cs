@@ -27,5 +27,8 @@ namespace GIC.Data
 
         [InspectorName("元能引擎召唤（初始元能+每 2 秒自充+过阈即召消耗）")]
         EnergySummon = 5,
+
+        [InspectorName("体力收入（每 2 秒己方玩家+体力）")]
+        StaminaIncome = 6,
     }
 }

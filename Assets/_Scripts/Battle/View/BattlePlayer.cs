@@ -167,16 +167,22 @@ namespace GIC.Battle
         /// ItemConsume 命令消费点——参数=玩家ID / 物品名（ItemName）/ 消耗量 / 实例耐久（决策八十一：
         /// 装备条目按耐久分实例，非装备恒 0）。本类先扣本地快照 handCards 镜像（减尽移除条目），
         /// HUD 订阅刷新对应卡角标；快照权威兜底</summary>
-        public event Action<string, int, int, int> OnItemConsumed;
+        public event Action<string, int, int, int, int> OnItemConsumed;
 
         /// <summary>手牌物品牌获得（命座授予/死亡掠夺）：ItemGain 命令消费点——参数=玩家ID /
         /// 物品名（ItemName）/ 获得量 / 实例耐久（决策八十一：掠夺物耐久不变保留、新鲜授予=配置满值；
         /// 客户端按 (物品,耐久) 条目镜像）。本类先并本地快照 handCards 镜像（有则加数量/无则加卡
         /// ——GainCard 对偶），HUD 订阅重建手牌（新实例=新槽位）；快照权威兜底</summary>
-        public event Action<string, int, int, int> OnItemGained;
+        public event Action<string, int, int, int, int> OnItemGained;
 
         /// <summary>获得单位卡事件（购买批 2026-10-22：购买角色/建筑卡入手牌——订阅方 HUD 重建手牌）</summary>
         public event Action<string, int, int> OnUnitCardGained;
+
+        /// <summary>角色卡成功打出后通知 HUD 重建手牌；扣卡与共享 CD 已先写入本地快照镜像。</summary>
+        public event Action<string> OnUnitCardPlayed;
+
+        /// <summary>共享货仓或建筑升级镜像发生变化，购买页据此即时刷新。</summary>
+        public event Action BuildingCommerceChanged;
 
         /// <summary>战斗结束事件（2026-09-25 三轮审查 S10 轻量全灭软停；订阅方=HUD 胜负提示，
         /// 结算画面=B8）</summary>
@@ -206,6 +212,11 @@ namespace GIC.Battle
 
         private BattlePhase _clientPhase = BattlePhase.Idle;
         private int _clientSecond;
+        private int _latestSegmentTick;
+
+        /// <summary>客户端已收到的最新权威逻辑 tick，供绝对 readyTick 的本地预检使用。</summary>
+        public int CurrentTick => Math.Max(_clientSecond * BattleMetrics.TicksPerSecond, _latestSegmentTick);
+
         private float _clientSelectRemaining = -1f; // 即时制恒 -1（无选择倒计时；保留字段供 BattleSession 门面读取）
 
         /// <summary>消息流派生相位（客户端专用；**仅相位真变化**时广播+驱动两态立牌模型——
@@ -747,6 +758,8 @@ namespace GIC.Battle
                     view.SetFrozenVisual(state.isFrozen != 0);
                     view.SetAttachedElement((ElementType)state.dyedElement); // 附着元素（权威态）
                     view.SetHp(state.hp, state.maxHp);
+                    if (IsBuildingState(state))
+                        view.SetConstructionState(state, message.snapshot.turnNumber * BattleMetrics.TicksPerSecond, true);
                     view.SetEnergy(state.energy, state.maxEnergy); // 元能（权威态；B6a）
                     view.SetSanity(state.sanity); // 理智（权威态；2026-09-30 歌声之环批）
                     view.SetConstellation(state.constellation, ResolveIsFamiliar(state)); // 命座+眷属（2026-10-06 命座徽章批）
@@ -783,6 +796,7 @@ namespace GIC.Battle
 
         public void OnSegment(SegmentMessage message)
         {
+            if (message?.segment != null) _latestSegmentTick = Math.Max(_latestSegmentTick, message.segment.startTick);
             // 即时制（docs/active/49 A3/D1）：不再由片派生 Resolving 相位——秒拍段每秒到达，
             // 旧逻辑会让客户端相位在 Selecting↔Resolving 间每秒振荡并触发全场立牌重排。
             // 相位唯一派生源=快照（Selecting 常驻）+ BattleOver（Finished）。
@@ -1703,6 +1717,29 @@ namespace GIC.Battle
                         }
                         break;
 
+                    case BattleCommandType.BannerChestSpawn:
+                    {
+                        var node = new ResourceNodeState
+                        {
+                            kind = (int)ResourceNodeKind.BannerChest,
+                            cell = command.cell,
+                            remainingCharges = 1,
+                            ownerTeam = command.metadata,
+                        };
+                        if (LatestSnapshot != null)
+                        {
+                            LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
+                            LatestSnapshot.resourceNodes.Add(node);
+                        }
+                        _board?.UpsertResourceNode(node);
+                        break;
+                    }
+                    case BattleCommandType.BannerChestOpen:
+                        if (LatestSnapshot != null)
+                            LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
+                        _board?.ApplyResourceHarvest(command.cell, 0);
+                        break;
+
                     case BattleCommandType.ResourceHarvest:
                         _overheadBars?.CancelHarvest(command.actorUnitId);
                         // 资源点采集（docs/47，2026-10-27）：采集事实镜像——BattleBoard 表现件余量/耗尽
@@ -1726,13 +1763,13 @@ namespace GIC.Battle
                                 {
                                     if (_board == null) return;
                                     _board.ApplyResourceHarvest(harvestCell, harvestRemaining);
-                                    if (_fog == null || _fog.IsExplored(harvestCell))
+                                    if (harvestGain > 0 && (_fog == null || _fog.IsExplored(harvestCell)))
                                         SpawnMoraHarvestNumber(harvestCell, harvestGain);
                                 })));
                             else
                             {
                                 _board.ApplyResourceHarvest(harvestCell, harvestRemaining);
-                                if (_fog == null || _fog.IsExplored(harvestCell))
+                                if (harvestGain > 0 && (_fog == null || _fog.IsExplored(harvestCell)))
                                     SpawnMoraHarvestNumber(harvestCell, harvestGain);
                             }
                         }
@@ -1799,12 +1836,16 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.ItemConsume:
-                        // 物品消耗（统一消耗模型 C-1）：先扣本地 handCards 镜像（按 (物品,实例耐久) 条目
-                        // 匹配——决策八十一；减尽移除条目），再广播 HUD 刷新角标；下一拍快照权威兜底
+                    {
+                        // 按命令携带的实际来源扣减；旧命令缺省来源按 Regular 归一。
+                        var source = command.cardSource == (int)HandCardSource.Unspecified
+                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
                         ApplyItemConsumeToLocalHand(command.targetUnitId, (ItemName)command.metadata,
-                            command.value, command.buffLevel);
-                        OnItemConsumed?.Invoke(command.targetUnitId, command.metadata, command.value, command.buffLevel);
+                            command.value, command.buffLevel, source);
+                        OnItemConsumed?.Invoke(command.targetUnitId, command.metadata, command.value,
+                            command.buffLevel, (int)source);
                         break;
+                    }
 
                     case BattleCommandType.EquipItem:
                         // 装备/耐久刷新（装备批 2026-10-18）：血条右侧图标行增改——value=物品名、
@@ -1821,26 +1862,44 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.ItemGain:
-                        // 获得物品卡（命座授予/死亡掠夺）：本地手牌镜像新增（GainCard 对偶——按 (物品,
-                        // 实例耐久) 条目合并/新建，掠夺物耐久保留）；HUD 重建手牌（新实例=新槽位）；
-                        // 下一拍快照权威自愈
+                    {
+                        var source = command.cardSource == (int)HandCardSource.Unspecified
+                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
                         ApplyItemGainToLocalHand(command.targetUnitId, (ItemName)command.metadata,
-                            command.value, command.buffLevel);
-                        OnItemGained?.Invoke(command.targetUnitId, command.metadata, command.value, command.buffLevel);
+                            command.value, command.buffLevel, source);
+                        OnItemGained?.Invoke(command.targetUnitId, command.metadata, command.value,
+                            command.buffLevel, (int)source);
                         break;
+                    }
 
                     case BattleCommandType.CardGain:
-                        // 获得单位卡（购买批 2026-10-22，决策八十六：购买角色/建筑卡入手牌）：
-                        // 本地手牌镜像新增（count 合并/新建）+HUD 重建手牌；下一拍快照权威自愈
-                        ApplyCardGainToLocalHand(command.targetUnitId, command.metadata, command.value);
+                    {
+                        var source = command.cardSource == (int)HandCardSource.Unspecified
+                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
+                        ApplyCardGainToLocalHand(command.targetUnitId, command.metadata, command.value, source);
                         OnUnitCardGained?.Invoke(command.targetUnitId, command.metadata, command.value);
+                        break;
+                    }
+
+                    case BattleCommandType.CardPlay:
+                        ApplyCardPlayToLocalHand(command.targetUnitId, command.metadata, command.value,
+                            (HandCardSource)command.cardSource, command.characterCardReadyTick);
+                        OnUnitCardPlayed?.Invoke(command.targetUnitId);
+                        break;
+
+                    case BattleCommandType.BuildingStockChange:
+                        ApplyBuildingStockToLocal(command);
+                        break;
+
+                    case BattleCommandType.BuildingUpgrade:
+                        ApplyBuildingUpgradeToLocal(command);
                         break;
 
                     case BattleCommandType.Summon:
                         // 部署登场（B6c）：按命令携带的全量状态即时建 view（快照权威自愈兜底）
                         if (command.summonUnit != null && !_views.ContainsKey(command.summonUnit.unitId))
                         {
-                            CreateView(command.summonUnit);
+                            CreateView(command.summonUnit, fromSnapshot: false);
                             _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
                             RefreshAllFormations();
                             // 迷雾追拍七：视野缓存预热（召唤单位不在当前快照——防部署先揭回落半径）
@@ -2321,7 +2380,8 @@ namespace GIC.Battle
         /// <summary>物品消耗命令扣本地手牌镜像（统一消耗模型 C-1）：LatestSnapshot.resources 内该玩家
         /// handCards 条目数量减/减尽移除——片内即时反映（HUD 角标刷新走 OnItemConsumed 事件）；
         /// 非我方玩家命令仅镜像维护（HUD 只刷我方手牌），下一拍快照权威兜底</summary>
-        private void ApplyItemConsumeToLocalHand(string playerId, ItemName item, int amount, int durability)
+        private void ApplyItemConsumeToLocalHand(string playerId, ItemName item, int amount, int durability,
+            HandCardSource source)
         {
             var snapshot = LatestSnapshot;
             if (snapshot == null) return;
@@ -2334,12 +2394,13 @@ namespace GIC.Battle
             HandCard target = null;
             foreach (var entry in res.handCards)
             {
+                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
                 if ((CardType)entry.cardType == CardType.Item && entry.value == (int)item
-                    && entry.durability == durability) { target = entry; break; }
+                    && entry.durability == durability && entrySource == source) { target = entry; break; }
             }
             if (target == null)
             {
-                GICLog.Warn($"[BattlePlayer] ItemConsume 镜像无条目（{playerId} {item}×{amount} 耐久{durability}）——快照权威自愈兜底");
+                GICLog.Warn($"[BattlePlayer] ItemConsume 镜像无条目（{playerId} {item}×{amount} 耐久{durability} 来源{source}）——快照权威自愈兜底");
                 return;
             }
             target.count -= amount;
@@ -2351,7 +2412,8 @@ namespace GIC.Battle
         /// 该玩家 handCards 条目按 (物品,实例耐久) 匹配——有则加数量/无则新建携带耐久条目（GainCard
         /// 对偶——装备按耐久分实例，掠夺物耐久不变保留；货币卡走资源池不在此列）；
         /// HUD 重建走 OnItemGained 事件；下一拍快照权威兜底</summary>
-        private void ApplyItemGainToLocalHand(string playerId, ItemName item, int amount, int durability)
+        private void ApplyItemGainToLocalHand(string playerId, ItemName item, int amount, int durability,
+            HandCardSource source)
         {
             var snapshot = LatestSnapshot;
             if (snapshot == null) return;
@@ -2363,14 +2425,15 @@ namespace GIC.Battle
             if (res == null) return;
             foreach (var entry in res.handCards)
             {
+                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
                 if ((CardType)entry.cardType == CardType.Item && entry.value == (int)item
-                    && entry.durability == durability)
+                    && entry.durability == durability && entrySource == source)
                 {
                     entry.count += amount;
                     return;
                 }
             }
-            var newCard = new HandCard(new CardId(item), amount);
+            var newCard = new HandCard(new CardId(item), amount, source);
             newCard.durability = durability;
             res.handCards.Add(newCard);
         }
@@ -2378,7 +2441,7 @@ namespace GIC.Battle
         /// <summary>获得单位卡的本地手牌镜像（购买批 2026-10-22）：按 (Unit, value) 条目合并数量/
         /// 新建条目（单位卡无耐久实例语义——同种角色多张合并 count）；镜像后 HUD 经 OnUnitCardGained
         /// 重建手牌，下一拍快照权威自愈</summary>
-        private void ApplyCardGainToLocalHand(string playerId, int unitName, int amount)
+        private void ApplyCardGainToLocalHand(string playerId, int unitName, int amount, HandCardSource source)
         {
             var snapshot = LatestSnapshot;
             if (snapshot == null) return;
@@ -2390,13 +2453,96 @@ namespace GIC.Battle
             if (res == null) return;
             foreach (var entry in res.handCards)
             {
-                if ((CardType)entry.cardType == CardType.Unit && entry.value == unitName)
+                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
+                if ((CardType)entry.cardType == CardType.Unit && entry.value == unitName && entrySource == source)
                 {
                     entry.count += amount;
                     return;
                 }
             }
-            res.handCards.Add(new HandCard(new CardId((UnitName)unitName), amount));
+            res.handCards.Add(new HandCard(new CardId((UnitName)unitName), amount, source));
+        }
+
+        /// <summary>角色卡打出事实镜像：按精确来源扣减实际数量，并同步该玩家角色共享 readyTick。</summary>
+        private void ApplyCardPlayToLocalHand(string playerId, int unitName, int consumed,
+            HandCardSource source, int readyTick)
+        {
+            var snapshot = LatestSnapshot;
+            if (snapshot == null) return;
+            PlayerResourceState res = null;
+            foreach (var r in snapshot.resources)
+            {
+                if (r.playerId == playerId) { res = r; break; }
+            }
+            if (res == null) return;
+            res.characterCardReadyTick = readyTick;
+            if (consumed <= 0) return;
+            foreach (var entry in res.handCards)
+            {
+                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
+                if ((CardType)entry.cardType != CardType.Unit || entry.value != unitName || entrySource != source)
+                    continue;
+                entry.count -= consumed;
+                if (entry.count <= 0) res.handCards.Remove(entry);
+                return;
+            }
+            GICLog.Warn($"[BattlePlayer] CardPlay 镜像无条目（{playerId} {(UnitName)unitName} 来源{source}）——快照权威自愈兜底");
+        }
+
+        private PlayerResourceState FindLocalResource(string playerId)
+        {
+            if (LatestSnapshot?.resources == null) return null;
+            foreach (var resource in LatestSnapshot.resources)
+                if (resource.playerId == playerId) return resource;
+            return null;
+        }
+
+        /// <summary>共享货仓命令镜像：按玩家、建筑类型和卡 ID 更新库存，下一拍快照权威自愈。</summary>
+        private void ApplyBuildingStockToLocal(BattleCommand command)
+        {
+            var res = FindLocalResource(command.actorUnitId);
+            if (res == null) return;
+            string building = ((UnitName)command.buildingUnitName).ToString();
+            BuildingStockState stock = null;
+            foreach (var candidate in res.buildingStocks)
+                if (candidate.buildingUnitName == building) { stock = candidate; break; }
+            if (stock == null)
+            {
+                stock = new BuildingStockState { buildingUnitName = building };
+                res.buildingStocks.Add(stock);
+            }
+            BuildingStockCardState card = null;
+            foreach (var candidate in stock.cards)
+                if (candidate.cardType == command.direction && candidate.cardValue == command.metadata)
+                {
+                    card = candidate;
+                    break;
+                }
+            if (card == null)
+            {
+                card = new BuildingStockCardState
+                {
+                    cardType = command.direction,
+                    cardValue = command.metadata,
+                };
+                stock.cards.Add(card);
+            }
+            card.count = command.value;
+            BuildingCommerceChanged?.Invoke();
+        }
+
+        /// <summary>建筑升级命令镜像：立即标记对应实例，购买页无需等待下一拍快照。</summary>
+        private void ApplyBuildingUpgradeToLocal(BattleCommand command)
+        {
+            if (LatestSnapshot?.units == null) return;
+            foreach (var state in LatestSnapshot.units)
+            {
+                if (state.unitId != command.targetUnitId) continue;
+                if (!state.buildingUpgradeIds.Contains(command.buildingUpgradeId))
+                    state.buildingUpgradeIds.Add(command.buildingUpgradeId);
+                break;
+            }
+            BuildingCommerceChanged?.Invoke();
         }
 
         /// <summary>原神式伤害数字层懒建（随 BattleScreen 场景卸载消亡）</summary>
@@ -2448,6 +2594,16 @@ namespace GIC.Battle
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
             if (view == null) yield break;
+            if (view.PlayBuildingDestruction())
+            {
+                // 原立牌立即退出，独立刚体碎片自行在 6 秒内淡出；不再播放旧 0.45 秒整牌渐隐。
+                view.DisposeVideoPlayback();
+                _overheadBars?.Unregister(view);
+                _customProjectiles.Remove(view.UnitId);
+                _views.Remove(view.UnitId);
+                Destroy(view.gameObject);
+                yield break;
+            }
             view.BeginDeathDissolve();
             float elapsed = 0f;
             while (elapsed < fadeSeconds && view != null)
@@ -2494,6 +2650,11 @@ namespace GIC.Battle
             _fog?.Clear(); // 迷雾批 2026-10-17：探索集/雾面/隐藏态随场同清
         }
 
+        private bool IsBuildingState(UnitState state)
+            => state != null && Enum.TryParse<UnitName>(state.unitName, out var name)
+                && _unitConfig != null && _unitConfig.TryGetUnitData(name, out var data)
+                && data.unitType == UnitType.Building;
+
         /// <summary>层级→眷属判定（命座徽章门控数据，2026-10-06）：快照 tier 优先（0=未填回落星级换算，
         /// 与 BattleHud.TierOfUnit 同口径——沙盒 TierOverrideStars 覆盖随快照 tier 生效）。
         /// **2026-11-09 眷属批：建筑一律不算眷属**——本判定同时驱动「立牌缩到 70% / 头顶条 0.7 无刻度」，
@@ -2518,7 +2679,7 @@ namespace GIC.Battle
                     ? BattleMetrics.FamiliarVisualScale : 1f)
                 / (data.立牌主体占比 > 0.05f ? Mathf.Min(data.立牌主体占比, 1.2f) : 1f);
 
-        private void CreateView(UnitState state)
+        private void CreateView(UnitState state, bool fromSnapshot = true)
         {
             if (_views.ContainsKey(state.unitId)) return;
 
@@ -2640,6 +2801,8 @@ namespace GIC.Battle
                 view.PrewarmActionClips(prewarmClips); // 只准备解码器；首帧显现由当前播放请求负责。
             RegisterMoveVideo(view, moveVideo, releaseRate: 1f);
             EnsureOverheadBars().Register(view, hpBarColor);
+            if (unitData != null && unitData.unitType == UnitType.Building)
+                view.SetConstructionState(state, CurrentTick, fromSnapshot);
         }
 
         /// <summary>单位渲染树挂维度层（2026-10-25 泄漏修复拍板 A；②b 泛化 dimension 落层）——与

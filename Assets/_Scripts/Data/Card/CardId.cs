@@ -47,8 +47,8 @@ namespace GIC.Data
 
     /// <summary>
     /// 购买价格单源（决策八十六批E，docs/45 §7.2 拍板 #11）：
-    /// - 单位卡（角色/建筑）= GetEffectiveDeployCost() / 2（部署价一半——安柏/凯亚/琴/芭芭拉 3★ 出战 50→25、
-    ///   骑士团总部/大教堂 3★ 出战 60→30；2026-10-23 起建筑默认表按单位类型分档，见 UnitConfig.GetDeployCost）；
+    /// - 单位卡（角色/建筑）= GetEffectiveDeployCost()（卡牌建筑大改 M2：购买暂改全价；
+    ///   购买所得单位卡另带 PurchasedFreeDeploy 来源，部署费时再按该来源豁免）；
     /// - 物品卡=摩拉价值星级表 MoraValueOfStar（1★=5 / 2★=15 / 3★=30 / 4★=80 / 5★=200）。
     /// 消费方=BuyCardExecutor、购买面板和 AI 购物预算。
     /// </summary>
@@ -67,7 +67,7 @@ namespace GIC.Data
             {
                 var unitData = unitConfig?.GetUnitData(cardId.AsUnitName());
                 if (unitData == null) return false;
-                cost = unitData.GetEffectiveDeployCost() / 2;
+                cost = unitData.GetEffectiveDeployCost();
                 return cost >= 0;
             }
             if (cardId.cardType != CardType.Item) return false;

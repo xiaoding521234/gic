@@ -151,11 +151,11 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966593
-    m_Localized: "1\u3064\u4E0B\u306E\u661F\u30E9\u30F3\u30AF\u306E\u5EFA\u7BC9\u3092\u5148\u306B\u914D\u7F6E\u3059\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059"
+    m_Localized: "自陣のプロトコルコアが場にいる必要があります"
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966594
-    m_Localized: "\u3053\u306E\u5EFA\u7BC9\u306F\u4E0A\u9650\u306B\u9054\u3057\u3066\u3044\u307E\u3059"
+    m_Localized: "同時に建築できるのは3棟までです"
     m_Metadata:
       m_Items: []
   - m_Id: 39566126329966595
@@ -164,6 +164,14 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 39566126329966596
     m_Localized: "\u30E2\u30E9\u304C\u8DB3\u308A\u307E\u305B\u3093"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 39566126329966597
+    m_Localized: "在庫がありません"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 39566126329966598
+    m_Localized: "デプロイ可能な位置がありません"
     m_Metadata:
       m_Items: []
   - m_Id: 20

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -71,7 +72,15 @@ namespace GIC.Battle
             public bool isUnit;
             public int unitValue;     // 卡枚举值：isUnit=UnitName；物品卡=ItemName（2026-10-16 可打出物品批——打出路由消费）
             public int durability;    // 装备实例耐久（决策八十一——装备条目按耐久分实例，打出路由/提交载荷消费；非装备 0）
+            public int source;        // HandCardSource；与条目键、行动提交和 Host 扣卡使用同一身份
             public Vector3 baseScale; // 手牌壳内原始 localScale（回槽还原用——壳 0.7×槽缩放）
+            public Image cooldownMask;
+            public TextMeshProUGUI cooldownText;
+            public TextMeshProUGUI infiniteMark;
+            public Image readyFlash;
+            public bool cooling;
+            public Coroutine flashRoutine;
+            public HandCardLongPressHandler longPress;
         }
 
         /// <summary>一次拖拽会话状态</summary>
@@ -154,13 +163,14 @@ namespace GIC.Battle
         /// 装备条目按耐久分实例，同物异耐久=不同卡不同键；非装备零追加保持旧键形态）</summary>
         private string HandEntryKey(HandCard h)
         {
+            int source = h.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : h.source;
             if ((CardType)h.cardType == CardType.Item)
             {
                 var data = _itemConfig?.GetItemData((ItemName)h.value);
                 if (data != null && (data.subType == ItemSubType.Weapon || data.subType == ItemSubType.Accessory))
-                    return h.cardType + ":" + h.value + ":" + h.durability;
+                    return h.cardType + ":" + h.value + ":" + h.durability + ":" + source;
             }
-            return h.cardType + ":" + h.value;
+            return h.cardType + ":" + h.value + ":" + source;
         }
 
         /// <summary>条目键的 ConvertAll 载体（签名构建用——实例方法包装）</summary>
@@ -204,7 +214,7 @@ namespace GIC.Battle
         /// <summary>卡条目接线（RebuildHandCards 每张建好的 wrapper 调）：登记槽位+挂拖拽转发件+CanvasGroup。
         /// durability=装备实例耐久（决策八十一——打出路由/提交载荷消费；非装备 0）</summary>
         private void AttachHandCardInteraction(GameObject wrapperGo, Card card, string key, bool isUnit, int unitValue,
-            int durability = 0)
+            int durability = 0, int source = (int)HandCardSource.Regular)
         {
             var slot = new HandCardSlot
             {
@@ -214,9 +224,13 @@ namespace GIC.Battle
                 isUnit = isUnit,
                 unitValue = unitValue,
                 durability = durability,
+                source = source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : source,
                 baseScale = wrapperGo.transform.localScale,
             };
             _handCardSlots.Add(slot);
+            BuildHandCardPresentation(slot);
+            slot.longPress = wrapperGo.AddComponent<HandCardLongPressHandler>();
+            slot.longPress.Setup(this, slot);
             // 卡内 raycast 全关；wrapper 管悬停，立绘遮罩内仍使用统一反光材质。
             var hover = wrapperGo.AddComponent<GIC.UI.HoverTiltEffect>();
             hover.TiltMax = 手牌悬停倾角;
@@ -236,16 +250,12 @@ namespace GIC.Battle
         /// 语义换代退役）：同卡再点=收起、异卡=换内容；打出仍=拖拽专属（决策五十五）</summary>
         private void OnHandCardClicked(string key)
         {
-            if (CombatInputBlocked || ConstellationConfirmationOpen) return;
-            if (_handDrag != null) return;
-            if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情随换卡/收卡收口（手牌态弹窗只可能来自该路径）
             HandCardSlot slot = null;
             foreach (var s in _handCardSlots)
                 if (s.key == key) { slot = s; break; }
             if (slot == null || slot.rt == null) return;
-            UiSfx.Play(UiSfxKind.CardFlip, 0.46f);
-            if (HandCardDetailOpen && _handCardDetailSource == slot) { CloseHandCardDetail(); return; }
-            OpenHandCardDetail(slot);
+            if (slot.longPress != null && slot.longPress.ConsumeLongPress()) return;
+            QuickPlayHandCard(slot);
         }
 
         /// <summary>卡牌详情面板是否开着（OnBoardTap 点外收口用）</summary>
@@ -713,8 +723,9 @@ namespace GIC.Battle
         private enum HandPlayBlockReason
         {
             None = 0,
-            StarChain,        // 建筑星级链前置不满足
-            BuildingLimit,     // 每种建筑上限 3 已满
+            StarChain,        // 建筑前置核心不在场（沿用既有提示键）
+            BuildingLimit,     // 同时施工建筑已达 3
+            CharacterCooldown, // 该玩家全体角色手牌共享打出 CD
             ConstellationMax,  // 3★+ 同名在场且已满命
             ConstellationUnavailable,
             Mora,              // 摩拉不足（部署价/升命价）
@@ -738,6 +749,8 @@ namespace GIC.Battle
                 if (!PassesBuildingStarPreview(data, snapshot)) return HandPlayBlockReason.StarChain;
                 if (!PassesBuildingLimitPreview(data, snapshot)) return HandPlayBlockReason.BuildingLimit;
             }
+            else if (data.IsCharacter && IsCharacterHandCoolingDown(snapshot))
+                return HandPlayBlockReason.CharacterCooldown;
             if (FindUpgradeTarget(data) is { } target)
             {
                 if (target.ConstellationLevel >= UnitConfig.MaxConstellation)
@@ -746,9 +759,20 @@ namespace GIC.Battle
                     return HandPlayBlockReason.ConstellationUnavailable;
             }
             else if (data.GetConstellationOptions(0) == null) return HandPlayBlockReason.ConstellationUnavailable;
-            if ((_session?.Sim?.GetMora(_myPlayerId) ?? _myMora) < data.GetEffectiveDeployCost())
+            int cost = slot.source == (int)HandCardSource.PurchasedFreeDeploy ? 0 : data.GetEffectiveDeployCost();
+            if ((_session?.Sim?.GetMora(_myPlayerId) ?? _myMora) < cost)
                 return HandPlayBlockReason.Mora;
             return HandPlayBlockReason.None;
+        }
+
+        /// <summary>本地角色共享 CD 预检；Host 仍由 DeployUnitExecutor 权威复核。</summary>
+        private bool IsCharacterHandCoolingDown(BattleSnapshot snapshot)
+        {
+            int now = Math.Max(_session?.Sim?.CurrentTick ?? 0, _session?.Player?.CurrentTick ?? 0);
+            if (snapshot?.resources != null)
+                foreach (var res in snapshot.resources)
+                    if (res.playerId == _myPlayerId) return now < res.characterCardReadyTick;
+            return false;
         }
 
         private static bool IsHandEquipment(ItemConfig.ItemData item) => item != null
@@ -762,6 +786,7 @@ namespace GIC.Battle
             {
                 case HandPlayBlockReason.StarChain: return "Battle_TechRequired";
                 case HandPlayBlockReason.BuildingLimit: return "Battle_BuildingLimit";
+                case HandPlayBlockReason.CharacterCooldown: return "Battle_SkillOnCooldown";
                 case HandPlayBlockReason.ConstellationMax: return "Battle_ConstellationMax";
                 case HandPlayBlockReason.ConstellationUnavailable: return "Battle_ConstellationUnavailable";
                 default: return "Battle_PurchaseNoMora";
@@ -776,7 +801,10 @@ namespace GIC.Battle
             foreach (var s in _handCardSlots)
             {
                 if (s == null || s.rt == null) continue;
-                s.group.alpha = s.isUnit && GetHandPlayBlockReason(s) != HandPlayBlockReason.None ? 出牌不可用卡暗度 : 1f;
+                var reason = GetHandPlayBlockReason(s);
+                // 角色 CD 由竖向遮罩表达，不再叠加整卡透明度，避免双层变暗。
+                s.group.alpha = s.isUnit && reason != HandPlayBlockReason.None
+                    && reason != HandPlayBlockReason.CharacterCooldown ? 出牌不可用卡暗度 : 1f;
             }
         }
 
@@ -822,8 +850,8 @@ namespace GIC.Battle
             }
             SetPlayedHandCard(slot);
             if (IsHandEquipment(_itemConfig?.GetItemData((ItemName)slot.unitValue)))
-                EnterEquipAim(slot.unitValue, slot.durability);
-            else EnterItemUseAim(slot.unitValue);
+                EnterEquipAim(slot.unitValue, slot.durability, slot.source);
+            else EnterItemUseAim(slot.unitValue, slot.source);
         }
 
         /// <summary>返回正在移动的槽位；在途卡不拦截棋盘或下一张牌的点击。</summary>
@@ -958,12 +986,14 @@ namespace GIC.Battle
         {
             var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);
             var target = FindUpgradeTarget(data);
-            if (!_constellationSelection.TryBuildAction(target, _myPlayerId, out var action))
+            var source = (HandCardSource)(_playedHandCard?.source ?? (int)HandCardSource.Unspecified);
+            if (!_constellationSelection.TryBuildAction(target, _myPlayerId, out var action, source))
             {
                 ExitAiming();
                 return;
             }
-            if (_session.Sim.GetMora(_myPlayerId) < data.GetEffectiveDeployCost())
+            int cost = source == HandCardSource.PurchasedFreeDeploy ? 0 : data.GetEffectiveDeployCost();
+            if (_session.Sim.GetMora(_myPlayerId) < cost)
             {
                 ShowBattleToast("Battle_PurchaseNoMora");
                 return;

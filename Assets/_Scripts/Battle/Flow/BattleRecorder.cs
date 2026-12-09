@@ -206,8 +206,10 @@ namespace GIC.Battle
         public const int CombatRevisionFormat = 9;
         public const int CombatSystemsFormat = 10;
         public const int SwitchOutroFormat = 16;
+        public const int CardBuildingRulesFormat = 20;
+        public const int BuildingCommerceFormat = 21;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 19;
+        public const int CurrentFormat = 21;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;

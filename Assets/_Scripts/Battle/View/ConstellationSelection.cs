@@ -48,7 +48,8 @@ namespace GIC.Battle
             return false;
         }
 
-        internal bool TryBuildAction(Unit target, string playerId, out ActionData action)
+        internal bool TryBuildAction(Unit target, string playerId, out ActionData action,
+            HandCardSource source = HandCardSource.Unspecified)
         {
             action = null;
             if (!Matches(target) || !CanConfirm) return false;
@@ -62,6 +63,7 @@ namespace GIC.Battle
                 targetUnitId = targetId,
                 constellationChoice = _choice,
                 constellationLevel = Level,
+                deployCardSource = (int)source,
             };
             return true;
         }

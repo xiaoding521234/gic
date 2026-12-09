@@ -1,0 +1,311 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using GIC.Data;
+using GIC.Framework;
+
+namespace GIC.Battle
+{
+    /// <summary>手牌的角色共享 CD、无限来源、就绪高闪与长按/单击手势。</summary>
+    public partial class BattleHud
+    {
+        private int _presentedReadyTick;
+        private int _presentedCooldownStartTick;
+
+        private static RectTransform StretchOverlay(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            return rt;
+        }
+
+        private TextMeshProUGUI CreateHandText(Transform parent, string name, Vector2 position,
+            Vector2 size, float fontSize)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.anchoredPosition = position;
+            rt.sizeDelta = size;
+            var text = go.AddComponent<TextMeshProUGUI>();
+            text.font = BattleViewFactory.WorldTextFont;
+            text.fontSize = fontSize;
+            text.alignment = TextAlignmentOptions.Center;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        private void BuildHandCardPresentation(HandCardSlot slot)
+        {
+            var maskRt = StretchOverlay(slot.rt, "CharacterCardCooldown");
+            var mask = maskRt.gameObject.AddComponent<Image>();
+            mask.color = new Color(0.02f, 0.025f, 0.04f, 0.64f);
+            mask.type = Image.Type.Filled;
+            mask.fillMethod = Image.FillMethod.Vertical;
+            // 暗区从底部向上收缩，等价于亮区从上到下恢复。
+            mask.fillOrigin = (int)Image.OriginVertical.Bottom;
+            mask.fillAmount = 0f;
+            mask.raycastTarget = false;
+            mask.enabled = false;
+            slot.cooldownMask = mask;
+
+            var text = CreateHandText(maskRt, "CooldownSeconds", Vector2.zero, Vector2.zero, 30f);
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            text.rectTransform.anchoredPosition = Vector2.zero;
+            text.rectTransform.sizeDelta = new Vector2(120f, 50f);
+            text.color = Color.white;
+            text.text = string.Empty;
+            slot.cooldownText = text;
+
+            var flashRt = StretchOverlay(slot.rt, "CooldownReadyFlash");
+            var flash = flashRt.gameObject.AddComponent<Image>();
+            flash.color = new Color(1f, 0.88f, 0.45f, 0f);
+            flash.raycastTarget = false;
+            slot.readyFlash = flash;
+
+            if (slot.source == (int)HandCardSource.InitialInfinite)
+            {
+                var mark = CreateHandText(slot.rt, "InfiniteInitialCard", new Vector2(30f, -55f),
+                    new Vector2(44f, 38f), 31f);
+                mark.text = "∞";
+                mark.color = Palette.高亮金;
+                slot.infiniteMark = mark;
+            }
+        }
+
+        private void UpdateHandCardPresentation()
+        {
+            var snapshot = _session?.Player?.LatestSnapshot;
+            if (snapshot?.resources == null) return;
+            int now = Math.Max(_session?.Sim?.CurrentTick ?? 0, _session?.Player?.CurrentTick ?? 0);
+            int readyTick = 0;
+            foreach (var res in snapshot.resources)
+                if (res.playerId == _myPlayerId) { readyTick = res.characterCardReadyTick; break; }
+
+            if (readyTick != _presentedReadyTick)
+            {
+                _presentedReadyTick = readyTick;
+                _presentedCooldownStartTick = now;
+            }
+            int duration = Math.Max(1, readyTick - _presentedCooldownStartTick);
+            int remaining = Math.Max(0, readyTick - now);
+            float fraction = Mathf.Clamp01(remaining / (float)duration);
+
+            foreach (var slot in _handCardSlots)
+            {
+                if (slot?.cooldownMask == null) continue;
+                var data = slot.isUnit ? _unitConfig?.GetUnitData((UnitName)slot.unitValue) : null;
+                bool isCharacter = data != null && data.IsCharacter;
+                bool cooling = isCharacter && remaining > 0;
+                slot.cooldownMask.enabled = cooling;
+                slot.cooldownMask.fillAmount = fraction;
+                slot.cooldownText.text = cooling ? Mathf.CeilToInt(remaining / (float)BattleMetrics.TicksPerSecond).ToString() : string.Empty;
+                if (slot.cooling && !cooling) FlashHandCardReady(slot);
+                slot.cooling = cooling;
+            }
+        }
+
+        private void FlashHandCardReady(HandCardSlot slot)
+        {
+            if (!isActiveAndEnabled || slot?.readyFlash == null) return;
+            if (slot.flashRoutine != null) StopCoroutine(slot.flashRoutine);
+            slot.flashRoutine = StartCoroutine(FlashHandCardReadyRoutine(slot));
+        }
+
+        private IEnumerator FlashHandCardReadyRoutine(HandCardSlot slot)
+        {
+            const float duration = 0.38f;
+            float elapsed = 0f;
+            while (elapsed < duration && slot?.readyFlash != null)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float alpha = Mathf.Sin(Mathf.Clamp01(elapsed / duration) * Mathf.PI) * 0.82f;
+                slot.readyFlash.color = new Color(1f, 0.88f, 0.45f, alpha);
+                yield return null;
+            }
+            if (slot?.readyFlash != null) slot.readyFlash.color = new Color(1f, 0.88f, 0.45f, 0f);
+            if (slot != null) slot.flashRoutine = null;
+        }
+
+        /// <summary>长按使用旧详情入口；单击在 OnHandCardClicked 中改为快速打出。</summary>
+        private void OpenHandCardDetailsForSlot(HandCardSlot slot)
+        {
+            if (slot == null || slot.rt == null || CombatInputBlocked || ConstellationConfirmationOpen) return;
+            if (_handDrag != null) return;
+            if (PopupOpen) ClosePopup();
+            UiSfx.Play(UiSfxKind.CardFlip, 0.46f);
+            if (HandCardDetailOpen && _handCardDetailSource == slot) CloseHandCardDetail();
+            else OpenHandCardDetail(slot);
+        }
+
+        /// <summary>单击快速打出：新部署自动选核心附近合法点，已有角色自动使用首选命座分支。</summary>
+        private void QuickPlayHandCard(HandCardSlot slot)
+        {
+            if (slot == null || slot.rt == null || CombatInputBlocked || _state != HudState.Idle) return;
+            var block = GetHandPlayBlockReason(slot);
+            if (block != HandPlayBlockReason.None)
+            {
+                if (block == HandPlayBlockReason.UnsupportedItem) SetTip("Battle_TipItemCardPending");
+                else ShowBattleToast(HandPlayBlockToastKey(block));
+                return;
+            }
+            if (!slot.isUnit)
+            {
+                // 物品仍需合法目标，保留现有目标选择流程。
+                HandleHandCardPlayed(slot);
+                return;
+            }
+
+            var data = _unitConfig?.GetUnitData((UnitName)slot.unitValue);
+            if (data == null || _session == null) return;
+            var action = new ActionData
+            {
+                playerId = _myPlayerId,
+                actionType = ActionType.DeployUnit,
+                deployUnitName = slot.unitValue,
+                deployCardSource = slot.source,
+            };
+
+            var target = FindUpgradeTarget(data);
+            if (target != null)
+            {
+                action.targetUnitId = target.GetUnitComponent<UnitIdentity>()?.UnitID;
+                action.constellationLevel = target.ConstellationLevel + 1;
+                var preferred = ConstellationRules.PreferredOption(ConstellationRules.NextOptions(target));
+                if (preferred != null) action.constellationChoice = (int)preferred.skill.data.skillID;
+            }
+            else
+            {
+                // 客户端没有 Host Unit 时，用快照识别同名角色，避免快速打出误走“新部署”。
+                var snapshot = _session.Player?.LatestSnapshot;
+                UnitState same = null;
+                if (data.IsCharacter && data.starLevel >= 3 && snapshot?.units != null)
+                    foreach (var unit in snapshot.units)
+                        if (unit.playerId == _myPlayerId && unit.unitName == data.unitName.ToString()
+                            && unit.isSoul == 0) { same = unit; break; }
+                if (same != null)
+                {
+                    action.targetUnitId = same.unitId;
+                    action.constellationLevel = same.constellation + 1;
+                    var preferred = ConstellationRules.PreferredOption(data.GetConstellationOptions(same.constellation + 1));
+                    if (preferred != null) action.constellationChoice = (int)preferred.skill.data.skillID;
+                }
+                else
+                {
+                    if (!FindQuickDeployPoint(data, out var point))
+                    {
+                        ShowBattleToast("Battle_DeployUnavailable");
+                        return;
+                    }
+                    action.deployAtPoint = true;
+                    action.deployX = point.x;
+                    action.deployZ = point.y;
+                    action.deployCell = BattleCell.FromCm(point.x, point.y);
+                    var preferred = ConstellationRules.PreferredOption(data.GetConstellationOptions(0));
+                    if (preferred != null) action.constellationChoice = (int)preferred.skill.data.skillID;
+                }
+            }
+
+            CloseHandCardDetail();
+            if (!_session.SubmitAction(action)) ShowBattleToast("Battle_DeployUnavailable");
+        }
+
+        private bool FindQuickDeployPoint(UnitConfig.UnitData data, out Vector2Int point)
+        {
+            point = default;
+            var snapshot = _session?.Player?.LatestSnapshot;
+            if (snapshot?.units == null) return false;
+            var anchors = new List<UnitState>();
+            foreach (var unit in snapshot.units)
+                if (unit.playerId == _myPlayerId && unit.isCorpse == 0 && !unit.isUnderConstruction
+                    && IsBuildingAnchorState(unit)) anchors.Add(unit);
+            anchors.Sort((a, b) => string.CompareOrdinal(a.unitId, b.unitId));
+            bool deployBuilding = data.unitType == UnitType.Building;
+            foreach (var anchor in anchors)
+            {
+                int radius = DeployUnitExecutor.DeployRadiusOf(anchor.unitName == nameof(UnitName.ProtocolCore),
+                    deployBuilding);
+                for (int r = 0; r <= radius; r += 25)
+                {
+                    int segments = r == 0 ? 1 : 24;
+                    for (int i = 0; i < segments; i++)
+                    {
+                        float angle = i * Mathf.PI * 2f / segments;
+                        int x = anchor.PosXCm() + Mathf.RoundToInt(Mathf.Cos(angle) * r);
+                        int y = anchor.PosZCm() + Mathf.RoundToInt(Mathf.Sin(angle) * r);
+                        if (!IsQuickDeployPointValid(snapshot, x, y, data)) continue;
+                        point = new Vector2Int(x, y);
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private bool IsBuildingAnchorState(UnitState state)
+            => state != null && Enum.TryParse<UnitName>(state.unitName, out var name)
+                && _unitConfig != null && _unitConfig.TryGetUnitData(name, out var data)
+                && data.unitType == UnitType.Building;
+
+        private bool IsQuickDeployPointValid(BattleSnapshot snapshot, int x, int y, UnitConfig.UnitData data)
+        {
+            var sim = _session?.Sim;
+            if (sim != null) return DeployUnitExecutor.IsDeployPointValid(sim, _myPlayerId, x, y, data);
+            return _board?.Map != null && DeployUnitExecutor.IsDeployPointValid(_board.Map,
+                FogFilteredSnapshot(snapshot), _unitConfig, _myPlayerId, x, y, data);
+        }
+
+        /// <summary>手牌长按：0.45 秒打开详情；随后的 Button 点击由 ConsumeLongPress 吞掉。</summary>
+        private sealed class HandCardLongPressHandler : MonoBehaviour,
+            IPointerDownHandler, IPointerUpHandler, IBeginDragHandler
+        {
+            private BattleHud _hud;
+            private HandCardSlot _slot;
+            private bool _pressed;
+            private bool _longTriggered;
+            private float _pressedAt;
+
+            public void Setup(BattleHud hud, HandCardSlot slot)
+            {
+                _hud = hud;
+                _slot = slot;
+            }
+
+            private void Update()
+            {
+                if (!_pressed || _longTriggered) return;
+                if (Time.unscaledTime - _pressedAt < 0.45f) return;
+                _pressed = false;
+                _longTriggered = true;
+                _hud.OpenHandCardDetailsForSlot(_slot);
+            }
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (eventData.button != PointerEventData.InputButton.Left) return;
+                _pressed = true;
+                _longTriggered = false;
+                _pressedAt = Time.unscaledTime;
+            }
+
+            public void OnPointerUp(PointerEventData eventData) => _pressed = false;
+            public void OnBeginDrag(PointerEventData eventData) => _pressed = false;
+
+            public bool ConsumeLongPress()
+            {
+                bool value = _longTriggered;
+                _longTriggered = false;
+                return value;
+            }
+        }
+    }
+}

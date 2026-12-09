@@ -268,8 +268,14 @@ namespace GIC.Battle
                     return false;
                 if (coreState.hasPositionCm) sim.SetPosCm(core, coreState.posX, coreState.posZ);
                 sim.RegisterHand(pl.PlayerId, new List<HandCard>());
+                sim.SetCharacterCardReadyTick(pl.PlayerId, res.characterCardReadyTick);
+                core.CommercialInitialized = coreState.commercialInitialized;
+                core.BuildingUpgradeIds.AddRange(coreState.buildingUpgradeIds);
+                var resourceState = sim.GetResourceState(pl.PlayerId);
+                foreach (var stock in res.buildingStocks)
+                    resourceState.buildingStocks.Add(stock.Clone());
                 foreach (var h in res.handCards)
-                    sim.GainCard(pl.PlayerId, h.AsCardId(), h.count, h.durability);
+                    sim.GainCard(pl.PlayerId, h.AsCardId(), h.count, h.durability, h.Source);
             }
             return true;
         }

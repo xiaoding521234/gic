@@ -27,12 +27,36 @@ namespace GIC.Battle
         /// 元能引擎过阈收集与发射全走本实例；每局随 resolver 创建，无静态跨局状态）</summary>
         private readonly BuildingEffectsSystem _buildingEffects;
 
+        /// <summary>卡牌建筑施工推进器；每局随 resolver 创建，Host 与客户端在同一 tick 相位同构调用。</summary>
+        private readonly BuildingConstructionSystem _buildingConstruction;
+
+        /// <summary>共享货仓、补货与建筑升级；每局随 resolver 创建。</summary>
+        private readonly BuildingCommerceSystem _buildingCommerce;
+
         public BattleResolver(BattleSimState sim, IBattleTransport transport, IBattleResolverHost flow)
         {
             _sim = sim;
             _transport = transport;
             _flow = flow;
             _buildingEffects = new BuildingEffectsSystem(sim);
+            _buildingConstruction = new BuildingConstructionSystem(sim);
+            _buildingCommerce = new BuildingCommerceSystem(sim);
+        }
+
+        /// <summary>逐 tick 推进施工与经营。完工初始化、补货和核心升级命令在调用点原子推送。</summary>
+        public void ResolveConstructionTick()
+        {
+            _buildingConstruction.AdvanceTick();
+            _buildingCommerce.AdvanceTick();
+            var commands = _buildingCommerce.DrainCommands();
+            if (commands.Count == 0) return;
+            PushSegment(new Segment
+            {
+                turnNumber = _sim.BattleSecond,
+                sliceIndex = -1,
+                insertedInstantAction = 1,
+                commands = commands,
+            });
         }
 
         // ==================== 演算入口（即时制，决策九十五 docs/active/48 §2.5） ====================
@@ -70,6 +94,12 @@ namespace GIC.Battle
             {
                 if (!BuyCardExecutor.TryResolve(_sim, action, out var purchase)) return false;
                 PushSegment(purchase);
+                return true;
+            }
+            if (action.actionType == ActionType.BuildingUpgrade)
+            {
+                if (!BuildingCommerceSystem.TryUpgrade(_sim, action, out var upgrade)) return false;
+                PushSegment(upgrade);
                 return true;
             }
             int slice = _sliceCounter++;
@@ -270,6 +300,7 @@ namespace GIC.Battle
             var effects = new List<BattleEffect>();
             var startedCommands = new List<BattleCommand>();
             var discoveredCommands = new List<BattleCommand>();
+            var openedChestCommands = new List<BattleCommand>();
             ResolveResourceDiscovery(discoveredCommands);
             var nodes = _sim.SortedResourceNodes();
             AppendNearbyStatusEffects(effects);
@@ -298,7 +329,7 @@ namespace GIC.Battle
                     var collect = MoveExecutor.CollectParamsOf(unit);
                     if (collect.count <= 0) continue;
                     var quickNode = FindHarvestNodeInRange(unit, nodes, collect.radiusCm);
-                    if (quickNode == null
+                    if (quickNode == null || quickNode.Kind == ResourceNodeKind.BannerChest
                         || _sim.QuickHarvestReadyTick(unitId, quickNode.cell) > _sim.CurrentTick) continue;
                     var identity = unit.GetUnitComponent<UnitIdentity>();
                     if (identity == null) continue;
@@ -341,7 +372,30 @@ namespace GIC.Battle
                 if (remainingAfterChannel < 0) continue;
                 var channelIdentity = unit.GetUnitComponent<UnitIdentity>();
                 if (channelIdentity == null) continue;
-                AppendHarvestEffects(effects, unitId, channelIdentity.OwnerPlayerID, node.cell,
+                if (node.Kind == ResourceNodeKind.BannerChest)
+                {
+                    effects.Add(new ResourceHarvestEffect(unitId, node.cell, 0, remainingAfterChannel, 0));
+                    openedChestCommands.Add(new BattleCommand
+                    {
+                        type = BattleCommandType.BannerChestOpen,
+                        actorUnitId = unitId,
+                        targetUnitId = channelIdentity.OwnerPlayerID,
+                        cell = node.cell,
+                        value = 1,
+                    });
+                    if (node.rewardCardCount > 0 && node.rewardCardValue > 0)
+                    {
+                        var reward = new CardId((CardType)node.rewardCardType, node.rewardCardValue);
+                        _sim.GainCard(channelIdentity.OwnerPlayerID, reward, node.rewardCardCount, -1,
+                            HandCardSource.PurchasedFreeDeploy);
+                        openedChestCommands.Add(reward.cardType == CardType.Unit
+                            ? BattleCommand.CardGain(channelIdentity.OwnerPlayerID, -1, 0, reward.value,
+                                node.rewardCardCount, HandCardSource.PurchasedFreeDeploy)
+                            : BattleCommand.ItemGain(channelIdentity.OwnerPlayerID, -1, 0, reward.value,
+                                node.rewardCardCount, 0, HandCardSource.PurchasedFreeDeploy));
+                    }
+                }
+                else AppendHarvestEffects(effects, unitId, channelIdentity.OwnerPlayerID, node.cell,
                     remainingAfterChannel, 0, 0);
                 unit.GetUnitComponent<UnitEquipment>()?.OnCollect(channelIdentity.OwnerPlayerID, unitId, effects);
             }
@@ -353,6 +407,7 @@ namespace GIC.Battle
                 foreach (var cancel in cancels)
                     controlCommands.Add(BattleCommand.HarvestChannel(BattleCommandType.HarvestChannelCancel,
                         cancel.unitId, cancel.nodeCell));
+            controlCommands.AddRange(openedChestCommands);
             controlCommands.AddRange(startedCommands);
             if (controlCommands.Count == 0 && effects.Count == 0) return;
 
@@ -467,6 +522,11 @@ namespace GIC.Battle
             foreach (var node in nodes)
             {
                 if (node == null || node.remainingCharges <= 0) continue;
+                if (node.Kind == ResourceNodeKind.BannerChest)
+                {
+                    var identity = unit.GetUnitComponent<UnitIdentity>();
+                    if (identity == null || identity.Team == (TeamType)node.ownerTeam) continue;
+                }
                 long dx = node.cell.CenterXCm - pos.x;
                 long dz = node.cell.CenterYCm - pos.y;
                 long distance = dx * dx + dz * dz;
@@ -475,6 +535,36 @@ namespace GIC.Battle
                 bestDistance = distance;
             }
             return best;
+        }
+
+        /// <summary>旗帜被敌方摧毁时原地生成单次宝箱；默认不带额外奖励，奖励字段保留在节点协议中。</summary>
+        private void TryDropBannerChest(Unit dead, string killer, string deadId, Segment segment,
+            int sliceIndex, ref int indexInSlice)
+        {
+            var identity = dead.GetUnitComponent<UnitIdentity>();
+            if (dead.RawData?.unitName != UnitName.FavoniusBanner || identity == null
+                || string.IsNullOrEmpty(killer) || _sim.GetTeamOf(killer) == identity.Team) return;
+            var cell = _sim.GetPosition(dead);
+            var chest = new ResourceNodeState
+            {
+                kind = (int)ResourceNodeKind.BannerChest,
+                cell = cell,
+                remainingCharges = 1,
+                harvestSeconds = ResourceNodeMetrics.DefaultHarvestSeconds,
+                ownerTeam = (int)identity.Team,
+            };
+            if (!_sim.TryAddResourceNode(chest)) return;
+            segment.commands.Add(new BattleCommand
+            {
+                type = BattleCommandType.BannerChestSpawn,
+                actorUnitId = deadId,
+                targetUnitId = killer,
+                cell = cell,
+                value = 1,
+                metadata = chest.ownerTeam,
+                sliceIndex = sliceIndex,
+                indexInSlice = indexInSlice++,
+            });
         }
 
         private static void AppendHarvestEffects(List<BattleEffect> effects, string unitId, string playerId,
@@ -741,7 +831,7 @@ namespace GIC.Battle
             foreach (var action in deploys)
             {
                 if (DeployUnitExecutor.TryResolve(_sim, action, out var summon, out var moraChange,
-                        out var itemGains))
+                        out var itemGains, out var cardPlay))
                 {
                     if (summon != null)
                     {
@@ -755,6 +845,12 @@ namespace GIC.Battle
                         moraChange.indexInSlice = indexInSlice++;
                         segment.commands.Add(moraChange);
                     }
+                    if (cardPlay != null)
+                    {
+                        cardPlay.sliceIndex = sliceIndex;
+                        cardPlay.indexInSlice = indexInSlice++;
+                        segment.commands.Add(cardPlay);
+                    }
                     // 命座跨层物品授予（装备批·安柏3命兔兔伯爵）：ItemGain 命令随升命命令之后
                     if (itemGains != null)
                     {
@@ -765,12 +861,12 @@ namespace GIC.Battle
                             segment.commands.Add(gain);
                         }
                     }
-                    // 骑士团部署即召（决策八十六批D，docs/45 §1.1 拍板 #10「部署时就立刻召唤
-                    // 1 个」）：周期召唤建筑落位后当场召 1 名 召唤单位（最近可部署格顺延）——不等
-                    // 效果拍周期；召唤单位缺省（Amber=字段默认未配置）不召防误配
+                    // 周期召唤建筑完工后保留既有部署即召语义；施工期间不产效，也不在落位当拍预召。
+                    // 召唤单位缺省（Amber=字段默认未配置）不召防误配。
                     var summonData = Wargame.Instance?.Context?.Get<UnitConfig>()?
                         .GetUnitData((UnitName)action.deployUnitName);
                     if (summonData != null && summonData.unitType == UnitType.Building
+                        && summon?.summonUnit != null && !summon.summonUnit.isUnderConstruction
                         && summonData.建筑效果 == BuildingEffectKind.PeriodicSummon
                         && summonData.召唤单位 != UnitName.Amber)
                     {
@@ -1206,7 +1302,7 @@ namespace GIC.Battle
                 if (effect.AppliedAmount <= 0 || effect.Consumed.Count == 0) continue;
                 foreach (var spent in effect.Consumed)
                     segment.commands.Add(BattleCommand.ItemConsume(effect.TargetUnitId, sliceIndex, indexInSlice++,
-                        spent.item, spent.count, spent.durability));
+                        spent.item, spent.count, spent.durability, (HandCardSource)spent.source));
             }
             // 复苏（B-3 ②）：Applied=false（活体防御 no-op）零命令；单命令=解灰+复活血量（客户端 Revive 分支）
             foreach (var effect in EnumerateEffects<ReviveEffect>(effects))
@@ -1308,6 +1404,7 @@ namespace GIC.Battle
                     if (BattleHeuristics.IsCore(dead) && dead.GetUnitComponent<UnitIdentity>() is UnitIdentity identity)
                         _sim.OpponentProfiles.ObserveDestroyedCore(segment.turnNumber, killer, identity);
                     LootDeadEquipment(dead, deadId, killer, segment, sliceIndex, ref indexInSlice);
+                    TryDropBannerChest(dead, killer, deadId, segment, sliceIndex, ref indexInSlice);
                 }
                 // 消散分支（建筑+眷属，拍板 #5）：装备掠夺先行（上方已跑）→ 全部 Buff 注销（注册表
                 // 同步清——「死亡不清理」通则对消散单位作废：鞭尸 tick 天然停）→ 移除+销毁（格子/
@@ -1609,9 +1706,9 @@ namespace GIC.Battle
                             if (remaining <= 0) break;
                             int take = System.Math.Min(remaining, anyPair.count);
                             if (_sim.LoseCard(itemConsume.TargetUnitId, new CardId(anyPair.item), take,
-                                    anyPair.durability))
+                                    anyPair.durability, anyPair.source))
                             {
-                                itemConsume.Consumed.Add(((int)anyPair.item, take, anyPair.durability));
+                                itemConsume.Consumed.Add(((int)anyPair.item, take, anyPair.durability, (int)anyPair.source));
                                 remaining -= take;
                             }
                         }
@@ -1619,9 +1716,11 @@ namespace GIC.Battle
                     else
                     {
                         if (_sim.LoseCard(itemConsume.TargetUnitId,
-                                new CardId((ItemName)itemConsume.Item), itemConsume.Amount, itemConsume.Durability))
+                                new CardId((ItemName)itemConsume.Item), itemConsume.Amount, itemConsume.Durability,
+                                itemConsume.Source))
                         {
-                            itemConsume.Consumed.Add((itemConsume.Item, itemConsume.Amount, itemConsume.Durability));
+                            itemConsume.Consumed.Add((itemConsume.Item, itemConsume.Amount, itemConsume.Durability,
+                                (int)itemConsume.Source));
                             remaining = 0; // 指定模式成功即足额——2026-10-16 复测 dump 实锤根因：此处漏减
                                            // remaining → 「remaining>0 恒真」→ 原子回滚把刚扣的还回+零命令
                                            // =「打出后数量不扣」；C-1 批既有地雷，AnyItem 分支正确、
@@ -1635,7 +1734,7 @@ namespace GIC.Battle
                         // 实例耐久随明细还回——装备异耐久条目不串档）
                         foreach (var spent in itemConsume.Consumed)
                             _sim.GainCard(itemConsume.TargetUnitId, new CardId((ItemName)spent.item), spent.count,
-                                spent.durability);
+                                spent.durability, (HandCardSource)spent.source);
                         itemConsume.Consumed.Clear();
                         itemConsume.AppliedAmount = 0;
                         // 防御路径诊断（2026-10-16 报障「打出物品数量没扣减」曾在此 dump 实锤指定模式
@@ -1846,11 +1945,12 @@ namespace GIC.Battle
                         equip.SlotIndex = slot;
                         equip.DurabilityLeft = equipment.GetAccessoryDurability(slot);
                     }
-                    if (equip.Applied && paidFromHand && _sim.LoseCard(equip.PlayerId, cardId, 1, equip.HandDurability))
+                    if (equip.Applied && paidFromHand && _sim.LoseCard(equip.PlayerId, cardId, 1,
+                            equip.HandDurability, equip.HandSource))
                     {
                         var cost = new ItemConsumeEffect(equip.PlayerId, item, 1)
-                        { Durability = equip.HandDurability, AppliedAmount = 1 };
-                        cost.Consumed.Add((equip.Item, 1, equip.HandDurability));
+                        { Durability = equip.HandDurability, Source = equip.HandSource, AppliedAmount = 1 };
+                        cost.Consumed.Add((equip.Item, 1, equip.HandDurability, (int)equip.HandSource));
                         (equippedCardCosts ??= new List<ItemConsumeEffect>()).Add(cost);
                     }
                 }

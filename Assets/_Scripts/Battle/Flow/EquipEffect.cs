@@ -41,6 +41,8 @@ namespace GIC.Battle
 
         // >=0 requires this exact hand entry to be available when the operation commits.
         internal int HandDurability = -1;
+        /// <summary>本次装备消耗的手牌来源；Unspecified 保留旧行动的确定回落。</summary>
+        internal HandCardSource HandSource = HandCardSource.Unspecified;
 
         public EquipEffect(string playerId, string targetUnitId, int item)
         {

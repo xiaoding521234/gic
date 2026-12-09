@@ -50,6 +50,9 @@ namespace GIC.Data
 
         [InspectorName("切换操控角色")]
         SwitchCharacter = 13,
+
+        [InspectorName("建筑升级")]
+        BuildingUpgrade = 14,
     }
 
     /// <summary>
@@ -88,6 +91,10 @@ namespace GIC.Data
         /// <summary>本次选择所属等级；首次部署为 0，升命须与结算时的下一命一致。</summary>
         public int constellationLevel;
 
+        /// <summary>本次打出的手牌来源（HandCardSource 枚举值）。Unspecified=旧输入，由 Host 按
+        /// Regular → InitialInfinite → PurchasedFreeDeploy 的确定顺序选择；新输入可精确指定，防止同 ID 串卡。</summary>
+        public int deployCardSource;
+
         /// <summary>部署落点</summary>
         public BattleCell deployCell;
 
@@ -96,12 +103,25 @@ namespace GIC.Data
         /// 玩家级行动 unitId 留空〔同 DeployUnit 口径〕）</summary>
         public int useItemId;
 
+        /// <summary>本次使用/装备的手牌来源（HandCardSource 枚举值）。Unspecified=旧输入，
+        /// 由 Host 按 Regular → InitialInfinite → PurchasedFreeDeploy 的确定顺序选择。</summary>
+        public int itemCardSource;
+
         [Header("购买参数（BuyCard 有效，决策八十六批E，docs/45 §7）")]
         /// <summary>购买的卡牌类型（CardType 枚举值：Unit=1/Item=0——单位卡/物品卡统一承载）</summary>
         public int buyCardType;
 
         /// <summary>购买的卡牌内容（UnitName 或 ItemName 枚举值）</summary>
         public int buyCardValue;
+
+        /// <summary>购买来源建筑 UnitName；0=由 Host 按共享货仓唯一匹配。</summary>
+        public int buyBuildingUnitName;
+
+        /// <summary>购买成功后立即按本行动携带的落点打出；失败时回滚整次购买。</summary>
+        public bool deployAfterPurchase;
+
+        /// <summary>BuildingUpgrade 的 optionId，目标建筑复用 targetUnitId。</summary>
+        public string buildingUpgradeId;
 
         [Header("装备物品参数（EquipItem 有效，2026-10-18 装备批）")]
         /// <summary>装备的物品（ItemName 枚举值——subType 须为 Weapon/Accessory；装备即消耗手牌 1 张

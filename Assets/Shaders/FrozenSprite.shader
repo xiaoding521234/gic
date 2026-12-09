@@ -27,6 +27,11 @@ Shader "GIC/Battle/FrozenSprite"
         _PaperdollUvPerHeight ("轮廓采样比例", Vector) = (0, 0, 0, 0)
         _InkOutlineColor ("立牌内墨线", Color) = (0.075, 0.071, 0.089, 1)
         _PaperOutlineColor ("立牌外纸边", Color) = (1, 0.99, 0.966, 1)
+        _ConstructionEnabled ("施工地表裁切", Float) = 0
+        _ConstructionGroundY ("施工地面世界Y", Float) = 0
+        _BuildingCornerMask ("建筑缺角掩码", Vector) = (0, 0, 0, 0)
+        _BuildingCornerSize ("建筑缺角尺寸", Float) = 0.24
+        _BuildingFragmentMode ("建筑碎片模式", Float) = 0
     }
 
     SubShader
@@ -56,6 +61,11 @@ Shader "GIC/Battle/FrozenSprite"
             float4 _MainTex_TexelSize;
             float4 _SpriteUvRect;
             fixed4 _Color;
+            float _ConstructionEnabled;
+            float _ConstructionGroundY;
+            float4 _BuildingCornerMask;
+            float _BuildingCornerSize;
+            float _BuildingFragmentMode;
 
             half4 SampleSprite(float2 uv)
             {
@@ -96,6 +106,12 @@ Shader "GIC/Battle/FrozenSprite"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                if (_ConstructionEnabled > 0.5 && i.worldPos.y < _ConstructionGroundY) clip(-1);
+                float corner = _BuildingCornerSize;
+                if ((_BuildingCornerMask.x > 0.5 && i.uv.x < corner && i.uv.y > 1.0 - corner)
+                    || (_BuildingCornerMask.y > 0.5 && i.uv.x > 1.0 - corner && i.uv.y > 1.0 - corner)
+                    || (_BuildingCornerMask.z > 0.5 && i.uv.x > 1.0 - corner && i.uv.y < corner)
+                    || (_BuildingCornerMask.w > 0.5 && i.uv.x < corner && i.uv.y < corner)) clip(-1);
                 half4 c = SampleSprite(i.uv);
                 half shapeAlpha = c.a;
                 c.rgb *= i.color.rgb;
@@ -108,7 +124,7 @@ Shader "GIC/Battle/FrozenSprite"
                     FrostApply(c, i.worldPos.y, i.uv, aspect, shapeAlpha, neighbor);
                 }
 
-                PaperdollApplyOutline(c, i.uv, shapeAlpha);
+                if (_BuildingFragmentMode <= 0.5) PaperdollApplyOutline(c, i.uv, shapeAlpha);
                 c.a *= i.color.a;
                 return c;
             }
