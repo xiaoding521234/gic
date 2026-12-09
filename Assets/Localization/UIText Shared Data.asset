@@ -1639,6 +1639,178 @@ MonoBehaviour:
     m_Key: Team
     m_Metadata:
       m_Items: []
+  - m_Id: 36317855755088000
+    m_Key: Shop_Title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088001
+    m_Key: Shop_Goods
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088002
+    m_Key: Shop_Upgrades
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088003
+    m_Key: Shop_Buy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088004
+    m_Key: Shop_Apply
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088005
+    m_Key: Shop_Details
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088006
+    m_Key: Shop_GoodsHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088007
+    m_Key: Shop_UpgradeHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088008
+    m_Key: Shop_StockAmount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088009
+    m_Key: Shop_SharedStock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088010
+    m_Key: Shop_Restock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088011
+    m_Key: Shop_RestockPending
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088012
+    m_Key: Shop_NoRestock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088013
+    m_Key: Shop_StockFull
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088014
+    m_Key: Shop_Option
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088015
+    m_Key: Shop_SoldOut
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088016
+    m_Key: Shop_Bought
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088017
+    m_Key: Shop_Exclusive
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088018
+    m_Key: Shop_Constructing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088019
+    m_Key: Shop_Upgrade_Generic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088020
+    m_Key: Shop_Upgrade_Generic_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088021
+    m_Key: Shop_Upgrade_CoreRestockAcceleration
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088022
+    m_Key: Shop_Upgrade_CoreRestockAcceleration_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088023
+    m_Key: Shop_Upgrade_CorePeriodicResources
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088024
+    m_Key: Shop_Upgrade_CorePeriodicResources_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088025
+    m_Key: Shop_Upgrade_CoreVisionExposure
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088026
+    m_Key: Shop_Upgrade_CoreVisionExposure_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088027
+    m_Key: Shop_Upgrade_BannerRange
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088028
+    m_Key: Shop_Upgrade_BannerRange_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088029
+    m_Key: Shop_Upgrade_BannerEnergy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088030
+    m_Key: Shop_Upgrade_BannerEnergy_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088031
+    m_Key: Shop_Upgrade_RestaurantStamina
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088032
+    m_Key: Shop_Upgrade_RestaurantStamina_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088033
+    m_Key: Shop_Upgrade_RestaurantRandomCard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088034
+    m_Key: Shop_Upgrade_RestaurantRandomCard_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088035
+    m_Key: Shop_Upgrade_AlchemyMora
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088036
+    m_Key: Shop_Upgrade_AlchemyMora_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088037
+    m_Key: Shop_Upgrade_AlchemyPurchaseRefund
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088038
+    m_Key: Shop_Upgrade_AlchemyPurchaseRefund_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088039
+    m_Key: Shop_Upgrade_CathedralHealing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088040
+    m_Key: Shop_Upgrade_CathedralHealing_Desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088041
+    m_Key: Shop_Upgrade_CathedralOverflowSanity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088042
+    m_Key: Shop_Upgrade_CathedralOverflowSanity_Desc
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

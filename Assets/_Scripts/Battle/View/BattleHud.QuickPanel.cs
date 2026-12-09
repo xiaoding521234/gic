@@ -304,7 +304,7 @@ namespace GIC.Battle
         /// <summary>从速览选中角色，视角切回角色所在的主世界。</summary>
         private void OnQuickRowClicked(string unitId)
         {
-            if (CombatInputBlocked || BattleBrowseOverlayOpen || _handDrag != null || _shopDragGhost != null) return;
+            if (CombatInputBlocked || BattleBrowseOverlayOpen || _handDrag != null || _shopView?.IsDragging == true) return;
             var player = _session.Player;
             var unit = player?.LatestSnapshot?.units?.FirstOrDefault(x => x?.unitId == unitId);
             if (unit == null || unit.playerId != _myPlayerId || unit.dimension != (int)BattleDimension.MainWorld) return;

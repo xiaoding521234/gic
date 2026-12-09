@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="412" height="432" viewBox="0 0 206 216">
+  <defs>
+    <linearGradient id="cloth" x2="1" y2=".48">
+      <stop stop-color="#263e58"/><stop offset=".27" stop-color="#385e7a"/>
+      <stop offset=".54" stop-color="#568d9f"/><stop offset=".7" stop-color="#3a617c"/>
+      <stop offset="1" stop-color="#54778d"/>
+    </linearGradient>
+    <linearGradient id="pole"><stop stop-color="#4c4137"/><stop offset=".48" stop-color="#d3ac70"/><stop offset="1" stop-color="#725135"/></linearGradient>
+    <linearGradient id="trim" x2=".79" y2="1"><stop stop-color="#fff1c8"/><stop offset="1" stop-color="#c59a68"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <ellipse cx="103" cy="199" rx="65" ry="5.5" fill="#182935" opacity=".45" filter="url(#soft)"/>
+  <path d="M122 192h23l12 6-13 6h-26l-11-6z" fill="#292c38" stroke="#63533f" stroke-width="2"/>
+  <path d="M119 192h28l6 4-10 3h-23l-8-3z" fill="#90704c"/>
+  <path d="M131 21h8v175l-4 1-4-1z" fill="url(#pole)" stroke="#5b4935" stroke-width="1.2"/>
+  <path d="m36 43 138-27 5 6-140 29z" fill="url(#pole)" stroke="#604e3b" stroke-width="1.5"/>
+  <path d="m72 43 86-17c-2 40 0 77 11 113l-30-12-23 30-43-15c6-34 6-64-1-99z" fill="url(#cloth)" stroke="#29394b" stroke-width="2"/>
+  <path d="m79 47 73-15c-1 34 1 67 9 95l-24-8-24 29-32-11c5-27 5-61-2-90z" fill="none" stroke="url(#trim)" stroke-width="1.9"/>
+  <path d="M82 62c8 19 8 47 4 74l25 10c-8-28-9-63-4-105L81 46z" fill="#284766" opacity=".34"/>
+  <g transform="translate(117 86) rotate(-9)" fill="url(#trim)">
+    <path d="M0-24c2 14 6 20 26 24C9 5 5 9 0 25-5 9-9 5-26 0-6-4-2-10 0-24zm0 15L-8 0 0 9 8 0z" fill-rule="evenodd"/>
+    <path d="m-22-15 10 4 4 4-8-2zm44 0-10 4-4 4 8-2zm-41 32 7-2 4-4-8 1zm38 0-7-2-4-4 8 1z" opacity=".93"/>
+  </g>
+  <path d="M75 37l3 11m69-26 2 11" stroke="#e7c693" stroke-width="4" stroke-linecap="round"/>
+  <path d="m135 7 7 11-7 11-7-9zM34 43l7-5 4 6-4 7-7-2zm139-27 7-5 6 5-4 8-8-1z" fill="url(#trim)" stroke="#695238" stroke-width="1.4"/>
+  <path d="M49 47c3 8 5 15 4 22m-2 0-3 12 7 4 3-8-4-8z" fill="none" stroke="#d4b080" stroke-width="2"/>
+</svg>

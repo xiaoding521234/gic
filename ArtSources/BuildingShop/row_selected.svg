@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="94" viewBox="0 0 860 94">
+  <defs>
+    <linearGradient id="paper" x2=".8" y2="1">
+      <stop stop-color="#fff6df"/>
+      <stop offset=".56" stop-color="#f2ebd9"/>
+      <stop offset="1" stop-color="#dfd3b9"/>
+    </linearGradient>
+    <pattern id="stamp" width="29" height="29" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M14.5 2v25m-12.5-12.5h25m-12.5-7 7 7-7 7-7-7z" stroke="#9d8054" fill="none" stroke-opacity=".09"/>
+    </pattern>
+    <clipPath id="clip"><path d="M9 2h841l8 8v74l-8 8H9l-7-7V9z"/></clipPath>
+  </defs>
+  <path d="M9 2h841l8 8v74l-8 8H9l-7-7V9z" fill="url(#paper)" stroke="#faebcb" stroke-width="2.5"/>
+  <path d="M752 2h108v90H682z" fill="url(#stamp)" clip-path="url(#clip)"/>
+  <path d="M9 11v25l8 11-8 11v25" fill="none" stroke="#aa8b5c" stroke-width="2"/>
+  <path d="M836 14h8v8m0 50v8h-8" fill="none" stroke="#ad926d"/>
+</svg>

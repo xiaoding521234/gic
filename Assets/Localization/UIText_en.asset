@@ -1661,6 +1661,178 @@ MonoBehaviour:
     m_Localized: Team
     m_Metadata:
       m_Items: []
+  - m_Id: 36317855755088000
+    m_Localized: "Building Shop"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088001
+    m_Localized: "Goods"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088002
+    m_Localized: "Upgrades"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088003
+    m_Localized: "Purchase"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088004
+    m_Localized: "Upgrade"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088005
+    m_Localized: "Card details"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088006
+    m_Localized: "Tap price to buy \u00b7 Drag to hand or deploy units \u00b7 Hold for details"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088007
+    m_Localized: "Select an upgrade to review its effect."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088008
+    m_Localized: "Stock {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088009
+    m_Localized: "Shared stock"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088010
+    m_Localized: "Restock in {0}s"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088011
+    m_Localized: "Awaiting restock"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088012
+    m_Localized: "No restock"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088013
+    m_Localized: "Stock full"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088014
+    m_Localized: "Option {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088015
+    m_Localized: "Sold out"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088016
+    m_Localized: "Upgraded"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088017
+    m_Localized: "Alternate chosen"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088018
+    m_Localized: "Under construction"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088019
+    m_Localized: "Building improvement"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088020
+    m_Localized: "Apply this upgrade to the selected building."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088021
+    m_Localized: "Supply logistics"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088022
+    m_Localized: "Your buildings restock faster. Those near the core gain a larger bonus."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088023
+    m_Localized: "Supply aid"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088024
+    m_Localized: "The core periodically provides extra Mora and Stamina."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088025
+    m_Localized: "Watch beacon"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088026
+    m_Localized: "Periodically reveals enemies near the core."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088027
+    m_Localized: "Wide rally"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088028
+    m_Localized: "Increases the Favonius Banner\u2019s Energy aura range."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088029
+    m_Localized: "Rallying call"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088030
+    m_Localized: "Allies within the aura gain more Energy each time."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088031
+    m_Localized: "Hearty fare"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088032
+    m_Localized: "The restaurant provides more Stamina each time."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088033
+    m_Localized: "Chef\u2019s gift"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088034
+    m_Localized: "When the restaurant restocks, gain a random card from the replenished goods."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088035
+    m_Localized: "Efficient alchemy"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088036
+    m_Localized: "The workshop produces more Mora each time."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088037
+    m_Localized: "Building rebate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088038
+    m_Localized: "Refunds part of the Mora spent on building cards."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088039
+    m_Localized: "Healing prayer"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088040
+    m_Localized: "The cathedral heals wounded allies for more HP."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088041
+    m_Localized: "Blessing of calm"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36317855755088042
+    m_Localized: "Part of the cathedral\u2019s excess healing restores Sanity."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

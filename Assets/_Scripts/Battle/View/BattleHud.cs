@@ -1196,7 +1196,7 @@ namespace GIC.Battle
             float risenBottom = currentBottom + Mathf.Max(0f, _handSinkCanvas);
 
             // 热区检测：指针（鼠标/末次触点）在手牌矩形+余量内=接近
-            bool risen = _handCardsRect.gameObject.activeInHierarchy && IsPointerNearHand(canvasRt);
+            bool risen = _handCardsRect.gameObject.activeInHierarchy && IsPointerNearHand(canvasRt, Input.mousePosition);
             float targetSink = risen ? 0f : risenBottom + 手牌下沉半卡 * slotScale * handScale;
 
             if (_handSinkCanvas < 0f)
@@ -1219,8 +1219,8 @@ namespace GIC.Battle
         }
 
         /// <summary>指针接近判定：画布局部指针点 ∈ HandCards 当前矩形外扩（上探+侧探，下方不外扩——
-        /// 屏幕底缘无从自下接近）；触屏取末次触点（Input.mousePosition 同源）</summary>
-        private bool IsPointerNearHand(RectTransform canvasRt)
+        /// 屏幕底缘无从自下接近）；商店拖拽传入实际松手坐标，避免多指时混用模拟鼠标。</summary>
+        private bool IsPointerNearHand(RectTransform canvasRt, Vector2 screenPosition)
         {
             _handCardsRect.GetWorldCorners(_handCornersBuffer);
             Vector2 min = canvasRt.InverseTransformPoint(_handCornersBuffer[0]);
@@ -1229,7 +1229,7 @@ namespace GIC.Battle
             max.x += 手牌热区侧探;
             max.y += 手牌热区上探;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                    canvasRt, Input.mousePosition, null, out var local)) return false;
+                    canvasRt, screenPosition, null, out var local)) return false;
             return local.x >= min.x && local.x <= max.x && local.y >= min.y && local.y <= max.y;
         }
 

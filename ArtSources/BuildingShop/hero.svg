@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="494" height="222" viewBox="0 0 494 222">
+  <defs>
+    <linearGradient id="stage" x2=".2" y2="1">
+      <stop stop-color="#aeaeae"/>
+      <stop offset="1" stop-color="#f8f8f8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".75" cy=".62" r=".49">
+      <stop stop-color="#fff" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="base" d="M8 0h478l8 8v214H0V8z"/>
+  </defs>
+  <use href="#base" fill="url(#stage)"/>
+  <use href="#base" fill="url(#glow)"/>
+  <path d="M14 12h466M0 220h494" stroke="#fff" stroke-opacity=".32" stroke-width="2"/>
+  <g transform="translate(367 114)" fill="none" stroke="#fff" stroke-opacity=".37">
+    <circle r="84" stroke-width="1.4"/>
+    <circle r="72" stroke-dasharray="1 6" stroke-width="2"/>
+    <path d="M0-97 97 0 0 97-97 0zM-56-56 56 56m0-112L-56 56" stroke-opacity=".25"/>
+    <path d="M0-97l4 7-4 7-4-7zm0 180 4 7-4 7-4-7zM83 0l7-4 7 4-7 4zM-97 0l7-4 7 4-7 4z" fill="#fff" stroke="none"/>
+  </g>
+  <path d="m275 43 4-5 4 5-4 5zm176 116 3-4 3 4-3 4zM426 45l3-5 3 5-3 5z" fill="#fff" opacity=".42"/>
+</svg>
