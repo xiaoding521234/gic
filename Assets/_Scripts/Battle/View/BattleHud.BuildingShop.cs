@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GIC.Data;
 using GIC.Framework;
 using GIC.Tool;
+using GIC.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Localization;

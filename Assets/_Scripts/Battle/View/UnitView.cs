@@ -763,8 +763,6 @@ namespace GIC.Battle
             UpdateVideoPlayback();
         }
 
-        internal bool IsDissolving => _deathDissolve;
-
         private void ResetMotionForDeath()
         {
             SetMoveAnimation(false);

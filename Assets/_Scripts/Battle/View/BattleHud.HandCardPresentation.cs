@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using GIC.Data;
 using GIC.Framework;
+using GIC.UI;
 
 namespace GIC.Battle
 {
