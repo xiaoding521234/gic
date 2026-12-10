@@ -36,16 +36,18 @@ class Face:
     color: tuple
     lamp: tuple
     grain: float
+    part: str
 
 
 class Model:
     def __init__(self, seed):
         self.faces = []
         self.roll = Random(seed)
+        self.part = 'base'
 
     def face(self, vertices, color, lamp='000000', grain=1):
         if len(vertices) >= 3:
-            self.faces.append(Face(tuple(vertices), rgb(color), rgb(lamp), grain))
+            self.faces.append(Face(tuple(vertices), rgb(color), rgb(lamp), grain, self.part))
 
     def quad(self, plane, a, b, c, d, color, lamp='000000', grain=1):
         self.face([plane(a, c), plane(b, c), plane(b, d), plane(a, d)], color, lamp, grain)
@@ -227,7 +229,7 @@ class Model:
                       (z+.301*s,.023*s)],'826251',6)
         self.gem(x,y,z+.285*s,.031*s,.061*s,GOLD,n=6)
 
-    def pennant(self,x,y,z,w,h, color=BLUE, badge='wings', wind=.15):
+    def pennant(self,x,y,z,w,h, color=BLUE, badge='wings', wind=.15, bar_part=None):
         def fabric(u,v,k=0):
             return x+u,y+wind*(cos(u*5.2/w)+.52*sin(v*2.8/h+u*5.8/w))+.012+k, z+v
         N=18
@@ -255,8 +257,11 @@ class Model:
         for s in (-1,1):
             for i in range(9):
                 self.line(p,(s*w*.465,(hem(s*w*.465)+.024*h)*i/9),(s*w*.465,(hem(s*w*.465)+.024*h)*(i+1)/9),.012*w,GOLD)
+        previous = self.part
+        if bar_part is not None: self.part = bar_part
         self.beam((x-w*.59,y+.048,z+.04),(x+w*.59,y+.048,z+.04),.035,GOLD,n=8)
         for s in (-1,1): self.gem(x+s*w*.61,y+.048,z-.002,.053,.085,GOLD,n=8)
+        self.part = previous
 
     def foliage(self,x,y,z,w,h, bud=None):
         shades=['3d6854','54805b','628f5e','76a265','8ca767','a1b477']
@@ -343,18 +348,40 @@ def bounds(faces, axes):
     return np.min(pj[:,:2],axis=0), np.max(pj[:,:2],axis=0)
 
 
-def bake(model, bearing=28, elevation=25, resolution=940, pad=4):
+@dataclass
+class Framing:
+    view: object
+    low: object
+    high: object
+    scale: float
+    width: int
+    height: int
+    pad: int
+
+    def pixel(self, position):
+        x, y, _ = np.array(position) @ self.view.T
+        return ((x-self.low[0])*self.scale+self.pad, (self.high[1]-y)*self.scale+self.pad)
+
+
+def framing(faces, view, resolution, pad):
+    low, high = bounds(faces, view)
+    scale = (resolution-2*pad)/max(high-low)
+    w, h = np.ceil((high-low)*scale).astype(int)+2*pad
+    return Framing(view, low, high, scale, int(w), int(h), pad)
+
+
+def bake(model, bearing=28, elevation=25, resolution=940, pad=4, *, frame=None, parts=None):
     view=basis(bearing,elevation)
     key=basis(-36,50)
-    def raster(axes, size, render):
-        lo,hi=bounds(model.faces,axes)
-        k=(size-2*pad)/max(hi-lo)
-        w,h=np.ceil((hi-lo)*k).astype(int)+2*pad
+    faces = model.faces if parts is None else [f for f in model.faces if f.part in parts]
+    def raster(canvas, render):
+        axes,lo,hi,k,w,h,pad = (canvas.view, canvas.low, canvas.high, canvas.scale,
+                                canvas.width, canvas.height, canvas.pad)
         depth=np.full((h,w),-10000,dtype=np.float32)
         paint=np.zeros((h,w,3),dtype=np.float32) if render else None
         lamp=np.zeros((h,w,3),dtype=np.uint8) if render else None
         grain=np.zeros((h,w),dtype=np.float32) if render else None
-        for face in model.faces:
+        for face in faces:
             a=np.asarray(face.vertices,dtype=np.float32)
             proj = a @ axes.T
             proj[:,0]=(proj[:,0]-lo[0])*k+pad
@@ -388,8 +415,10 @@ def bake(model, bearing=28, elevation=25, resolution=940, pad=4):
                     paint[j][take]=color; lamp[j][take]=face.lamp; grain[j][take]=face.grain
         return lo,hi,k,depth,paint,lamp,grain
 
-    llo,lhi,lk,ld,*_=raster(key,max(460,resolution//2),False)
-    lo,hi,k,depth,paint,lamp,grain=raster(view,resolution,True)
+    llo,lhi,lk,ld,*_=raster(framing(faces,key,max(320,resolution//2),pad),False)
+    lo,hi,k,depth,paint,lamp,grain=raster(frame or framing(faces,view,resolution,pad),True)
+    if frame is not None:
+        view, pad = frame.view, frame.pad
     iy,ix=np.where(depth>-100)
     world=np.column_stack(((ix+.5-pad)/k+lo[0],hi[1]-(iy+.5-pad)/k,depth[iy,ix])) @ view
     px,py,pz=(world @ key.T).T
@@ -410,6 +439,8 @@ def bake(model, bearing=28, elevation=25, resolution=940, pad=4):
     glow=np.asarray(sources,np.float32)*.76 + spill
     glow*= (alpha[:, :, None]>0)
     mask=Image.fromarray(np.uint8(glow.clip(0,255)))
+    if frame is not None:
+        return day, mask
     box=day.getbbox()
     return day.crop(box),mask.crop(box)
 

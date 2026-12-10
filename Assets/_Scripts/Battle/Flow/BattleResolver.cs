@@ -1219,6 +1219,7 @@ namespace GIC.Battle
             {
                 var energyCommand = BattleCommand.StatChange(effect.TargetUnitId, sliceIndex, indexInSlice++,
                     BattleCommand.StatKindEnergy, effect.Delta);
+                if (effect.Category == EnergyEffect.CategoryBuildingGain) energyCommand.buildingSourceId = effect.SourceUnitId;
                 // 命中时刻（2026-09-25 拍板「命中时才给」）：战技获能命令带命中毫秒，客户端到点跳元能；
                 // launchMs 字段复用为"应用时刻"（union 载荷；0=立即——移动获能/协奏/消耗/秒拍发放无命中时刻）
                 ApplyHitMs(energyCommand, effect.HitSeconds);

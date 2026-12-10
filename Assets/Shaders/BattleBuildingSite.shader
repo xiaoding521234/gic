@@ -52,6 +52,15 @@ Shader "GIC/Battle/Building Site"
                     color.a *= 1.0 - smoothstep(0.09, 0.95, d);
                     color.rgb = lerp(color.rgb, half3(1.0, 0.97, 0.78), 1.0 - smoothstep(0.1, 0.5, d));
                 }
+                else if (i.uv.z > 3.5)
+                {
+                    // Broken brass survey marks rather than a filled selection disc.
+                    float radius = length(p);
+                    float angle = atan2(p.y, p.x);
+                    float outer = (1.0 - smoothstep(0.009, 0.024, abs(radius - 0.82))) * step(0.16, abs(cos(angle * 4.0)));
+                    float inner = (1.0 - smoothstep(0.006, 0.017, abs(radius - 0.72))) * step(0.78, abs(cos(angle * 4.0)));
+                    color.a *= max(outer, inner * 0.68);
+                }
                 return color;
             }
             ENDCG

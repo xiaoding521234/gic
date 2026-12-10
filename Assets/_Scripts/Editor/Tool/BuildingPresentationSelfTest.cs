@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using GIC.Battle;
 using GIC.Data;
@@ -18,7 +19,8 @@ namespace GIC.Editor
             VerifyShards();
             VerifyLighting();
             VerifyBuildingArtwork();
-            Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight and building artwork.");
+            VerifyArticulatedBuildings();
+            Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight and articulated building artwork.");
         }
 
         private static void VerifyLighting()
@@ -95,6 +97,49 @@ namespace GIC.Editor
                 "A passed beat or a reconnect jump must not spray missed construction dust.");
         }
 
+        private static void VerifyArticulatedBuildings()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<UnitConfig>("Assets/Resources/Configs/UnitConfig.asset");
+            foreach (var unit in config.unitDataList.Where(u => u != null && BuildingMotion.Key(u.unitName) != null))
+            {
+                var art = BuildingMotion.Get(unit.unitName);
+                Require(art != null && art.FeatureIndex >= 0, $"{unit.unitName}: missing the shared artwork and joint layout.");
+                for (int i = 0; i < art.Art.parts.Length; i++)
+                {
+                    var part = art.Art.parts[i];
+                    if (part.id == "shell") continue;
+                    BuildingMotion.Pose At(float progress, float night, float wear = 0f, float opening = 0f)
+                        => BuildingMotion.Sample(part, i, progress, 0f, night, wear, 0f, opening);
+                    string label = $"{unit.unitName} / {part.id}";
+                    float lastHeight = float.PositiveInfinity;
+                    for (int step = 0; step <= 64; step++)
+                    {
+                        var pose = At(Mathf.Lerp(part.start, part.end, step / 64f), 1f, wear: .74f);
+                        Require(pose.Shift.x == 0f && pose.Roll == 0f && pose.Scale.x == 1f && pose.Wind == 0f,
+                            $"{label}: assembly must stay aligned with the installed joint.");
+                        Require(pose.Shift.y >= 0f && pose.Shift.y <= lastHeight + 1e-6f,
+                            $"{label}: a part must settle without bouncing.");
+                        if (part.id == "base") Require(pose.Shift.y == 0f && pose.Scale.y == 1f, $"{label}: the footing must reveal in place.");
+                        lastHeight = pose.Shift.y;
+                    }
+                    Require(Near(lastHeight, 0f), $"{label}: a seated part must reach its installed height.");
+                    Require(At(.1f, 1f).Lamp == 0f, "An unfinished building must not leak window light.");
+                    Require(At(1f, 1f).Lamp > 0f, "An intact building should respond to night light.");
+                    if (part.id != "base")
+                        Require(At(part.start, 0f).Alpha == 0f, $"{label}: unrealized parts must not enter the rendered mesh.");
+                    if (part.motion == "door") Require(At(1f, 0f, opening: 1f).Scale.x < .25f, "The gate must hinge open.");
+                    if (!part.IdleOverlay && part.motion != "crystal")
+                    {
+                        var damaged = At(1f, 1f, wear: .74f);
+                        Require(damaged.Shift == Vector2.zero && damaged.Roll == 0f, $"{label}: damage must not shift a standing frame.");
+                    }
+                    if (part.wear > .3f)
+                        Require(At(1f, 1f, .74f).Damage > At(1f, 1f, .23f).Damage && At(1f, 1f).Damage == 0f,
+                            "Damage must accumulate and then clear with HP restoration.");
+                }
+            }
+        }
+
         private static void VerifyClock()
         {
             var live = new BuildingConstructionVisual();
@@ -146,16 +191,42 @@ namespace GIC.Editor
                 Require(Near(BuildingFractureView.PolygonArea(BuildingFractureView.CornerTriangle(i)), chipArea),
                     "A newly detached triangle must cover exactly the missing corner.");
 
+            var polygon = new List<Vector2>();
+            var scratch = new List<Vector2>();
+            // The input triangles represent separate painted parts in a half-built layered frame.
+            var a = new Vector2(-.012f, .18f);
+            var b = new Vector2(.27f, .62f);
+            var c = new Vector2(.91f, .27f);
+            var upper = new Vector2(.57f, .745f);
+            float layeredArea = BuildingFractureView.PolygonArea(new[] { a, b, c })
+                + BuildingFractureView.PolygonArea(new[] { c, b, upper });
+            var visible = new Rect(-.012f, .18f, .94f, .565f);
             for (int seed = -32; seed < 96; seed++)
             {
-                var shards = BuildingFractureView.ShardPolygons(seed).ToArray();
-                Require(shards.Length >= 12 && shards.Length <= 24, "Shard count exceeded the visual budget.");
-                Require(shards.All(shard => BuildingFractureView.PolygonArea(shard) > 0.002f)
+                var shards = BuildingFractureView.ShardPolygons(seed, new Rect(0f, 0f, 1f, 1f), .9f, false).ToArray();
+                Require(shards.Length >= 70 && shards.Length <= BuildingFractureView.DesktopShardLimit, "Expected dozens of independent shards.");
+                Require(shards.All(shard => BuildingFractureView.PolygonArea(shard) > .0001f)
                     && Near(shards.Sum(shard => BuildingFractureView.PolygonArea(shard)), 1f),
                     "Shards must cover the canvas without gaps or overlap.");
                 float revealed = shards.Sum(shard => BuildingFractureView.PolygonArea(
                     BuildingFractureView.VisiblePolygon(shard, height, cuts)));
                 Require(Near(revealed, height - chipArea), "A collapse must not rebuild corners or show unbuilt wall.");
+
+                var layered = BuildingFractureView.ShardPolygons(seed, visible, .7f, true).ToArray();
+                Require(layered.Length >= 30 && layered.Length <= BuildingFractureView.MobileShardLimit,
+                    "A partially built standee must still fragment within the mobile budget.");
+                float paintedArea = 0f;
+                int split = 0;
+                foreach (var shard in layered)
+                {
+                    BuildingFractureView.ClipFacet(a, b, c, shard, ref polygon, ref scratch);
+                    float lower = BuildingFractureView.PolygonArea(polygon);
+                    BuildingFractureView.ClipFacet(c, b, upper, shard, ref polygon, ref scratch);
+                    float higher = BuildingFractureView.PolygonArea(polygon);
+                    paintedArea += lower + higher;
+                    if (lower > .00001f && higher > .00001f) split++;
+                }
+                Require(split > 0 && Near(paintedArea, layeredArea), "Shards must cut across parts yet only cover the geometry already on screen.");
             }
         }
 

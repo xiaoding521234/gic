@@ -292,10 +292,12 @@ namespace GIC.Battle
 
             segment = NewSegment(action);
             segment.commands.Add(StockCommand(action.playerId, seller, card, state.count));
-            segment.commands.Add(card.cardType == CardType.Unit
+            var receipt = card.cardType == CardType.Unit
                 ? BattleCommand.CardGain(action.playerId, -1, 0, card.value, 1, HandCardSource.PurchasedFreeDeploy)
                 : BattleCommand.ItemGain(action.playerId, -1, 0, card.value, 1, 0,
-                    HandCardSource.PurchasedFreeDeploy));
+                    HandCardSource.PurchasedFreeDeploy);
+            if (!action.deployAfterPurchase) receipt.buildingUnitName = (int)seller;
+            segment.commands.Add(receipt);
             if (cost != 0)
                 segment.commands.Add(BattleCommand.StatChange(action.playerId, -1, 1,
                     BattleCommand.StatKindMora, -cost));
@@ -458,8 +460,9 @@ namespace GIC.Battle
                     int stamina = option?.value > 0 ? option.value : 2;
                     _sim.ApplyMoraDelta(identity.OwnerPlayerID, mora);
                     _sim.ApplyStaminaDelta(identity.OwnerPlayerID, stamina);
-                    _pendingCommands.Add(BattleCommand.StatChange(identity.OwnerPlayerID, 0, 0,
-                        BattleCommand.StatKindMora, mora));
+                    var command = BattleCommand.StatChange(identity.OwnerPlayerID, 0, 0, BattleCommand.StatKindMora, mora);
+                    command.buildingSourceId = kv.Key;
+                    _pendingCommands.Add(command);
                     _pendingCommands.Add(BattleCommand.StatChange(identity.OwnerPlayerID, 0, 1,
                         BattleCommand.StatKindStamina, stamina));
                 }

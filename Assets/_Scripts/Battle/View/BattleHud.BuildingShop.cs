@@ -22,7 +22,7 @@ namespace GIC.Battle
         private readonly List<ShopOffer> _shopGoods = new List<ShopOffer>();
         private readonly List<ShopOffer> _shopUpgrades = new List<ShopOffer>();
 
-        private bool BuildingShopOpen => _shopView != null && _shopView.gameObject.activeInHierarchy;
+        private bool BuildingShopOpen => _shopView != null && _shopView.IsOpen;
         private bool CanUseBuildingShop => BuildingShopOpen && !CombatInputBlocked && !HandCardDetailOpen && !PopupOpen;
 
         private void TryOpenBuildingShop(string unitId)
@@ -166,17 +166,13 @@ namespace GIC.Battle
 
         private void DismissBuildingShop()
         {
-            CloseBuildingShop();
+            CloseBuildingShop(animate: true);
             ApplyStateVisibility();
         }
 
-        private void CloseBuildingShop()
+        private void CloseBuildingShop(bool animate = false)
         {
-            if (_shopView != null)
-            {
-                _shopView.CancelDrag();
-                _shopView.gameObject.SetActive(false);
-            }
+            if (_shopView != null) _shopView.Hide(immediately: !animate);
             if (_shopDetailOpen && _handCardDetailSource == null && HandCardDetailOpen)
             {
                 if (PopupOpen) ClosePopup();
@@ -185,6 +181,18 @@ namespace GIC.Battle
             _shopDetailOpen = false;
             _shopBuildingUnitId = null;
             _shopBuildingData = null;
+        }
+
+        private void OnBuildingPurchaseConfirmed(string owner, UnitName seller, CardId card)
+        {
+            if (owner != _myPlayerId || !BuildingShopOpen || _shopBuildingData?.unitName != seller || _handCardsRect == null) return;
+            Vector3 destination = _handCardsRect.TransformPoint(_handCardsRect.rect.center);
+            foreach (var slot in _handCardSlots)
+                if (slot.isUnit == (card.cardType == CardType.Unit) && slot.unitValue == card.value
+                    && slot.source == (int)HandCardSource.PurchasedFreeDeploy && slot.rt != null)
+                { destination = slot.rt.TransformPoint(slot.rt.rect.center); break; }
+            _shopView.ShowReceipt(card, destination);
+            UiSfx.Play(UiSfxKind.CardFlip, .42f);
         }
 
         /// <summary>单位卡入手后按已更新的手牌镜像重建；物品卡统一走 OnItemGainedHandler。</summary>

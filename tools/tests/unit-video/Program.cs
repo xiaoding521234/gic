@@ -11,8 +11,12 @@ var view = Path.Combine(root, "Assets/_Scripts/Battle/View");
 var tests = Path.Combine(root, "tools/tests/unit-video");
 var original = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, "UnitView.cs")));
 var videoFiles = new[] { "UnitView.VideoPlayback.cs", "UnitView.VideoResources.cs", "ResidentVideoBudget.cs", "ActionRtPool.cs", "IdleClipPrewarmPool.cs", "VideoStartupMetrics.cs" };
-foreach (var file in videoFiles.Concat(new[] { "UnitView.cs", "UnitView.FrostBurst.cs", "BattlePlayer.cs", "BattlePlayer.DirectMovement.cs",
-    "BattleHud.cs", "BattleHud.SkillInput.cs", "../../UI/Screen/Battle/BattleScreen.cs" }))
+var buildingFiles = new[] { "UnitView.Building.cs", "BuildingMotion.cs", "BuildingAssemblyView.cs", "BuildingConstructionVisual.cs",
+    "BuildingFractureView.cs", "BuildingSiteVfx.cs", "BuildingFoley.cs", "BannerChestView.cs", "BattleDaylight.cs" };
+foreach (var file in videoFiles.Concat(buildingFiles).Concat(new[] { "UnitView.cs", "UnitView.FrostBurst.cs",
+    "BattlePlayer.cs", "BattlePlayer.DirectMovement.cs", "BattleBoard.cs", "BattleHud.cs", "BattleHud.SkillInput.cs",
+    "BattleHud.BuildingShop.cs", "BattleHud.HandCards.cs", "BattleHud.DeployPreview.cs", "BuildingShopPanelView.cs",
+    "../../UI/Screen/Battle/BattleScreen.cs" }))
 {
     var errors = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, file))).GetDiagnostics()
         .Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
@@ -56,7 +60,8 @@ using (var memory = new MemoryStream())
 
 if (args.Length > 1)
 {
-    var engineReferences = references.Concat(new[] { "UnityEngine.CoreModule.dll", "UnityEngine.VideoModule.dll", "UnityEngine.dll" }
+    var engineReferences = references.Concat(new[] { "UnityEngine.CoreModule.dll", "UnityEngine.VideoModule.dll", "UnityEngine.dll",
+        "UnityEngine.AudioModule.dll", "UnityEngine.JSONSerializeModule.dll", "UnityEngine.PhysicsModule.dll" }
         .Select(path => MetadataReference.CreateFromFile(Path.Combine(args[1], path))));
     var hudMethods = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, "BattleHud.cs"))).GetRoot()
         .DescendantNodes().OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.ValueText == "BeginSkillVideoWarmup"
@@ -64,7 +69,7 @@ if (args.Length > 1)
     if (hudMethods.Length != 2) throw new Exception("Missing HUD video prediction hooks");
     var hud = "using System; using UnityEngine; namespace GIC.Battle { public partial class BattleHud { "
         + string.Join("\n", hudMethods.Select(m => m.ToString())) + " } }";
-    var completeView = shared.Skip(1).Concat(new[] {
+    var completeView = shared.Skip(1).Concat(buildingFiles.Select(path => File.ReadAllText(Path.Combine(view, path)))).Concat(new[] {
         File.ReadAllText(Path.Combine(view, "UnitView.cs")),
         File.ReadAllText(Path.Combine(view, "UnitView.Standee.cs")),
         File.ReadAllText(Path.Combine(view, "UnitView.FrostBurst.cs")),
@@ -72,7 +77,7 @@ if (args.Length > 1)
     });
     var fullErrors = Compile(completeView, engineReferences).GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     if (fullErrors.Length > 0) throw new Exception(string.Join("\n", fullErrors.Select(d => d.ToString())));
-    Console.WriteLine("PASS: UnitView, standee, and HUD prediction hook API compilation (game dependencies stubbed; not a full project build)");
+    Console.WriteLine("PASS: UnitView, standee, articulated buildings, and HUD prediction hook API compilation (game dependencies stubbed; not a full project build)");
 }
 
 CSharpCompilation Compile(System.Collections.Generic.IEnumerable<string> code, System.Collections.Generic.IEnumerable<MetadataReference> refs)

@@ -581,7 +581,28 @@ namespace GIC.Battle
                 return;
             }
 
-            if (st.inPlayZone) HandleHandCardPlayed(slot);
+            if (st.inPlayZone)
+            {
+                HandleHandCardPlayed(slot);
+                // 建筑拖拽的施工图已经给出落点，无需再点击一次；其它牌沿用原瞄准手势。
+                if (_state == HudState.Aiming && _deployAimUnit == slot.unitValue && slot.isUnit
+                    && _unitConfig?.GetUnitData((UnitName)slot.unitValue) is { unitType: UnitType.Building } data
+                    && !(e.pointerCurrentRaycast.module is GraphicRaycaster))
+                {
+                    bool projected = TryPickBoardCm(e.position, out var point, out _);
+                    var placement = projected ? GetDeployPlacement(point, data) : BattleTerrainRules.Placement.OutsideMap;
+                    if (placement == BattleTerrainRules.Placement.Allowed)
+                    {
+                        _deployFromDrag = true;
+                        SubmitDeploymentAt(point);
+                    }
+                    else
+                    {
+                        ExitAiming();
+                        ShowDeploymentToast(DeployPlacementKey(placement));
+                    }
+                }
+            }
             else DropHandCardIntoHand(st, e.position);
         }
 

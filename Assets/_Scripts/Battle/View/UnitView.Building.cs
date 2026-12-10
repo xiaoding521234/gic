@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using GIC.Data;
 using UnityEngine;
 
@@ -13,12 +14,16 @@ namespace GIC.Battle
         private static readonly int BuildingLampPowerId = Shader.PropertyToID("_BuildingLampPower");
 
         private BuildingConstructionVisual _construction;
-        private Transform _buildingVfxRoot, _buildingPivot;
+        private BuildingAssemblyView _assembly;
+        private UnitName _buildingKind;
+        private readonly List<string> _buildingUpgrades = new List<string>(3);
+        private Transform _buildingVfxRoot;
         private Camera _buildingCamera;
         private Func<bool> _buildingVfxVisible;
         private bool _buildingFractured, _buildingCore;
         private bool _hasBuildingLamp;
         private float _buildingLampPower;
+        private float _buildingNight, _operationCooldown;
         private int _buildingCornerMask, _buildingVfxSequence;
         private Vector4 _cornerWeights, _cornerTarget;
         private float _buildingWear, _hitTime, _hitStrength, _repairTime, _buildingCueCooldown;
@@ -26,17 +31,18 @@ namespace GIC.Battle
 
         internal bool IsBuilding { get; private set; }
         internal bool IsBuildingCollapsing { get; private set; }
-        internal bool HasModelCollapse => IsBuildingCollapsing && !_buildingFractured && _buildingModel != null;
+        internal UnitName BuildingKind => _buildingKind;
         private bool BuildingVisible => !IsFogHidden && !IsDimensionHidden;
         private bool CanPlayBuildingCue => BuildingVisible && !HoldDeathPose && !IsBuildingCollapsing;
         private float BuildingRadius => Mathf.Clamp(Mathf.Max(_cylinderDiameter * 0.60f,
             _buildingModel?.FootprintRadius ?? _avatarDisplayHeight * 0.61f), 0.27f, _buildingCore ? 1.12f : 0.86f);
 
         internal void ConfigureBuilding(Transform effectsRoot, Camera camera, Func<bool> effectVisibility,
-            bool core, Texture2D emission = null)
+            UnitName kind, bool core, Texture2D emission = null)
         {
             IsBuilding = true;
             _buildingCore = core;
+            _buildingKind = kind;
             _buildingVfxRoot = effectsRoot;
             _buildingCamera = camera;
             _buildingVfxVisible = effectVisibility;
@@ -50,12 +56,16 @@ namespace GIC.Battle
                 _avatarMpb.SetTexture(BuildingEmissionMapId, emission);
                 _avatarRenderer.SetPropertyBlock(_avatarMpb);
             }
+            if (_buildingModel == null && _avatarSpriteFlip != null && _avatarSprite != null && CanUseRect(_avatarSprite))
+                _assembly = BuildingAssemblyView.Create(_avatarSpriteFlip, _avatarSprite.bounds, FrostSpriteMaterial,
+                    BuildingMotion.Get(kind), gameObject.layer, NextBuildingVfxSeed());
             SetBuildingDamage(_hp, _maxHp);
         }
 
         /// <summary>建筑窗灯随昼夜点亮；灯光继承施工、损伤、迷雾和维度的立牌状态。</summary>
         public void SetNightEmission(float factor)
         {
+            _buildingNight = factor;
             if (_buildingModel != null)
             {
                 _buildingModel.SetNightEmission(factor);
@@ -74,47 +84,124 @@ namespace GIC.Battle
             if (!IsBuilding || IsBuildingCollapsing || state == null || HoldDeathPose || state.hp <= 0) return;
             var cue = _construction.Sync(state.isUnderConstruction, state.constructionStartTick, state.constructionFinishTick,
                 state.constructionStep, currentTick, !fromSnapshot);
-            ApplyBuildingSurface();
+            ApplyBuildingSurface(true);
             if (!BuildingVisible) return;
             if (cue == ConstructionCue.Started) EmitBuildingCue(BuildingCue.Foundation);
-            if (cue == ConstructionCue.Completed) EmitBuildingCue(BuildingCue.Complete);
+            // A long catch-up only reconciles the pose. Ordinary live snapshots confirm the final lock.
+            if (cue == ConstructionCue.Completed && currentTick <= state.constructionFinishTick + BattleMetrics.TicksPerSecond)
+            {
+                _assembly?.Finish();
+                EmitBuildingCue(BuildingCue.Complete);
+            }
+        }
+
+        internal void WakeProtocolCore()
+        {
+            if (_buildingCore && CanPlayBuildingCue) _assembly?.Finish(wakeCore: true);
+        }
+
+        internal void SyncBuildingUpgrades(List<string> upgrades)
+        {
+            _buildingUpgrades.Clear();
+            if (upgrades != null) foreach (var id in upgrades) RememberBuildingUpgrade(id);
+            _assembly?.SetUpgrades(_buildingUpgrades.Count);
+        }
+
+        private bool RememberBuildingUpgrade(string id)
+        {
+            if (string.IsNullOrEmpty(id) || _buildingUpgrades.Contains(id)) return false;
+            _buildingUpgrades.Add(id);
+            return true;
+        }
+
+        internal void ConfirmBuildingUpgrade(string id)
+        {
+            if (!RememberBuildingUpgrade(id)) return;
+            _assembly?.SetUpgrades(_buildingUpgrades.Count);
+            if (!CanPlayBuildingCue || _construction.Active) return;
+            _assembly?.Pulse();
+            EmitBuildingCue(BuildingCue.Upgrade);
+        }
+
+        internal void PlayBuildingOperation(bool summon = false)
+        {
+            if (!IsBuilding || !CanPlayBuildingCue || _hp <= 0 || _construction.Active || (_operationCooldown > 0f && !summon)) return;
+            _operationCooldown = .42f;
+            _assembly?.Pulse(summon);
+            // Every production beat has a local motion. Only dispatches and landmark effects add accents.
+            if (summon || _buildingKind == UnitName.FavoniusBanner || _buildingKind == UnitName.FavoniusCathedral
+                || _buildingKind == UnitName.GoodHunter)
+                EmitBuildingCue(summon ? BuildingCue.Dispatch : BuildingCue.Operate);
         }
 
         internal void AdvanceBuildingVisual(float? tick, float deltaSeconds)
         {
             if (!IsBuilding || IsBuildingCollapsing) return;
             _buildingCueCooldown = Mathf.Max(0f, _buildingCueCooldown - deltaSeconds);
+            _operationCooldown = Mathf.Max(0f, _operationCooldown - deltaSeconds);
             bool motion = _hitTime > 0f || _repairTime > 0f;
             _hitTime = Mathf.Max(0f, _hitTime - deltaSeconds);
             _repairTime = Mathf.Max(0f, _repairTime - deltaSeconds);
             float before = _construction.Progress;
             bool progressing = _construction.Advance(tick, deltaSeconds);
             if (motion || progressing) ApplyBuildingSurface();
-            if (progressing && CanPlayBuildingCue
-                && BuildingConstructionVisual.TryGetWorkFace(before, _construction.Progress, out float side))
+            RefreshBuildingAssembly();
+            AdvanceAssembly(deltaSeconds);
+            if (!progressing || !CanPlayBuildingCue) return;
+            if (_assembly != null)
+            {
+                float after = _construction.Progress;
+                if (after - before >= .13f) return;
+                foreach (var part in _assembly.Parts)
+                {
+                    if (part.id == "base" || part.id == "shell" || before >= part.end || after < part.end) continue;
+                    EmitBuildingCue(BuildingCue.Work, point: _assembly.PartJoint(part));
+                    break;
+                }
+            }
+            else if (BuildingConstructionVisual.TryGetWorkFace(before, _construction.Progress, out float side))
                 EmitBuildingCue(BuildingCue.Work, side: side);
         }
 
         private float BuildHeight => _construction.BuiltHeight;
+        private bool DrawBuildingParts => _assembly != null && !_buildingFractured && !HoldDeathPose && !IsFrozen && _frostAmount <= .001f;
 
-        private void ApplyBuildingSurface()
+        private void RefreshBuildingAssembly()
+        {
+            if (_assembly == null) return;
+            bool show = DrawBuildingParts && BuildingVisible;
+            if (_assembly.IsVisible != show) ApplyRenderables();
+        }
+
+        private void AdvanceAssembly(float delta, bool force = false)
+        {
+            if (_assembly == null) return;
+            float hit = _hitTime / .24f;
+            _assembly.Advance(delta, _construction.Progress, _buildingNight, _buildingWear,
+                hit * hit * _hitStrength, _repairTime / .54f, force);
+        }
+
+        private void ApplyBuildingSurface(bool forceLayers = false)
         {
             float repair = _repairTime / 0.54f;
             for (int i = 0; i < 4; i++)
                 _cornerWeights[i] = _cornerTarget[i] > 0f ? 1f : Mathf.Min(_cornerWeights[i], repair * repair);
             float hit = _hitTime / 0.24f;
-            Vector3 axis = transform.InverseTransformDirection(Vector3.Cross(Vector3.up, _buildingPush));
-            Vector3 lean = axis * (_hitStrength * 9f * hit * Mathf.Sin((1f - hit) * 9.5f));
             float height = BuildHeight;
             float flash = _hitStrength * hit * hit;
+            if (_assembly != null)
+            {
+                RefreshBuildingAssembly();
+                if (forceLayers) AdvanceAssembly(0f, true);
+                // Keep the fallback material in sync. Freeze and unsupported hardware use it.
+            }
             if (_buildingModel != null)
             {
-                _buildingModel.SetStructurePose(height, lean);
+                _buildingModel.SetStructurePose(height, Vector3.zero);
                 _buildingModel.SetStructureSurface(_buildingWear, repair, flash, _construction.Active);
                 return;
             }
 
-            if (_buildingPivot != null) _buildingPivot.localRotation = Quaternion.Euler(lean);
             var surface = new Vector4(height, _construction.Active ? 1f : 0f, _buildingWear, repair);
             if (_videoMaterial != null)
             {
@@ -152,7 +239,7 @@ namespace GIC.Battle
         private BuildingEffectSite EffectSite()
             => new BuildingEffectSite(_buildingVfxRoot, gameObject.layer, BuildingFloor(BuildingRadius), BuildingRadius, _buildingVfxVisible);
 
-        private void EmitBuildingCue(BuildingCue cue, float strength = 1f, float side = 0f)
+        private void EmitBuildingCue(BuildingCue cue, float strength = 1f, float side = 0f, Vector3? point = null)
         {
             var site = EffectSite();
             var origin = site.Floor;
@@ -165,7 +252,13 @@ namespace GIC.Battle
             if (cue == BuildingCue.Hit) origin += Vector3.up * Mathf.Max(0.07f, _avatarDisplayHeight * BuildHeight * 0.58f)
                 - _buildingPush * (site.Radius * 0.37f);
             if (cue == BuildingCue.Repair) origin += Vector3.up * (_avatarDisplayHeight * BuildHeight * 0.28f);
-            BuildingSiteVfx.Spawn(site, cue, origin, _buildingPush, strength, NextBuildingVfxSeed(), _buildingCamera);
+            if (cue == BuildingCue.Operate || cue == BuildingCue.Dispatch || cue == BuildingCue.Upgrade)
+                origin = _assembly != null ? _assembly.FeaturePoint : site.Floor + Vector3.up * (_avatarDisplayHeight * .56f);
+            Color accent = _buildingKind == UnitName.FavoniusCathedral ? new Color(.98f, .82f, .54f)
+                : _buildingKind == UnitName.AlchemyWorkshop || _buildingCore ? new Color(.38f, .93f, .87f)
+                : _buildingKind == UnitName.FavoniusBanner ? new Color(.47f, .76f, .98f) : new Color(1f, .72f, .41f);
+            BuildingSiteVfx.Spawn(site, cue, point ?? origin, _buildingPush, strength, NextBuildingVfxSeed(), _buildingCamera, accent);
+            BuildingFoley.Play(cue, _buildingKind, strength);
         }
 
         private int NextBuildingVfxSeed()
@@ -193,7 +286,7 @@ namespace GIC.Battle
             if (appliedDelta < 0)
             {
                 PlayBuildingHit(push, Mathf.Abs(appliedDelta), critical, hp > 0);
-                if (CanPlayBuildingCue && added != 0 && hp > 0 && TryGetFractureSource(out var source))
+                if (_assembly == null && CanPlayBuildingCue && added != 0 && hp > 0 && TryGetFractureSource(out var source))
                     BuildingFractureView.Spawn(EffectSite(), source, added, false, _buildingPush, NextBuildingVfxSeed());
             }
             else if (appliedDelta > 0 && CanPlayBuildingCue)
@@ -206,7 +299,7 @@ namespace GIC.Battle
                 }
             }
             else if (repaired != 0) _cornerWeights = _cornerTarget; // Silent snapshot correction.
-            if (changed || appliedDelta != 0) ApplyBuildingSurface();
+            if (changed || appliedDelta != 0) ApplyBuildingSurface(true);
         }
 
         internal void PlayBuildingHit(Vector3 push, int damage, bool critical, bool shedDebris)
@@ -216,13 +309,7 @@ namespace GIC.Battle
             _buildingPush = push.sqrMagnitude > 0.0001f ? push.normalized : transform.right;
             _hitTime = 0.24f;
             _hitStrength = Mathf.Lerp(0.28f, 1f, Mathf.Clamp01(damage / Mathf.Max(1f, _maxHp) * 3f + (critical ? 0.32f : 0f)));
-            if (_buildingModel == null && _buildingPivot == null && _tiltGroup != null)
-            {
-                _buildingPivot = new GameObject("Building impact pivot") { layer = gameObject.layer }.transform;
-                _buildingPivot.SetParent(transform, false);
-                _tiltGroup.SetParent(_buildingPivot, false);
-            }
-            ApplyBuildingSurface();
+            ApplyBuildingSurface(true);
             if (!shedDebris || _buildingCueCooldown > 0f) return;
             EmitBuildingCue(BuildingCue.Hit, _hitStrength);
             _buildingCueCooldown = 0.12f;
@@ -234,30 +321,13 @@ namespace GIC.Battle
             IsBuildingCollapsing = true;
             if (BuildingVisible)
             {
-                // Keep large-event slots for the actual frame slices before emitting secondary dust and grit.
-                if (TryGetFractureSource(out var source))
-                    BuildingFractureView.Spawn(EffectSite(), source, 0, true, _buildingPush, NextBuildingVfxSeed());
-                EmitBuildingCue(BuildingCue.Collapse);
+                bool hasSource = (_assembly != null && _assembly.TryGetFractureSource(out var source)) || TryGetFractureSource(out source);
+                bool textured = hasSource && BuildingFractureView.Spawn(EffectSite(), source, 0, true, _buildingPush, NextBuildingVfxSeed());
+                EmitBuildingCue(BuildingCue.Collapse, textured ? 1f : 2f);
             }
-            if (_buildingModel != null && BuildingVisible) BeginDeathDissolve();
-            else
-            {
-                _buildingFractured = true;
-                ApplyRenderables();
-            }
+            _buildingFractured = true;
+            ApplyRenderables();
             return true;
-        }
-
-        internal void SetModelCollapse(float phase)
-        {
-            // First the roof pitches; then the bottom gives and the whole silhouette settles into the dust.
-            float pitch = Mathf.SmoothStep(0f, 1f, phase / 0.68f);
-            float drop = Mathf.Clamp01((phase - 0.10f) / 0.90f);
-            var push = _buildingPush.sqrMagnitude > 0.001f ? _buildingPush : transform.right;
-            var axis = transform.InverseTransformDirection(Vector3.Cross(Vector3.up, push));
-            _buildingModel.SetStructurePose(BuildHeight * (1f - 0.90f * drop * drop), axis * (pitch * 29f));
-            _buildingModel.SetStructureSurface(1f, 0f, 0f, false, 1f - pitch);
-            SetDissolveAlpha(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.49f, 1f, phase)));
         }
 
         private bool TryGetFractureSource(out BuildingFractureSource source)
@@ -301,8 +371,9 @@ namespace GIC.Battle
         private void ClampBuildingPickHeight(Vector3[] corners)
         {
             if (!_construction.Active) return;
-            corners[2] = Vector3.Lerp(corners[1], corners[2], BuildHeight);
-            corners[3] = Vector3.Lerp(corners[0], corners[3], BuildHeight);
+            float height = _assembly != null && _assembly.IsVisible ? Mathf.Clamp(_assembly.CanvasTop, .12f, 1f) : BuildHeight;
+            corners[2] = Vector3.Lerp(corners[1], corners[2], height);
+            corners[3] = Vector3.Lerp(corners[0], corners[3], height);
         }
     }
 }

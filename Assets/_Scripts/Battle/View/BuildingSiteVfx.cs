@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 
 namespace GIC.Battle
 {
-    internal enum BuildingCue { Foundation, Work, Complete, Hit, Repair, Collapse }
+    internal enum BuildingCue { Foundation, Work, Complete, Hit, Repair, Collapse, Operate, Upgrade, Dispatch }
 
     internal readonly struct BuildingEffectSite
     {
@@ -38,7 +38,7 @@ namespace GIC.Battle
         private static readonly Color Earth = new Color(0.65f, 0.52f, 0.39f);
         private static readonly Color Stone = new Color(0.63f, 0.59f, 0.52f);
 
-        private enum MoteShape { Dust, Chip, Glint, Rubble }
+        private enum MoteShape { Dust, Chip, Glint, Rubble, Seal }
 
         private struct Mote
         {
@@ -58,6 +58,8 @@ namespace GIC.Battle
         private BuildingEffectSite _site;
         private Camera _camera;
         private float _age, _duration;
+        private BuildingCue _cue;
+        private Color _accent;
 
         private static Material GetMaterial()
         {
@@ -69,9 +71,10 @@ namespace GIC.Battle
         }
 
         internal static void Spawn(BuildingEffectSite site, BuildingCue cue, Vector3 origin, Vector3 push,
-            float strength, int seed, Camera camera)
+            float strength, int seed, Camera camera, Color accent = default)
         {
-            if (!site.CanSpawn(cue == BuildingCue.Collapse || cue == BuildingCue.Complete)) return;
+            if (!site.CanSpawn(cue == BuildingCue.Collapse || cue == BuildingCue.Complete || cue == BuildingCue.Dispatch)
+                || (site.Visible != null && !site.Visible())) return;
             var material = GetMaterial();
             if (material == null) return;
             var go = new GameObject("Building " + cue) { layer = site.Layer };
@@ -80,6 +83,8 @@ namespace GIC.Battle
             var view = go.AddComponent<BuildingSiteVfx>();
             view._site = site;
             view._camera = camera;
+            view._cue = cue;
+            view._accent = accent.a > 0f ? accent : Gold;
             view._mesh = new Mesh { name = "Building cue mesh" };
             view._mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = view._mesh;
@@ -97,10 +102,15 @@ namespace GIC.Battle
             bool collapse = cue == BuildingCue.Collapse, hit = cue == BuildingCue.Hit;
             bool repair = cue == BuildingCue.Repair, complete = cue == BuildingCue.Complete;
             bool foundation = cue == BuildingCue.Foundation;
+            bool dispatch = cue == BuildingCue.Dispatch, upgrade = cue == BuildingCue.Upgrade, operation = cue == BuildingCue.Operate;
             bool construction = foundation || cue == BuildingCue.Work || complete;
-            int dust = collapse ? 16 : foundation ? 7 : hit || complete ? 4 : repair ? 0 : 3;
-            int chips = collapse ? 15 : hit ? 4 + Mathf.RoundToInt(4 * strength) : construction ? 3 : 0;
-            int sparks = repair ? 9 : hit ? 1 : 0;
+            bool mobile = Application.isMobilePlatform;
+            int dust = collapse ? (mobile ? 8 : 14) : foundation ? 7 : hit || complete ? 4 : operation ? 2 : construction || dispatch ? 3 : 0;
+            // Supplement textured pieces with small rubble; a missing source uses a denser rubble-only burst.
+            int chips = collapse ? (strength > 1f ? (mobile ? 18 : 26) : (mobile ? 8 : 14))
+                : hit ? 3 + Mathf.RoundToInt(4 * strength) : construction ? 3 : 0;
+            int sparks = repair ? 7 : dispatch || upgrade ? 6 : complete ? 5 : hit || operation ? 2 : 0;
+            if (upgrade || dispatch || foundation || complete) _duration = .74f;
 
             float radius = _site.Radius;
             for (int i = 0; i < dust + chips + sparks; i++)
@@ -121,11 +131,11 @@ namespace GIC.Battle
                 float upward = construction ? (cloud ? 0.28f : 0.06f)
                     : grit ? 1.85f : !cloud ? (repair ? 1.6f : 1.0f) : 0.41f;
                 float size = cloud ? (collapse ? 0.54f : construction ? 0.23f : 0.29f)
-                    : grit ? (collapse ? 0.18f : construction ? 0.077f : 0.105f) : 0.077f;
+                    : grit ? (collapse ? (strength > 1f ? .16f : .08f) : construction ? 0.077f : 0.105f) : 0.077f;
                 float duration = cloud ? (collapse ? 1.6f : 0.62f) : grit ? (collapse ? 2.2f : 0.86f) : 0.51f;
                 float delay = collapse && cloud ? Range(random, 0.045f, 0.31f) : Range(random, 0f, 0.14f);
-                Color color = cloud ? Color.Lerp(Earth, Stone, Range(random, 0.12f, 0.72f))
-                    : grit ? Color.Lerp(Stone, Earth * 0.68f, Range(random, 0f, 1f)) : repair ? Mint : Gold;
+                Color color = cloud ? operation ? Color.Lerp(Stone, _accent, .28f) : Color.Lerp(Earth, Stone, Range(random, 0.12f, 0.72f))
+                    : grit ? Color.Lerp(Stone, Earth * 0.68f, Range(random, 0f, 1f)) : repair ? Mint : _accent;
                 color.a = cloud ? Range(random, 0.24f, 0.41f) : Range(random, 0.57f, 0.98f);
                 var mote = new Mote
                 {
@@ -153,6 +163,15 @@ namespace GIC.Battle
             _positions.Clear(); _shapeUvs.Clear(); _colors.Clear(); _triangles.Clear();
             Vector3 right = _camera != null ? _camera.transform.right : Vector3.right;
             Vector3 up = _camera != null ? _camera.transform.up : Vector3.up;
+            if ((_cue == BuildingCue.Foundation || _cue == BuildingCue.Complete || _cue == BuildingCue.Upgrade || _cue == BuildingCue.Dispatch)
+                && _age < .73f)
+            {
+                float t = _age / .73f;
+                float size = _site.Radius * Mathf.Lerp(.69f, 1.19f, 1f - (1f - t) * (1f - t));
+                var color = _accent;
+                color.a = (1f - BuildingMotion.Smooth(t)) * Mathf.Min(1f, _age * 24f) * .58f;
+                Quad(Vector3.up * .012f, Vector3.right * size, Vector3.forward * size, color, MoteShape.Seal, t);
+            }
             for (int i = 0; i < _motes.Count; i++)
             {
                 var m = _motes[i];

@@ -447,6 +447,7 @@ namespace GIC.Battle
             _session.Player.OnUnitCardGained += OnUnitCardGainedHandler;
             _session.Player.OnUnitCardPlayed += OnUnitCardPlayedHandler;
             _session.Player.BuildingCommerceChanged += RefreshShopAffordability;
+            _session.Player.BuildingPurchaseConfirmed += OnBuildingPurchaseConfirmed;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
             _session.Player.SkillCasted += OnSkillCastedHandler;        // P4-D：新施放=CD 转圈即时起点
             // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
@@ -535,6 +536,7 @@ namespace GIC.Battle
                     _session.Player.OnUnitCardGained -= OnUnitCardGainedHandler;
                     _session.Player.OnUnitCardPlayed -= OnUnitCardPlayedHandler;
                     _session.Player.BuildingCommerceChanged -= RefreshShopAffordability;
+                    _session.Player.BuildingPurchaseConfirmed -= OnBuildingPurchaseConfirmed;
                     _session.Player.BattleOver -= OnBattleOverHandler;
                     _session.Player.SkillCasted -= OnSkillCastedHandler;       // P4-D CD 转圈
                 }
@@ -1913,6 +1915,7 @@ namespace GIC.Battle
             bool wasDeployAim = _deployAimUnit != 0;
             if (wasDeployAim)
             {
+                _deployFromDrag = false;
                 _pendingDeployRequest = 0;
                 _rejectedDeployPoint = null;
                 ClearDeployGhost();
@@ -3987,5 +3990,8 @@ namespace GIC.Battle
             }
             PopupManager.Instance.ShowToast(new LocalizedString(TableName.PopupText.ToString(), popupKey));
         }
+
+        private static void ShowDeploymentToast(string key)
+            => PopupManager.Instance?.ShowToast(new LocalizedString("UIText", key));
     }
 }

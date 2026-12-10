@@ -183,6 +183,7 @@ namespace GIC.Battle
 
         /// <summary>共享货仓或建筑升级镜像发生变化，购买页据此即时刷新。</summary>
         public event Action BuildingCommerceChanged;
+        internal event Action<string, UnitName, CardId> BuildingPurchaseConfirmed;
 
         /// <summary>战斗结束事件（2026-09-25 三轮审查 S10 轻量全灭软停；订阅方=HUD 胜负提示，
         /// 结算画面=B8）</summary>
@@ -441,8 +442,8 @@ namespace GIC.Battle
             foreach (var view in _views.Values)
             {
                 if (view == null || !view.IsBuilding) continue;
-                view.AdvanceBuildingVisual(constructionTick, Time.deltaTime);
                 view.SetNightEmission(_daylight.Lamps);
+                view.AdvanceBuildingVisual(constructionTick, Time.deltaTime);
             }
 
             // 地脉滤镜灵雾漂移（决策九十一）：滤镜激活（alpha>0）才驱动——锚点慢正弦漂+透明度呼吸
@@ -772,7 +773,10 @@ namespace GIC.Battle
                     view.SetAttachedElement((ElementType)state.dyedElement); // 附着元素（权威态）
                     view.SetHp(state.hp, state.maxHp);
                     if (view.IsBuilding)
+                    {
                         view.SetConstructionState(state, message.snapshot.turnNumber * BattleMetrics.TicksPerSecond, true);
+                        view.SyncBuildingUpgrades(state.buildingUpgradeIds);
+                    }
                     view.SetEnergy(state.energy, state.maxEnergy); // 元能（权威态；B6a）
                     view.SetSanity(state.sanity); // 理智（权威态；2026-09-30 歌声之环批）
                     view.SetConstellation(state.constellation, ResolveIsFamiliar(state)); // 命座+眷属（2026-10-06 命座徽章批）
@@ -1737,13 +1741,13 @@ namespace GIC.Battle
                             LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
                             LatestSnapshot.resourceNodes.Add(node);
                         }
-                        _board?.UpsertResourceNode(node);
+                        _board?.UpsertResourceNode(node, animateChest: _fog == null || _fog.IsExplored(node.cell));
                         break;
                     }
                     case BattleCommandType.BannerChestOpen:
                         if (LatestSnapshot != null)
                             LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
-                        _board?.ApplyResourceHarvest(command.cell, 0);
+                        _board?.OpenBannerChest(command.cell);
                         break;
 
                     case BattleCommandType.ResourceHarvest:
@@ -1805,7 +1809,10 @@ namespace GIC.Battle
                             if (command.launchMs > 0)
                                 playbacks.Add(StartCoroutine(PlayResourceDeltaCoroutine(command)));
                             else
+                            {
                                 OnResourceDelta?.Invoke(command.targetUnitId, command.metadata, command.value);
+                                if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
+                            }
                             break;
                         }
                         if (_views.TryGetValue(command.targetUnitId, out var statChanged))
@@ -1822,6 +1829,7 @@ namespace GIC.Battle
                                 {
                                     statChanged.ApplyEnergyDelta(command.value);
                                     SpawnEnergyNumber(statChanged, command.value);
+                                    if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
                                 }
                             }
                             else if (command.metadata == BattleCommand.StatKindSanity)
@@ -1875,6 +1883,9 @@ namespace GIC.Battle
                             command.value, command.buffLevel, source);
                         OnItemGained?.Invoke(command.targetUnitId, command.metadata, command.value,
                             command.buffLevel, (int)source);
+                        if (command.buildingUnitName != 0)
+                            BuildingPurchaseConfirmed?.Invoke(command.targetUnitId, (UnitName)command.buildingUnitName,
+                                new CardId(CardType.Item, command.metadata));
                         break;
                     }
 
@@ -1884,6 +1895,9 @@ namespace GIC.Battle
                             ? HandCardSource.Regular : (HandCardSource)command.cardSource;
                         ApplyCardGainToLocalHand(command.targetUnitId, command.metadata, command.value, source);
                         OnUnitCardGained?.Invoke(command.targetUnitId, command.metadata, command.value);
+                        if (command.buildingUnitName != 0)
+                            BuildingPurchaseConfirmed?.Invoke(command.targetUnitId, (UnitName)command.buildingUnitName,
+                                new CardId(CardType.Unit, command.metadata));
                         break;
                     }
 
@@ -1906,6 +1920,7 @@ namespace GIC.Battle
                         if (command.summonUnit != null && !_views.ContainsKey(command.summonUnit.unitId))
                         {
                             CreateView(command.summonUnit, fromSnapshot: false);
+                            PlayBuildingSource(command.buildingSourceId, summon: true);
                             _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
                             RefreshAllFormations();
                         }
@@ -2274,6 +2289,20 @@ namespace GIC.Battle
             // 同段并发）：视图没了数字无锚定点，静默收尾（Unity 假 null 判定覆盖已销毁对象）
             if (view == null || view.IsBuildingCollapsing) yield break;
 
+            if (isHeal && displayValue > 0 && actorUnitId != null && _views.TryGetValue(actorUnitId, out var healingSource)
+                && healingSource != null && healingSource.IsBuilding && healingSource.BuildingKind == UnitName.FavoniusCathedral)
+            {
+                healingSource.PlayBuildingOperation();
+                if (!view.IsFogHidden && !view.IsDimensionHidden && _buildingEffectsRoot != null)
+                {
+                    Vector3 floor = view.transform.position + Vector3.up * .03f;
+                    var site = new BuildingEffectSite(_buildingEffectsRoot, view.gameObject.layer, floor, .32f,
+                        () => view != null && !view.IsFogHidden && !view.IsDimensionHidden);
+                    BuildingSiteVfx.Spawn(site, BuildingCue.Repair, floor + Vector3.up * .26f, Vector3.zero, .4f,
+                        view.Cell.x * 137 + view.Cell.y, ViewCamera, new Color(.97f, .83f, .52f));
+                }
+            }
+
             // 治疗不闪受击红（2026-09-25 三轮审查 S5 批修正：原实现无条件 FlashHit，
             // 治疗 +N 跳血时立牌闪红观感错误）；受击闪色维持原数字存活节律再恢复——
             // 拆独立协程不 gate ack（S5：纯装饰尾巴曾挂在 playbacks 里把每片拉长 0.8s）
@@ -2357,6 +2386,7 @@ namespace GIC.Battle
             if (view == null) yield break; // 命中延迟窗口内视图被拆（同 PlayDamageCoroutine 守卫族）
             view.ApplyEnergyDelta(command.value);
             SpawnEnergyNumber(view, command.value);
+            if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
         }
 
         /// <summary>元能获取弹数字（2026-10-01 拍板④「目前少了元能数字弹出」曾启用；**同日拍板翻转
@@ -2547,14 +2577,29 @@ namespace GIC.Battle
         private void ApplyBuildingUpgradeToLocal(BattleCommand command)
         {
             if (LatestSnapshot?.units == null) return;
+            if (string.IsNullOrEmpty(command.buildingUpgradeId)) return;
+            bool added = false;
             foreach (var state in LatestSnapshot.units)
             {
                 if (state.unitId != command.targetUnitId) continue;
+                state.buildingUpgradeIds ??= new List<string>();
                 if (!state.buildingUpgradeIds.Contains(command.buildingUpgradeId))
+                {
                     state.buildingUpgradeIds.Add(command.buildingUpgradeId);
+                    added = true;
+                }
                 break;
             }
+            if (!added) return;
+            if (_views.TryGetValue(command.targetUnitId, out var view) && view != null)
+                view.ConfirmBuildingUpgrade(command.buildingUpgradeId);
             BuildingCommerceChanged?.Invoke();
+        }
+
+        private void PlayBuildingSource(string unitId, bool summon = false)
+        {
+            if (!string.IsNullOrEmpty(unitId) && _views.TryGetValue(unitId, out var view) && view != null)
+                view.PlayBuildingOperation(summon);
         }
 
         /// <summary>原神式伤害数字层懒建（随 BattleScreen 场景卸载消亡）</summary>
@@ -2608,19 +2653,7 @@ namespace GIC.Battle
             if (view == null || view.IsBuildingCollapsing) yield break;
             if (view.BeginBuildingCollapse())
             {
-                _overheadBars?.Unregister(view);
-                view.DisposeVideoPlayback();
-                if (view.HasModelCollapse)
-                {
-                    const float collapseSeconds = 0.56f;
-                    float age = 0f;
-                    while (view != null && age < collapseSeconds)
-                    {
-                        view.SetModelCollapse(age / collapseSeconds);
-                        yield return null;
-                        age += Time.deltaTime;
-                    }
-                }
+                // The one-shot shard batch owns its own lifetime, not the dying unit or its video.
                 RemoveDissolvedView(view);
                 yield break;
             }
@@ -2847,10 +2880,12 @@ namespace GIC.Battle
                     () => _currentDimension == dimension && (view != null
                         ? !view.IsFogHidden && !view.IsDimensionHidden
                         : _fog == null || _fog.IsUnitVisibleAt(team, id, originCell)),
-                    unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0,
+                    unitData.unitName, unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0,
                     unitData.buildingEmission);
-                view.SetConstructionState(state, snapshotTick ?? CurrentTick, fromSnapshot);
                 view.SetNightEmission(_daylight.Lamps);
+                view.SyncBuildingUpgrades(state.buildingUpgradeIds);
+                view.SetConstructionState(state, snapshotTick ?? CurrentTick, fromSnapshot);
+                if (snapshotTick == 0 && unitData.unitName == UnitName.ProtocolCore) view.WakeProtocolCore();
             }
         }
 

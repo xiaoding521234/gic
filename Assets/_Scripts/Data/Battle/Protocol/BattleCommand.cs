@@ -164,8 +164,11 @@ namespace GIC.Data
         /// 旧命令缺省 Unspecified，客户端镜像按 Regular 归一。</summary>
         public int cardSource;
 
-        /// <summary>BuildingStockChange 的建筑 UnitName；用于按玩家与建筑类型定位共享货仓。</summary>
+        /// <summary>共享货仓的建筑类型；普通购买入手命令也携带商店类型，用于确认入手演出。</summary>
         public int buildingUnitName;
+
+        /// <summary>已结算建筑效果的可选演出来源；不参与结算，旧回放无此字段。</summary>
+        public string buildingSourceId;
 
         /// <summary>BuildingUpgrade 的实例升级 optionId。</summary>
         public string buildingUpgradeId;

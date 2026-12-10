@@ -53,6 +53,13 @@ namespace GIC.Battle
         private int _restockSeconds = -1;
         private Vector2 _panelOffset;
         private RectTransform _canvas;
+        private float _openTime, _closeTime, _selectionTime, _pageTime;
+        private float _flight = 1f;
+        private bool _closing, _animateChanges;
+        private RectTransform _receipt;
+        private Image _receiptArt, _receiptPlate;
+        private CanvasGroup _receiptFade;
+        private Vector3 _receiptFrom, _receiptTo;
         private Sprite _rowArt, _rowSelectedArt, _mora, _capsule, _heroArt, _crest;
         private Button _goodsTab, _upgradesTab, _buy, _inspect, _previous, _next;
         private Label _title, _heroName, _heroCategory, _refill, _buyLabel, _summary, _hint;
@@ -71,6 +78,9 @@ namespace GIC.Battle
         internal static Sprite Crest() => Resources.Load<Sprite>(ArtPath + "crest");
         internal static Sprite Banner() => Resources.Load<Sprite>(ArtPath + "banner");
         internal bool IsDragging => _dragged != null;
+        internal bool IsOpen => gameObject.activeInHierarchy && !_closing;
+        internal Offer Dragged => _dragged;
+        internal Vector2 DragScreenPoint { get; private set; }
         internal bool Contains(Vector2 point, Camera camera) =>
             RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform, point, camera);
 
@@ -79,6 +89,12 @@ namespace GIC.Battle
             gameObject.SetActive(true);
             if (!_built) Build();
             transform.SetAsLastSibling();
+            _closing = false;
+            _fade.blocksRaycasts = true;
+            _fade.interactable = true;
+            _openTime = 0f;
+            _closeTime = 0f;
+            _animateChanges = false;
             CancelDrag();
             _goods = goods;
             _upgrades = upgrades;
@@ -92,6 +108,37 @@ namespace GIC.Battle
             FitPanel();
         }
 
+        internal void Hide(bool immediately)
+        {
+            CancelDrag();
+            if (!gameObject.activeSelf || !_built) return;
+            _closing = true;
+            _closeTime = 0f;
+            _fade.blocksRaycasts = _fade.interactable = false;
+            if (immediately) gameObject.SetActive(false);
+        }
+
+        internal void ShowReceipt(CardId id, Vector3 handDestination)
+        {
+            if (!IsOpen || _receipt == null || _goods == null) return;
+            Offer offer = null;
+            foreach (var candidate in _goods)
+                if (candidate.card == id) { offer = candidate; break; }
+            if (offer == null) return;
+            _receiptFrom = _portrait.rectTransform.position;
+            foreach (var row in _slots)
+                if (row.offer == offer && row.input.gameObject.activeInHierarchy) { _receiptFrom = row.icon.transform.position; break; }
+            _receiptTo = handDestination;
+            _receiptArt.sprite = offer.art;
+            _receiptPlate.color = Rarity(offer);
+            _receipt.position = _receiptFrom;
+            _receipt.localScale = Vector3.one * .67f;
+            _receiptFade.alpha = 1f;
+            _receipt.gameObject.SetActive(true);
+            _receipt.SetAsLastSibling();
+            _flight = 0f;
+        }
+
         internal void Refresh(int mora, bool restocks, int restockSeconds)
         {
             if (!_built) return;
@@ -100,13 +147,56 @@ namespace GIC.Battle
             SetNumber(_balance, mora.ToString("N0"));
             foreach (var row in _slots) RefreshRow(row);
             RefreshSelection();
+            _animateChanges = true;
         }
 
         private void LateUpdate()
         {
             if (!_built) return;
+            float dt = Time.unscaledDeltaTime;
+            _openTime += dt;
+            _selectionTime += dt;
+            _pageTime += dt;
+            if (_closing)
+            {
+                _closeTime += dt;
+                if (_closeTime >= .18f) { gameObject.SetActive(false); return; }
+            }
             FitPanel();
-            if (_fade.alpha < 1f) _fade.alpha = Mathf.MoveTowards(_fade.alpha, 1f, Time.unscaledDeltaTime * 8f);
+            float unveil = BuildingMotion.Smooth(_openTime / .23f);
+            _fade.alpha = unveil * (1f - BuildingMotion.Smooth(_closeTime / .18f));
+            float portraitSettle = BuildingMotion.Smooth(_selectionTime / .23f);
+            _portrait.rectTransform.localScale = Vector3.one * Mathf.Lerp(.94f, 1f, portraitSettle);
+            _portrait.color = new Color(1f, 1f, 1f, Mathf.Lerp(.52f, 1f, portraitSettle));
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                var row = _slots[i];
+                float arrive = BuildingMotion.Smooth((Mathf.Min(_openTime, _pageTime) - i * .018f) / .16f);
+                row.motion.alpha = arrive;
+                row.stampTime += dt;
+                if (row.offer != null && row.stampTime < .54f)
+                {
+                    float t = row.stampTime / .54f;
+                    Color color = Color.Lerp(Color.white, Gold, (1f - t) * .76f);
+                    row.plate.color = color;
+                    row.plate.rectTransform.localScale = Vector3.one * (1f + Mathf.Sin(t * Mathf.PI) * .12f);
+                }
+                else if (row.offer != null)
+                {
+                    row.plate.color = Rarity(row.offer);
+                    row.plate.rectTransform.localScale = Vector3.one;
+                }
+            }
+            if (_flight < 1f)
+            {
+                _flight = Mathf.Clamp01(_flight + dt / .45f);
+                float f = BuildingMotion.Smooth(_flight);
+                _receipt.position = Vector3.Lerp(_receiptFrom, _receiptTo, f) + Vector3.up * (Mathf.Sin(f * Mathf.PI) * 23f);
+                _receipt.localScale = Vector3.one * Mathf.Lerp(.67f, .38f, f);
+                _receipt.localRotation = Quaternion.Euler(0, 0, -9f * Mathf.Sin(f * Mathf.PI));
+                _receiptFade.alpha = 1f - BuildingMotion.Smooth((_flight - .80f) / .2f);
+                if (_flight >= 1f) _receipt.gameObject.SetActive(false);
+            }
         }
 
         internal static float FitScale(Vector2 canvas, Vector2 panel) =>
@@ -118,7 +208,8 @@ namespace GIC.Battle
             if (_canvas == null || _canvas.rect.width <= 0f || _canvas.rect.height <= 0f) return;
             float scale = FitScale(_canvas.rect.size, rt.rect.size);
             rt.localScale = new Vector3(scale, scale, 1f);
-            rt.anchoredPosition = _panelOffset * scale;
+            float leave = BuildingMotion.Smooth(_closeTime / .18f);
+            rt.anchoredPosition = (_panelOffset + Vector2.down * (16f * (1f - BuildingMotion.Smooth(_openTime / .23f)) + 14f * leave)) * scale;
         }
 
         #region Catalog and preview
@@ -144,6 +235,7 @@ namespace GIC.Battle
         private void SetPage(int page)
         {
             CancelDrag();
+            _pageTime = 0f;
             var offers = CurrentOffers;
             int pageCount = Mathf.Max(1, (offers.Count + PageSize - 1) / PageSize);
             _page = page = Mathf.Clamp(page, 0, pageCount - 1);
@@ -159,6 +251,10 @@ namespace GIC.Battle
                 var row = _slots[i];
                 row.input.Cancel();
                 row.offer = index < offers.Count ? offers[index] : null;
+                row.observed = row.offer;
+                row.observedStock = row.offer?.stock ?? 0;
+                row.observedState = row.offer?.state ?? Availability.Locked;
+                row.stampTime = 1f;
                 row.input.offer = row.offer;
                 row.input.gameObject.SetActive(row.offer != null);
                 if (row.offer == null) continue;
@@ -174,6 +270,7 @@ namespace GIC.Battle
         {
             if (offer == null || _selected == offer) return;
             _selected = offer;
+            _selectionTime = 0f;
             _heroName.Set(offer.name);
             _heroCategory.Set(offer.category);
             _hero.color = Rarity(offer);
@@ -192,6 +289,14 @@ namespace GIC.Battle
         {
             var offer = row.offer;
             if (offer == null) return;
+            if (_animateChanges && row.observed == offer && (offer.IsGoods
+                    ? offer.stock > row.observedStock : offer.state == Availability.Bought && row.observedState != Availability.Bought))
+            {
+                row.stampTime = 0f;
+            }
+            row.observed = offer;
+            row.observedStock = offer.stock;
+            row.observedState = offer.state;
             bool selected = offer == _selected;
             bool available = offer.state == Availability.Available;
             row.background.sprite = selected ? _rowSelectedArt : _rowArt;
@@ -244,7 +349,7 @@ namespace GIC.Battle
             ? RarityColors[Mathf.Clamp(offer.stars - 1, 0, RarityColors.Length - 1)]
             : new Color32(87, 125, 129, 255);
 
-        private bool CanUse() => gameObject.activeInHierarchy && (CanUseOffers?.Invoke() ?? false);
+        private bool CanUse() => IsOpen && (CanUseOffers?.Invoke() ?? false);
 
         private void Buy(Offer offer)
         {
@@ -275,6 +380,7 @@ namespace GIC.Battle
         internal void MoveDrag(Offer offer, PointerEventData data)
         {
             if (_dragged != offer) return;
+            DragScreenPoint = data.position;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform,
                 data.position, data.pressEventCamera, out var local))
                 _ghost.anchoredPosition = local + new Vector2(0f, 60f);
@@ -357,6 +463,13 @@ namespace GIC.Battle
             _ghostPlate = Art(_ghost, "Frame", 0, 0, 118, 128, _heroArt);
             _ghostArt = Art(_ghost, "Art", 9, 8, 100, 112, null, true);
             _ghost.gameObject.SetActive(false);
+            _receipt = RectAt(_canvas, "Confirmed building purchase", 0, 0, 118, 128);
+            _receipt.pivot = new Vector2(.5f, .5f);
+            _receiptPlate = Art(_receipt, "Frame", 0, 0, 118, 128, _heroArt);
+            _receiptArt = Art(_receipt, "Card", 8, 8, 102, 112, null, true);
+            _receiptFade = _receipt.gameObject.AddComponent<CanvasGroup>();
+            _receiptFade.blocksRaycasts = _receiptFade.interactable = false;
+            _receipt.gameObject.SetActive(false);
             _built = true;
         }
 
@@ -366,6 +479,7 @@ namespace GIC.Battle
             row.background = Art(_rows, $"Offer_{i + 1}", 0, i * 104, 860, 94, _rowArt);
             row.input = MakeButton<BuildingShopOfferButton>(row.background, () => Select(row.offer));
             row.input.panel = this;
+            row.motion = row.background.gameObject.AddComponent<CanvasGroup>();
             var rt = row.background.rectTransform;
             row.plate = Art(rt, "IconRarity", 14, 10, 75, 74, _heroArt);
             row.icon = Art(rt, "Icon", 17, 12, 69, 71, null, true);
@@ -460,11 +574,19 @@ namespace GIC.Battle
 
         private void OnDestroy()
         {
+            if (_receipt != null) Release(_receipt.gameObject);
             Release(_font);
             if (_fontFallback == null) return;
             foreach (var texture in _fontFallback.atlasTextures) Release(texture);
             Release(_fontFallback.material);
             Release(_fontFallback);
+        }
+
+        private void OnDisable()
+        {
+            CancelDrag();
+            _flight = 1f;
+            if (_receipt != null) _receipt.gameObject.SetActive(false);
         }
 
         private static void Release(UnityEngine.Object resource)
@@ -502,6 +624,11 @@ namespace GIC.Battle
         private sealed class Row
         {
             internal Offer offer;
+            internal Offer observed;
+            internal int observedStock;
+            internal Availability observedState;
+            internal CanvasGroup motion;
+            internal float stampTime = 1f;
             internal BuildingShopOfferButton input;
             internal Image background, plate, icon;
             internal Label name, caption;

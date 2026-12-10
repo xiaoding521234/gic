@@ -130,7 +130,9 @@ namespace GIC.Battle
         private void ApplyRenderables()
         {
             if (_buildingModel != null) _buildingModel.SetVisible(!IsFogHidden && !IsDimensionHidden && !_buildingFractured);
-            if (_avatarRenderer != null) _avatarRenderer.enabled = _spriteVisible && !IsFogHidden && !IsDimensionHidden && !_buildingFractured;
+            bool articulated = DrawBuildingParts;
+            _assembly?.SetVisible(articulated && !IsFogHidden && !IsDimensionHidden);
+            if (_avatarRenderer != null) _avatarRenderer.enabled = _spriteVisible && !articulated && !IsFogHidden && !IsDimensionHidden && !_buildingFractured;
             if (_videoRenderer != null) _videoRenderer.enabled = _videoVisible && !IsFogHidden && !IsDimensionHidden && !_buildingFractured;
             if (_baseDiscRenderer != null) _baseDiscRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView && !_buildingFractured;
             if (_baseDiscOutlineRenderer != null) _baseDiscOutlineRenderer.enabled = !IsFogHidden && !IsDimensionHidden && !IsSoulView && !_buildingFractured;
@@ -889,7 +891,7 @@ namespace GIC.Battle
                 ClampBuildingPickHeight(corners);
                 return true;
             }
-            if (_avatarSprite != null && _avatarRenderer != null && _avatarRenderer.enabled)
+            if (_avatarSprite != null && _avatarRenderer != null && (_avatarRenderer.enabled || (_assembly != null && _assembly.IsVisible)))
             {
                 var bounds = _avatarSprite.bounds;
                 var c = bounds.center;

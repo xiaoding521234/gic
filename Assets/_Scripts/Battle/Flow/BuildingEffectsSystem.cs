@@ -92,8 +92,10 @@ namespace GIC.Battle
                                 BuildingUpgradeEffectKind.AlchemyMora)?.value ?? 2;
                         int moraGain = _sim.ScaleMoraIncome(building.identity.OwnerPlayerID, baseGain);
                         _sim.ApplyMoraDelta(building.identity.OwnerPlayerID, moraGain);
-                        extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
-                            BattleCommand.StatKindMora, moraGain));
+                        var command = BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
+                            BattleCommand.StatKindMora, moraGain);
+                        command.buildingSourceId = building.id;
+                        extraCommands.Add(command);
                         break;
                     }
                     case BuildingEffectKind.StaminaIncome:
@@ -104,8 +106,10 @@ namespace GIC.Battle
                             staminaGain += BuildingCommerceSystem.FindEffectOption(building.unit,
                                 BuildingUpgradeEffectKind.RestaurantStamina)?.value ?? 2;
                         _sim.ApplyStaminaDelta(building.identity.OwnerPlayerID, staminaGain);
-                        extraCommands.Add(BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
-                            BattleCommand.StatKindStamina, staminaGain));
+                        var command = BattleCommand.StatChange(building.identity.OwnerPlayerID, 0, 0,
+                            BattleCommand.StatKindStamina, staminaGain);
+                        command.buildingSourceId = building.id;
+                        extraCommands.Add(command);
                         break;
                     }
                     case BuildingEffectKind.PeriodicSummon:
@@ -229,6 +233,7 @@ namespace GIC.Battle
                 {
                     summonCommand.sliceIndex = sliceIndex;
                     summonCommand.indexInSlice = segment.commands.Count;
+                    summonCommand.buildingSourceId = buildingId;
                     segment.commands.Add(summonCommand);
                 }
             }

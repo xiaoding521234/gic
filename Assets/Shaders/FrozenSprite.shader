@@ -34,6 +34,7 @@ Shader "GIC/Battle/FrozenSprite"
         _BuildingFragmentMode ("建筑碎片模式", Float) = 0
         [PerRendererData] _BuildingEmissionMap ("Building emission", 2D) = "black" {}
         [HideInInspector] _BuildingLampPower ("Building lamp power", Range(0, 1)) = 0
+        [HideInInspector] _BuildingLayered ("Articulated building batch", Float) = 0
     }
 
     SubShader
@@ -68,6 +69,7 @@ Shader "GIC/Battle/FrozenSprite"
             float4 _BuildingSpriteCanvas;
             sampler2D _BuildingEmissionMap;
             half _BuildingLampPower;
+            half _BuildingLayered;
 
             half4 SampleSprite(float2 uv)
             {
@@ -85,6 +87,7 @@ Shader "GIC/Battle/FrozenSprite"
             {
                 float4 vertex : POSITION;
                 float2 uv : TEXCOORD0;
+                float4 part : TEXCOORD1; // local UV, lamp intensity, damage
                 fixed4 color : COLOR; // SpriteRenderer 把 renderer.color 烘进 mesh 顶点色
             };
 
@@ -95,6 +98,7 @@ Shader "GIC/Battle/FrozenSprite"
                 float4 color : COLOR0;
                 float3 worldPos : TEXCOORD1;
                 float2 buildUv : TEXCOORD2;
+                float4 part : TEXCOORD3;
             };
 
             v2f vert(appdata v)
@@ -103,6 +107,7 @@ Shader "GIC/Battle/FrozenSprite"
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = PaperdollCanvasUv(v.uv);
                 o.color = _BuildingFragmentMode > 0.5 ? _Color * v.color : (_PaperdollUvPerHeight.y > 0.0 ? _Color : v.color);
+                o.part = v.part;
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.buildUv = _BuildingSpriteCanvas.z > 0.0
                     ? (v.vertex.xy - _BuildingSpriteCanvas.xy) * _BuildingSpriteCanvas.zw : o.uv;
@@ -111,6 +116,31 @@ Shader "GIC/Battle/FrozenSprite"
 
             fixed4 frag(v2f i) : SV_Target
             {
+                [branch] if (_BuildingLayered > 0.5h)
+                {
+                    if (i.part.w < 0.0) return half4(GicBattleAmbient(i.color.rgb, 0.72h), i.color.a);
+                    half4 paint = tex2D(_MainTex, i.uv);
+                    paint.rgb *= i.color.rgb;
+                    [branch] if (i.part.w > 0.004 && paint.a > 0.02h)
+                    {
+                        float2 p = i.part.xy;
+                        float y = 1.0 - p.y;
+                        float edge = p.x - 0.46 - y * 0.29 + abs(frac(y * 5.4 + 0.31) - 0.5) * 0.085;
+                        float depth = i.part.w * 1.78 - y;
+                        float split = (1.0 - smoothstep(0.004, 0.028, abs(edge))) * smoothstep(-0.07, 0.08, depth);
+                        float fork = (1.0 - smoothstep(0.006, 0.020, abs(edge + (y - 0.31) * 0.82)))
+                            * smoothstep(0.28, 0.40, y) * smoothstep(-0.16, 0.09, depth - 0.19);
+                        paint.rgb *= 1.0h - 0.62h * max(split, fork * 0.73) * smoothstep(0.03, 0.21, i.part.w);
+                        paint.rgb += half3(0.17, 0.12, 0.075) * (1.0 - smoothstep(0.006, 0.020, abs(edge - 0.027))) * split;
+                        // Knock away just the edge of a constructed surface, not a corner of the entire drawing.
+                        if (i.part.w > 0.38 && p.x + (1.0 - p.y) * 1.46 < (i.part.w - 0.37) * 0.34) discard;
+                    }
+                    paint.rgb = GicBattleAmbient(paint.rgb, 0.84h);
+                    [branch] if (i.part.z > 0.002 && paint.a > 0.006h)
+                        paint.rgb += tex2D(_BuildingEmissionMap, i.uv).rgb * i.part.z * 0.94h;
+                    paint.a *= i.color.a;
+                    return paint;
+                }
                 BuildingClip(i.buildUv);
                 half4 c = SampleSprite(i.uv);
                 half shapeAlpha = c.a;

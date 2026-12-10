@@ -151,6 +151,8 @@ namespace GIC.Battle
             DestroyBoardObject(_chaosFogFallbackMaterial);
             DestroyBoardObject(_moraPileMaterial);
             DestroyBoardObject(_bannerChestMaterial);
+            DestroyBoardObject(_bannerChestBrass);
+            DestroyBoardObject(_bannerChestIron);
             DestroyBoardObject(_shoreMaterial);
             DestroyBoardObject(_shoreTexture);
             DestroyBoardObject(_gridMaterial);
@@ -179,6 +181,8 @@ namespace GIC.Battle
             _includeDecorCell = null;
             _fogCells = null;
             _fogSurface = null;
+            _resourceNodeFogHidden.Clear();
+            _resourceNodeViews.Clear();
 
             if (_tilesRoot == null)
             {
@@ -335,6 +339,9 @@ namespace GIC.Battle
         /// <summary>摩拉件共享材质（OnDestroy 清理实例——运行时材质同款纪律）</summary>
         private Material _moraPileMaterial;
         private Material _bannerChestMaterial;
+        private Material _bannerChestBrass, _bannerChestIron;
+        private readonly HashSet<BattleCell> _snapshotChestCells = new HashSet<BattleCell>();
+        private readonly List<BattleCell> _oldResourceCells = new List<BattleCell>();
 
         /// <summary>摩拉件 55° 面旋转（布局面内坐标→世界偏移的变换单源；yaw 抖动只转件自身
         /// 不改堆叠面——「堆叠在他们自己的55度平面内」2026-10-28 返拍的本体）</summary>
@@ -375,26 +382,51 @@ namespace GIC.Battle
         /// <summary>资源点表现件全量重建（Build 开局态+秒拍头快照权威自愈同口）</summary>
         public void RebuildResourceNodes(List<ResourceNodeState> nodes)
         {
-            foreach (var view in _resourceNodeViews.Values)
-                if (view != null) DestroyResourceNodeView(view);
-            _resourceNodeViews.Clear();
+            _snapshotChestCells.Clear();
+            if (nodes != null) foreach (var node in nodes)
+                if (node != null && node.Kind == ResourceNodeKind.BannerChest && node.remainingCharges > 0)
+                    _snapshotChestCells.Add(node.cell);
+            _oldResourceCells.Clear();
+            foreach (var entry in _resourceNodeViews)
+            {
+                var view = entry.Value;
+                if (_snapshotChestCells.Contains(entry.Key) && view != null && view.TryGetComponent<BannerChestView>(out _)) continue;
+                if (view != null) { view.SetActive(false); DestroyResourceNodeView(view); }
+                _oldResourceCells.Add(entry.Key);
+            }
+            foreach (var cell in _oldResourceCells) _resourceNodeViews.Remove(cell);
             if (nodes == null) return;
             foreach (var node in nodes)
             {
-                if (node == null || node.remainingCharges <= 0) continue;
+                if (node == null || node.remainingCharges <= 0 || _resourceNodeViews.ContainsKey(node.cell)) continue;
                 var view = CreateResourceNodeView(node);
                 if (view != null) _resourceNodeViews[node.cell] = view;
             }
         }
 
         /// <summary>发现/更新单个资源点（3B 循迹觅宝）：幂等重建该格表现，快照全量重建仍负责兜底。</summary>
-        public void UpsertResourceNode(ResourceNodeState node)
+        public void UpsertResourceNode(ResourceNodeState node, bool animateChest = false)
         {
             if (node == null || node.remainingCharges <= 0) return;
             if (_resourceNodeViews.TryGetValue(node.cell, out var previous) && previous != null)
+            {
+                if (node.Kind == ResourceNodeKind.BannerChest && previous.TryGetComponent<BannerChestView>(out _)) return;
+                previous.SetActive(false);
                 DestroyResourceNodeView(previous);
+            }
             var view = CreateResourceNodeView(node);
-            if (view != null) _resourceNodeViews[node.cell] = view;
+            if (view == null) return;
+            _resourceNodeViews[node.cell] = view;
+            if (node.Kind != ResourceNodeKind.BannerChest) return;
+            if (view.TryGetComponent<BannerChestView>(out var chest) && animateChest) chest.Reveal();
+        }
+
+        internal void OpenBannerChest(BattleCell cell)
+        {
+            if (!_resourceNodeViews.TryGetValue(cell, out var view) || view == null
+                || !view.TryGetComponent<BannerChestView>(out var chest)) return;
+            _resourceNodeViews.Remove(cell);
+            if (!chest.Open()) DestroyResourceNodeView(view);
         }
 
         /// <summary>采集增量（ResourceHarvest 命令客户端入口）：**件数=剩余次数**（追拍「数量随采集
@@ -480,27 +512,16 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>旗帜宝箱的灰盒实体表现：箱体+箱盖，纯视觉，不带碰撞。</summary>
+        /// <summary>旗帜宝箱的木箱和铰链仅用于演出。</summary>
         private void SpawnBannerChest(Transform parent)
         {
             if (_bannerChestMaterial == null)
-                _bannerChestMaterial = BattleViewFactory.CreateUnlitMaterial(new Color(0.58f, 0.38f, 0.13f, 1f));
-            CreatePart("BannerChestBody", new Vector3(0f, 0.18f, 0f), new Vector3(0.44f, 0.30f, 0.36f));
-            CreatePart("BannerChestLid", new Vector3(0f, 0.36f, 0f), new Vector3(0.48f, 0.09f, 0.40f));
-
-            void CreatePart(string name, Vector3 position, Vector3 scale)
-            {
-                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                part.name = name;
-                var collider = part.GetComponent<Collider>();
-                if (Application.isPlaying) Destroy(collider);
-                else DestroyImmediate(collider);
-                part.transform.SetParent(parent, false);
-                part.transform.localPosition = position;
-                part.transform.localScale = scale;
-                part.layer = parent.gameObject.layer;
-                part.GetComponent<MeshRenderer>().sharedMaterial = _bannerChestMaterial;
-            }
+                _bannerChestMaterial = BattleViewFactory.CreateUnlitMaterial(new Color(.42f,.225f,.132f,1f));
+            if (_bannerChestBrass == null)
+                _bannerChestBrass = BattleViewFactory.CreateUnlitMaterial(new Color(.77f,.53f,.275f,1f));
+            if (_bannerChestIron == null)
+                _bannerChestIron = BattleViewFactory.CreateUnlitMaterial(new Color(.19f,.22f,.26f,1f));
+            parent.gameObject.AddComponent<BannerChestView>().Build(_bannerChestMaterial, _bannerChestBrass, _bannerChestIron);
         }
 
         /// <summary>单枚摩拉小片：Quad 0.40 立式后仰 55°（草簇同款「顶部远离相机后仰」姿态）+yaw 抖动
