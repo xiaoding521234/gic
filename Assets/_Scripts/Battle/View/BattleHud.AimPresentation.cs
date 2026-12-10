@@ -7,20 +7,25 @@ namespace GIC.Battle
     public partial class BattleHud
     {
         private const float AimLift = 0.035f;
+        [SerializeField] private AimIndicatorStyle _aimStyleOverride;
+        private AimIndicatorStyle.Settings _aimStyle;
         private AimIndicatorView _aimIndicator;
         private bool _aimIndicatorTried, _aimOverCancel;
         private SkillConfig.SkillData _aimPresentationSkill;
         private float _aimAuraRadius;
-        private Color _aimTint = Neutral;
+        private Color _aimTint = AimIndicatorStyle.Default.Neutral;
         private Vector3? _aimPresentationEnd;
 
         #region Aim Presentation
 
+        private AimIndicatorStyle.Settings AimStyle => _aimStyle ??= AimIndicatorStyle.Resolve(_aimStyleOverride);
+
         private void PrepareAimPresentation(SkillConfig.SkillData skill)
         {
+            var style = AimStyle;
             _aimPresentationSkill = _aimDef?.IsMove == false ? skill : null;
             _aimAuraRadius = 0f;
-            _aimTint = _aimDef?.IsMove == true ? MoveTint : Neutral;
+            _aimTint = _aimDef?.IsMove == true ? style.Move : style.Neutral;
             if (_aimPresentationSkill == null) return;
 
             var unit = _session?.Sim?.GetUnit(_selectedUnitId);
@@ -31,7 +36,7 @@ namespace GIC.Battle
             {
                 _aimTint = palette.GetElementColor(element);
                 // Amber distinguishes a friendly Pyro preview from a hostile red warning.
-                if (element == ElementType.Pyro) _aimTint = Color.Lerp(_aimTint, HitGold, 0.73f);
+                if (element == ElementType.Pyro) _aimTint = Color.Lerp(_aimTint, style.Hit, style.PyroGoldMix);
                 _aimTint.a = 1f;
             }
             if (skill.IsSelfCast())
@@ -67,7 +72,7 @@ namespace GIC.Battle
             if (!_aimIndicatorTried)
             {
                 _aimIndicatorTried = true;
-                _aimIndicator = AimIndicatorView.Create(_highlightRoot);
+                _aimIndicator = AimIndicatorView.Create(_highlightRoot, AimStyle);
             }
 
             float plane = _board.OverlayPlane + AimLift;
@@ -86,6 +91,7 @@ namespace GIC.Battle
         private void DrawLineAim(Vector3 origin, float plane)
         {
             var aim = _aimLinePreview;
+            var style = AimStyle;
             _aimIndicator?.ShowRange(origin, aim.RangeCm / (float)CellMetrics.CellSizeCm, _aimTint);
             var trace = _aimLineTrace;
             if (!ActiveLandingCm().HasValue || trace.End == trace.Start)
@@ -105,12 +111,12 @@ namespace GIC.Battle
             int halfWidth = aim.LineWidthMm / 2;
             var kind = !aim.IsLineBurst ? PathKind.Projectile : halfWidth > 0 ? PathKind.BurstArea : PathKind.BurstAxis;
             _aimIndicator?.ShowPath(start, end, active,
-                halfWidth > 0 ? halfWidth * (2f / TickSkillGeometry.CellMm) : 0.54f, _aimTint, kind);
+                halfWidth > 0 ? halfWidth * (2f / TickSkillGeometry.CellMm) : style.DirectionGlyphWidth, _aimTint, kind);
             _aimPresentationEnd = end; // Frame the map-clipped endpoint, not the nominal range.
             if (contact)
             {
-                float radius = aim.SplashMm > 0 ? aim.SplashMm / (float)TickSkillGeometry.CellMm : 0.255f;
-                DrawAimSeal(impact, radius, HitGold, aim.SplashMm > 0 ? SealKind.Splash : SealKind.Contact);
+                float radius = aim.SplashMm > 0 ? aim.SplashMm / (float)TickSkillGeometry.CellMm : style.ContactMarkerRadius;
+                DrawAimSeal(impact, radius, style.Hit, aim.SplashMm > 0 ? SealKind.Splash : SealKind.Contact);
             }
             else _aimIndicator?.HideSeal();
         }
@@ -132,8 +138,9 @@ namespace GIC.Battle
                 _aimIndicator?.HideSeal();
                 return;
             }
-            _aimIndicator?.ShowPath(origin, end, distance, 0f, MoveTint, PathKind.Move);
-            DrawAimSeal(end, 0.27f, MoveTint, SealKind.Destination);
+            var style = AimStyle;
+            _aimIndicator?.ShowPath(origin, end, distance, 0f, style.Move, PathKind.Move);
+            DrawAimSeal(end, style.MoveMarkerRadius, style.Move, SealKind.Destination);
         }
 
         private void DrawAuraAim(UnitState caster)
@@ -160,8 +167,10 @@ namespace GIC.Battle
                     && player.Fog?.IsUnitVisibleAt(view.OwnerTeam, view.UnitId, sim.GetPosition(unit)) != false)
                 {
                     var end = AimWorldAtMm(point * 10, plane);
+                    var style = AimStyle;
                     _aimIndicator?.ShowPath(origin, end, (end - origin).magnitude, 0f, _aimTint, PathKind.Tether);
-                    DrawAimSeal(end, BattleMetrics.CylinderDiameterOf(unit) * 0.5f + 0.13f, HitGold, SealKind.Lock);
+                    DrawAimSeal(end, BattleMetrics.CylinderDiameterOf(unit) * 0.5f + style.LockMarkerPadding,
+                        style.Hit, SealKind.Lock);
                     return;
                 }
             }

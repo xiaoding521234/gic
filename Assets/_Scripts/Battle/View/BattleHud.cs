@@ -2561,7 +2561,7 @@ namespace GIC.Battle
             var face = _dragCompass.rectTransform;
             face.sizeDelta = Vector2.one * (2f * 拖动瞄准大盘半边);
             face.anchoredPosition = _dragWheelCenterLocal;
-            _dragCompass.SetStyle(_aimTint, 拖动瞄准小圆盘半径, IsCurrentAimUnitTargeted());
+            _dragCompass.SetStyle(AimStyle, _aimTint, 拖动瞄准小圆盘半径, IsCurrentAimUnitTargeted());
             _dragCompass.SetAim(Vector2.zero, false, false, false);
             _dragWheelRoot.SetActive(true);
             BuildDragAvatarGrid(def);

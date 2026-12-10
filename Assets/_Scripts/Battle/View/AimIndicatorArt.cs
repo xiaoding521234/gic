@@ -10,12 +10,6 @@ namespace GIC.Battle
         internal enum SealKind { Splash, Aura, Contact, Destination, Lock }
 
         private const float Tau = 2f * Mathf.PI;
-        private static readonly Color Ink = new Color(0.026f, 0.073f, 0.134f);
-        private static readonly Color Pearl = new Color(0.93f, 0.98f, 1f);
-        internal static readonly Color Neutral = new Color(0.43f, 0.82f, 0.97f);
-        internal static readonly Color MoveTint = new Color(0.43f, 0.95f, 0.80f);
-        internal static readonly Color HitGold = new Color(1f, 0.82f, 0.51f);
-        internal static readonly Color CancelTint = new Color(1f, 0.47f, 0.44f);
 
         #region Primitives
 
@@ -53,7 +47,7 @@ namespace GIC.Battle
         }
 
         private static Color Alpha(Color c, float alpha) => new Color(c.r, c.g, c.b, c.a * alpha);
-        private static Color Rim(Color c) => Color.Lerp(c, Pearl, 0.55f);
+        private static Color Rim(Color c, AimIndicatorStyle.Settings style) => Color.Lerp(c, style.Highlight, 0.55f);
         private static Vector2 P(float x, float y) => new Vector2(x, y);
         private static Vector2 Polar(float angle) => P(Mathf.Cos(angle), Mathf.Sin(angle));
         private static Vector2 Perp(Vector2 direction) => P(-direction.y, direction.x);
@@ -106,9 +100,9 @@ namespace GIC.Battle
             b.Triangle(p - along, p - side, p + along, dark);
         }
 
-        private static void Star(Batch b, Vector2 p, float radius, Color tint)
+        private static void Star(Batch b, Vector2 p, float radius, Color tint, AimIndicatorStyle.Settings style)
         {
-            var light = Rim(tint);
+            var light = Rim(tint, style);
             for (int i = 0; i < 4; i++)
             {
                 var axis = Polar(i * Mathf.PI * 0.5f);
@@ -125,12 +119,12 @@ namespace GIC.Battle
 
         #region Ground Seals
 
-        internal static void Range(Batch b, float r, Color tint)
+        internal static void Range(Batch b, AimIndicatorStyle.Settings style, float r, Color tint)
         {
-            float w = Mathf.Min(0.048f, r * 0.15f);
-            var rim = Rim(tint);
+            float w = Mathf.Min(style.EdgeStroke, r * 0.15f);
+            var rim = Rim(tint, style);
             var p = Vector2.zero;
-            Ring(b, p, r + w * 0.45f, w * 1.65f, Alpha(Ink, 0.46f));
+            Ring(b, p, r + w * 0.45f, w * 1.65f, Alpha(style.Ink, 0.46f));
             Ring(b, p, r, w * 0.75f, Alpha(rim, 0.55f));
             if (r < 0.35f) return;
             for (int i = 0; i < 8; i++)
@@ -143,26 +137,28 @@ namespace GIC.Battle
             }
         }
 
-        internal static void Seal(Batch b, float r, Color tint, SealKind kind)
+        internal static void Seal(Batch b, AimIndicatorStyle.Settings style, float r, Color tint, SealKind kind)
         {
             var p = Vector2.zero;
-            var rim = Rim(tint);
-            float w = Mathf.Min(0.060f, r * 0.13f);
+            var rim = Rim(tint, style);
+            var ink = style.Ink;
+            float w = Mathf.Min(style.SealStroke, r * 0.13f);
             bool area = kind is SealKind.Splash or SealKind.Aura;
             bool locked = kind == SealKind.Lock;
             float band = r * 0.81f;
             if (area)
             {
-                var water = Color.Lerp(Ink, tint, 0.68f);
-                Arc(b, p, 0f, band, 0f, Tau, Alpha(water, 0.12f), Alpha(water, 0.17f));
-                Arc(b, p, band, r, 0f, Tau, Alpha(tint, 0.13f), Alpha(tint, 0.27f));
-                Ring(b, p, r, w * 1.65f, Alpha(Ink, 0.54f));
+                var water = Color.Lerp(ink, tint, 0.68f);
+                float fill = style.AreaFill;
+                Arc(b, p, 0f, band, 0f, Tau, Alpha(water, 0.12f * fill), Alpha(water, 0.17f * fill));
+                Arc(b, p, band, r, 0f, Tau, Alpha(tint, 0.13f * fill), Alpha(tint, 0.27f * fill));
+                Ring(b, p, r, w * 1.65f, Alpha(ink, 0.54f));
                 Ring(b, p, r, w * 0.69f, Alpha(rim, 0.93f));
             }
             else if (!locked)
             {
                 Arc(b, p, 0f, r, 0f, Tau, Alpha(tint, 0.04f), Alpha(tint, 0.22f));
-                Ring(b, p, r, w * 1.7f, Alpha(Ink, 0.7f));
+                Ring(b, p, r, w * 1.7f, Alpha(ink, 0.7f));
                 Ring(b, p, r, w * 0.79f, Alpha(rim, 0.86f));
             }
 
@@ -179,7 +175,7 @@ namespace GIC.Battle
                 else
                 {
                     float span = locked ? 0.38f : 0.24f;
-                    Arc(b, p, r - w * 1.85f, r, a - span, 2f * span, Alpha(Ink, 0.78f), Alpha(tint, 0.58f));
+                    Arc(b, p, r - w * 1.85f, r, a - span, 2f * span, Alpha(ink, 0.78f), Alpha(tint, 0.58f));
                     Arc(b, p, r - w * 0.73f, r, a - span, 2f * span, Alpha(rim, 0.92f), Alpha(rim, 0.95f));
                     Diamond(b, axis * (r - w * 1.22f), axis, w * 1.2f, w * 0.75f, rim, tint);
                 }
@@ -188,8 +184,8 @@ namespace GIC.Battle
             if (!locked)
             {
                 float starR = area ? Mathf.Min(0.53f, r * 0.43f) : r * 0.54f;
-                Arc(b, p, 0f, starR * 1.25f, 0f, Tau, Alpha(Ink, 0.64f), Alpha(Ink, 0f));
-                Star(b, p, starR, tint);
+                Arc(b, p, 0f, starR * 1.25f, 0f, Tau, Alpha(ink, 0.64f), Alpha(ink, 0f));
+                Star(b, p, starR, tint, style);
             }
         }
 
@@ -198,10 +194,11 @@ namespace GIC.Battle
         #region Paths
 
         // +X is the forward axis. Only the reachable segment gets a solid stroke.
-        internal static void Path(Batch b, float length, float reach, float width, Color tint, PathKind kind)
+        internal static void Path(Batch b, AimIndicatorStyle.Settings style, float length, float reach,
+            float width, Color tint, PathKind kind)
         {
             length = Mathf.Clamp(length, 0f, reach);
-            var rim = Rim(tint);
+            var rim = Rim(tint, style);
             if (kind != PathKind.Tether && reach - length > 0.08f)
                 Dashes(b, length + 0.1f, reach, 0.029f, Alpha(rim, 0.34f));
             if (length < 0.003f) return;
@@ -215,18 +212,20 @@ namespace GIC.Battle
 
             float half = width * 0.5f;
             float cap = Mathf.Min(0.68f, length * 0.38f);
-            float rimWidth = Mathf.Min(0.048f, half * 0.20f);
-            var core = Color.Lerp(Ink, tint, 0.48f);
+            float rimWidth = Mathf.Min(style.EdgeStroke, half * 0.20f);
+            var ink = style.Ink;
+            var core = Color.Lerp(ink, tint, 0.48f);
             bool area = kind == PathKind.BurstArea;
             if (area)
             {
-                var center = Alpha(core, 0.17f);
-                var lip = Alpha(tint, 0.33f);
+                float fill = style.AreaFill;
+                var center = Alpha(core, 0.17f * fill);
+                var lip = Alpha(tint, 0.33f * fill);
                 for (int s = -1; s <= 1; s += 2)
                 {
                     float side = s * half;
                     b.Quad(Vector2.zero, P(length, 0f), P(length, side), P(0f, side), center, center, lip, lip);
-                    var edge = Alpha(Ink, 0.69f);
+                    var edge = Alpha(ink, 0.69f);
                     var line = Alpha(rim, 0.88f);
                     Stroke(b, P(0f, side - s * rimWidth), P(length, side - s * rimWidth), rimWidth * 2f, edge, edge);
                     Stroke(b, P(0f, side - s * rimWidth * 0.43f), P(length, side - s * rimWidth * 0.43f), rimWidth * 0.86f, line, line);
@@ -263,7 +262,7 @@ namespace GIC.Battle
             }
 
             float spine = Mathf.Min(area ? 0.059f : 0.077f, width * 0.22f);
-            var dark = Alpha(Ink, 0.71f);
+            var dark = Alpha(ink, 0.71f);
             var light = Alpha(rim, area ? 0.42f : 0.87f);
             var spineFrom = P(length * 0.05f, 0f);
             var spineTo = P(length - cap * 0.49f, 0f);
@@ -286,15 +285,16 @@ namespace GIC.Battle
 
         #region Touch Compass
 
-        internal static void Compass(Batch b, float r, float dead, Color tint, bool portraits)
+        internal static void Compass(Batch b, AimIndicatorStyle.Settings style, float r, float dead, Color tint, bool portraits)
         {
             var p = Vector2.zero;
-            var rim = Rim(tint);
+            var rim = Rim(tint, style);
+            var ink = style.Ink;
             float u = r / 100f;
-            Arc(b, p, r * 0.32f, r, 0f, Tau, Alpha(Ink, portraits ? 0.55f : 0.09f), Alpha(Ink, 0.54f));
-            Arc(b, p, 0f, r * 0.32f, 0f, Tau, Alpha(Ink, 0.06f), Alpha(Ink, portraits ? 0.55f : 0.09f));
+            Arc(b, p, r * 0.32f, r, 0f, Tau, Alpha(ink, portraits ? 0.55f : 0.09f), Alpha(ink, 0.54f));
+            Arc(b, p, 0f, r * 0.32f, 0f, Tau, Alpha(ink, 0.06f), Alpha(ink, portraits ? 0.55f : 0.09f));
             Arc(b, p, r * 0.86f, r, 0f, Tau, Alpha(tint, 0.015f), Alpha(tint, 0.20f));
-            Ring(b, p, r, 2.4f * u, Alpha(Ink, 0.84f));
+            Ring(b, p, r, 2.4f * u, Alpha(ink, 0.84f));
             Ring(b, p, r, 0.75f * u, Alpha(rim, 0.72f));
             if (!portraits) Ring(b, p, dead, 0.59f * u, Alpha(rim, 0.30f));
             for (int i = 0; i < 12; i++)
@@ -308,9 +308,10 @@ namespace GIC.Battle
             }
         }
 
-        internal static void Thumb(Batch b, float r, float size, Vector2 offset, Color tint, bool live, bool cancel)
+        internal static void Thumb(Batch b, AimIndicatorStyle.Settings style, float r, float size,
+            Vector2 offset, Color tint, bool live, bool cancel)
         {
-            var rim = Rim(tint);
+            var rim = Rim(tint, style);
             if (live && !cancel && offset.sqrMagnitude > 1f)
             {
                 var dir = offset.normalized;
@@ -318,7 +319,7 @@ namespace GIC.Battle
                 Arc(b, Vector2.zero, r * 0.926f, r * 0.947f, angle - 0.13f, 0.26f, Alpha(tint, 0.52f), Alpha(rim, 0.84f));
             }
             float opacity = live || cancel ? 1f : 0.48f;
-            Arc(b, offset, 0f, size, 0f, Tau, Alpha(Ink, 0.29f * opacity), Alpha(Ink, 0.78f * opacity));
+            Arc(b, offset, 0f, size, 0f, Tau, Alpha(style.Ink, 0.29f * opacity), Alpha(style.Ink, 0.78f * opacity));
             Arc(b, offset, size * 0.65f, size, 0f, Tau, Alpha(tint, 0.04f), Alpha(tint, 0.47f * opacity));
             Ring(b, offset, size, size * 0.05f, Alpha(rim, 0.89f * opacity));
             if (cancel)
@@ -328,7 +329,7 @@ namespace GIC.Battle
                 Stroke(b, offset - a, offset + a, size * 0.078f, rim, rim);
                 Stroke(b, offset - z, offset + z, size * 0.078f, rim, rim);
             }
-            else if (live) Star(b, offset, size * 0.56f, tint);
+            else if (live) Star(b, offset, size * 0.56f, tint, style);
         }
 
         #endregion

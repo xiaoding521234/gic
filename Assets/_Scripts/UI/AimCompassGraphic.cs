@@ -10,16 +10,18 @@ namespace GIC.UI
     {
         private readonly AimIndicatorArt.Batch _face = new AimIndicatorArt.Batch();
         private readonly AimIndicatorArt.Batch _thumb = new AimIndicatorArt.Batch();
-        private Color _tint = AimIndicatorArt.Neutral;
+        private AimIndicatorStyle.Settings _style = AimIndicatorStyle.Default;
+        private Color _tint = AimIndicatorStyle.Default.Neutral;
         private float _dead;
         private bool _portraits;
         private float _faceRadius;
         private Vector2 _offset;
         private bool _activeAim, _hit, _cancel;
 
-        internal void SetStyle(Color tint, float dead, bool portraits)
+        internal void SetStyle(AimIndicatorStyle.Settings style, Color tint, float dead, bool portraits)
         {
-            if (_tint == tint && _dead == dead && _portraits == portraits) return;
+            if (_style == style && _tint == tint && _dead == dead && _portraits == portraits) return;
+            _style = style;
             _tint = tint;
             _dead = dead;
             _portraits = portraits;
@@ -49,13 +51,13 @@ namespace GIC.UI
             {
                 _faceRadius = r;
                 _face.Clear();
-                AimIndicatorArt.Compass(_face, r, _dead, _portraits && _cancel ? AimIndicatorArt.CancelTint : _tint, _portraits);
+                AimIndicatorArt.Compass(_face, _style, r, _dead, _portraits && _cancel ? _style.Cancel : _tint, _portraits);
             }
             Append(mesh, _face, rect.center);
             if (_portraits || _dead <= 0f) return;
             _thumb.Clear();
-            var tint = _cancel ? AimIndicatorArt.CancelTint : _hit ? AimIndicatorArt.HitGold : _tint;
-            AimIndicatorArt.Thumb(_thumb, r, _dead, _offset, tint, _activeAim, _cancel);
+            var tint = _cancel ? _style.Cancel : _hit ? _style.Hit : _tint;
+            AimIndicatorArt.Thumb(_thumb, _style, r, _dead, _offset, tint, _activeAim, _cancel);
             Append(mesh, _thumb, rect.center);
         }
 

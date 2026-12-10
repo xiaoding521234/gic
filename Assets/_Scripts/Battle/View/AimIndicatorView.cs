@@ -11,6 +11,7 @@ namespace GIC.Battle
         private static readonly int Opacity = Shader.PropertyToID("_Opacity");
         private static readonly Quaternion OnGround = Quaternion.Euler(90f, 0f, 0f);
         private readonly Material _ink;
+        private readonly AimIndicatorStyle.Settings _style;
         private readonly Stamp _range, _path, _seal;
         private readonly Batch _batch = new Batch();
         private readonly bool _linearColors = QualitySettings.activeColorSpace == ColorSpace.Linear;
@@ -56,7 +57,7 @@ namespace GIC.Battle
             }
         }
 
-        internal static AimIndicatorView Create(Transform parent)
+        internal static AimIndicatorView Create(Transform parent, AimIndicatorStyle.Settings style)
         {
             var shader = Resources.Load<Shader>("Materials/SkillAimInk");
             if (shader == null || !shader.isSupported)
@@ -64,11 +65,12 @@ namespace GIC.Battle
                 Debug.LogWarning("[BattleHud] SkillAimInk shader is missing or unsupported.");
                 return null;
             }
-            return new AimIndicatorView(parent, shader);
+            return new AimIndicatorView(parent, shader, style);
         }
 
-        private AimIndicatorView(Transform parent, Shader shader)
+        private AimIndicatorView(Transform parent, Shader shader, AimIndicatorStyle.Settings style)
         {
+            _style = style;
             _ink = new Material(shader) { name = "Skill Aim Ink" };
             _range = new Stamp(parent, "Aim Range", BattleMetrics.AimRadiusBlockSortingOrder, _ink);
             _path = new Stamp(parent, "Aim Path", BattleMetrics.AimOverlaySortingOrder, _ink);
@@ -82,7 +84,7 @@ namespace GIC.Battle
             {
                 _rangeShape = (radius, tint);
                 _batch.Clear();
-                Range(_batch, radius, tint);
+                Range(_batch, _style, radius, tint);
                 Upload(_range);
             }
             _range.Place(center, OnGround);
@@ -98,7 +100,7 @@ namespace GIC.Battle
             {
                 _pathShape = (activeLength, reach, width, tint, kind);
                 _batch.Clear();
-                Path(_batch, activeLength, reach, width, tint, kind);
+                Path(_batch, _style, activeLength, reach, width, tint, kind);
                 Upload(_path);
             }
             _path.Place(start, Along(axis / reach));
@@ -111,7 +113,7 @@ namespace GIC.Battle
             {
                 _sealShape = (radius, tint, kind);
                 _batch.Clear();
-                Seal(_batch, radius, tint, kind);
+                Seal(_batch, _style, radius, tint, kind);
                 Upload(_seal);
             }
             _seal.Place(center, OnGround);
@@ -133,7 +135,8 @@ namespace GIC.Battle
             if (!_range.Renderer.enabled && !_path.Renderer.enabled && !_seal.Renderer.enabled) { Hide(); return; }
             if (!_visible) { _visible = true; _openedAt = now; }
             float age = Mathf.Max(0f, now - _openedAt);
-            float enter = Mathf.SmoothStep(0.72f, 1f, Mathf.Clamp01(age / 0.13f));
+            float duration = _style.EnterSeconds;
+            float enter = duration > 0f ? Mathf.SmoothStep(_style.EnterOpacity, 1f, Mathf.Clamp01(age / duration)) : 1f;
             if (_opacity != enter)
             {
                 _opacity = enter;
