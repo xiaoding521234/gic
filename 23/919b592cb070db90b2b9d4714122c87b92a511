@@ -1,0 +1,139 @@
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_65b32d4a2bb758::t_cf98a743f57360 183,238,333
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_65b32d4a2bb758::t_e8ec8e8127200f 73-74,163,596-598,801
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_65b32d4a2bb758::t_eae50304b727da 23,243
+Assets/_Scripts/Battle/View/BattlePlayer.ConfirmedState.cs.meta
+  s_65b32d4a2bb758::t_df59d7078b7d9e 1-11
+Assets/_Scripts/Battle/View/BattleFog.cs
+  s_65b32d4a2bb758::t_3744c0da685d25 72,129,178,181-182,184-187,268,270,278
+Assets/_Scripts/Battle/View/BattleHud.BuildingShop.cs
+  s_65b32d4a2bb758::t_445672f80aba83 15,24-25,45,133-134,137-150,153,156-159,198,205-206,209,211-228
+Assets/_Scripts/Battle/View/BattleHud.AimPresentation.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 43,58
+  s_65b32d4a2bb758::t_dfc55990a71a14 166
+Assets/_Scripts/Battle/View/BattleHud.SkillInput.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 82
+  s_65b32d4a2bb758::t_dfc55990a71a14 194
+Assets/_Scripts/Battle/View/UnitView.Building.cs
+  s_65b32d4a2bb758::t_9d611f555ca39c 134,136,308
+  s_65b32d4a2bb758::t_fe14025042c453 85,91,106-112,125,127,135
+  s_65b32d4a2bb758::t_1245abf2842b8b 283
+Assets/_Scripts/Battle/View/BattleBoard.cs
+  s_65b32d4a2bb758::t_cf98a743f57360 172-174,220
+  s_65b32d4a2bb758::t_2eddb6135dd7e1 188-189,338-341,382-383,385-387,389-407,410-413,415,417-422,426,428-429,463,466,533,535-562,570-572,574-576,578-579,587,594-598
+Assets/_Scripts/Battle/View/BattlePlayer.DirectMovement.cs
+  s_65b32d4a2bb758::t_3744c0da685d25 15-16,21-22,24-43,46,48
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_65b32d4a2bb758::t_445672f80aba83 180,764-765,768-769,771,782
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_65b32d4a2bb758::t_b59f564217c395 766-767
+  s_65b32d4a2bb758::t_296b21788f50e5 989-992,994,996-998,1001,1007
+  s_65b32d4a2bb758::t_114dca2fc757ad 687,1016-1017,1019,1022-1024,1026-1038,1040-1041,1044,1051,1055-1057,1061,1064,1066,1068-1069,1071-1073,1075,1077-1078,1080,1082-1087,1089
+Assets/_Scripts/Battle/View/BattleHud.PassivePanel.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 165
+Assets/_Scripts/Battle/View/BattleHud.QuickPanel.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 309
+Assets/_Scripts/Battle/View/BattleHud.TopBar.cs
+  s_65b32d4a2bb758::t_445672f80aba83 34,38-40,161,163-173
+Assets/_Scripts/Battle/View/BuildingConstructionVisual.cs
+  s_65b32d4a2bb758::t_fe14025042c453 14-15
+Assets/_Scripts/Editor/Tool/ReplayRunner.UnitVitals.cs
+  s_65b32d4a2bb758::t_46e188e1d5f76a 111-167,174-295
+  s_65b32d4a2bb758::t_eae50304b727da 168-173
+  s_65b32d4a2bb758::t_09642de9a20619 1-28,30-40,44-53,59-71,73-85,87-92,94-96,108-110,303-314,316-334
+  s_65b32d4a2bb758::t_b571cd8c28c414 41-42,54-55,57-58,97-99,101-104,106-107
+  s_65b32d4a2bb758::t_f92113e21794fd 29,43,56,72,86,93,100,105,296-302,315
+Assets/_Scripts/Battle/View/BattleHud.BuildingCommerce.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 32,128
+  s_65b32d4a2bb758::t_445672f80aba83 10,14-18,62,100
+Assets/_Scripts/Battle/View/BattlePlayer.ConfirmedState.cs
+  s_65b32d4a2bb758::t_aaf9f1c2c0bf1c 1-55,57,60-130,133-186
+  s_65b32d4a2bb758::t_b59f564217c395 56,58-59
+  s_65b32d4a2bb758::t_fe14025042c453 131-132
+Assets/_Scripts/Editor/Tool/ReplayRunner.CombatRules.cs
+  s_65b32d4a2bb758::t_aec8ef911d64c0 48-49
+  s_65b32d4a2bb758::t_46d97d722675ba 50-52
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_65b32d4a2bb758::t_a1319bc5539f60 1386
+  s_65b32d4a2bb758::t_9d2a94d9dfdf34 17,172,375,378,661,673-674,680-684,689-692,1296,1298,1402,1404-1405,1411-1413,1420,1422-1424,1452-1453,1457-1458,1469,1512-1513,1783,1786,1789,1791-1792,1795,1797-1798,1872-1873,1902,1905,2049
+  s_65b32d4a2bb758::t_30f2f9de640e6c 388,1782
+  s_65b32d4a2bb758::t_7ef0e9a661df4a 1432,1434,1436,1440,1678,1681,1684-1687,1689,1691-1692,1746-1747,1750-1755
+  s_65b32d4a2bb758::t_eae50304b727da 1903-1904,1908,1910-1915,1917-1918
+  s_65b32d4a2bb758::t_cf98a743f57360 116,171,269,274,660,670-671,1491,1501,1803-1804,1829
+  s_65b32d4a2bb758::t_b59f564217c395 1850-1851
+Assets/_Scripts/Battle/View/BattleHud.DeployPreview.cs
+  s_65b32d4a2bb758::t_445672f80aba83 86-87,90-94
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_65b32d4a2bb758::t_dfc55990a71a14 441-442,653-654,693,1025,1052,1067,1126,1148,1328,1346,1479,1488,1723-1725,1728-1730,1732-1737,1739-1740,1742,1744-1746,1748-1756,1758-1759,1762-1768,1863-1864,1866,2232,2817,2999
+  s_65b32d4a2bb758::t_b59f564217c395 651,672,677-683
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 220,223,440,443-444,593-595,626,628-635,638-639,641-645,648-650,655,657-671,673-676,684-692,694-697,700,702-703,705-708,710-712,714-717,719,721-731,744,759,870-871,920,1092,1427,1890,1923,1960,2004,2033,2207,2378,2513,2844,2910,2961,3173,3210,3233,3334-3335
+  s_65b32d4a2bb758::t_eae50304b727da 245,574,2139,2880,3158
+  s_65b32d4a2bb758::t_f92113e21794fd 1760-1761
+  s_65b32d4a2bb758::t_8732b12419beb4 652
+Assets/_Scripts/Editor/Tool/ReplayRunner.UnitVitals.cs.meta
+  s_65b32d4a2bb758::t_09642de9a20619 1-11
+Assets/_Scripts/Battle/Flow/BuildingEffectsSystem.cs
+  s_65b32d4a2bb758::t_b22adf0e20e414 181-182,203
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_65b32d4a2bb758::t_f26717bbf992bb 1700-1704,1706,1713-1741,1743-1744,1746-1752,1754,1757-1760,1764-1767,1777-1790
+  s_65b32d4a2bb758::t_2b3e67a3459f8a 1705,1742,1745
+  s_65b32d4a2bb758::t_0854a3a93f85a1 1699
+Assets/_Scripts/Battle/View/BattleHud.HandCardPresentation.cs
+  s_65b32d4a2bb758::t_bd53aa19d69f2f 187,223
+  s_65b32d4a2bb758::t_30f2f9de640e6c 260
+  s_65b32d4a2bb758::t_445672f80aba83 87-90,243,257
+Assets/_Scripts/Battle/View/BattleOverheadBars.cs
+  s_65b32d4a2bb758::t_3744c0da685d25 134-135,247,249,251-260,262,329
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "23919b592cb070db90b2b9d4714122c87b92a511",
+  "prompts": {},
+  "sessions": {
+    "s_65b32d4a2bb758": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f02-72d3-7fc0-9581-c8b1a583a92d",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_09642de9a20619": 1,
+    "t_114dca2fc757ad": 2,
+    "t_1245abf2842b8b": 1,
+    "t_296b21788f50e5": 1,
+    "t_2b3e67a3459f8a": 2,
+    "t_2eddb6135dd7e1": 2,
+    "t_30f2f9de640e6c": 2,
+    "t_3744c0da685d25": 2,
+    "t_445672f80aba83": 2,
+    "t_46d97d722675ba": 2,
+    "t_46e188e1d5f76a": 2,
+    "t_588cbb9aa65fb9": 1,
+    "t_7ef0e9a661df4a": 1,
+    "t_9d2a94d9dfdf34": 2,
+    "t_9d611f555ca39c": 1,
+    "t_a1319bc5539f60": 1,
+    "t_aaf9f1c2c0bf1c": 2,
+    "t_aec8ef911d64c0": 1,
+    "t_b22adf0e20e414": 1,
+    "t_b571cd8c28c414": 1,
+    "t_b59f564217c395": 2,
+    "t_b7d86bddf01ff9": 1,
+    "t_bd53aa19d69f2f": 2,
+    "t_cf98a743f57360": 2,
+    "t_d8efe2a3ebe0d3": 1,
+    "t_df59d7078b7d9e": 2,
+    "t_dfc55990a71a14": 2,
+    "t_e8ec8e8127200f": 2,
+    "t_eae50304b727da": 2,
+    "t_f26717bbf992bb": 2,
+    "t_f92113e21794fd": 2,
+    "t_fe14025042c453": 2
+  }
+}
