@@ -45,6 +45,11 @@ namespace GIC.Editor
             RunCase("Terrain desync is visible to the state hash", VerifyTerrainHash);
             RunCase("Same-impact core trades end in a synchronized draw", VerifyCoreDraw);
             RunCase("2v2 eliminates only the seat that loses its last core", VerifySeatDefeat);
+            RunCase("Headquarters shows settled energy when the knight is summoned", VerifyHeadquartersVitals);
+            RunCase("Late damage and healing playback cannot rewrite confirmed HP", VerifyLateVitalFeedback);
+            RunCase("Old commands cannot reapply statuses, gear or construction", VerifyConfirmedUnitPresentation);
+            RunCase("HUD reads confirmed balances, hand and cooldowns", VerifyConfirmedEconomyAndCooldown);
+            RunCase("Old harvest and terrain playback cannot touch newer world state", VerifyConfirmedTerrainAndResourceViews);
             RunCombatSystemsCases(RunCase);
             report.Append(failures == 0 ? $"\nPASS: {count}/{count}" : $"\nFAIL: {failures}/{count}");
             return report.ToString();

@@ -169,7 +169,9 @@ namespace GIC.Battle
         /// <summary>
         /// 建盘（幂等：重复调用先清空重建）
         /// </summary>
-        public void Build(BattleMapData map)
+        public void Build(BattleMapData map) => Build(map, map.resourceNodes);
+
+        internal void Build(BattleMapData map, IEnumerable<ResourceNodeState> openingNodes)
         {
             Map = map;
             _openingTerrain = map.Clone(); // 地脉保留开局地形，不随主世界冻融或底材变化。
@@ -183,6 +185,8 @@ namespace GIC.Battle
             _fogSurface = null;
             _resourceNodeFogHidden.Clear();
             _resourceNodeViews.Clear();
+            _shownResourceNodes.Clear();
+            _syncedTerrainRevision = -1;
 
             if (_tilesRoot == null)
             {
@@ -213,7 +217,7 @@ namespace GIC.Battle
 
             RebuildTerrainGeometry(map);
             SurfaceRevision++;
-            RebuildResourceNodes(map.resourceNodes);
+            SyncResourceNodes(openingNodes, fog: null, animate: false);
         }
 
         internal void UseTerrainArt(BattleTerrainArt art, BattleLandscapeProfile landscape = null)
@@ -329,19 +333,15 @@ namespace GIC.Battle
         // 混合——「高于水面就盖住水面」由 Z-buffer 机制保证，不再依赖手排 order。
         // 挂 BattleMain 层=地脉视角 culling mask 自动隐藏（BattleViewFactory.SetMainWorldLayer 单口）。
 
-        /// <summary>格→资源点表现件（每格至多一个；Build 清空重建/命令增量维护）</summary>
         private readonly Dictionary<BattleCell, GameObject> _resourceNodeViews = new Dictionary<BattleCell, GameObject>();
-
-        /// <summary>堆件迷雾隐藏态缓存（cell→hidden；跨快照重建存续——秒拍头 RebuildResourceNodes
-        /// 重建件按缓存态落地，防「秒拍头未探索堆闪现一帧再隐藏」）</summary>
         private readonly Dictionary<BattleCell, bool> _resourceNodeFogHidden = new Dictionary<BattleCell, bool>();
-
-        /// <summary>摩拉件共享材质（OnDestroy 清理实例——运行时材质同款纪律）</summary>
+        private readonly Dictionary<BattleCell, (ResourceNodeState node, int charges)> _shownResourceNodes =
+            new Dictionary<BattleCell, (ResourceNodeState, int)>();
+        private readonly HashSet<BattleCell> _currentResourceCells = new HashSet<BattleCell>();
+        private readonly List<BattleCell> _oldResourceCells = new List<BattleCell>();
         private Material _moraPileMaterial;
         private Material _bannerChestMaterial;
         private Material _bannerChestBrass, _bannerChestIron;
-        private readonly HashSet<BattleCell> _snapshotChestCells = new HashSet<BattleCell>();
-        private readonly List<BattleCell> _oldResourceCells = new List<BattleCell>();
 
         /// <summary>摩拉件 55° 面旋转（布局面内坐标→世界偏移的变换单源；yaw 抖动只转件自身
         /// 不改堆叠面——「堆叠在他们自己的55度平面内」2026-10-28 返拍的本体）</summary>
@@ -379,78 +379,54 @@ namespace GIC.Battle
             new Vector4( 0.018f, 0.50f, 0.0000f,   4f),
         };
 
-        /// <summary>资源点表现件全量重建（Build 开局态+秒拍头快照权威自愈同口）</summary>
-        public void RebuildResourceNodes(List<ResourceNodeState> nodes)
+        /// <summary>对齐当前资源点；同一格耗尽后新生的节点不是旧节点。</summary>
+        internal void SyncResourceNodes(IEnumerable<ResourceNodeState> nodes, BattleFog fog, bool animate = true)
         {
-            _snapshotChestCells.Clear();
-            if (nodes != null) foreach (var node in nodes)
-                if (node != null && node.Kind == ResourceNodeKind.BannerChest && node.remainingCharges > 0)
-                    _snapshotChestCells.Add(node.cell);
+            if (Map == null) return;
+            _currentResourceCells.Clear();
+            foreach (var node in nodes ?? Array.Empty<ResourceNodeState>())
+            {
+                if (node == null || node.remainingCharges <= 0) continue;
+                var cell = node.cell;
+                _currentResourceCells.Add(cell);
+                _resourceNodeViews.TryGetValue(cell, out var view);
+                if (view != null && _shownResourceNodes.TryGetValue(cell, out var shown) && ReferenceEquals(shown.node, node))
+                {
+                    if (shown.charges != node.remainingCharges && node.Kind != ResourceNodeKind.BannerChest)
+                        ApplyChunkCount(view, node.remainingCharges);
+                }
+                else
+                {
+                    if (view != null) RemoveResourceView(view);
+                    bool hidden = fog != null && !fog.IsExplored(cell);
+                    _resourceNodeFogHidden[cell] = hidden;
+                    view = CreateResourceNodeView(node);
+                    _resourceNodeViews[cell] = view;
+                    if (animate && !hidden && view.TryGetComponent<BannerChestView>(out var chest)) chest.Reveal();
+                }
+                _shownResourceNodes[cell] = (node, node.remainingCharges);
+            }
+
             _oldResourceCells.Clear();
-            foreach (var entry in _resourceNodeViews)
+            foreach (var cell in _resourceNodeViews.Keys)
+                if (!_currentResourceCells.Contains(cell)) _oldResourceCells.Add(cell);
+            foreach (var cell in _oldResourceCells)
             {
-                var view = entry.Value;
-                if (_snapshotChestCells.Contains(entry.Key) && view != null && view.TryGetComponent<BannerChestView>(out _)) continue;
-                if (view != null) { view.SetActive(false); DestroyResourceNodeView(view); }
-                _oldResourceCells.Add(entry.Key);
-            }
-            foreach (var cell in _oldResourceCells) _resourceNodeViews.Remove(cell);
-            if (nodes == null) return;
-            foreach (var node in nodes)
-            {
-                if (node == null || node.remainingCharges <= 0 || _resourceNodeViews.ContainsKey(node.cell)) continue;
-                var view = CreateResourceNodeView(node);
-                if (view != null) _resourceNodeViews[node.cell] = view;
-            }
-        }
-
-        /// <summary>发现/更新单个资源点（3B 循迹觅宝）：幂等重建该格表现，快照全量重建仍负责兜底。</summary>
-        public void UpsertResourceNode(ResourceNodeState node, bool animateChest = false)
-        {
-            if (node == null || node.remainingCharges <= 0) return;
-            if (_resourceNodeViews.TryGetValue(node.cell, out var previous) && previous != null)
-            {
-                if (node.Kind == ResourceNodeKind.BannerChest && previous.TryGetComponent<BannerChestView>(out _)) return;
-                previous.SetActive(false);
-                DestroyResourceNodeView(previous);
-            }
-            var view = CreateResourceNodeView(node);
-            if (view == null) return;
-            _resourceNodeViews[node.cell] = view;
-            if (node.Kind != ResourceNodeKind.BannerChest) return;
-            if (view.TryGetComponent<BannerChestView>(out var chest) && animateChest) chest.Reveal();
-        }
-
-        internal void OpenBannerChest(BattleCell cell)
-        {
-            if (!_resourceNodeViews.TryGetValue(cell, out var view) || view == null
-                || !view.TryGetComponent<BannerChestView>(out var chest)) return;
-            _resourceNodeViews.Remove(cell);
-            if (!chest.Open()) DestroyResourceNodeView(view);
-        }
-
-        /// <summary>采集增量（ResourceHarvest 命令客户端入口）：**件数=剩余次数**（追拍「数量随采集
-        /// 变少」）——remaining>0=隐藏顶部 (N−remaining) 件；=0=表现件整体移除（耗尽消失拍板⑤）。
-        /// 幂等：未知格直通</summary>
-        public void ApplyResourceHarvest(BattleCell cell, int remaining)
-        {
-            if (!_resourceNodeViews.TryGetValue(cell, out var view)) return;
-            if (view == null) { _resourceNodeViews.Remove(cell); return; }
-            if (remaining <= 0)
-            {
-                DestroyResourceNodeView(view);
+                var view = _resourceNodeViews[cell];
                 _resourceNodeViews.Remove(cell);
-                return;
+                _shownResourceNodes.Remove(cell);
+                _resourceNodeFogHidden.Remove(cell);
+                if (view == null) continue;
+                if (animate && (fog == null || fog.IsExplored(cell))
+                    && view.TryGetComponent<BannerChestView>(out var chest) && chest.Open()) continue;
+                RemoveResourceView(view);
             }
-            ApplyChunkCount(view, remaining);
         }
 
-        /// <summary>表现件销毁（双域安全——BattleSimState.RemoveUnit 同款纪律：编辑模式 Destroy
-        /// 报错且静默不销毁〔地图预览/编辑器域断言路径会踩〕，isPlaying 分流）</summary>
-        private static void DestroyResourceNodeView(GameObject view)
+        private static void RemoveResourceView(GameObject view)
         {
-            if (Application.isPlaying) Destroy(view);
-            else DestroyImmediate(view);
+            view.SetActive(false);
+            DestroyBoardObject(view);
         }
 
         /// <summary>摩拉件堆建件：件数=remainingCharges（追拍语义本体），根下 N 子件按
@@ -484,9 +460,10 @@ namespace GIC.Battle
 
         /// <summary>按件数刷子件显隐（采集增量——从顶减：显示前 remaining 件=布局表从底取，余 1 件
         /// 落在底排居中附近）</summary>
-        private static void ApplyChunkCount(GameObject view, int remaining)
+        private void ApplyChunkCount(GameObject view, int remaining)
         {
             int target = Mathf.Clamp(remaining, 0, MoraChunkLayout.Length);
+            for (int i = view.transform.childCount; i < target; i++) SpawnMoraChunk(view.transform, i);
             for (int i = 0; i < view.transform.childCount; i++)
             {
                 var chunk = view.transform.GetChild(i);
@@ -553,10 +530,36 @@ namespace GIC.Battle
             chunk.layer = parent.gameObject.layer; // 维度层随根
         }
 
-        /// <summary>命中即更新玩法支撑；冻融只更新水面的表现缓冲，不重建岸线和植被。</summary>
-        public void ApplyTerrainChange(BattleCell cell, TileType newTile, Vector3? sourceWorld = null)
-            => ApplyTerrainChangeAt(cell, newTile, Time.timeAsDouble, sourceWorld);
+        private int _syncedTerrainRevision = -1;
 
+        /// <summary>只在模拟地形版本变动时同步；同帧反复冻融只绘制最终确认的一次变化。</summary>
+        internal void SyncTerrain(BattleMapData confirmed, IReadOnlyDictionary<BattleCell, Vector3> sources)
+        {
+            if (Map == null || confirmed == null || _syncedTerrainRevision == confirmed.TerrainRevision) return;
+            _syncedTerrainRevision = confirmed.TerrainRevision;
+            double now = Time.timeAsDouble;
+            if (Map.HasFineTerrain)
+                for (int z = 0; z < Map.height; z++)
+                for (int x = 0; x < Map.width; x++)
+                    Map.SetTile(x, z, confirmed.GetTile(x, z));
+            for (int z = 0; z < Map.TerrainHeight; z++)
+            for (int x = 0; x < Map.TerrainWidth; x++)
+            {
+                var before = Map.GetTerrain(x, z);
+                var after = confirmed.GetTerrain(x, z);
+                var baseTile = confirmed.GetBaseTerrain(x, z);
+                bool replaced = Map.HasFineTerrain && Map.GetBaseTerrain(x, z) != baseTile;
+                if (before == after && !replaced) continue;
+                if (replaced) Map.ApplyTerrainChange(x, z, baseTile);
+                Map.ApplyTerrainChange(x, z, after);
+                var cell = new BattleCell(x, z);
+                Vector3? source = sources != null && sources.TryGetValue(cell, out var from) ? from : (Vector3?)null;
+                RefreshTerrainCell(cell, before, now, source, replaced);
+            }
+            RebuildDirtyTerrain();
+        }
+
+        // 地图工坊演示使用独立棋盘，不写入对局模拟。
         internal void ApplyTerrainChangeAt(BattleCell cell, TileType newTile, double now, Vector3? sourceWorld = null)
         {
             if (Map == null) return;
@@ -564,12 +567,16 @@ namespace GIC.Battle
             int revision = Map.TerrainRevision;
             var before = Map.GetTerrain(cell.x, cell.y);
             Map.ApplyTerrainChange(cell.x, cell.y, newTile);
-            if (Map.TerrainRevision == revision || _activeTerrainDimension != BattleDimension.MainWorld) return;
+            if (Map.TerrainRevision != revision)
+                RefreshTerrainCell(cell, before, now, sourceWorld, baseRevision != Map.BaseTerrainRevision);
+        }
 
+        private void RefreshTerrainCell(BattleCell cell, TileType before, double now, Vector3? sourceWorld, bool replaced)
+        {
+            if (_activeTerrainDimension != BattleDimension.MainWorld) return;
             var after = Map.GetTerrain(cell.x, cell.y);
-            bool replaced = baseRevision != Map.BaseTerrainRevision || (!Map.HasFineTerrain
-                && (IsWaterLikeTile(before) != IsWaterLikeTile(after)
-                    || (before != TileType.ThinIce && after != TileType.ThinIce)));
+            replaced |= !Map.HasFineTerrain && (IsWaterLikeTile(before) != IsWaterLikeTile(after)
+                || (before != TileType.ThinIce && after != TileType.ThinIce));
             _baseTerrainDirty |= replaced;
             Vector2? source = null;
             if (sourceWorld.HasValue)
@@ -577,13 +584,18 @@ namespace GIC.Battle
                 var p = transform.InverseTransformPoint(sourceWorld.Value);
                 source = new Vector2(p.x + Map.width * 0.5f, p.z + Map.height * 0.5f);
             }
-            _lakeIce.SetCell(cell.x, cell.y, after == TileType.ThinIce, now, source, !replaced);
+            _lakeIce?.SetCell(cell.x, cell.y, after == TileType.ThinIce, now, source, !replaced);
         }
 
         private void Update()
         {
             if (Map == null) return;
             AdvanceWaterIce(Time.timeAsDouble);
+            RebuildDirtyTerrain();
+        }
+
+        private void RebuildDirtyTerrain()
+        {
             if (!_baseTerrainDirty) return;
             _baseTerrainDirty = false;
             RebuildTerrainGeometry(DisplayedTerrain);

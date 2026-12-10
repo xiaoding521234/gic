@@ -684,7 +684,7 @@ namespace GIC.Battle
             return view;
         }
 
-        /// <summary>附着元素同步（快照权威 + ElementAttach 命令增量；覆盖语义后到者胜）。
+        /// <summary>同步已结算的附着元素。
         /// 视觉归 BattleOverheadBars（血条左缘图标，2026-09-24 随血条同改屏幕空间），此处只存状态</summary>
         public void SetAttachedElement(ElementType element)
         {
@@ -762,6 +762,8 @@ namespace GIC.Battle
             ResetMotionForDeath();
             UpdateVideoPlayback();
         }
+
+        internal bool IsDissolving => _deathDissolve;
 
         private void ResetMotionForDeath()
         {
@@ -984,191 +986,107 @@ namespace GIC.Battle
             RefreshTint();
         }
 
-        // ==================== 头顶血量（快照权威 + 伤害/治疗命令增量驱动） ====================
+        // ==================== 头顶血量 / 元能 ====================
 
-        /// <summary>快照同步血量（权威值，选择阶段头/开局调用；视觉=BattleOverheadBars 每帧拉取 Hp/MaxHp）</summary>
-        public void SetHp(int hp, int maxHp)
+        /// <summary>初始化或同步已结算的绝对血量；无受击、治疗反馈。</summary>
+        public void SetHp(int hp, int maxHp) => SetHp(hp, maxHp, animateChange: false);
+
+        internal void SetHp(int hp, int maxHp, bool animateChange)
         {
+            if (_hp == hp && _maxHp == maxHp) return;
+            // 施工抬升上限不应播放治疗特效。
+            int change = animateChange && maxHp == _maxHp ? hp - _hp : 0;
             _hp = hp;
             _maxHp = maxHp;
-            SetBuildingDamage(hp, maxHp);
+            SetBuildingDamage(hp, maxHp, change);
         }
-
-        /// <summary>命令流增量血量（Damage/Heal 播放期间即时反馈；下个快照自然校正）</summary>
-        public void ApplyHpDelta(int delta) => ApplyHpDelta(delta, false);
-
-        internal void ApplyHpDelta(int delta, bool buildingFeedback, Vector3 push = default, bool critical = false)
-        {
-            int before = _hp;
-            _hp = Mathf.Clamp(_hp + delta, 0, Mathf.Max(1, _maxHp));
-            SetBuildingDamage(_hp, _maxHp, buildingFeedback ? _hp - before : 0, push, critical);
-        }
-
-        // ==================== 元能（B6a：快照权威 + StatChange 命令增量；视觉=BattleOverheadBars 元能条，2026-09-24） ====================
 
         public int EnergyCurrent { get; private set; }
         public int EnergyMax { get; private set; }
 
-        /// <summary>快照权威同步元能（选择阶段头/开局；HUD 爆发键门控读此缓存）</summary>
+        /// <summary>同步已结算的绝对元能（头顶条读取此缓存）。</summary>
         public void SetEnergy(int current, int max)
         {
             EnergyCurrent = current;
             EnergyMax = max;
         }
 
-        /// <summary>命令流增量元能（StatChange·StatKindEnergy；下个快照自然校正）</summary>
-        public void ApplyEnergyDelta(int delta)
-        {
-            EnergyCurrent = Mathf.Clamp(EnergyCurrent + delta, 0, Mathf.Max(0, EnergyMax));
-        }
-
-        // ==================== 理智（2026-09-30 歌声之环批：快照权威 + StatChange(Sanity) 命令增量；
-        // 视觉消费方随未来理智机制批，本批打通数据链——B7 联机随快照/命令自动同步） ====================
-
         public int SanityCurrent { get; private set; }
 
-        /// <summary>快照权威同步理智（选择阶段头/开局）</summary>
-        public void SetSanity(int current)
-        {
-            SanityCurrent = current;
-        }
+        /// <summary>同步已结算的理智。</summary>
+        public void SetSanity(int current) => SanityCurrent = current;
 
-        /// <summary>命令流增量理智（StatChange·StatKindSanity；下个快照自然校正；钳 -300~300 同 UnitStats）</summary>
-        public void ApplySanityDelta(int delta)
-        {
-            SanityCurrent = Mathf.Clamp(SanityCurrent + delta, -300, 300);
-        }
-
-        // ==================== 头顶 Buff 状态（B2；快照权威 + 命令流增量；**数据载体**） ====================
-        // 视觉归 BattleOverheadBars 屏幕空间层（2026-10-06 拍板「能量条下方显示 buff 图标，复用头像框，
-        // 图标=来源技能图标、框=来源玩家色」）；旧世界空间徽章行（立牌倾斜组 SpriteRenderer）随本批退役。
-
-        /// <summary>快照权威同步（选择阶段头/开局；含来源单位/技能/具名 key——图标与描环解析数据源）</summary>
+        /// <summary>同步 Buff 图标数据，只在内容变化时通知头顶条。</summary>
         public void SetBuffs(List<BuffState> buffs)
         {
-            _buffs.Clear();
-            if (buffs != null)
-                foreach (var b in buffs)
-                    _buffs.Add(new BuffState
-                    {
-                        type = b.type,
-                        buffKey = b.buffKey,
-                        level = b.level,
-                        remainingTurns = b.remainingTurns,
-                        sourceUnitId = b.sourceUnitId,
-                        sourceSkillId = b.sourceSkillId,
-                    });
-            BuffRevision++;
-        }
-
-        /// <summary>按具名身份同步合并后的秒数、层数和来源。无资产键的旧路径按类型匹配。</summary>
-        public void ApplyBuffBadge(int type, int turns, int level = 1, string sourceUnitId = null,
-            int sourceSkillId = 0, string buffKey = null)
-        {
-            var existing = !string.IsNullOrEmpty(buffKey)
-                ? _buffs.Find(b => b.buffKey == buffKey)
-                : _buffs.Find(b => b.type == type && string.IsNullOrEmpty(b.buffKey));
-            if (existing != null)
+            int count = buffs?.Count ?? 0;
+            bool changed = count != _buffs.Count;
+            for (int i = 0; i < count; i++)
             {
-                existing.remainingTurns = turns;
-                if (level > 0) existing.level = level;
-                existing.sourceUnitId = sourceUnitId;
-                existing.sourceSkillId = sourceSkillId;
+                if (i == _buffs.Count) _buffs.Add(new BuffState());
+                var b = buffs[i];
+                var shown = _buffs[i];
+                if (shown.type == b.type && shown.buffKey == b.buffKey && shown.level == b.level
+                    && shown.remainingTurns == b.remainingTurns && shown.sourceUnitId == b.sourceUnitId
+                    && shown.sourceSkillId == b.sourceSkillId) continue;
+                shown.type = b.type;
+                shown.buffKey = b.buffKey;
+                shown.level = b.level;
+                shown.remainingTurns = b.remainingTurns;
+                shown.sourceUnitId = b.sourceUnitId;
+                shown.sourceSkillId = b.sourceSkillId;
+                changed = true;
             }
-            else
-            {
-                _buffs.Add(new BuffState
-                {
-                    type = type,
-                    buffKey = buffKey,
-                    level = Mathf.Max(1, level),
-                    remainingTurns = turns,
-                    sourceUnitId = sourceUnitId,
-                    sourceSkillId = sourceSkillId,
-                });
-            }
-            BuffRevision++;
+            if (_buffs.Count > count) _buffs.RemoveRange(count, _buffs.Count - count);
+            if (changed) BuffRevision++;
         }
 
-        /// <summary>命令流增量：移除（到期/驱散/持有者倒下）——按具名 key 匹配（决策五十七：
-        /// 同族异名共存时只移除命令指定的那枚；key 空=旧回放按 type 全移除）</summary>
-        public void RemoveBuffBadge(int type, string buffKey = null)
-        {
-            if (!string.IsNullOrEmpty(buffKey))
-                _buffs.RemoveAll(b => b.buffKey == buffKey);
-            else
-                _buffs.RemoveAll(b => b.type == type && string.IsNullOrEmpty(b.buffKey));
-            BuffRevision++;
-        }
-
-        // ==================== 命座（快照权威；BattleOverheadBars 命座徽章消费） ====================
-
-        /// <summary>快照权威同步命座+层级（选择阶段头/开局；眷属无命座=徽章不显示的门控数据）</summary>
+        /// <summary>同步命座等级和眷属标记，供头顶徽章读取。</summary>
         public void SetConstellation(int level, bool familiar)
         {
             ConstellationLevel = level;
             IsFamiliar = familiar;
         }
 
-        // ==================== 装备状态（装备批 2026-10-18：快照权威 + 命令流增量；数据载体——
-        // 视觉归 BattleOverheadBars 血条右侧图标行，同 Buff 徽章三口模式） ====================
-
-        /// <summary>快照权威同步（选择阶段头/开局）：从 UnitState 槽位表重建（武器+配件按槽序）</summary>
+        /// <summary>按当前槽位同步装备和耐久；不重播 Equip/Unequip 命令。</summary>
         public void SetEquipment(int weaponItem, int weaponDurability, List<int> accessoryItems,
             List<int> accessoryDurability)
         {
-            _equips.Clear();
-            if (weaponItem != 0)
-                _equips.Add(new EquipBadgeState(BattleCommand.EquipKindWeapon, 0, weaponItem, weaponDurability));
+            int index = 0;
+            bool changed = false;
+            if (weaponItem != 0) Write(BattleCommand.EquipKindWeapon, 0, weaponItem, weaponDurability);
             if (accessoryItems != null)
-            {
                 for (int i = 0; i < accessoryItems.Count; i++)
                 {
-                    if (accessoryItems[i] == 0) continue; // 空槽不入列
+                    if (accessoryItems[i] == 0) continue;
                     int durability = accessoryDurability != null && i < accessoryDurability.Count
                         ? accessoryDurability[i] : 0;
-                    _equips.Add(new EquipBadgeState(BattleCommand.EquipKindAccessory, i, accessoryItems[i], durability));
+                    Write(BattleCommand.EquipKindAccessory, i, accessoryItems[i], durability);
                 }
+            if (_equips.Count > index)
+            {
+                _equips.RemoveRange(index, _equips.Count - index);
+                changed = true;
             }
-            EquipRevision++;
-        }
+            if (changed) EquipRevision++;
 
-        /// <summary>命令流增量：装备/耐久刷新（同槽重发=更新耐久角标——格挡消耗路径；换物品=先 Unequip
-        /// 后 Equip 两命令，本口只认 (kind,slot) 匹配项更新耐久或整体替换）</summary>
-        public void ApplyEquipBadge(int item, int slotKind, int slotIndex, int durabilityLeft)
-        {
-            for (int i = 0; i < _equips.Count; i++)
+            void Write(int kind, int slot, int item, int durability)
             {
-                if (_equips[i].slotKind != slotKind || _equips[i].slotIndex != slotIndex) continue;
-                _equips[i] = new EquipBadgeState(slotKind, slotIndex, item, durabilityLeft);
-                EquipRevision++;
-                return;
-            }
-            // 新槽位：按 (kind, slot) 有序插入（武器在前、配件按槽序——与 SetEquipment 铺序一致）
-            int insertAt = _equips.Count;
-            for (int i = 0; i < _equips.Count; i++)
-            {
-                if (_equips[i].slotKind > slotKind
-                    || (_equips[i].slotKind == slotKind && _equips[i].slotIndex > slotIndex))
+                if (index == _equips.Count)
                 {
-                    insertAt = i;
-                    break;
+                    _equips.Add(new EquipBadgeState(kind, slot, item, durability));
+                    changed = true;
                 }
-            }
-            _equips.Insert(insertAt, new EquipBadgeState(slotKind, slotIndex, item, durabilityLeft));
-            EquipRevision++;
-        }
-
-        /// <summary>命令流增量：卸下（耐久耗尽——按槽位匹配移除）</summary>
-        public void RemoveEquipBadge(int slotKind, int slotIndex)
-        {
-            for (int i = _equips.Count - 1; i >= 0; i--)
-            {
-                if (_equips[i].slotKind == slotKind && _equips[i].slotIndex == slotIndex)
+                else
                 {
-                    _equips.RemoveAt(i);
-                    EquipRevision++;
+                    var badge = _equips[index];
+                    if (badge.slotKind != kind || badge.slotIndex != slot || badge.item != item || badge.durability != durability)
+                    {
+                        _equips[index] = new EquipBadgeState(kind, slot, item, durability);
+                        changed = true;
+                    }
                 }
+                index++;
             }
         }
     }

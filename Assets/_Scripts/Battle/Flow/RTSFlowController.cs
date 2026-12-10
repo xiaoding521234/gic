@@ -70,6 +70,8 @@ namespace GIC.Battle
 
         private BattleSimState _sim;
         internal BattleSimState Simulation => _sim;
+        // 表现读取缓存用；同一 tick 内也可能有多次单机即时结算。不参与协议或 hash。
+        internal int ConfirmedRevision { get; private set; }
         private IBattleTransport _transport;
         private BattleResolver _resolver;
         private Func<string, int, bool> _ownsPurchaseUnit;
@@ -158,6 +160,7 @@ namespace GIC.Battle
             CurrentTick = batch != null ? batch.tick : CurrentTick + 1;
             _sim.CurrentTick = CurrentTick;
             AdvanceSimulationTick(batch);
+            ConfirmedRevision++;
             TryApplyHostBattleOver();
             if (IsHost && !IsReplay) BattleRecorder.CaptureCompletedTick(CurrentTick);
             return true;
@@ -590,8 +593,9 @@ namespace GIC.Battle
         {
             ApplyPlayerInput(action);
             // 未在施法时仍按原提交窗即时施放。
-            if (_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action) && ResolveBufferedSkills()) return;
-            CheckBattleEnded();
+            if (!_sim.SkillBufferEnabled || !SkillInputBuffer.IsConfirmation(action) || !ResolveBufferedSkills())
+                CheckBattleEnded();
+            ConfirmedRevision++;
         }
 
         private void ApplyPlayerInput(ActionData action)
@@ -794,6 +798,7 @@ namespace GIC.Battle
             LastDesyncTick = -1;
             BattleTimeMinutes = BattleClockStartMinutes; // 独立时钟复位（06:00 起）
             Phase = BattlePhase.Selecting;
+            ConfirmedRevision++;
             _transport.HostSend(BattleMessageType.Snapshot, new SnapshotMessage
             {
                 snapshot = _sim.TakeSnapshot(0),

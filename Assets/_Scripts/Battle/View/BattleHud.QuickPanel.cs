@@ -306,7 +306,7 @@ namespace GIC.Battle
         {
             if (CombatInputBlocked || BattleBrowseOverlayOpen || _handDrag != null || _shopView?.IsDragging == true) return;
             var player = _session.Player;
-            var unit = player?.LatestSnapshot?.units?.FirstOrDefault(x => x?.unitId == unitId);
+            var unit = player?.LiveUnitSnapshot?.units?.FirstOrDefault(x => x?.unitId == unitId);
             if (unit == null || unit.playerId != _myPlayerId || unit.dimension != (int)BattleDimension.MainWorld) return;
             player.SetDimensionView(BattleDimension.MainWorld);
             if (_selectedUnitId != unitId) SelectUnit(unitId);

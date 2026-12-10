@@ -7,24 +7,15 @@ namespace GIC.Battle
 {
     public partial class BattleHud
     {
-        private UnitState FindShopBuilding(string id)
-        {
-            var units = _session?.Player?.LatestSnapshot?.units;
-            if (units != null)
-                foreach (var unit in units)
-                    if (unit.unitId == id) return unit;
-            return null;
-        }
+        private UnitState FindShopBuilding(string id) => _session?.Player?.FindLiveUnit(id);
 
         private BuildingStockState FindShopWarehouse()
         {
-            var resources = _session?.Player?.LatestSnapshot?.resources;
-            if (resources == null || _shopBuildingData == null) return null;
-            string buildingName = _shopBuildingData.unitName.ToString();
-            foreach (var resource in resources)
-                if (resource.playerId == _myPlayerId && resource.buildingStocks != null)
-                    foreach (var stock in resource.buildingStocks)
-                        if (stock.buildingUnitName == buildingName) return stock;
+            var resource = _session?.Sim?.GetResourceState(_myPlayerId);
+            if (resource == null || _shopBuildingData == null) return null;
+            string name = _shopBuildingData.unitName.ToString();
+            foreach (var stock in resource.buildingStocks)
+                if (stock.buildingUnitName == name) return stock;
             return null;
         }
 
@@ -38,7 +29,7 @@ namespace GIC.Battle
 
         private int CompletedShopBuildings()
         {
-            var units = _session?.Player?.LatestSnapshot?.units;
+            var units = _session?.Player?.LiveUnitSnapshot?.units;
             if (units == null) return 0;
             string name = _shopBuildingData.unitName.ToString();
             int count = 0;
@@ -68,7 +59,7 @@ namespace GIC.Battle
                 foreach (var other in _shopUpgrades)
                     if (other.upgrade.mutexGroup == option.mutexGroup && purchased.Contains(other.upgrade.optionId))
                         return ShopState.Exclusive;
-            return _myMora < option.cost ? ShopState.NoMora : ShopState.Available;
+            return MyMora < option.cost ? ShopState.NoMora : ShopState.Available;
         }
 
         private void SubmitShopUpgrade(BuildingUpgradeConfig option)
@@ -106,7 +97,7 @@ namespace GIC.Battle
             var itemConfig = CardConfigResolver.Instance?.ItemConfig;
             if (!cardId.TryGetPurchaseCost(_unitConfig, itemConfig, out int cost)) return;
             if (IsShopCardLocked(cardId)) { ShowBattleToast("Battle_PurchaseLocked"); return; }
-            if (_myMora < cost) { ShowBattleToast("Battle_PurchaseNoMora"); return; }
+            if (MyMora < cost) { ShowBattleToast("Battle_PurchaseNoMora"); return; }
             if (ShopStockCount(FindShopWarehouse(), cardId) <= 0) { ShowBattleToast("Battle_StockEmpty"); return; }
             var action = new ActionData
             {
@@ -134,7 +125,7 @@ namespace GIC.Battle
                 }
                 else if (data != null && data.IsCharacter && data.starLevel >= 3)
                 {
-                    var snapshot = _session.Player?.LatestSnapshot;
+                    var snapshot = _session.Player?.LiveUnitSnapshot;
                     if (snapshot?.units != null)
                         foreach (var unit in snapshot.units)
                             if (unit.playerId == _myPlayerId && unit.unitName == data.unitName.ToString()

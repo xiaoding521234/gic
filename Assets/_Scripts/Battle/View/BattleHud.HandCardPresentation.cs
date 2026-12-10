@@ -84,12 +84,10 @@ namespace GIC.Battle
 
         private void UpdateHandCardPresentation()
         {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot?.resources == null) return;
-            int now = Math.Max(_session?.Sim?.CurrentTick ?? 0, _session?.Player?.CurrentTick ?? 0);
-            int readyTick = 0;
-            foreach (var res in snapshot.resources)
-                if (res.playerId == _myPlayerId) { readyTick = res.characterCardReadyTick; break; }
+            var sim = _session?.Sim;
+            if (sim == null) return;
+            int now = sim.CurrentTick;
+            int readyTick = sim.GetCharacterCardReadyTick(_myPlayerId);
 
             if (readyTick != _presentedReadyTick)
             {
@@ -186,7 +184,7 @@ namespace GIC.Battle
             else
             {
                 // 客户端没有 Host Unit 时，用快照识别同名角色，避免快速打出误走“新部署”。
-                var snapshot = _session.Player?.LatestSnapshot;
+                var snapshot = _session.Player?.LiveUnitSnapshot;
                 UnitState same = null;
                 if (data.IsCharacter && data.starLevel >= 3 && snapshot?.units != null)
                     foreach (var unit in snapshot.units)
@@ -222,7 +220,7 @@ namespace GIC.Battle
         private bool FindQuickDeployPoint(UnitConfig.UnitData data, out Vector2Int point)
         {
             point = default;
-            var snapshot = _session?.Player?.LatestSnapshot;
+            var snapshot = _session?.Player?.LiveUnitSnapshot;
             if (snapshot?.units == null) return false;
             var anchors = new List<UnitState>();
             foreach (var unit in snapshot.units)
@@ -242,7 +240,7 @@ namespace GIC.Battle
                         float angle = i * Mathf.PI * 2f / segments;
                         int x = anchor.PosXCm() + Mathf.RoundToInt(Mathf.Cos(angle) * r);
                         int y = anchor.PosZCm() + Mathf.RoundToInt(Mathf.Sin(angle) * r);
-                        if (!IsQuickDeployPointValid(snapshot, x, y, data)) continue;
+                        if (!IsQuickDeployPointValid(x, y, data)) continue;
                         point = new Vector2Int(x, y);
                         return true;
                     }
@@ -256,12 +254,10 @@ namespace GIC.Battle
                 && _unitConfig != null && _unitConfig.TryGetUnitData(name, out var data)
                 && data.unitType == UnitType.Building;
 
-        private bool IsQuickDeployPointValid(BattleSnapshot snapshot, int x, int y, UnitConfig.UnitData data)
+        private bool IsQuickDeployPointValid(int x, int y, UnitConfig.UnitData data)
         {
             var sim = _session?.Sim;
-            if (sim != null) return DeployUnitExecutor.IsDeployPointValid(sim, _myPlayerId, x, y, data);
-            return _board?.Map != null && DeployUnitExecutor.IsDeployPointValid(_board.Map,
-                FogFilteredSnapshot(snapshot), _unitConfig, _myPlayerId, x, y, data);
+            return sim != null && DeployUnitExecutor.IsDeployPointValid(sim, _myPlayerId, x, y, data);
         }
 
         /// <summary>手牌长按：0.45 秒打开详情；随后的 Button 点击由 ConsumeLongPress 吞掉。</summary>

@@ -180,7 +180,7 @@ namespace GIC.Battle
                 _rulesFingerprint = launch.RulesFingerprint,
             };
 
-            player.Bind(network, null, flow);
+            player.Bind(flow);
             flow.OnPhaseChanged += session.ForwardPhaseChanged;
             session._clientRouter.Register<BattleStartMessage>(BattleMessageType.BattleStart,
                 msg => session.OnClientBattleStart(msg));
@@ -235,7 +235,7 @@ namespace GIC.Battle
             sim = null;
             var map = msg.map;
             if (!map.HasValidTerrainLayout()) return false;
-            // Playback may apply an older terrain command after the simulation advances.
+            // 渲染使用独立地形副本，再向本端模拟的已确认地形对齐。
             sim = new BattleSimState(map.Clone(), msg.seed) { LogicRoot = root, FogMode = (BattleFogMode)msg.fogMode };
             return TryBuildClientSimUnits(sim, msg);
         }
@@ -330,7 +330,7 @@ namespace GIC.Battle
             // Client 侧路由（Host 下行：开局 / 快照 / 片命令块 / 秒拍结束段）——注册单源化（T6）
             RegisterClientRoutes(session, transport, player);
 
-            player.Bind(transport, sim.Map, flow);
+            player.Bind(flow);
             // （BindFlow 两态立牌布局〔散开/收拢〕已随回合机退役——即时制立牌恒散开态自由站位，
             // docs/active/48 §2.4；BattlePlayer.BindFlow 方法保留待 P4 清理，未绑定=_flow 恒 null 守卫全生效）
 

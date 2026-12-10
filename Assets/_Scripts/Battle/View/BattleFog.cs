@@ -69,6 +69,7 @@ namespace GIC.Battle
             System.Array.Fill(_finishAt, -1f);
             _surface = new Color32[count];
             Update();
+            RefreshUnitVisibility();
         }
 
         public void Clear()
@@ -90,7 +91,6 @@ namespace GIC.Battle
             if (!_identityResolved) return;
             _grid = _player.FogSimulation?.FogFor(_myTeam);
             RefreshPresentation();
-            EvaluateUnitHiding();
             EvaluateResourceNodeVisibility();
         }
 
@@ -126,8 +126,7 @@ namespace GIC.Battle
         internal bool IsUnitVisibleAt(TeamType team, string unitId, BattleCell cell)
         {
             if (!Active || team == _myTeam) return true;
-            if (_player != null && _player.Views.TryGetValue(unitId, out var view)
-                && IsExposed(view)) return true;
+            if (IsExposed(unitId)) return true;
             return IsExplored(cell);
         }
 
@@ -176,18 +175,16 @@ namespace GIC.Battle
         {
             if (!Active || state == null || state.isSoul != 0) return;
             if (_player != null && _player.Views.TryGetValue(state.unitId, out var view) && view != null)
-                view.SetFogHidden(view.OwnerTeam != _myTeam && !IsExposed(view) && !IsExplored(state.position));
+                view.SetFogHidden(view.OwnerTeam != _myTeam && !IsExposed(view.UnitId) && !IsExplored(state.position));
         }
 
-        /// <summary>该敌方单位是否处于视野暴露（安柏变奏「全面侦查」，追拍七；追拍八拍板「解除隐身
-        /// 应当是清除掉这个buff，因此是所有人可见」）：**持有即对所有人可见**（不按施加者阵营过滤——
-        /// 敌方给自己人上暴露，本端同样看得见）。按视图徽章判（UnitView.Buffs=快照权威+ApplyBuffBadge
-        /// 命令流增量，施加即生效）</summary>
-        private bool IsExposed(UnitView view)
+        /// <summary>视野暴露直接读取本端已结算的 Buff，预览与画面使用同一判据。</summary>
+        private bool IsExposed(string unitId)
         {
-            if (view == null || view.Buffs == null) return false;
-            foreach (var b in view.Buffs)
-                if (b != null && b.type == (int)BuffType.VisionExposed) return true;
+            var unit = _player?.FogSimulation?.GetUnit(unitId);
+            if (unit == null) return false;
+            foreach (var buff in unit.Buffs)
+                if (buff != null && buff.Type == BuffType.VisionExposed) return true;
             return false;
         }
 
@@ -268,8 +265,9 @@ namespace GIC.Battle
         /// <summary>单位隐藏评估（每帧）：敌方单位所在格（视觉位置）未探索=隐藏。走进已探索区现身、
         /// 走进迷雾消失；我方/队友恒可见（SetFogHidden 幂等直通）。视野暴露的敌方不隐藏（追拍七
         /// 「解除隐身并无法隐身」+追拍八「所有人可见」）</summary>
-        private void EvaluateUnitHiding()
+        internal void RefreshUnitVisibility()
         {
+            if (!Active || !_identityResolved || _board?.Map == null) return;
             var views = _player.Views;
             if (views == null) return;
             foreach (var view in views.Values)
@@ -277,7 +275,7 @@ namespace GIC.Battle
                 if (view == null) continue;
                 if (view.IsSoulView) { view.SetFogHidden(false); continue; } // 灵魂永不雾隐（决策九十一：地脉视角可见性与雾无关；防御复位）
                 bool hidden = view.OwnerTeam != _myTeam
-                    && !IsExposed(view) // 视野暴露（追拍八）：解除隐身=所有人可见
+                    && !IsExposed(view.UnitId) // 视野暴露（追拍八）：解除隐身=所有人可见
                     && !IsExplored(_board.WorldToCell(view.transform.position));
                 view.SetFogHidden(hidden);
             }

@@ -131,10 +131,8 @@ namespace GIC.Battle
             public GameObject HarvestRoot;
             public Image HarvestFill;
             public TextMeshProUGUI HarvestText;
-            public float HarvestStartedAt;
-            public float HarvestDuration;
-            public int HarvestStartTick;
-            public int HarvestFinishTick;
+            public int HarvestShownTick;
+            public HarvestChannelState HarvestChannel;
             public Image AttachIcon;
             public GameObject ConstGo;            // 命座徽章（血条上方）
             public Image ConstBg;                // 徽章背景（满命彩色渐变载体）
@@ -246,44 +244,22 @@ namespace GIC.Battle
             _lastSortOrder.Clear(); // #13：参与者集变化强制重排
         }
 
-        public void StartHarvest(string unitId, int startTick, int finishTick, int currentTick)
-        {
-            var item = _items.Find(x => x.View != null && x.View.UnitId == unitId);
-            if (item == null || item.HarvestRoot == null || finishTick <= startTick) return;
-            if (item.HarvestRoot.activeSelf && item.HarvestStartTick == startTick
-                && item.HarvestFinishTick == finishTick) return;
-            item.HarvestStartTick = startTick;
-            item.HarvestFinishTick = finishTick;
-            item.HarvestDuration = (finishTick - startTick) / (float)BattleMetrics.TicksPerSecond;
-            int elapsedTicks = Mathf.Clamp(currentTick - startTick, 0, finishTick - startTick);
-            item.HarvestStartedAt = Time.time - elapsedTicks / (float)BattleMetrics.TicksPerSecond;
-            item.HarvestRoot.SetActive(true);
-            UpdateHarvest(item);
-        }
+        internal RTSFlowController Flow { private get; set; }
 
-        public void CancelHarvest(string unitId)
+        private static void UpdateHarvest(Item item, BattleSimState sim, int tick)
         {
-            var item = _items.Find(x => x.View != null && x.View.UnitId == unitId);
-            if (item?.HarvestRoot != null) item.HarvestRoot.SetActive(false);
-        }
-
-        public void SyncHarvest(UnitState state, int currentTick)
-        {
-            if (state == null) return;
-            if (state.harvestActive != 0)
-                StartHarvest(state.unitId, state.harvestStartTick, state.harvestFinishTick, currentTick);
-            else CancelHarvest(state.unitId);
-        }
-
-        private static void UpdateHarvest(Item item)
-        {
-            if (item.HarvestRoot == null || !item.HarvestRoot.activeSelf) return;
-            float elapsed = Mathf.Max(0f, Time.time - item.HarvestStartedAt);
-            float progress = item.HarvestDuration > 0f ? Mathf.Clamp01(elapsed / item.HarvestDuration) : 1f;
-            item.HarvestFill.fillAmount = progress;
+            if (item.HarvestRoot == null) return;
+            var channel = sim?.GetHarvestChannel(item.View.UnitId);
+            bool active = channel != null && channel.finishTick > channel.startTick;
+            if (item.HarvestRoot.activeSelf != active) item.HarvestRoot.SetActive(active);
+            if (!active || item.HarvestShownTick == tick && ReferenceEquals(item.HarvestChannel, channel)) return;
+            item.HarvestShownTick = tick;
+            item.HarvestChannel = channel;
+            int duration = channel.finishTick - channel.startTick;
+            int remaining = Mathf.Clamp(channel.finishTick - tick, 0, duration);
+            item.HarvestFill.fillAmount = 1f - remaining / (float)duration;
             if (item.HarvestText != null)
-                item.HarvestText.text = Mathf.Max(0f, item.HarvestDuration - elapsed).ToString("0.0");
-            if (progress >= 1f) item.HarvestRoot.SetActive(false);
+                item.HarvestText.text = (remaining / (float)BattleMetrics.TicksPerSecond).ToString("0.0");
         }
 
         private void LateUpdate()
@@ -350,7 +326,7 @@ namespace GIC.Battle
                     ? Mathf.Clamp01((float)item.View.Hp / item.View.MaxHp) : 0f;
                 item.EnFill.fillAmount = item.View.EnergyMax > 0
                     ? Mathf.Clamp01((float)item.View.EnergyCurrent / item.View.EnergyMax) : 0f;
-                UpdateHarvest(item);
+                UpdateHarvest(item, Flow?.Simulation, Flow?.CurrentTick ?? 0);
 
                 var enGo = item.EnBarRoot;
                 // 元能条显隐：EnergyMax>0 即显（2026-10-06 拍板「尸体应当同样显示血条和能量条」

@@ -162,7 +162,7 @@ namespace GIC.Battle
         {
             if (_skillDetailView == null || icon?.data == null || icon.rt == null) return;
             var unitData = GetSelectedUnitData();
-            var unit = VisibleSelectedState(_session?.Player?.LatestSnapshot);
+            var unit = VisibleSelectedState(_session?.Player?.LiveUnitSnapshot);
             if (unitData == null || unit == null) return;
 
             _passivePopupSource = icon;

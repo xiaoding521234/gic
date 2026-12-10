@@ -40,7 +40,7 @@ namespace GIC.Battle
                 _aimTint.a = 1f;
             }
             if (skill.IsSelfCast())
-                _aimAuraRadius = SelfCastAuraRadiusOf(skill, VisibleSelectedState(_session?.Player?.LatestSnapshot))
+                _aimAuraRadius = SelfCastAuraRadiusOf(skill, VisibleSelectedState(_session?.Player?.LiveUnitSnapshot))
                     / (float)CellMetrics.CellSizeCm;
         }
 
@@ -55,7 +55,7 @@ namespace GIC.Battle
                 return;
             }
 
-            var caster = VisibleSelectedState(player.LatestSnapshot);
+            var caster = VisibleSelectedState(player.LiveUnitSnapshot);
             if (caster == null || FindVisibleCameraUnit(player, caster.unitId) == null)
             {
                 _aimIndicator?.Hide();
@@ -163,7 +163,7 @@ namespace GIC.Battle
                     unit.GetUnitComponent<UnitStatus>()?.IsDead == true, !unit.IsSoul && unit.Dimension == BattleDimension.MainWorld))
             {
                 var point = sim.GetPosCm(unit);
-                if (_board.Map.GetTerrainAtCm(point.x, point.y) != TileType.None
+                if (AimMap.GetTerrainAtCm(point.x, point.y) != TileType.None
                     && player.Fog?.IsUnitVisibleAt(view.OwnerTeam, view.UnitId, sim.GetPosition(unit)) != false)
                 {
                     var end = AimWorldAtMm(point * 10, plane);

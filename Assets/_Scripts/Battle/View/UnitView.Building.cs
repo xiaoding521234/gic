@@ -82,12 +82,13 @@ namespace GIC.Battle
         internal void SetConstructionState(UnitState state, int currentTick, bool fromSnapshot)
         {
             if (!IsBuilding || IsBuildingCollapsing || state == null || HoldDeathPose || state.hp <= 0) return;
+            if (_construction.Matches(state.isUnderConstruction, state.constructionStartTick, state.constructionFinishTick)) return;
             var cue = _construction.Sync(state.isUnderConstruction, state.constructionStartTick, state.constructionFinishTick,
                 state.constructionStep, currentTick, !fromSnapshot);
             ApplyBuildingSurface(true);
             if (!BuildingVisible) return;
             if (cue == ConstructionCue.Started) EmitBuildingCue(BuildingCue.Foundation);
-            // A long catch-up only reconciles the pose. Ordinary live snapshots confirm the final lock.
+            // 长时间追拍只校正姿态；正常完工还播放合拢与音效。
             if (cue == ConstructionCue.Completed && currentTick <= state.constructionFinishTick + BattleMetrics.TicksPerSecond)
             {
                 _assembly?.Finish();
@@ -102,6 +103,13 @@ namespace GIC.Battle
 
         internal void SyncBuildingUpgrades(List<string> upgrades)
         {
+            int count = upgrades?.Count ?? 0;
+            if (_buildingUpgrades.Count == count)
+            {
+                int i = 0;
+                while (i < count && _buildingUpgrades[i] == upgrades[i]) i++;
+                if (i == count) return;
+            }
             _buildingUpgrades.Clear();
             if (upgrades != null) foreach (var id in upgrades) RememberBuildingUpgrade(id);
             _assembly?.SetUpgrades(_buildingUpgrades.Count);
@@ -114,18 +122,18 @@ namespace GIC.Battle
             return true;
         }
 
-        internal void ConfirmBuildingUpgrade(string id)
+        internal void PlayBuildingUpgradeCue()
         {
-            if (!RememberBuildingUpgrade(id)) return;
-            _assembly?.SetUpgrades(_buildingUpgrades.Count);
-            if (!CanPlayBuildingCue || _construction.Active) return;
+            if (!IsBuilding || !CanPlayBuildingCue || _construction.Active) return;
             _assembly?.Pulse();
             EmitBuildingCue(BuildingCue.Upgrade);
         }
 
         internal void PlayBuildingOperation(bool summon = false)
         {
-            if (!IsBuilding || !CanPlayBuildingCue || _hp <= 0 || _construction.Active || (_operationCooldown > 0f && !summon)) return;
+            if (!IsBuilding || !CanPlayBuildingCue || _hp <= 0) return;
+            // 召唤只由已完工的模拟建筑发出。
+            if (!summon && (_construction.Active || _operationCooldown > 0f)) return;
             _operationCooldown = .42f;
             _assembly?.Pulse(summon);
             // Every production beat has a local motion. Only dispatches and landmark effects add accents.
@@ -272,7 +280,7 @@ namespace GIC.Battle
             }
         }
 
-        private void SetBuildingDamage(int hp, int maxHp, int appliedDelta = 0, Vector3 push = default, bool critical = false)
+        private void SetBuildingDamage(int hp, int maxHp, int appliedDelta = 0)
         {
             if (!IsBuilding || IsBuildingCollapsing) return;
             int nextMask = hp <= 0 && appliedDelta < 0 ? _buildingCornerMask : BuildingConstructionVisual.CornerMask(hp, maxHp);
@@ -285,7 +293,6 @@ namespace GIC.Battle
             _buildingWear = wear;
             if (appliedDelta < 0)
             {
-                PlayBuildingHit(push, Mathf.Abs(appliedDelta), critical, hp > 0);
                 if (_assembly == null && CanPlayBuildingCue && added != 0 && hp > 0 && TryGetFractureSource(out var source))
                     BuildingFractureView.Spawn(EffectSite(), source, added, false, _buildingPush, NextBuildingVfxSeed());
             }
@@ -298,7 +305,7 @@ namespace GIC.Battle
                     _buildingCueCooldown = 0.16f;
                 }
             }
-            else if (repaired != 0) _cornerWeights = _cornerTarget; // Silent snapshot correction.
+            else if (repaired != 0) _cornerWeights = _cornerTarget; // 初始化或上限变化不播修复。
             if (changed || appliedDelta != 0) ApplyBuildingSurface(true);
         }
 

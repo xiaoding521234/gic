@@ -217,20 +217,10 @@ namespace GIC.Battle
         /// <summary>手牌卡 prefab（项目唯一卡牌形态 Card.prefab=Resources/Prefabs/Backpack/；懒加载）</summary>
         private GameObject _handCardPrefab;
 
-        /// <summary>手牌签名（卡列表恒定时跳过重建——手牌不消耗，跨拍签名不变，免每拍重建 Instantiate GC）</summary>
-        private string _handSignature;
-
-        /// <summary>手牌货币物品牌卡（B6d：体力/摩拉=手牌（物品牌）拍板——恒占卡组投影末两位，
-        /// 数量=局内持有非备战数/存档数，随秒拍发放与行动消耗经资源刷新链动态更新）</summary>
-        private Card _moraHandCard;
-        private Card _staminaHandCard;
-
-        /// <summary>手牌普通物品牌卡引用（统一消耗模型 C-1：(ItemName,实例耐久)→Card——技能吃物品
-        ///（酒/苹果）时 OnItemConsumed 事件即时重 Init 刷新对应卡数量角标；货币走
-        /// _moraHandCard/_staminaHandCard 既有链。**键含实例耐久**（决策八十一——装备条目按耐久
-        /// 分实例，同物异耐久=不同卡）</summary>
+        private readonly List<HandCard> _shownHand = new List<HandCard>();
         private readonly Dictionary<(ItemName item, int durability, int source), Card> _handItemCards
             = new Dictionary<(ItemName, int, int), Card>();
+        private int _shownHandCount = -1;
 
         // 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移）：
         // 只动 HandCards.anchoredPosition（槽内件）——hand 槽锚点/布局方案数据零接触
@@ -252,7 +242,7 @@ namespace GIC.Battle
         // 自由角判定来源与预计命中结果；美术消费见 BattleHud.AimPresentation。
         private SkillAimPreview<string> _aimLinePreview;
         private (Vector2Int Start, Vector2Int End, Vector2Int Impact, bool HasContact) _aimLineTrace;
-        private int _lastLineAimRefresh = -1;
+        private int _lineAimRevision = -1;
 
         /// <summary>P4-C 待定落点连续位置（cm）——拖拽=盘解析落点、点击=射程钳边落点；
         /// FillAimVector/指示器优先消费（格=其含格近似）</summary>
@@ -394,17 +384,8 @@ namespace GIC.Battle
             InitMyResourceChipIcons(); // B6d：chip 图标走 [Autowired] ItemConfig——必须在注入后初始化（寻址阶段为 null）
             ApplySavedLayoutOnStart();
 
-            _session.Player.SnapshotUpdated += OnSnapshotUpdated;
-            _session.Player.SegmentReceived += OnSkillResourceSegment;
-            _session.Player.OnResourceDelta += OnResourceDeltaHandler; // B6d：摩拉/体力命令增量（快照权威外的即时刷新）
-            _session.Player.OnItemConsumed += OnItemConsumedHandler;  // C-1：技能吃物品（酒/苹果）手牌角标即时刷新
-            _session.Player.OnItemGained += OnItemGainedHandler;      // 装备批：命座授予物品（兔兔伯爵）手牌即时并入
-            _session.Player.OnUnitCardGained += OnUnitCardGainedHandler;
-            _session.Player.OnUnitCardPlayed += OnUnitCardPlayedHandler;
-            _session.Player.BuildingCommerceChanged += RefreshShopAffordability;
             _session.Player.BuildingPurchaseConfirmed += OnBuildingPurchaseConfirmed;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
-            _session.Player.SkillCasted += OnSkillCastedHandler;        // P4-D：新施放=CD 转圈即时起点
             // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
             _session.Player.SetPlayerColorOf(pid => BattlePlayerColors.Resolve(_session, _myPlayerId, pid));
             // 建场前注入：血条、立牌外纸边和脚下选中弧光共用底色；底座本身不变。
@@ -432,7 +413,6 @@ namespace GIC.Battle
                 _inputManager.OnActionEnded += OnInputActionEnded;
             }
 
-            RefreshFromSnapshot(_session.Player.LatestSnapshot);
         }
 
         /// <summary>输入系统快捷键派发（[Autowired] 注入；Bind 注入后订阅，docs/14 §78 寻址/注入分离）</summary>
@@ -457,16 +437,11 @@ namespace GIC.Battle
         /// 头像描环同口径单源；来源单位不在快照（理论不可达）回落敌方主色（Resolve 空参语义）</summary>
         private Color OverheadBuffSourceColor(string unitId)
         {
-            string playerId = null;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot?.units != null)
-            {
-                foreach (var u in snapshot.units)
-                {
-                    if (u != null && u.unitId == unitId) { playerId = u.playerId; break; }
-                }
-            }
-            return BattlePlayerColors.Resolve(_session, _myPlayerId, playerId);
+            var owner = _session?.Sim?.GetUnit(unitId)?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
+            if (owner == null && unitId != null && _session?.Player is BattlePlayer player
+                && player.Views.TryGetValue(unitId, out var view) && view != null)
+                owner = view.OwnerPlayerId;
+            return BattlePlayerColors.Resolve(_session, _myPlayerId, owner);
         }
 
         private void OnInputAction(KeyAction action)
@@ -483,17 +458,8 @@ namespace GIC.Battle
             {
                 if (_session.Player != null)
                 {
-                    _session.Player.SnapshotUpdated -= OnSnapshotUpdated;
-                    _session.Player.SegmentReceived -= OnSkillResourceSegment;
-                    _session.Player.OnResourceDelta -= OnResourceDeltaHandler;
-                    _session.Player.OnItemConsumed -= OnItemConsumedHandler;
-                    _session.Player.OnItemGained -= OnItemGainedHandler;
-                    _session.Player.OnUnitCardGained -= OnUnitCardGainedHandler;
-                    _session.Player.OnUnitCardPlayed -= OnUnitCardPlayedHandler;
-                    _session.Player.BuildingCommerceChanged -= RefreshShopAffordability;
                     _session.Player.BuildingPurchaseConfirmed -= OnBuildingPurchaseConfirmed;
                     _session.Player.BattleOver -= OnBattleOverHandler;
-                    _session.Player.SkillCasted -= OnSkillCastedHandler;       // P4-D CD 转圈
                 }
                 _session.OnPhaseChanged -= OnPhaseChanged;
                 if (_session.Flow != null) _session.Flow.OnPointDeploymentResolved -= OnPointDeploymentResolved;
@@ -519,115 +485,7 @@ namespace GIC.Battle
 
         // ==================== 数据回调 ====================
 
-        private void OnSnapshotUpdated(BattleSnapshot snapshot)
-        {
-            RefreshFromSnapshot(snapshot);
-            RefreshShopAffordability();
-        }
-
         private bool _skillPaymentDirty;
-
-        private void OnSkillResourceSegment(Segment segment)
-        {
-            var sim = _session.Sim;
-            if (_skillPaymentDirty || sim == null) return;
-            foreach (var command in segment.commands)
-            {
-                switch (command.type)
-                {
-                    case BattleCommandType.ItemGain:
-                    case BattleCommandType.ItemConsume:
-                    case BattleCommandType.StatChange when command.metadata == BattleCommand.StatKindMora
-                        || command.metadata == BattleCommand.StatKindStamina:
-                        _skillPaymentDirty = command.targetUnitId == _myPlayerId;
-                        break;
-                    case BattleCommandType.UpgradeConstellation:
-                    case BattleCommandType.StatChange when command.metadata == BattleCommand.StatKindEnergy:
-                        _skillPaymentDirty = sim.GetUnit(command.targetUnitId)?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID
-                            == _myPlayerId;
-                        break;
-                }
-                if (_skillPaymentDirty) break;
-            }
-        }
-
-        /// <summary>摩拉/体力命令增量（B6d）：仅我方驱动左上角 chip 即时刷新（敌方资源无即时表现需求，
-        /// 快照权威兜底）；实现落 TopBar 分件 ApplyMyResourceDelta</summary>
-        private void OnResourceDeltaHandler(string playerId, int statKind, int delta)
-        {
-            if (playerId != _myPlayerId) return;
-            ApplyMyResourceDelta(statKind, delta);
-        }
-
-        /// <summary>物品消耗命令（统一消耗模型 C-1）：我方技能吃物品（酒/苹果等）——按 BattlePlayer 已扣的
-        /// 本地 handCards 镜像重 Init 对应卡（数量角标即时刷新；条目减尽=下一拍快照重建移除，
-        /// 本帧卡残留一拍属可接受——Host 权威镜像已在，签名比对到点自然重建）。
-        /// durability=装备实例耐久（决策八十一——装备条目按耐久分实例，同物异耐久=不同卡）</summary>
-        private void OnItemConsumedHandler(string playerId, int itemName, int amount, int durability, int source)
-        {
-            if (playerId != _myPlayerId) return;
-            if (!_handItemCards.TryGetValue(((ItemName)itemName, durability, source), out var card) || card == null) return;
-            // 镜像数量（BattlePlayer 已扣）：非货币物品牌 count=条目真源——从本地快照读当前值
-            var snapshot = _session?.Player?.LatestSnapshot;
-            PlayerResourceState myRes = null;
-            if (snapshot != null)
-            {
-                foreach (var r in snapshot.resources)
-                {
-                    if (r.playerId == _myPlayerId) { myRes = r; break; }
-                }
-            }
-            int count = 0;
-            if (myRes != null)
-            {
-                foreach (var entry in myRes.handCards)
-                {
-                    if ((CardType)entry.cardType == CardType.Item && entry.value == itemName
-                        && entry.durability == durability
-                        && (entry.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : entry.source) == source)
-                    {
-                        count = entry.count;
-                        break;
-                    }
-                }
-            }
-            RefreshCurrencyCard(card, (ItemName)itemName, count); // 复用重 Init 链（数量渲染=ItemCardViewStrategy）
-        }
-
-        /// <summary>获得物品卡命令（命座授予/死亡掠夺）：已有实例卡=刷数量角标（镜像已并，同
-        /// OnItemConsumedHandler 模式读本地快照条目——按 (物品,实例耐久) 匹配，掠夺物新耐久=新实例）；
-        /// **新实例=全量重建**（卡列表签名已变——新槽位长出来，下一拍快照自然对账）</summary>
-        private void OnItemGainedHandler(string playerId, int itemName, int amount, int durability, int source)
-        {
-            if (playerId != _myPlayerId) return;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            PlayerResourceState myRes = null;
-            if (snapshot != null)
-            {
-                foreach (var r in snapshot.resources)
-                {
-                    if (r.playerId == _myPlayerId) { myRes = r; break; }
-                }
-            }
-            if (myRes == null) return;
-            if (_handItemCards.TryGetValue(((ItemName)itemName, durability, source), out var card) && card != null)
-            {
-                int count = 0;
-                foreach (var entry in myRes.handCards)
-                {
-                    if ((CardType)entry.cardType == CardType.Item && entry.value == itemName
-                        && entry.durability == durability
-                        && (entry.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : entry.source) == source)
-                    {
-                        count = entry.count;
-                        break;
-                    }
-                }
-                RefreshCurrencyCard(card, (ItemName)itemName, count);
-                return;
-            }
-            RebuildHandCards(myRes); // 新实例：重建（签名变化触发；执行期手牌隐藏中也不碍——恢复期即见）
-        }
 
         /// <summary>战斗结束（S10 轻量全灭软停）：胜负 Tip 常驻，退出走既有设置钮确认流程；
         /// 正式胜负演出/结算画面=B8（协议 BattleOverMessage.winnerTeam 已按队伍下发，B7 多人分端复用）</summary>
@@ -661,7 +519,6 @@ namespace GIC.Battle
                 SetTip("Battle_TipSelect");
             }
             RefreshHandPhaseVisibility();
-            RefreshFromSnapshot(_session.Player.LatestSnapshot);
         }
 
         /// <summary>参战时才可操作手牌；布局编辑只预览，不开放交互。</summary>
@@ -710,12 +567,11 @@ namespace GIC.Battle
                 _session.SelectTimerPaused = BrowseUiOpen;
 
             UpdateHandHover(); // 手牌下沉/接近上移（独立于阶段轮询，自带空守卫）
-            UpdateHandCardPresentation(); // 角色共享 CD、恢复遮罩与就绪高闪
             if (_keyboardSkillDef == null)
             {
                 UpdateAimHover(); // 键盘会话在 LateUpdate 独占技能瞄准预览。
                 if (!_dragAiming && _aimLinePreview != null && _session?.Flow != null
-                    && _lastLineAimRefresh != _session.Flow.CurrentTick)
+                    && _lineAimRevision != _session.Flow.ConfirmedRevision)
                     UpdateAimPreviewFx();
             }
             UpdateGridEmphasis(); // 2026-11-10 画面增强批：格线常态极弱、操作期提亮
@@ -728,13 +584,15 @@ namespace GIC.Battle
             SetLayoutWidgetActive("confirm", ConstellationConfirmationOpen);
             if (_confirmButton != null)
                 _confirmButton.interactable = CanConfirmConstellation;
-            UpdateSkillCooldowns(); // P4-D：技能键 CD 转圈+秒数（转圈数据源=SkillCasted 事件+快照校准）
         }
 
         private void LateUpdate()
         {
             UpdateHandCardDrag(); // 在 EventSystem 采样后更新拖拽姿态与光泽
             UpdateKeyboardSkillInput();
+            RefreshConfirmedHud();
+            UpdateHandCardPresentation();
+            UpdateSkillCooldowns();
             UpdateAimPresentation();
             UpdateDeployGhost();
             if (_skillPaymentDirty) RefreshSkillPayments();
@@ -765,123 +623,112 @@ namespace GIC.Battle
 
         // ==================== P4-D 技能 CD 转圈（决策九十五蓝图 §7「CD 转圈+剩余秒数」） ====================
 
-        /// <summary>每单位 CD 就绪时刻（realtimeSinceStartup 秒；[0]=战技/普攻槽、[1]=爆发槽）——
-        /// SkillCasted 事件即时起点+快照 attackCdRemainTicks/burstCdRemainTicks 每秒权威校准
-        ///（校准=整表重写，单位离场残留条目无消费方=无害）</summary>
-        private readonly Dictionary<string, float[]> _cdReadyAtByUnit = new Dictionary<string, float[]>();
-
-        /// <summary>技能施放事件（BattlePlayer.SkillCasted）：新施放=CD 即时起点（战技/爆发两槽；
-        /// cdTicks=施放起该技能 CD 剩余 tick——转圈总时长由技能资产覆盖值/类型默认值同源解析）</summary>
-        private void OnSkillCastedHandler(string unitId, SkillType skillType, int cdTicks)
-        {
-            if (cdTicks <= 0) return;
-            if (skillType != SkillType.Normal && skillType != SkillType.Burst) return;
-            if (!_cdReadyAtByUnit.TryGetValue(unitId, out var slots))
-                _cdReadyAtByUnit[unitId] = slots = new float[2];
-            slots[skillType == SkillType.Burst ? 1 : 0] =
-                Time.realtimeSinceStartup + cdTicks / (float)BattleMetrics.TicksPerSecond;
-        }
-
-        /// <summary>快照 CD 校准（每秒权威）：全单位战技/爆发剩余 tick→就绪时刻（remain=0=即刻就绪）——
-        /// 事件起点与快照校准双通道，快照恒覆盖修正漂移</summary>
-        private void RecalibrateCooldownsFromSnapshot(BattleSnapshot snapshot)
-        {
-            if (snapshot?.units == null) return;
-            float now = Time.realtimeSinceStartup;
-            foreach (var u in snapshot.units)
-            {
-                if (u == null) continue;
-                if (!_cdReadyAtByUnit.TryGetValue(u.unitId, out var slots))
-                    _cdReadyAtByUnit[u.unitId] = slots = new float[2];
-                slots[0] = now + u.attackCdRemainTicks / (float)BattleMetrics.TicksPerSecond;
-                slots[1] = now + u.burstCdRemainTicks / (float)BattleMetrics.TicksPerSecond;
-            }
-        }
-
-        /// <summary>技能键 CD 转圈驱动（Update 每帧）：选中单位战技/爆发键=径向遮罩+剩余秒数；
-        /// 快捷面板行爆发键（P6 挂账销账）同数据源逐帧驱动——_cdReadyAtByUnit 全单位表
-        ///（SkillCasted 事件起点+快照每秒校准）天然覆盖面板单位；
-        /// 其余键（移动/延奏/契约/势力）无 CD 不参与——HasCooldownVisual 防为无 CD 键空建视觉件</summary>
-        private float CooldownTotalSeconds(SkillType type, SkillConfig.SkillData skill)
-        {
-            return BattleMetrics.SkillCooldownTicks(type, skill) / (float)BattleMetrics.TicksPerSecond;
-        }
-
         private void UpdateSkillCooldowns()
         {
-            float now = Time.realtimeSinceStartup;
-
-            // 快捷面板行（P6）：爆发键转圈+秒数；势力技能无 CD 不参与；无爆发技能行已隐藏跳过
-            for (int i = 0; i < _quickRows.Count; i++)
-            {
-                var row = _quickRows[i];
-                if (row.burstView == null || !row.burstView.gameObject.activeSelf) continue;
-                float remain = _cdReadyAtByUnit.TryGetValue(row.unitId, out var rowSlots)
-                    ? rowSlots[1] - now : 0f;
-                if (remain > 0f || row.burstView.HasCooldownVisual)
-                    row.burstView.SetCooldown(remain, CooldownTotalSeconds(SkillType.Burst, row.burstSkill));
-            }
-
+            var sim = _session?.Sim;
+            if (sim == null) return;
+            foreach (var row in _quickRows)
+                SetSkillCooldown(sim, row.unitId, SkillType.Burst, row.burstSkill, row.burstView);
             if (_selectedUnitId == null) return;
-            if (!_cdReadyAtByUnit.TryGetValue(_selectedUnitId, out var slots)) return;
             foreach (var def in _skillButtons)
-            {
-                if (def?.view == null) continue;
-                int slot = def.type == SkillType.Normal ? 0 : def.type == SkillType.Burst ? 1 : -1;
-                if (slot < 0) continue;
-                float remain = slots[slot] - now;
-                if (remain > 0f || def.view.HasCooldownVisual)
-                    def.view.SetCooldown(remain, CooldownTotalSeconds(def.type, GetSelectedSkillData(def)));
-            }
+                if (def != null && (def.type == SkillType.Normal || def.type == SkillType.Burst))
+                    SetSkillCooldown(sim, _selectedUnitId, def.type, def.displayedSkill, def.view);
         }
 
-        private void RefreshFromSnapshot(BattleSnapshot snapshot)
+        private static void SetSkillCooldown(BattleSimState sim, string id, SkillType type,
+            SkillConfig.SkillData skill, SkillIconView view)
         {
-            if (snapshot == null || _clockCombiner == null) return;
-            _skillDetailView?.RefreshBattleContext(VisibleSelectedState(snapshot));
+            if (view == null || !view.gameObject.activeSelf) return;
+            int remaining = sim.SkillCdRemainTicks(id, type);
+            if (remaining <= 0 && !view.HasCooldownVisual) return;
+            view.SetCooldown(remaining / (float)BattleMetrics.TicksPerSecond,
+                BattleMetrics.SkillCooldownTicks(type, skill) / (float)BattleMetrics.TicksPerSecond);
+        }
 
-            // 战斗时钟（独立时钟；host=RTSFlowController 权威、LAN client=按快照逻辑秒推导——session 门面）
-            // P4（2026-11-04）：回合数显示退役=时钟为主显示（蓝图 §2.3「回合数显示退役」）——
-            // 回合中枢文本件随 turn 布局槽退役（时钟件存在性=本方法守卫）
-            int minutes = _session.BattleTimeMinutes;
-            _clockCombiner.SetSingleEntry($"{minutes / 60:D2}:{minutes % 60:D2}");
+        private int _hudRevision = -1;
+        private int _hudRosterRevision = -1;
+        private int _hudClockMinutes = -1;
+        private bool _handWasCooling;
 
-            // 我方资源 chips（左上角摩拉/体力物品牌计数，B6d；敌方资源不显示——2026-09-25 拍板）
-            UpdateMyResources(snapshot);
-            RecalibrateCooldownsFromSnapshot(snapshot); // P4-D：CD 就绪时刻每秒权威校准（全单位战技/爆发）
+        private BattleMapData AimMap => _session?.Sim?.Map ?? _board?.Map;
 
-            // （攻速队列条已退役 2026-09-29——执行阶段改由 BattleExecutionPreview 多行预览接管）
-
-            // 手牌（数量；卡列表 B8 接入）
-            // 手牌（B6c：卡列表=当前卡组完整投影，含物品卡；数量文本与卡列表并存——文本做标签）
-            var myRes = snapshot.resources.FirstOrDefault(r => r.playerId == _myPlayerId);
-            _handTextCombiner.ClearAllEntries();
-            _handTextCombiner.AddEntry(new LocalizedString("UIText", "Battle_Hand"));
-            if (myRes != null)
-                _handTextCombiner.AddStaticEntry(" ×" + myRes.handCardCount);
-            RebuildHandCards(myRes);
-
-            // 快捷面板（2026-10-06 拍板：左侧竖条，每行=头像+爆发+势力技能，点击=选中+相机居中）：
-            // 成员/存亡变化重建行。支付状态从本端已结算的模拟读取，不等下一秒快照。
-            RefreshQuickPanel(snapshot);
-            _skillPaymentDirty = true;
-
-            // 选中单位若已从快照消失（被移除/对局结束清场）清选中；尸体不清——2026-10-06 追拍
-            // 「尸体也能点选查看」（旧防线会把刚选中的尸体在下次快照刷新时清掉）；尸体选中态
-            // 技能盘照常刷新（查看语义：技能键/详情开放，提交防线+Host 权威校验兜底同敌方查看态）
-            if (!string.IsNullOrEmpty(_selectedUnitId))
+        private void RefreshConfirmedHud()
+        {
+            var player = _session?.Player;
+            var sim = _session?.Sim;
+            if (sim == null || player?.Board?.Map == null) return;
+            int revision = _session.Flow.ConfirmedRevision;
+            if (revision != _hudRevision)
             {
-                var sel = snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-                if (sel == null)
+                _hudRevision = revision;
+                var units = player.LiveUnitSnapshot;
+                int minutes = _session.BattleTimeMinutes;
+                if (_hudClockMinutes != minutes)
                 {
-                    ExitAiming();
-                    DeselectUnit();
+                    _hudClockMinutes = minutes;
+                    _clockCombiner?.SetSingleEntry($"{minutes / 60:D2}:{minutes % 60:D2}");
                 }
-                else
+                var resource = sim.GetResourceState(_myPlayerId);
+                bool moraChanged = _shownMora != (resource?.mora ?? 0);
+                RefreshMyResourceChips(resource);
+                RefreshHand(sim.GetHand(_myPlayerId));
+                RefreshShopAffordability();
+
+                bool rosterChanged = _hudRosterRevision != player.UnitRosterRevision;
+                bool cooling = sim.IsCharacterCardCoolingDown(_myPlayerId);
+                if (moraChanged || rosterChanged || cooling != _handWasCooling)
+                    RefreshHandCardPlayStates();
+                _handWasCooling = cooling;
+
+                if (rosterChanged)
                 {
-                    // 存续：重刷技能盘置灰态（B6a 爆发/延奏键的元能门槛随快照刷新——上拍攒满本拍即亮起）
-                    RefreshSkillButtons();
+                    _hudRosterRevision = player.UnitRosterRevision;
+                    RefreshQuickPanel(units);
+                    if (_selectedUnitId != null)
+                    {
+                        if (player.FindLiveUnit(_selectedUnitId) == null) DeselectUnit();
+                        else RefreshSkillButtons(); // 尸体仍可选中查看，离场才清选中。
+                    }
                 }
+                if (PopupOpen) _skillDetailView?.RefreshBattleContext(VisibleSelectedState(units));
+                RefreshLiveAimCells(units);
+                _skillPaymentDirty = true;
+            }
+            PlayPendingPurchaseReceipts();
+        }
+
+        private void RefreshHand(IReadOnlyList<HandCard> hand)
+        {
+            int count = hand?.Count ?? 0;
+            if (_shownHandCount != count)
+            {
+                _shownHandCount = count;
+                _handTextCombiner?.ClearAllEntries();
+                _handTextCombiner?.AddEntry(new LocalizedString("UIText", "Battle_Hand"));
+                _handTextCombiner?.AddStaticEntry(" ×" + count);
+            }
+            if (_handContent == null) return;
+            bool rebuild = _shownHand.Count != count;
+            for (int i = 0; !rebuild && i < count; i++)
+            {
+                var old = _shownHand[i];
+                var entry = hand[i];
+                rebuild = old.cardType != entry.cardType || old.value != entry.value
+                    || old.source != entry.source || old.durability != entry.durability;
+            }
+            if (rebuild)
+            {
+                _shownHand.Clear();
+                if (hand != null) foreach (var entry in hand) _shownHand.Add(entry.Clone());
+                RebuildHandCards(hand ?? Array.Empty<HandCard>());
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var entry = hand[i];
+                if (entry.IsUnit || _shownHand[i].count == entry.count) continue;
+                _shownHand[i].count = entry.count;
+                if (_handItemCards.TryGetValue((entry.AsItemName(), entry.durability, entry.source), out var card))
+                    RefreshHandItemCount(card, entry.AsItemName(), entry.count);
             }
         }
 
@@ -894,17 +741,9 @@ namespace GIC.Battle
         /// 每选择阶段头随快照重建（Card 淡入被 OnlyDisplay 跳过，无闪烁）。
         /// 2026-09-23 审查 R1：滚动壳（HandCards→HandScroll→HandViewport→HandContent 四层）上移
         /// BattleHud.prefab 的 hand 槽内——本方法只建卡条目；壳寻址=ResolveMiscWidgets，缺失已 Warn</summary>
-        private void RebuildHandCards(PlayerResourceState myRes)
+        private void RebuildHandCards(IReadOnlyList<HandCard> hand)
         {
             if (_handContent == null) return; // 壳未寻到（prefab 缺 HandCards），手牌不显示
-
-            // 卡列表签名比对（卡 id 列表，不含数量——货币数量每秒拍变化不触发重建，
-            // 角标经 RefreshHandCurrencyCards 随资源链动态刷；条目存亡变化（货币空堆移除/复活）自然反映。
-            // **键含装备实例耐久**（决策八十一）——同物异耐久条目=不同卡，掠夺新实例触发重建）
-            var signature = myRes == null ? ""
-                : string.Join(",", myRes.handCards.ConvertAll(HandEntryKeyOf));
-            if (signature == _handSignature) return;
-            _handSignature = signature;
 
             SettleHandCardsOnRebuild(); // 拖拽/飞行/打出态收口（决策五十四：重建将销毁全部 wrapper）
 
@@ -912,15 +751,12 @@ namespace GIC.Battle
                 if (btn != null) Destroy(btn.gameObject);
             _handCardButtons.Clear();
             _handCardSlots.Clear(); // 手牌拖拽分件：槽列表随重建重铺（显示序=列表序）
-            _moraHandCard = null;
-            _staminaHandCard = null;
             _handItemCards.Clear();
             if (_handScroll != null) _handScroll.normalizedPosition = Vector2.zero;
-            if (myRes == null) return;
 
             // 显示序（决策五十四拖拽重排缓存）：纯本地显示层——协议 handCards 顺序不动；
             // 缓存命中的键按缓存序在前，新获得条目按协议序殿后
-            var orderedEntries = OrderHandEntriesForDisplay(myRes.handCards);
+            var orderedEntries = OrderHandEntriesForDisplay(hand);
             // 无配置条目前置滤除（原循环内跳过改前置——决策五十四拖拽槽位公式要求 count=实铺数，
             // 循环内跳过会让重建摆位与拖拽让位两套 count 错位；循环内同名校验保留作防御）
             for (int i = orderedEntries.Count - 1; i >= 0; i--)
@@ -1031,20 +867,8 @@ namespace GIC.Battle
                     card.SetViewType(ViewType.OnlyDisplay);
                     card.Init(saveData, null); // 手牌不挂详情面板（点卡=角色进部署瞄准/物品提示）
 
-                    // 货币物品牌持有引用（B6d）：数量随局内 resources 动态，资源刷新链重 Init 更新
-                    if (isCurrency)
-                    {
-                        if (cardId.AsItemName() == ItemName.Mora) _moraHandCard = card;
-                        else _staminaHandCard = card;
-                    }
-                    else if (!isUnit)
-                    {
-                        // 普通物品牌持有引用（C-1 统一消耗模型）：技能吃物品时即时刷新数量角标
-                        //（**键含实例耐久**——决策八十一：装备条目按耐久分实例）
-                        int source = handEntry.source == (int)HandCardSource.Unspecified
-                            ? (int)HandCardSource.Regular : handEntry.source;
-                        _handItemCards[(cardId.AsItemName(), handEntry.durability, source)] = card;
-                    }
+                    if (!isUnit)
+                        _handItemCards[(cardId.AsItemName(), handEntry.durability, handEntry.source)] = card;
                 }
 
                 // 装备实例耐久角标（决策八十一——手牌语义叠加层，左下；装备卡显示实例耐久
@@ -1093,15 +917,7 @@ namespace GIC.Battle
             EnterCardDeployment(data, target, slot);
         }
 
-        /// <summary>手牌货币物品牌卡数量刷新（B6d：体力/摩拉数量=局内持有，快照/命令增量时随资源链调用；
-        /// 重 Init 复用 ItemCardViewStrategy 数量渲染=池化重复 Init 既有用法）</summary>
-        private void RefreshHandCurrencyCards()
-        {
-            RefreshCurrencyCard(_moraHandCard, ItemName.Mora, _myMora);
-            RefreshCurrencyCard(_staminaHandCard, ItemName.Stamina, _myStamina);
-        }
-
-        private void RefreshCurrencyCard(Card card, ItemName item, int count)
+        private void RefreshHandItemCount(Card card, ItemName item, int count)
         {
             if (card == null) return;
             var saveData = new GIC.Framework.SaveCardData();
@@ -1206,22 +1022,7 @@ namespace GIC.Battle
             ClosePopup();
             CloseHandCardDetail(); // 瞄准视线让位（点非可选格/拖回=反悔弹回）
 
-            _aimCells.Clear();
-            _aimRecommendedCells.Clear();
-            var snapshot = _session.Player.LatestSnapshot;
-            if (snapshot != null)
-            {
-                // 目标域与 CollectAimTargets 物品分支同口径（单源语义：我方存活非建筑单位所在格）
-                var candidates = new List<UnitState>();
-                CollectAimTargets(snapshot, null, candidates);
-                var seen = new HashSet<BattleCell>();
-                foreach (var u in candidates)
-                {
-                    if (!seen.Add(u.position)) continue; // 同格多单位去重
-                    _aimCells.Add(u.position);
-                    _aimRecommendedCells.Add(u.position); // 单位指向域全推荐（目标格即语义本身，延奏同口径）
-                }
-            }
+            ComputeAimCells();
             ShowAimHighlights();
             ApplyStateVisibility(); // Aiming 态：取消钮现、手牌藏
             SetTip("Battle_TipAimItemUse"); // 饮用瞄准专属提示
@@ -1248,22 +1049,7 @@ namespace GIC.Battle
             ClosePopup();
             CloseHandCardDetail(); // 瞄准视线让位（点非可选格/拖回=反悔弹回）
 
-            _aimCells.Clear();
-            _aimRecommendedCells.Clear();
-            var snapshot = _session.Player.LatestSnapshot;
-            if (snapshot != null)
-            {
-                // 目标域与 CollectAimTargets 装备分支同口径（单源语义：有空槽的我方存活非建筑单位）
-                var candidates = new List<UnitState>();
-                CollectAimTargets(snapshot, null, candidates);
-                var seen = new HashSet<BattleCell>();
-                foreach (var u in candidates)
-                {
-                    if (!seen.Add(u.position)) continue; // 同格多单位去重
-                    _aimCells.Add(u.position);
-                    _aimRecommendedCells.Add(u.position); // 单位指向域全推荐（目标格即语义本身，饮用同口径）
-                }
-            }
+            ComputeAimCells();
             ShowAimHighlights();
             ApplyStateVisibility(); // Aiming 态：取消钮现、手牌藏
             SetTip("Battle_TipAimEquip"); // 装备瞄准专属提示
@@ -1278,7 +1064,7 @@ namespace GIC.Battle
                 u.unitName == UnitName.ProtocolCore.ToString() && u.playerId == _myPlayerId);
             if (core != null) return core.position;
 
-            var centers = _board.Map.spawnCenters;
+            var centers = AimMap.spawnCenters;
             if (centers != null && centers.Count > 0)
             {
                 // 我方=P1（本地 1v1 惯例，BattleScreen 装配 i==0→TeamType.A 同序）
@@ -1303,7 +1089,7 @@ namespace GIC.Battle
                 return;
             }
 
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             if (snapshot == null) return;
 
             if (_state == HudState.Aiming && _deployAimUnit != 0)
@@ -1337,6 +1123,7 @@ namespace GIC.Battle
                     //（技能射程外钳到射程圆边、移动不限距走点）；其余域=原可选格判定
                     //（单位指向/自施放/部署/物品/装备）
                     bool freeDomain = IsFreeAngleAim();
+                    RefreshLiveAimCells(snapshot);
                     if (targetInBounds && (freeDomain || _aimCells.Contains(targetCell)))
                     {
                         // P4-C 自由角：方向型/移动的点击落点=板面精确 cm（射程钳边；移动不限距）——
@@ -1358,7 +1145,7 @@ namespace GIC.Battle
                         {
                             var landing = ClampAimLanding(tapCm);
                             var landingCell = BattleCell.FromCm(landing.x, landing.y);
-                            if (_board.Map.GetTerrainAtCm(landing.x, landing.y) != TileType.None)
+                            if (AimMap.GetTerrainAtCm(landing.x, landing.y) != TileType.None)
                             {
                                 targetCell = landingCell;
                                 _pendingAimCm = landing;
@@ -1538,7 +1325,7 @@ namespace GIC.Battle
                     if ((TeamType)u.team != MyTeam) continue;
                     if (IsBuildingUnitState(u)) continue;
                     if (cell.HasValue && (u.position.x != cell.Value.x || u.position.y != cell.Value.y)) continue;
-                    if (!_board.Map.HasTile(u.position.x, u.position.y)) continue;
+                    if (!AimMap.HasTile(u.position.x, u.position.y)) continue;
                     into.Add(u);
                 }
                 return;
@@ -1556,7 +1343,7 @@ namespace GIC.Battle
                     if (IsBuildingUnitState(u)) continue;
                     if (!EquipTargetQualifies(u, _equipAimItem)) continue;
                     if (cell.HasValue && (u.position.x != cell.Value.x || u.position.y != cell.Value.y)) continue;
-                    if (!_board.Map.HasTile(u.position.x, u.position.y)) continue;
+                    if (!AimMap.HasTile(u.position.x, u.position.y)) continue;
                     into.Add(u);
                 }
                 return;
@@ -1637,7 +1424,7 @@ namespace GIC.Battle
             if (IsCurrentAimUnitTargeted())
             {
                 var candidates = new List<UnitState>();
-                CollectAimTargets(_session.Player.LatestSnapshot, cell, candidates);
+                CollectAimTargets(_session.Player.LiveUnitSnapshot, cell, candidates);
                 if (candidates.Count > 0) targetId = candidates[0].unitId;
             }
             SetPendingAimCell(cell);
@@ -1689,7 +1476,7 @@ namespace GIC.Battle
         {
             cell = default;
             inBounds = false;
-            if (_board.Map.HasFineTerrain)
+            if (AimMap.HasFineTerrain)
             {
                 if (!TryPickBoardCm(screenPos, out var point, out inBounds)) return false;
                 cell = new BattleCell(BattleMapData.FloorDiv(point.x, CellMetrics.ChunkSizeCm),
@@ -1698,7 +1485,7 @@ namespace GIC.Battle
             }
             if (!TryProjectOntoBoard(screenPos, out var world)) return false;
             cell = _board.WorldToCell(world);
-            inBounds = _board.Map.HasTile(cell.x, cell.y);
+            inBounds = AimMap.HasTile(cell.x, cell.y);
             return true;
         }
 
@@ -1933,60 +1720,52 @@ namespace GIC.Battle
                 : Palette.高亮金;
         }
 
-        /// <summary>单位指向与自施放生成选中格；移动与自由角技能使用连续指示器。</summary>
+        private readonly List<UnitState> _confirmedAimTargets = new List<UnitState>();
+        private readonly HashSet<BattleCell> _confirmedAimCells = new HashSet<BattleCell>();
+
         private void ComputeAimCells()
         {
+            FillLiveAimCells(_session.Player.LiveUnitSnapshot);
+            ApplyLiveAimCells();
+        }
+
+        private void FillLiveAimCells(BattleSnapshot units)
+        {
+            _confirmedAimCells.Clear();
+            _confirmedAimTargets.Clear();
+            if (units == null) return;
+            if (IsCurrentAimUnitTargeted())
+            {
+                CollectAimTargets(units, null, _confirmedAimTargets);
+                foreach (var target in _confirmedAimTargets) _confirmedAimCells.Add(target.position);
+            }
+            else if (GetSelectedSkillData(_aimDef)?.IsSelfCast() == true)
+            {
+                var caster = _session.Player.FindLiveUnit(_selectedUnitId);
+                if (caster != null && AimMap.HasTile(caster.position.x, caster.position.y))
+                    _confirmedAimCells.Add(caster.position);
+            }
+        }
+
+        private void ApplyLiveAimCells()
+        {
             _aimCells.Clear();
+            _aimCells.UnionWith(_confirmedAimCells);
             _aimRecommendedCells.Clear();
-            var snapshot = _session.Player.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            if (sel == null) return;
+            _aimRecommendedCells.UnionWith(_confirmedAimCells);
+        }
 
-            if (_aimDef.IsMove)
-            {
-                // 点地提交目标点，摇杆提交持续方向；由战斗结算处理路径与碰撞。
-                return;
-            }
-
-            var skillData = GetSelectedSkillData(_aimDef);
-            if (skillData == null) return;
-
-            // 单位指向型（三分支合一，2026-10-05 域单源化：延奏=施法者队伍存活角色〔含施法者自身
-            // ——协奏语义，docs/07 蒙德；B-S1b 修正〕；契约=敌方存活〔docs/05 §5.3 目标判定不经格子〕；
-            // 单位指向型爆发〔时轮 aimMode=TargetUnit，芭芭拉闪耀奇迹〕=施法者队伍**含尸体**〔复苏目标
-            // ——docs/05 §5.4 例外条款：唯一能让尸体站起来的通道〕。队伍口径=**选中单位**的队伍
-            // （2026-09-26 选中开放任意单位：查看敌方延奏/契约时目标域随施法者视角）。
-            // 推荐分色 v1：单位指向全推荐（目标格即语义本身，无优劣数据可分）。
-            // 域枚举=CollectAimTargets 单源（同格轮换/拖动头像盘/高亮格三方同域同序）
-            if (skillData.IsUnitTargeted())
-            {
-                var targets = new List<UnitState>();
-                CollectAimTargets(snapshot, null, targets);
-                foreach (var u in targets)
-                {
-                    var c = new BattleCell(u.position.x, u.position.y);
-                    _aimCells.Add(c);
-                    _aimRecommendedCells.Add(c);
-                }
-                return;
-            }
-
-            // 无目标自施放爆发（aimMode=None——凛冽轮舞）：目标域=自身格（Buff 施加于自身；
-            // 全推荐同单位指向口径——目标格即语义本身；伙伴层级提交时被操控防线拦截，瞄准域仅供查看）
-            if (skillData.IsSelfCast())
-            {
-                var selfCell = new BattleCell(sel.position.x, sel.position.y);
-                if (_board.Map.HasTile(selfCell.x, selfCell.y))
-                {
-                    _aimCells.Add(selfCell);
-                    _aimRecommendedCells.Add(selfCell);
-                }
-                return;
-            }
-
-            // P4-C 方向型（战技/爆发非指向非自施放）自由角域（决策九十五蓝图 §4.1）：不再产四方向
-            // 臂格域——点击=点目标点（射程外钳到射程圆边）、拖拽=盘向任意角+盘距比例×射程。
-            // 推荐分色、预计命中和射程指示器共用 SkillAimPreview
+        private void RefreshLiveAimCells(BattleSnapshot units)
+        {
+            if (_state != HudState.Aiming || _deployAimUnit != 0 || _keyboardSkillDef != null
+                || ConstellationConfirmationOpen || IsFreeAngleAim()) return;
+            FillLiveAimCells(units);
+            if (_pendingAimCell.HasValue && !_confirmedAimCells.Contains(_pendingAimCell.Value)) ClearPendingAimCell();
+            if (_aimCells.SetEquals(_confirmedAimCells)) return;
+            ApplyLiveAimCells();
+            ShowAimHighlights();
+            if (_pendingAimCell.HasValue) RefreshCellVisual(_pendingAimCell.Value);
+            if (_hoverAimCell.HasValue) RefreshCellVisual(_hoverAimCell.Value);
         }
 
         /// <summary>单位名 → UnitData（快照 unitName 为枚举名字符串；查不到返回 null——
@@ -2081,10 +1860,10 @@ namespace GIC.Battle
             int selfRadiusCm = Mathf.RoundToInt(
                 BattleMetrics.CylinderDiameterOf(selfData) * CellMetrics.CellSizeCm * 0.5f);
             int xCm = cell.CenterXCm, zCm = cell.CenterYCm;
-            if (_board.Map.HasFineTerrain
-                ? BattleTerrainRules.CheckFootprint(_board.Map, new Vector2Int(xCm, zCm), selfRadiusCm, forceType)
+            if (AimMap.HasFineTerrain
+                ? BattleTerrainRules.CheckFootprint(AimMap, new Vector2Int(xCm, zCm), selfRadiusCm, forceType)
                     != BattleTerrainRules.Placement.Allowed
-                : !_board.Map.IsPassable(cell.x, cell.y, forceType)) return false;
+                : !AimMap.IsPassable(cell.x, cell.y, forceType)) return false;
             foreach (var u in snapshot.units)
             {
                 if (u.unitId == self.unitId) continue; // 含尸体——尸体保留碰撞
@@ -2099,43 +1878,6 @@ namespace GIC.Battle
             return true;
         }
 
-        /// <summary>建筑部署星级链前置镜像（决策八十六批C，2026-10-23 追记二改星级链，docs/45 §2
-        /// ——Host DeployUnitExecutor.PassesBuildingStarGate 快照同口径）：部署 1★=我方存活 Core tag
-        /// 建筑在场；部署 N★(N≥2)=我方存活 N-1★ 建筑在场（高星不抵低星；核心 5★ 恒≠N-1(≤4) 帮不上）。
-        /// 不共享队友（playerId 过滤）；核心判据走 UnitConfig tags（单核心时代与 FindMyCorePosition
-        /// 等价，世界树批扩 UnitState.tags 时一并迁移）</summary>
-        private bool PassesBuildingStarPreview(UnitConfig.UnitData deployData, BattleSnapshot snapshot)
-        {
-            if (deployData == null || deployData.unitType != UnitType.Building) return true;
-            if (snapshot == null) return false;
-            foreach (var u in snapshot.units)
-            {
-                if (u.playerId != _myPlayerId || u.isCorpse != 0) continue;
-                var data = TryGetUnitData(u.unitName);
-                if (data != null && data.unitType == UnitType.Building && data.tags != null
-                    && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0) return true;
-            }
-            return false;
-        }
-
-        /// <summary>建筑上限镜像（Host PassesBuildingLimit 快照同口径）：我方同时施工建筑
-        /// &lt; DeployUnitExecutor.MaxBuildingsPerPlayer(3)；完工和同名建筑不占额度。</summary>
-        private bool PassesBuildingLimitPreview(UnitConfig.UnitData deployData, BattleSnapshot snapshot)
-        {
-            if (deployData == null || deployData.unitType != UnitType.Building) return true;
-            if (snapshot == null) return false;
-            int count = 0;
-            foreach (var u in snapshot.units)
-            {
-                if (u.playerId != _myPlayerId || u.isCorpse != 0 || !u.isUnderConstruction) continue;
-                var data = TryGetUnitData(u.unitName);
-                if (data == null || data.unitType != UnitType.Building) continue;
-                if (data.tags != null && System.Array.IndexOf(data.tags, UnitTag.Core) >= 0) continue;
-                count++;
-            }
-            return count < DeployUnitExecutor.MaxBuildingsPerPlayer;
-        }
-
         /// <summary>提交物品、装备、移动或技能瞄准；部署使用独立的厘米坐标入口。</summary>
         private bool SubmitAim(BattleCell cell)
         {
@@ -2145,7 +1887,7 @@ namespace GIC.Battle
             //（兜底防线——域已排除，回落残留态再拦一次）；Host UseItemExecutor 手牌持有/目标/建筑校验兜底
             if (_itemUseAimItem != 0)
             {
-                var itemSnapshot = _session.Player.LatestSnapshot;
+                var itemSnapshot = _session.Player.LiveUnitSnapshot;
                 var drinker = ResolvePendingTarget(itemSnapshot, cell)
                     ?? FindUnitAt(itemSnapshot, cell, UnitSide.MyTeam); // 存活我方（TeamType 口径；尸体默认排除）
                 if (drinker != null && IsBuildingUnitState(drinker))
@@ -2178,7 +1920,7 @@ namespace GIC.Battle
             // Host EquipItemExecutor 手牌实例/目标/槽位/满耐久四重校验兜底
             if (_equipAimItem != 0)
             {
-                var equipSnapshot = _session.Player.LatestSnapshot;
+                var equipSnapshot = _session.Player.LiveUnitSnapshot;
                 var equipTarget = ResolvePendingTarget(equipSnapshot, cell)
                     ?? FindUnitAt(equipSnapshot, cell, UnitSide.MyTeam); // 存活我方（TeamType 口径；尸体默认排除）
                 if (equipTarget != null && IsBuildingUnitState(equipTarget))
@@ -2215,7 +1957,7 @@ namespace GIC.Battle
                 return true;
             }
 
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null || _aimDef == null) return false;
             var point = _pendingAimCm ?? new Vector2Int(cell.CenterXCm, cell.CenterYCm);
@@ -2259,7 +2001,7 @@ namespace GIC.Battle
         private bool TrySubmitPendingAim()
         {
             if (!_pendingAimCell.HasValue) return false;
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             if (snapshot == null) return false;
             return SubmitAim(_pendingAimCell.Value);
         }
@@ -2288,7 +2030,7 @@ namespace GIC.Battle
         private void NotifySelectionBlocked()
         {
             if (_deployAimUnit != 0) return;
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null) return;
             var blockKey = GetSelectionBlockToastKey(sel);
@@ -2394,7 +2136,7 @@ namespace GIC.Battle
         private void UpdateDragAimPreview(Vector2 screen)
         {
             _aimPointerScreen = screen;
-            _dragPreviewTick = _session.Flow?.CurrentTick ?? -1;
+            _dragPreviewRevision = _session.Flow?.ConfirmedRevision ?? -1;
             _aimOverCancel = ReleaseOverCancelButton(screen);
             UpdateDragWheel(screen);
             var offset = _dragDiscLocal - _dragWheelCenterLocal;
@@ -2462,7 +2204,7 @@ namespace GIC.Battle
             // 距离=盘距比例×臂长（死区缘=最近、盘缘=臂满；比例钳 0..1=超圆钳边）
             Vector2 d = discLocal - _dragWheelCenterLocal;
             if (d.sqrMagnitude < 拖动瞄准小圆盘半径 * 拖动瞄准小圆盘半径) return null; // 盘心死区（拖回取消）
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null) return null;
 
@@ -2487,7 +2229,7 @@ namespace GIC.Battle
             var cell = BattleCell.FromCm(xCm, zCm);
             _pendingAimCm = new Vector2Int(xCm, zCm);
             // 直线技能朝边界也能出手；判定轨道自己裁切，不因走到边缘吞掉合法方向输入。
-            return _board.Map.GetTerrainAtCm(xCm, zCm) != TileType.None
+            return AimMap.GetTerrainAtCm(xCm, zCm) != TileType.None
                 ? cell : BattleCell.FromCm(origin.x, origin.y);
         }
 
@@ -2633,7 +2375,7 @@ namespace GIC.Battle
             if (_dragWheelRoot == null || def == null) return;
             var skillData = GetSelectedSkillData(def);
             if (skillData == null || !skillData.IsUnitTargeted()) return; // 移动/直线/自施放/部署无头像盘
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             if (snapshot == null) return;
             var candidates = new List<UnitState>();
             CollectAimTargets(snapshot, null, candidates); // ShowDragWheel 恒在 EnterAiming(def) 之后调（_aimDef==def）
@@ -2768,7 +2510,7 @@ namespace GIC.Battle
             // 走现有技能详情体系：UnitData.skills 的 SkillData → SkillDetailView（图标/类型/名称/描述/参数全本地化）
             var skillData = GetSelectedSkillData(def);
             var unitData = GetSelectedUnitData();
-            var state = VisibleSelectedState(_session?.Player?.LatestSnapshot);
+            var state = VisibleSelectedState(_session?.Player?.LiveUnitSnapshot);
             if (skillData == null || unitData == null || state == null) return;
 
             _skillDetailView.ShowDetails(skillData, unitData, null, () => PositionSkillPopupBesideButton(def),
@@ -3072,7 +2814,7 @@ namespace GIC.Battle
             inBounds = false;
             if (!TryProjectOntoBoard(screenPos, out var world)) return false;
             cm = WorldToCm(world);
-            inBounds = _board.Map.GetTerrainAtCm(cm.x, cm.y) != TileType.None;
+            inBounds = AimMap.GetTerrainAtCm(cm.x, cm.y) != TileType.None;
             return true;
         }
 
@@ -3099,7 +2841,7 @@ namespace GIC.Battle
         {
             int rangeCm = _aimLinePreview?.RangeCm ?? 0;
             if (rangeCm <= 0) return cm; // 移动/无射程=不限距
-            var snapshot = _session?.Player?.LatestSnapshot;
+            var snapshot = _session?.Player?.LiveUnitSnapshot;
             var sel = snapshot != null ? snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId) : null;
             if (sel == null) return cm;
             var origin = AimOriginCm(sel);
@@ -3135,7 +2877,7 @@ namespace GIC.Battle
         private void UpdateAimPreviewFx()
         {
             if (_session == null || _aimLinePreview == null) return;
-            _lastLineAimRefresh = _session.Flow?.CurrentTick ?? -1;
+            _lineAimRevision = _session.Flow?.ConfirmedRevision ?? -1;
             UpdateAimHitPreview();
         }
 
@@ -3165,7 +2907,7 @@ namespace GIC.Battle
             _aimHitLines.Clear();
             if (!显示命中竖线) return; // 2026-10-15 四轮拍板「暂时移除竖线（不删除）」——链路全保留，勾选即复原
             if (_highlightRoot == null || _aimHitUnitIds.Count == 0) return;
-            var snapshot = _session?.Player?.LatestSnapshot;
+            var snapshot = _session?.Player?.LiveUnitSnapshot;
             if (snapshot == null || _board == null || _board.Map == null) return;
             var views = _session.Player.Views;
             foreach (var unitId in _aimHitUnitIds)
@@ -3216,7 +2958,7 @@ namespace GIC.Battle
             _aimLineTrace = default;
             if (_aimLinePreview != null && _board?.Map != null)
             {
-                var snapshot = _session?.Player?.LatestSnapshot;
+                var snapshot = _session?.Player?.LiveUnitSnapshot;
                 var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
                 var landing = ActiveLandingCm();
                 if (sel != null && landing.HasValue) PreviewLineAim(sel, landing.Value);
@@ -3254,7 +2996,7 @@ namespace GIC.Battle
                         continue;
                     _aimLinePreview.AddObservedBody(pair.Key, pos, BattleMetrics.CylinderDiameterOf(pair.Value), pair.Key);
                 }
-            _aimLineTrace = _aimLinePreview.Query(sim?.Map ?? _board.Map, origin, aim, _aimHitIdsScratch);
+            _aimLineTrace = _aimLinePreview.Query(AimMap, origin, aim, _aimHitIdsScratch);
         }
 
         private void UpdateAimHitLineAnimation()
@@ -3413,7 +3155,7 @@ namespace GIC.Battle
             _aimPresentationSkill = null;
             _aimLinePreview = null;
             _aimLineTrace = default;
-            _lastLineAimRefresh = -1;
+            _lineAimRevision = -1;
             _hoverAimCm = null;
             foreach (var line in _aimHitLines)
                 if (line != null) Destroy(line);
@@ -3428,7 +3170,7 @@ namespace GIC.Battle
         /// <summary>选中、瞄准时保留原环绕弧光，但颜色跟随提亮后的描边，不另用玩家色。</summary>
         private void ShowSelectMarker(string unitId)
         {
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var unit = snapshot?.units.FirstOrDefault(u => u.unitId == unitId);
             if (unit == null || !_session.Player.Views.TryGetValue(unitId, out var view) || view == null)
             {
@@ -3465,7 +3207,7 @@ namespace GIC.Battle
             if (string.IsNullOrEmpty(_selectedUnitId)) return;
             var fog = _session?.Player?.Fog;
             if (fog == null || !fog.Active) return;
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var unit = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (unit != null && !fog.IsUnitVisible(unit)) HideSelectMarker();
         }
@@ -3474,37 +3216,6 @@ namespace GIC.Battle
         /// 所在格未探索=不可见——不可瞄准/不进预判/不进同格查看列表。地形类信息（移动路径绕行/
         /// 部署落点合法性）允许泄露不在本口径。迷雾未激活恒 true（零回归）</summary>
         private bool FogVisible(UnitState u) => _session?.Player?.Fog?.IsUnitVisible(u) ?? true;
-
-        /// <summary>迷雾滤后快照（迷雾批 2026-10-17，拍板 D4）：迷雾内敌方按「不存在」处理——
-        /// 移动/部署占用预判（CanMove/CanDeployEnterPreview）与方向推荐（SkillAimPreview）
-        /// 等一切单位类预览消费此视图（否则「不推荐格」泄露隐藏敌人占位）。迷雾未激活/无隐藏=原样
-        /// 直通零分配。**灵魂恒滤（决策九十一 2026-10-25）**：灵魂在地脉维度不占主世界格——
-        /// 移动/部署占用预判按不存在（灵魂悬于尸体格不产生阻挡泄露）</summary>
-        private BattleSnapshot FogFilteredSnapshot(BattleSnapshot src)
-        {
-            if (src?.units == null) return src;
-            var fog = _session?.Player?.Fog;
-            bool fogActive = fog != null && fog.Active;
-            if (!fogActive)
-            {
-                bool anySoul = false;
-                foreach (var u in src.units)
-                    if (u != null && u.dimension != 0) { anySoul = true; break; }
-                if (!anySoul) return src;
-                var soulStripped = new BattleSnapshot { turnNumber = src.turnNumber, resources = src.resources };
-                soulStripped.units.AddRange(src.MainWorldUnits()); // 主世界域单源（②④迁移）
-                return soulStripped;
-            }
-            bool anyHidden = false;
-            foreach (var u in src.units)
-                if (u == null || !fog.IsUnitVisible(u) || u.dimension != 0) { anyHidden = true; break; }
-            if (!anyHidden) return src;
-            var filtered = new BattleSnapshot { turnNumber = src.turnNumber, resources = src.resources };
-            foreach (var u in src.units)
-                if (u != null && fog.IsUnitVisible(u) && u.dimension == 0)
-                    filtered.units.Add(u);
-            return filtered;
-        }
 
         // ==================== 技能数据链（现有体系：UnitConfig.skills → SkillData；2026-09-18 复用拍板） ====================
 
@@ -3519,9 +3230,7 @@ namespace GIC.Battle
         /// <summary>选中角色的配置数据（头像/技能表/元素全在；BattlePlayer 同款注入）</summary>
         private UnitConfig.UnitData GetSelectedUnitData()
         {
-            var snapshot = _session.Player.LatestSnapshot;
-            var unit = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            return unit != null ? TryGetUnitData(unit.unitName) : null;
+            return _session?.Sim?.GetUnit(_selectedUnitId)?.RawData;
         }
 
         /// <summary>该技能类型在 UnitData.skills 数组的索引（ActionData.skillIndex 的 Host 侧语义；
@@ -3622,8 +3331,8 @@ namespace GIC.Battle
         /// 读原星会让沙盒的层级覆盖在客户端门控失效=战技被误拦「伙伴技能自主」）；0=未填回落原星级换算</summary>
         private UnitTier SelectedUnitTier()
         {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            return TierOfUnit(snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId));
+            var unit = _session?.Sim?.GetUnit(_selectedUnitId);
+            return unit != null ? BattleHeuristics.TierOf(unit) : UnitTier.Familiar;
         }
 
         /// <summary>单位层级单源（快照 tier 优先——TierOverrideStars 覆盖经快照同源；0=未填回落

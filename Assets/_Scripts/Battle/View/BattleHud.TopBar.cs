@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -32,12 +31,13 @@ namespace GIC.Battle
 
         // 我方资源（B6d 经济闭环）：左上角 myinfo 块的摩拉/体力=物品牌计数（用户拍板
         // 「体力/摩拉实际也是手牌（物品牌）+屏幕左上角显示数量」）——公用组件 ItemCounterChip
-        // （抽自祈愿界面货币显示改造公用化）。_myMora/_myStamina=当前值缓存（快照权威重置+命令增量维护）。
+        // （抽自祈愿界面货币显示改造公用化）。计数只读本端模拟余额。
         // 敌方信息块已整体移除（2026-09-25 用户拍板「不需要显示敌人的资源等信息」——布局键与槽一并退役）。
         private ItemCounterChip _myMoraChip;
         private ItemCounterChip _myStaminaChip;
-        private int _myMora;
-        private int _myStamina;
+        private int _shownMora = -1;
+        private int _shownStamina = -1;
+        private int MyMora => _session?.Sim?.GetMora(_myPlayerId) ?? 0;
 
         private void ResolveTopBar()
         {
@@ -158,33 +158,19 @@ namespace GIC.Battle
             if (_myStaminaChip != null) _myStaminaChip.InitItem(_itemConfig, ItemName.Stamina);
         }
 
-        /// <summary>我方摩拉/体力刷新（快照权威：缓存重置；chip+手牌货币卡由 RefreshMyResourceChips 统一刷新）</summary>
-        private void UpdateMyResources(BattleSnapshot snapshot)
+        private void RefreshMyResourceChips(PlayerResourceState resource)
         {
-            var res = snapshot.resources.FirstOrDefault(r => r.playerId == _myPlayerId);
-            _myMora = res != null ? res.mora : 0;
-            _myStamina = res != null ? res.stamina : 0;
-            RefreshMyResourceChips();
-        }
-
-        /// <summary>资源显示统一刷新口（左上角 chip+手牌两张货币物品牌卡数量——快照与命令增量共用）</summary>
-        private void RefreshMyResourceChips()
-        {
-            if (_myMoraChip != null) _myMoraChip.SetCount(_myMora);
-            if (_myStaminaChip != null) _myStaminaChip.SetCount(_myStamina);
-            RefreshHandCurrencyCards();
-            RefreshHandCardPlayStates(); // 打出条件变暗随资源链刷新（摩拉变动即重估手牌暗态，2026-10-23）
-            RefreshShopAffordability();
-        }
-
-        /// <summary>我方资源命令增量（B6d；BattlePlayer.OnResourceDelta→主件 OnResourceDeltaHandler 分流至此）：
-        /// 部署扣费/秒拍发放/行动消耗的命令流即时刷新，快照权威兜底校正</summary>
-        public void ApplyMyResourceDelta(int statKind, int delta)
-        {
-            if (statKind == BattleCommand.StatKindMora) _myMora = Mathf.Max(0, _myMora + delta);
-            else if (statKind == BattleCommand.StatKindStamina) _myStamina = Mathf.Max(0, _myStamina + delta);
-            else return;
-            RefreshMyResourceChips();
+            int mora = resource?.mora ?? 0, stamina = resource?.stamina ?? 0;
+            if (_shownMora != mora)
+            {
+                _shownMora = mora;
+                _myMoraChip?.SetCount(mora);
+            }
+            if (_shownStamina != stamina)
+            {
+                _shownStamina = stamina;
+                _myStaminaChip?.SetCount(stamina);
+            }
         }
     }
 }

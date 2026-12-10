@@ -173,14 +173,11 @@ namespace GIC.Battle
             return h.cardType + ":" + h.value + ":" + source;
         }
 
-        /// <summary>条目键的 ConvertAll 载体（签名构建用——实例方法包装）</summary>
-        private string HandEntryKeyOf(HandCard h) => HandEntryKey(h);
-
         // ==================== 重建接线（RebuildHandCards 消费） ====================
 
         /// <summary>按显示序缓存整理条目（RebuildHandCards 铺卡前调用）：缓存命中的键按缓存序在前、
         /// 新条目按协议序追加；显示序=纯本地（协议 handCards 顺序不动）</summary>
-        private List<HandCard> OrderHandEntriesForDisplay(List<HandCard> entries)
+        private List<HandCard> OrderHandEntriesForDisplay(IReadOnlyList<HandCard> entries)
         {
             var result = new List<HandCard>(entries.Count);
             if (_handDisplayOrder.Count > 0)
@@ -764,13 +761,14 @@ namespace GIC.Battle
             }
             var data = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)slot.unitValue) : null;
             if (data == null) return HandPlayBlockReason.None;
-            var snapshot = _session?.Player?.LatestSnapshot;
+            var sim = _session?.Sim;
+            if (sim == null) return HandPlayBlockReason.None;
             if (data.unitType == UnitType.Building)
             {
-                if (!PassesBuildingStarPreview(data, snapshot)) return HandPlayBlockReason.StarChain;
-                if (!PassesBuildingLimitPreview(data, snapshot)) return HandPlayBlockReason.BuildingLimit;
+                if (!DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)) return HandPlayBlockReason.StarChain;
+                if (!DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data)) return HandPlayBlockReason.BuildingLimit;
             }
-            else if (data.IsCharacter && IsCharacterHandCoolingDown(snapshot))
+            else if (data.IsCharacter && sim.IsCharacterCardCoolingDown(_myPlayerId))
                 return HandPlayBlockReason.CharacterCooldown;
             if (FindUpgradeTarget(data) is { } target)
             {
@@ -781,19 +779,9 @@ namespace GIC.Battle
             }
             else if (data.GetConstellationOptions(0) == null) return HandPlayBlockReason.ConstellationUnavailable;
             int cost = slot.source == (int)HandCardSource.PurchasedFreeDeploy ? 0 : data.GetEffectiveDeployCost();
-            if ((_session?.Sim?.GetMora(_myPlayerId) ?? _myMora) < cost)
+            if (MyMora < cost)
                 return HandPlayBlockReason.Mora;
             return HandPlayBlockReason.None;
-        }
-
-        /// <summary>本地角色共享 CD 预检；Host 仍由 DeployUnitExecutor 权威复核。</summary>
-        private bool IsCharacterHandCoolingDown(BattleSnapshot snapshot)
-        {
-            int now = Math.Max(_session?.Sim?.CurrentTick ?? 0, _session?.Player?.CurrentTick ?? 0);
-            if (snapshot?.resources != null)
-                foreach (var res in snapshot.resources)
-                    if (res.playerId == _myPlayerId) return now < res.characterCardReadyTick;
-            return false;
         }
 
         private static bool IsHandEquipment(ItemConfig.ItemData item) => item != null

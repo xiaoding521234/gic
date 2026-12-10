@@ -79,7 +79,7 @@ namespace GIC.Battle
             }
             if (!_keyboardSkillReleasedAfterHold.HasValue && Time.unscaledTimeAsDouble < _keyboardSkillAimAt) return;
 
-            var snapshot = _session.Player.LatestSnapshot;
+            var snapshot = _session.Player.LiveUnitSnapshot;
             var caster = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (caster == null) { ExitAiming(); return; }
             if (_state != HudState.Aiming) EnterAiming(def, keyboard: true);
@@ -191,7 +191,7 @@ namespace GIC.Battle
 
         private bool IsSkillAimTarget(SkillConfig.SkillData data, UnitState caster, UnitState target)
             => data.AllowsUnitTarget((TeamType)caster.team, target) && FogVisible(target)
-                && _board.Map.GetTerrainAtCm(target.PosXCm(), target.PosZCm()) != TileType.None;
+                && AimMap.GetTerrainAtCm(target.PosXCm(), target.PosZCm()) != TileType.None;
 
         private void TryQuickCastSkill(SkillButtonDef def)
         {

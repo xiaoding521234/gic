@@ -14,10 +14,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 最小战斗播放器（客户端侧；Host 显示侧同构复用）。
-    /// Snapshot 建场 → Segment 驱动动画 → 片播放完成回 ack。
-    /// 片开始时刻 =（全场最高攻速 − 本片攻速）÷ 10 秒（docs/22 §1）；
-    /// 表现层时序与逻辑层解耦：逻辑即时结算，本类只管"何时播"。
+    /// 单机、房主和客机共用的战斗播放器。初始快照用于建场，后续状态只读本端模拟，命令只驱动演出。
     /// </summary>
     public partial class BattlePlayer : MonoBehaviour
     {
@@ -46,8 +43,7 @@ namespace GIC.Battle
         [Tooltip("立牌后仰角（饥荒式斜插卡片：倾角=俯角 55° 时立牌面正对视线完全消压扁；0=完全垂直；2026-09-18 两轮目检修正：方向=顶部远离相机后仰）")]
         [SerializeField, Range(0f, 80f)] private float 立牌后倾角 = BattleViewFactory.StandeeTiltDegrees;
 
-        [Tooltip("弹性推挤补间秒（友军重叠被挤开的滑移时长——Host 5Hz 下发绝对位，客户端在此时间内滑过去）")]
-        [SerializeField, Range(0.02f, 0.5f)] private float 推挤补间秒 = 0.18f;
+
 
         [Tooltip("全身立牌（UnitData.立牌图）放大倍数：全身立绘人物在图中占比小，放大对齐头像版人物观感（2026-09-21 先试 2.5；2026-09-27 拍板 2.5→2：站立全身图 tight bounds 撑满 1.375 格超格子、且比安柏视频立牌（主体仅占帧 69~87%）高 15~45%，降至 2 后显示高=1.1 格）；血条/名字/Buff 行尺寸不变、随立牌顶抬高；头像版（无立牌图回落 avatar）恒为原尺寸")]
         [SerializeField, Min(0.1f)] private float 全身立牌放大倍数 = 2f;
@@ -117,7 +113,7 @@ namespace GIC.Battle
         // Palette 我方/敌方主色用于 HUD 未绑时的归属色兜底。）
         private static BattlePalette Palette => BattlePalette.Instance;
 
-        /// <summary>最新快照（HUD/血条刷新用；客户端不持逻辑状态）</summary>
+        /// <summary>最近收到的历史快照；不写回战场或 HUD 状态。</summary>
         public BattleSnapshot LatestSnapshot { get; private set; }
         public float PlaybackSpeed => _playbackSpeed;
         public BattleBoard Board => _board;
@@ -150,53 +146,11 @@ namespace GIC.Battle
             _fog.Init(mode, _board, this, localPlayerIdResolver, teamOfResolver);
         }
 
-        /// <summary>快照更新通知（选择阶段头 + 开局）</summary>
-        public event Action<BattleSnapshot> SnapshotUpdated;
-
-        /// <summary>片到达（2026-10-26 底部进度线批）：**全类型**（部署/攻速/秒拍/即时段均含、
-        /// 购买迷你段 sliceIndex=-1 亦含——消费方自行过滤），到达即发不等播放——本地 host 视图与
-        /// LAN 客户端经 OnSegment 同源</summary>
-        public event Action<Segment> SegmentReceived;
-
-        /// <summary>玩家资源增量（B6d 经济闭环：摩拉/体力 StatChange 命令消费点——
-        /// 参数=玩家ID / 属性子类型（StatKindMora/StatKindStamina）/ 变化量；HUD 订阅即时刷新，
-        /// 快照权威兜底）</summary>
-        public event Action<string, int, int> OnResourceDelta;
-
-        /// <summary>手牌物品牌消耗（统一消耗模型 C-1，docs/30）：技能吃物品（如酒/苹果）的
-        /// ItemConsume 命令消费点——参数=玩家ID / 物品名（ItemName）/ 消耗量 / 实例耐久（决策八十一：
-        /// 装备条目按耐久分实例，非装备恒 0）。本类先扣本地快照 handCards 镜像（减尽移除条目），
-        /// HUD 订阅刷新对应卡角标；快照权威兜底</summary>
-        public event Action<string, int, int, int, int> OnItemConsumed;
-
-        /// <summary>手牌物品牌获得（命座授予/死亡掠夺）：ItemGain 命令消费点——参数=玩家ID /
-        /// 物品名（ItemName）/ 获得量 / 实例耐久（决策八十一：掠夺物耐久不变保留、新鲜授予=配置满值；
-        /// 客户端按 (物品,耐久) 条目镜像）。本类先并本地快照 handCards 镜像（有则加数量/无则加卡
-        /// ——GainCard 对偶），HUD 订阅重建手牌（新实例=新槽位）；快照权威兜底</summary>
-        public event Action<string, int, int, int, int> OnItemGained;
-
-        /// <summary>获得单位卡事件（购买批 2026-10-22：购买角色/建筑卡入手牌——订阅方 HUD 重建手牌）</summary>
-        public event Action<string, int, int> OnUnitCardGained;
-
-        /// <summary>角色卡成功打出后通知 HUD 重建手牌；扣卡与共享 CD 已先写入本地快照镜像。</summary>
-        public event Action<string> OnUnitCardPlayed;
-
-        /// <summary>共享货仓或建筑升级镜像发生变化，购买页据此即时刷新。</summary>
-        public event Action BuildingCommerceChanged;
         internal event Action<string, UnitName, CardId> BuildingPurchaseConfirmed;
 
         /// <summary>战斗结束事件（2026-09-25 三轮审查 S10 轻量全灭软停；订阅方=HUD 胜负提示，
         /// 结算画面=B8）</summary>
         public event Action<BattleOverMessage> BattleOver;
-
-        /// <summary>技能施放命令到达（P4-D CD 转圈即时起点，决策九十五蓝图 §7）：参数=施放单位 /
-        /// 技能类型 / CD 剩余 tick。仅 cdTicks>0 且技能数据可载时发（移动施放 cdTicks=0 不发）——
-        /// 快照 attackCdRemainTicks/burstCdRemainTicks 每秒权威校准，本事件=两次快照间新施放的即时起点</summary>
-        public event Action<string, SkillType, int> SkillCasted;
-
-        // ===== B7 LAN 客户端相位派生（2026-10-11 联机批；_flow==null 的端=LAN 客户端） =====
-        // 客户端无 Flow 控制器——阶段从消息流派生（Snapshot→Selecting、BattleOver→Finished）；
-        // host/本地端 _flow!=null 恒走 Flow 权威相位，本派生段零生效（各入口守卫）。
 
         /// <summary>客户端派生相位变化（BattleSession 相位门面转发，HUD 订阅单源）</summary>
         public event Action<BattlePhase, int> ClientPhaseChanged;
@@ -213,10 +167,9 @@ namespace GIC.Battle
 
         private BattlePhase _clientPhase = BattlePhase.Idle;
         private int _clientSecond;
-        private int _latestSegmentTick;
 
-        /// <summary>客户端已收到的最新权威逻辑 tick，供绝对 readyTick 的本地预检使用。</summary>
-        public int CurrentTick => Math.Max(_clientSecond * BattleMetrics.TicksPerSecond, _latestSegmentTick);
+        /// <summary>本端已消费的逻辑 tick。</summary>
+        public int CurrentTick => _tickSkillFlow?.CurrentTick ?? _clientSecond * BattleMetrics.TicksPerSecond;
 
         private float _clientSelectRemaining = -1f; // 即时制恒 -1（无选择倒计时；保留字段供 BattleSession 门面读取）
 
@@ -232,34 +185,15 @@ namespace GIC.Battle
 
             if (_clientPhase == phase) return;
             _clientPhase = phase;
-            OnPhaseChangedForFormations(phase, turn); // 两态模型：客户端本地派生驱动散开/收拢
             ClientPhaseChanged?.Invoke(phase, turn);
         }
 
-        private IBattleTransport _transport;
         private Transform _viewRoot;
         private Transform _buildingEffectsRoot;
         private BattleDamageNumbers _damageNumbers;
         private BattleOverheadBars _overheadBars;
         private Quaternion _billboardRotation = Quaternion.identity;
         private readonly Dictionary<string, UnitView> _views = new Dictionary<string, UnitView>();
-
-        // ==================== P4-E 移动实时化（决策九十五蓝图 §3.3/§7——世代补间+位置自愈） ====================
-
-        /// <summary>移动补间世代（unitId→当前世代号）：同单位新移动命令/位置校正=世代递增，旧补间
-        /// 逐段+逐帧自检发现失配即自废（防双补间同帧双写 jitter——玩家连点重定目标/AI 0.5s 重决策）</summary>
-        private readonly Dictionary<string, int> _moveGeneration = new Dictionary<string, int>();
-
-        /// <summary>本次移动的目标世界点（推挤续跑用——弹性分离把移动中单位挤开时，客户端从这里接着走向
-        /// 原目标，不能另起一个和移动补间抢写位置的补间）</summary>
-        private readonly Dictionary<string, Vector3> _moveTargetWorld = new Dictionary<string, Vector3>();
-
-        /// <summary>本次移动的世界移速（格/秒，推挤续跑算时长；来源=Move 命令 speedCm）</summary>
-        private readonly Dictionary<string, float> _moveSpeedWorldPerSec = new Dictionary<string, float>();
-
-        /// <summary>移动播放中的单位集（世代开始加入、finally 世代匹配才移除）——OnSnapshot 位置自愈
-        /// 的让位表（移动中不回拉：补间与模拟同速推进，1s 滞后快照回拉会抖）</summary>
-        private readonly HashSet<string> _activeMovePlayback = new HashSet<string>();
 
         /// <summary>厘米落点转换为特效坐标，水面含波峰余量。</summary>
         private Vector3 BoardCmToWorld(int xCm, int zCm)
@@ -301,10 +235,8 @@ namespace GIC.Battle
         /// <summary>注入单位显示色解析器（HUD Bind 调用——先于 BattleStart 建场）</summary>
         public void SetPlayerColorOf(Func<string, Color> resolver) => _playerColorOf = resolver;
 
-        private const float MoveStepSeconds = BattleMetrics.MoveStepSeconds;
         // #10 审查批：段播放 pacing 常量收口 BattleMetrics（Host/客户端契约单源——原为客户端内联字面量）
         private const float CommandStaggerSeconds = BattleMetrics.CommandStaggerSeconds;
-        private const float SecondBeatDelaySeconds = BattleMetrics.SecondBeatDelaySeconds; // 秒拍结束段固定节拍（不按攻速排程）
 
         /// <summary>同段直击节拍配对状态（§107 追记，2026-10-02 单表化收口：原双表中
         /// _segmentLastDirectDamageDelay 恒为 beats 末项的镜像冗余，合一）。beats=该攻击者本段
@@ -334,12 +266,12 @@ namespace GIC.Battle
 
         public void UseBoard(BattleBoard board) => _board = board;
 
-        public void Bind(IBattleTransport transport, BattleMapData map, RTSFlowController flow = null)
+        public void Bind(RTSFlowController flow)
         {
             Wargame.Instance?.Context?.Inject(this); // [Autowired] UnitConfig（Y10）
             EnsureVoiceDirector(); // 配置就绪即建语音调度器（首个 Update 早于 Bind 时不建件，见其内注释）
-            _transport = transport;
             _tickSkillFlow = flow;
+            if (_overheadBars != null) _overheadBars.Flow = flow;
             if (_viewRoot == null)
             {
                 var rootGo = new GameObject("UnitViews");
@@ -375,14 +307,6 @@ namespace GIC.Battle
                 cam.backgroundColor = _origCameraBg;
                 _cameraBgSaved = false;
             }
-        }
-
-        private void OnPhaseChangedForFormations(BattlePhase phase, int turn)
-        {
-            // 2026-11-07 拍板：同格多单位不再散开站队（「自然即可」）——原选择阶段散开/执行阶段收拢的
-            // 两态模型退役，任何阶段都贴各自权威站位（重叠显示）。相位变化仍做一次归零重放，
-            // 用于收敛历史上可能残留的队形偏移。
-            RefreshAllFormations();
         }
 
         // P6 残留审计 D5（docs/active/49）：SetPlaybackSpeed 无调用方（回放倍率语义随回合机退役），
@@ -439,13 +363,6 @@ namespace GIC.Battle
                 }
                 _daylight.Apply(minutes, _battleKey);
             }
-            foreach (var view in _views.Values)
-            {
-                if (view == null || !view.IsBuilding) continue;
-                view.SetNightEmission(_daylight.Lamps);
-                view.AdvanceBuildingVisual(constructionTick, Time.deltaTime);
-            }
-
             // 地脉滤镜灵雾漂移（决策九十一）：滤镜激活（alpha>0）才驱动——锚点慢正弦漂+透明度呼吸
             if (_leyLineFilterGroup != null && _leyLineFilterGroup.alpha > 0.01f)
                 AnimateLeyLineWisps();
@@ -455,8 +372,10 @@ namespace GIC.Battle
 
         private void LateUpdate()
         {
+            RefreshConfirmedPresentation();
             RefreshUnitGrounding();
             UpdateMovementVisuals();
+            _fog?.RefreshUnitVisibility();
             UpdateArrowRain(); // 同拍地形与伤害命令已处理，再播放落箭反馈。
         }
 
@@ -466,7 +385,7 @@ namespace GIC.Battle
             _shownSurfaceRevision = _board.SurfaceRevision;
             foreach (var view in _views.Values)
             {
-                if (view == null || _activeMovePlayback.Contains(view.UnitId)) continue;
+                if (view == null) continue;
                 // 静止立牌与建筑不等下一次收到坐标快照，只贴合新显示面，不挪 XZ。
                 view.ApplyPosition(view.FormationAnchor);
             }
@@ -737,89 +656,40 @@ namespace GIC.Battle
             camera?.GetComponent<BattleCameraController>()?.FrameBoard(message.map.width, message.map.height);
             _billboardRotation = BattleViewFactory.StandeeFacing(camera);
             _board.UseStandeeOrientation(_billboardRotation, 立牌后倾角);
-            _board.Build(message.map);
-            if (_fog == null) _board.BuildGrassDecor(camera); // 有雾时直接按首个探索集建植被。
             ClearViews();
+            _board.Build(message.map.Clone(), Simulation?.ResourceNodes ?? message.initialSnapshot.resourceNodes);
+            if (_fog == null) _board.BuildGrassDecor(camera); // 有雾时直接按首个探索集建植被。
             if (Debug.isDebugBuild) _videoStartupMetrics = new VideoStartupMetrics();
 
             int initialTick = message.initialSnapshot.turnNumber * BattleMetrics.TicksPerSecond;
-            _latestSegmentTick = initialTick;
             _daylight.Apply(BattleDaylight.MinutesAtSecond(message.initialSnapshot.turnNumber), _battleKey);
             foreach (var state in message.initialSnapshot.units)
                 CreateView(state, snapshotTick: initialTick);
 
-            RefreshAllFormations(); // 开局归位（同格重叠=预期，2026-11-07 拍板）
             LatestSnapshot = message.initialSnapshot;
+            _clientPhase = BattlePhase.Idle;
+            _clientSecond = message.initialSnapshot.turnNumber;
             _fog?.OnBattleBuilt();
-            SnapshotUpdated?.Invoke(LatestSnapshot);
+            _worldReady = true;
+            RefreshConfirmedPresentation();
             GICLog.Info($"[BattlePlayer] 建盘完成：{_views.Count} 个单位立牌");
         }
 
         public void OnSnapshot(SnapshotMessage message)
         {
-            LatestSnapshot = message.snapshot;
-
-            // 即时制（docs/active/49 D1/A3）：相位恒由快照派生（Selecting=Running 常驻）——
-            // TurnFlowController 已删除，不再有 host/客户端双源分支。
-            DeriveClientPhase(BattlePhase.Selecting, message.snapshot.turnNumber, message.selectLimitSeconds);
-
-            // 尸体态 + 头顶血量 + 冻结可视同步（快照为准）
-            foreach (var state in message.snapshot.units)
-            {
-                if (_views.TryGetValue(state.unitId, out var view))
-                {
-                    view.SetCorpseVisual(state.isCorpse != 0);
-                    view.SetFrozenVisual(state.isFrozen != 0);
-                    view.SetAttachedElement((ElementType)state.dyedElement); // 附着元素（权威态）
-                    view.SetHp(state.hp, state.maxHp);
-                    if (view.IsBuilding)
-                    {
-                        view.SetConstructionState(state, message.snapshot.turnNumber * BattleMetrics.TicksPerSecond, true);
-                        view.SyncBuildingUpgrades(state.buildingUpgradeIds);
-                    }
-                    view.SetEnergy(state.energy, state.maxEnergy); // 元能（权威态；B6a）
-                    view.SetSanity(state.sanity); // 理智（权威态；2026-09-30 歌声之环批）
-                    view.SetConstellation(state.constellation, ResolveIsFamiliar(state)); // 命座+眷属（2026-10-06 命座徽章批）
-                    view.SetBuffs(state.buffs); // 头顶 Buff 状态（权威态；含来源——图标/描环解析数据源）
-                    view.SetEquipment(state.weaponItem, state.weaponDurability, state.accessoryItems,
-                        state.accessoryDurability); // 装备态（权威态；装备批 2026-10-18）
-                    _overheadBars?.SyncHarvest(state,
-                        message.snapshot.turnNumber * BattleMetrics.TicksPerSecond);
-                }
-            }
-
-            // 资源点权威态自愈（docs/47）：秒拍头快照整表覆盖（采集时刻变化走 ResourceHarvest 命令
-            // 增量；重连/漏命令场景由本口兜底对齐）
-            if (_board != null)
-                _board.RebuildResourceNodes(message.snapshot.resourceNodes);
-
-            // P4-E 位置自愈（每秒快照）：非移动播放中的单位，视图位与快照连续位漂移>15cm=拉回
-            //（被挡停点校正/死亡中断等残留纠偏；移动播放中让位——补间与模拟同速，回拉 1s 滞后值会抖）
-            if (_board != null)
-            {
-                foreach (var state in message.snapshot.units)
-                {
-                    if (!_views.TryGetValue(state.unitId, out var healView) || healView == null) continue;
-                    if (UsesSweptMotion && _tickSkillFlow.Simulation.Units.ContainsKey(state.unitId)) continue;
-                    if (_activeMovePlayback.Contains(state.unitId) || UsesDirectMovement(state.unitId)) continue;
-                    var snapWorld = UnitCmToWorld(state.PosXCm(), state.PosZCm());
-                    var delta = healView.transform.position - snapWorld;
-                    if (delta.x * delta.x + delta.z * delta.z > 0.15f * 0.15f)
-                        healView.ApplyPosition(snapWorld);
-                }
-            }
-
-            SnapshotUpdated?.Invoke(message.snapshot);
+            var snapshot = message?.snapshot;
+            if (snapshot == null || _clientPhase == BattlePhase.Finished
+                || (LatestSnapshot != null && snapshot.turnNumber < LatestSnapshot.turnNumber)) return;
+            LatestSnapshot = snapshot;
+            DeriveClientPhase(BattlePhase.Selecting, snapshot.turnNumber, message.selectLimitSeconds);
         }
 
         public void OnSegment(SegmentMessage message)
         {
-            if (message?.segment != null) _latestSegmentTick = Math.Max(_latestSegmentTick, message.segment.startTick);
-            // 即时制（docs/active/49 A3/D1）：不再由片派生 Resolving 相位——秒拍段每秒到达，
-            // 旧逻辑会让客户端相位在 Selecting↔Resolving 间每秒振荡并触发全场立牌重排。
-            // 相位唯一派生源=快照（Selecting 常驻）+ BattleOver（Finished）。
-            SegmentReceived?.Invoke(message.segment); // 到达即发（全类型——底部进度线片计数）
-            StartCoroutine(PlaySegmentCoroutine(message.segment));
+            var segment = message?.segment;
+            if (segment == null || _clientPhase == BattlePhase.Finished) return;
+            ObserveConfirmedSegment(segment);
+            StartCoroutine(PlaySegmentCoroutine(segment));
         }
 
         /// <summary>战斗结束：发布胜负或平局，清理仍在途的技能表现。</summary>
@@ -1423,13 +1293,10 @@ namespace GIC.Battle
 
         private IEnumerator PlaySegmentCoroutine(Segment segment)
         {
-            // 片开始时刻 =（全场最高攻速 − 自身攻速）÷ 10 秒（连续换算）；
-            // 购买段必须在后续快照之前写入镜像，否则快照已含购买结果，延播会重复应用增量。
+            // 片头节奏只约束演出，不阻塞单位、资源或地形状态。
             float delay;
-            if (segment.insertedInstantAction != 0 || segment.tickImpact)
+            if (segment.insertedInstantAction != 0 || segment.tickImpact || segment.turnEnd != 0)
                 delay = 0f;
-            else if (segment.turnEnd != 0)
-                delay = SecondBeatDelaySeconds;
             else if (segment.deploy != 0)
                 delay = BattleMetrics.DeploySegmentBeatSeconds;
             else
@@ -1456,70 +1323,6 @@ namespace GIC.Battle
                 int playbacksBefore = playbacks.Count;
                 switch (command.type)
                 {
-                    case BattleCommandType.Move:
-                        if (UsesSweptMotion) break; // Local tick traces own both walking and pushed positions.
-                        if (_views.TryGetValue(command.actorUnitId, out var mover))
-                        {
-                            if (command.path.Count == 0)
-                            {
-                                if (command.metadata == BattleCommand.MovePushed)
-                                {
-                                    if (UsesDirectMovement(command.actorUnitId)) break; // 手操视图已读本端分离后的确认位置。
-                                    // 弹性推挤：空 path+MovePushed+hitX/hitY=本地模拟计算的**新绝对位**。
-                                    // 该单位正在走=**续跑原目标**（世代替换旧补间后从权威位接着走，
-                                    // 「两个都在走也不许互相穿过」）；静止=短补间滑过去即可。
-                                    var pushedWorld = UnitCmToWorld(command.hitX, command.hitY);
-                                    mover.Cell = BattleCell.FromCm(command.hitX, command.hitY);
-                                    if (_activeMovePlayback.Contains(command.actorUnitId)
-                                        && _moveTargetWorld.TryGetValue(command.actorUnitId, out var moveTarget))
-                                    {
-                                        int pgen = (_moveGeneration.TryGetValue(command.actorUnitId, out var pg) ? pg : 0) + 1;
-                                        _moveGeneration[command.actorUnitId] = pgen;
-                                        float pspeed = _moveSpeedWorldPerSec.TryGetValue(command.actorUnitId, out var ps)
-                                            ? ps : BattleMetrics.DefaultMoveSpeedCm / (float)CellMetrics.CellSizeCm;
-                                        StartCoroutine(PlayMoveResumeCoroutine(mover, command.actorUnitId,
-                                            pushedWorld, moveTarget, pspeed, pgen));
-                                    }
-                                    else
-                                    {
-                                        StartCoroutine(PlayPushCoroutine(mover, pushedWorld));
-                                    }
-                                    break;
-                                }
-                                // P4-E 位置校正命令（被挡收尾）：空 path+hitX/hitY=停点 cm——停活动补间
-                                //（世代递增=旧补间自废）+落位+撞墙弹回；被挡=真停（移动循环动画收）
-                                _moveGeneration[command.actorUnitId] =
-                                    (_moveGeneration.TryGetValue(command.actorUnitId, out var prevGen) ? prevGen : 0) + 1;
-                                _activeMovePlayback.Remove(command.actorUnitId);
-                                var stopWorld = UnitCmToWorld(command.hitX, command.hitY);
-                                mover.ApplyPosition(stopWorld);
-                                mover.Cell = BattleCell.FromCm(command.hitX, command.hitY); // 停点格（勿留旧的路径终点格：
-                                // 迷雾/命中判定等按 Cell 消费）
-                                mover.SetMoveAnimation(false);
-                                // 被挡=直接停在停点（2026-11-07 拍板「不需要弹回，就和大多数游戏一样」）：
-                                // 原「探出→弹回」表现已整体移除——连续空间下 AI 每 0.5s 重决策会对同一点反复
-                                // 下发校正命令，任何顶墙反馈都会退化成原地高频抖动。
-                            }
-                            else
-                            {
-                                mover.Cell = command.path[command.path.Count - 1];
-                                // P4-E 移动世代（同单位新移动=替换旧补间防双写 jitter——玩家连点重定
-                                // 目标/AI 0.5s 重决策两条路都高频换目标）
-                                int gen = (_moveGeneration.TryGetValue(command.actorUnitId, out var g) ? g : 0) + 1;
-                                _moveGeneration[command.actorUnitId] = gen;
-                                _activeMovePlayback.Add(command.actorUnitId);
-                                // 推挤续跑用：记住本次移动的目标点与移速（世界单位/秒）
-                                _moveTargetWorld[command.actorUnitId] = command.hitX != 0 || command.hitY != 0
-                                    ? UnitCmToWorld(command.hitX, command.hitY)
-                                    : UnitCmToWorld(mover.Cell.CenterXCm, mover.Cell.CenterYCm);
-                                _moveSpeedWorldPerSec[command.actorUnitId] =
-                                    (command.speedCm > 0 ? command.speedCm : BattleMetrics.DefaultMoveSpeedCm)
-                                    / (float)CellMetrics.CellSizeCm;
-                                playbacks.Add(StartCoroutine(PlayMoveCoroutine(mover, command, gen)));
-                            }
-                        }
-                        break;
-
                     case BattleCommandType.Damage:
                         if (_views.TryGetValue(command.targetUnitId, out var target))
                         {
@@ -1580,40 +1383,13 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.Revive:
-                        // 复苏（B-3 ②，芭芭拉闪耀奇迹——docs/05 §5.4「血量永远0不复苏」唯一例外）：
-                        // 解灰+底座还原+视频恢复（SetCorpseVisual 原路反转）+ 复活血量与 +N 治疗数字
-                        // 复用 Heal 链（PlayDamageCoroutine isHeal——含 ApplyHpDelta 即时反馈）
+                        // 复苏的存活状态和血量一起跟随模拟；+N 数字复用治疗演出。
                         if (_views.TryGetValue(command.targetUnitId, out var revived))
-                        {
-                            revived.SetCorpseVisual(false);
                             playbacks.Add(StartCoroutine(PlayDamageCoroutine(revived, command.value, stagger, true,
                                 actorUnitId: command.actorUnitId)));
-                        }
                         break;
 
                     case BattleCommandType.UpgradeConstellation:
-                        // 命座提升（B8 批，docs/09）：3★+ 同名重复出战升命。被动属性/环参数由 Host 结算、
-                        // 快照权威自愈；徽章数字随命令即时更新（value=新等级——2026-10-08 报障返修：原只弹
-                        // toast、数字等下回合选择阶段快照才跳变，与部署段最先结算矛盾）
-                        GICLog.Info($"[BattlePlayer] 命座提升：{command.targetUnitId} → C{command.value}");
-                        if (_views.TryGetValue(command.targetUnitId, out var constellationUpgraded))
-                            constellationUpgraded.SetConstellation(command.value, constellationUpgraded.IsFamiliar);
-                        // 分支选择随命令即时写入本地快照，2A/3B 不等下一秒全量快照即可正确表现。
-                        if (LatestSnapshot?.units != null)
-                            foreach (var state in LatestSnapshot.units)
-                            {
-                                if (state.unitId != command.targetUnitId) continue;
-                                state.constellation = command.value;
-                                if (command.metadata == 0) break;
-                                state.constellationChoices ??= new List<int>();
-                                int choiceIndex = command.value;
-                                if (choiceIndex < 1) break;
-                                if (state.constellationChoices.Count == choiceIndex)
-                                    state.constellationChoices.Add(command.metadata);
-                                else if (state.constellationChoices.Count > choiceIndex)
-                                    state.constellationChoices[choiceIndex] = command.metadata;
-                                break;
-                            }
                         if (PopupManager.Instance != null)
                             PopupManager.Instance.ShowToast(
                                 new LocalizedString(TableName.PopupText.ToString(), "Battle_ConstellationUp"));
@@ -1623,195 +1399,29 @@ namespace GIC.Battle
                         if (_views.TryGetValue(command.actorUnitId, out var dying))
                         {
                             _voiceDirector?.Request(command.actorUnitId, BattleVoiceKind.Death);
-                            // 消散（决策八十六批B，docs/45 §4 拍板 #5）：建筑+眷属死亡不留尸体
-                            // ——立牌淡出+视图清理；伙伴/魔神尸体路径维持既有 SetCorpseVisual
-                            if (command.metadata == 1)
+                            if (command.metadata == 1 && Simulation?.GetUnit(command.actorUnitId) == null)
+                            {
+                                _retiringViews.Add(dying);
                                 playbacks.Add(StartCoroutine(PlayDissolveCoroutine(dying, stagger)));
-                            else
-                                playbacks.Add(StartCoroutine(PlayDeathCoroutine(dying, stagger)));
-                        }
-                        break;
-
-                    case BattleCommandType.ApplyBuff:
-                        // 来源三件随命令透传（2026-10-06 头顶 Buff 图标批）：层数=buffLevel（Host 合并后
-                        // 回填值）、来源单位=actorUnitId、来源技能=metadata 复用字段——客户端图标行即时刷新。
-                        // buffKey=具名身份（决策五十七——同族异名共存各一枚徽章；旧回放 key 空按 type 匹配）
-                        // **命中时刻到点应用（决策七十六复测返修 WYSIWYG）**：箭在飞时目标不提前结冰/
-                        // 挂减防徽章——launchMs>0 延迟到点（合并取首条时刻=徽章首现拍），0=立即
-                        if (_views.TryGetValue(command.targetUnitId, out var buffed))
-                        {
-                            var buffedView = buffed;
-                            var buffType = command.buffType;
-                            var buffTurns = command.buffTurns;
-                            var buffLevel = command.buffLevel;
-                            var buffActor = command.actorUnitId;
-                            var buffSourceSkill = command.metadata;
-                            var buffKey = command.buffKey;
-                            void ApplyBadge()
-                            {
-                                if (buffedView == null) return;
-                                buffedView.ApplyBuffBadge(buffType, buffTurns, buffLevel, buffActor, buffSourceSkill, buffKey);
-                                if (buffType == (int)BuffType.Freeze) buffedView.SetFrozenVisual(true);
                             }
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), ApplyBadge)));
-                            else
-                                ApplyBadge();
                         }
-                        break;
-
-                    case BattleCommandType.RemoveBuff:
-                        if (_views.TryGetValue(command.targetUnitId, out var unbuffed))
-                        {
-                            var buffType = command.buffType;
-                            var buffKey = command.buffKey;
-                            void RemoveBadge()
-                            {
-                                if (unbuffed == null) return;
-                                unbuffed.RemoveBuffBadge(buffType, buffKey);
-                                if (buffType == (int)BuffType.Freeze) unbuffed.SetFrozenVisual(false);
-                            }
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), RemoveBadge)));
-                            else
-                                RemoveBadge();
-                        }
-                        break;
-
-                    case BattleCommandType.ElementAttach:
-                        // 附着即时刷新（2026-09-22 接线：此前靠下回合快照自愈，反应当片不可见）；
-                        // **命中时刻到点应用（决策七十六复测返修 WYSIWYG）**：箭在飞时目标不提前挂
-                        // 附着图标——launchMs>0 延迟到点（投射物/整线段时刻），0=立即（OnCast/效果拍末）
-                        if (_views.TryGetValue(command.targetUnitId, out var attached))
-                        {
-                            var attachedView = attached;
-                            var attachElement = (ElementType)command.metadata;
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command),
-                                    () => { if (attachedView != null) attachedView.SetAttachedElement(attachElement); })));
-                            else
-                                attachedView.SetAttachedElement(attachElement);
-                        }
-                        break;
-
-                    case BattleCommandType.TerrainChange:
-                        // 逻辑可用性在命中拍即切换，水面仍可从施法方朝外蔓延。
-                        if (_board != null)
-                        {
-                            var terrainCell = command.cell;
-                            var terrainTile = (TileType)command.value;
-                            Vector3? source = command.actorUnitId != null && _views.TryGetValue(command.actorUnitId, out var terrainActor)
-                                && terrainActor != null ? terrainActor.FormationAnchor : (Vector3?)null;
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command),
-                                    () => { if (_board != null) _board.ApplyTerrainChange(terrainCell, terrainTile, source); })));
-                            else
-                                _board.ApplyTerrainChange(terrainCell, terrainTile, source);
-                        }
-                        break;
-
-                    case BattleCommandType.HarvestChannelStart:
-                        _overheadBars?.StartHarvest(command.actorUnitId, command.value, command.metadata,
-                            command.value);
-                        break;
-
-                    case BattleCommandType.HarvestChannelCancel:
-                        _overheadBars?.CancelHarvest(command.actorUnitId);
-                        break;
-
-                    case BattleCommandType.ResourceNodeDiscovered:
-                        if (_board != null && command.resourceNode != null)
-                        {
-                            _board.UpsertResourceNode(command.resourceNode);
-                            if (_fog != null) _board.ApplyResourceNodeFogVisibility(_fog.IsExplored);
-                        }
-                        break;
-
-                    case BattleCommandType.BannerChestSpawn:
-                    {
-                        var node = new ResourceNodeState
-                        {
-                            kind = (int)ResourceNodeKind.BannerChest,
-                            cell = command.cell,
-                            remainingCharges = 1,
-                            ownerTeam = command.metadata,
-                        };
-                        if (LatestSnapshot != null)
-                        {
-                            LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
-                            LatestSnapshot.resourceNodes.Add(node);
-                        }
-                        _board?.UpsertResourceNode(node, animateChest: _fog == null || _fog.IsExplored(node.cell));
-                        break;
-                    }
-                    case BattleCommandType.BannerChestOpen:
-                        if (LatestSnapshot != null)
-                            LatestSnapshot.resourceNodes.RemoveAll(n => n.cell.Equals(command.cell));
-                        _board?.OpenBannerChest(command.cell);
                         break;
 
                     case BattleCommandType.ResourceHarvest:
-                        _overheadBars?.CancelHarvest(command.actorUnitId);
-                        // 资源点采集（docs/47，2026-10-27）：采集事实镜像——BattleBoard 表现件余量/耗尽
-                        // 维护+资源点位置弹「+N」摩拉金飘字（采集是玩家可见的主动交互，默认弹——
-                        // 与「元能获取弹数字」默认关不同：采集场景少且是资源点核心反馈）。
-                        // 玩家摩拉入账由 StatChange(StatKindMora) 既有链承载（本命令零池写）。
-                        // **命中时刻到点应用（2026-10-28 返修「表现对齐动画」）**：途经采集
-                        // launchMs=行走到达堆格时刻（Host 按 i×MoveStepSeconds+k×CommandStaggerSeconds
-                        // 同源计算）——到点再减件/弹字（段首即减=安柏还没走到堆顶件就没了）；
-                        // 0=立即（秒拍末站立采集）。
-                        // 迷雾口径（2026-10-28 返修「摩拉堆在迷雾中应当隐藏」）：堆格对本端未探索=
-                        // 零飘字（堆件已隐藏，凭空浮字会泄露位置；我方采集者途经格必然已揭雾，
-                        // 本门实际只拦敌方迷雾内采集）
-                        if (_board != null)
-                        {
-                            var harvestCell = command.cell;
-                            var harvestRemaining = command.metadata;
-                            var harvestGain = command.value;
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), () =>
-                                {
-                                    if (_board == null) return;
-                                    _board.ApplyResourceHarvest(harvestCell, harvestRemaining);
-                                    if (harvestGain > 0 && (_fog == null || _fog.IsExplored(harvestCell)))
-                                        SpawnMoraHarvestNumber(harvestCell, harvestGain);
-                                })));
-                            else
-                            {
-                                _board.ApplyResourceHarvest(harvestCell, harvestRemaining);
-                                if (harvestGain > 0 && (_fog == null || _fog.IsExplored(harvestCell)))
-                                    SpawnMoraHarvestNumber(harvestCell, harvestGain);
-                            }
-                        }
-                        break;
-
-                    case BattleCommandType.Reaction:
-                        if (_views.TryGetValue(command.targetUnitId, out var reacted))
-                        {
-                            var remaining = command.elementAfterReaction > 0
-                                ? (ElementType)(command.elementAfterReaction - 1) : ElementType.Physical;
-                            void ApplyReaction() { if (reacted != null) reacted.SetAttachedElement(remaining); }
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayDelayedStateApply(LaunchDelayOf(command), ApplyReaction)));
-                            else
-                                ApplyReaction();
-                        }
+                        if (command.launchMs > 0)
+                            playbacks.Add(StartCoroutine(PlayHarvestFeedbackCoroutine(command)));
+                        else PlayHarvestFeedback(command);
                         break;
 
                     case BattleCommandType.StatChange:
-                        // 属性变化增量：元能（B6a）→单位缓存；摩拉/体力（B6d）→玩家资源事件——
-                        // 玩家资源命令的 targetUnitId=玩家 ID 不在 _views，先分流否则被静默丢弃。
-                        // 摩拉掠夺（B-3）/途经采集体力（2026-10-28 返修）带命中时刻：launchMs>0
-                        // 到点再应用（行走到达堆格再跳 chips，与堆减件/飘字同拍）
                         if (command.metadata == BattleCommand.StatKindMora
                             || command.metadata == BattleCommand.StatKindStamina)
                         {
-                            if (command.launchMs > 0)
-                                playbacks.Add(StartCoroutine(PlayResourceDeltaCoroutine(command)));
-                            else
+                            if (command.value > 0 && !string.IsNullOrEmpty(command.buildingSourceId))
                             {
-                                OnResourceDelta?.Invoke(command.targetUnitId, command.metadata, command.value);
-                                if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
+                                if (command.launchMs > 0)
+                                    playbacks.Add(StartCoroutine(PlayResourceFeedbackCoroutine(command)));
+                                else PlayBuildingSource(command.buildingSourceId);
                             }
                             break;
                         }
@@ -1819,111 +1429,33 @@ namespace GIC.Battle
                         {
                             if (command.metadata == BattleCommand.StatKindEnergy)
                             {
-                                // 命中时刻（2026-09-25 拍板「命中时才给」）：战技获能命令带命中毫秒——
-                                // 到点再跳元能（与投射物命中表现同时刻）；0=立即（移动获能/协奏/消耗/秒拍发放）。
-                                // 获取类随跳弹「+N」元能数字（2026-10-01 拍板④「目前少了元能数字弹出」
-                                // ——白=元能条色单源，消耗不弹）
+                                // 可选 +N 飘字和建筑产效保持原命中时刻；能量条不重放增量。
                                 if (command.launchMs > 0)
-                                    playbacks.Add(StartCoroutine(PlayEnergyDeltaCoroutine(statChanged, command)));
+                                    playbacks.Add(StartCoroutine(PlayEnergyFeedbackCoroutine(statChanged, command)));
                                 else
-                                {
-                                    statChanged.ApplyEnergyDelta(command.value);
-                                    SpawnEnergyNumber(statChanged, command.value);
-                                    if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
-                                }
-                            }
-                            else if (command.metadata == BattleCommand.StatKindSanity)
-                            {
-                                // 理智恢复（2026-09-30 歌声之环批）：环 tick 立即应用数据缓存——
-                                // 视觉消费方随未来理智机制批；下个快照自然校正
-                                statChanged.ApplySanityDelta(command.value);
+                                    PlayEnergyFeedback(statChanged, command);
                             }
                             else if (command.metadata == BattleCommand.StatKindHp)
                             {
-                                // 地脉灵魂衰减（决策九十一）：血条即时下降+灵魂蓝数字（非伤害路径——
+                                // 地脉灵魂衰减（决策九十一）：灵魂蓝数字（非伤害路径——
                                 // 无受击反馈/闪红/格挡）；灵魂在主世界视角隐藏时不弹（数字锚=灵魂位置）
-                                statChanged.ApplyHpDelta(command.value);
                                 if (command.value < 0 && !statChanged.IsDimensionHidden)
                                     SpawnSoulDecayNumber(statChanged, command.value);
                             }
                         }
                         break;
 
-                    case BattleCommandType.ItemConsume:
-                    {
-                        // 按命令携带的实际来源扣减；旧命令缺省来源按 Regular 归一。
-                        var source = command.cardSource == (int)HandCardSource.Unspecified
-                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
-                        ApplyItemConsumeToLocalHand(command.targetUnitId, (ItemName)command.metadata,
-                            command.value, command.buffLevel, source);
-                        OnItemConsumed?.Invoke(command.targetUnitId, command.metadata, command.value,
-                            command.buffLevel, (int)source);
-                        break;
-                    }
-
-                    case BattleCommandType.EquipItem:
-                        // 装备/耐久刷新（装备批 2026-10-18）：血条右侧图标行增改——value=物品名、
-                        // metadata=槽位种类、direction=槽位序号、buffLevel=剩余耐久；下一拍快照权威自愈
-                        if (_views.TryGetValue(command.targetUnitId, out var equippedView))
-                            equippedView.ApplyEquipBadge(command.value, command.metadata, command.direction,
-                                command.buffLevel);
-                        break;
-
-                    case BattleCommandType.UnequipItem:
-                        // 卸下（决策八十一·死亡掠夺清槽——阵亡单位装备被击杀方掠走）：图标行移除该槽位
-                        if (_views.TryGetValue(command.targetUnitId, out var unequippedView))
-                            unequippedView.RemoveEquipBadge(command.metadata, command.direction);
-                        break;
-
                     case BattleCommandType.ItemGain:
-                    {
-                        var source = command.cardSource == (int)HandCardSource.Unspecified
-                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
-                        ApplyItemGainToLocalHand(command.targetUnitId, (ItemName)command.metadata,
-                            command.value, command.buffLevel, source);
-                        OnItemGained?.Invoke(command.targetUnitId, command.metadata, command.value,
-                            command.buffLevel, (int)source);
-                        if (command.buildingUnitName != 0)
-                            BuildingPurchaseConfirmed?.Invoke(command.targetUnitId, (UnitName)command.buildingUnitName,
-                                new CardId(CardType.Item, command.metadata));
-                        break;
-                    }
-
                     case BattleCommandType.CardGain:
-                    {
-                        var source = command.cardSource == (int)HandCardSource.Unspecified
-                            ? HandCardSource.Regular : (HandCardSource)command.cardSource;
-                        ApplyCardGainToLocalHand(command.targetUnitId, command.metadata, command.value, source);
-                        OnUnitCardGained?.Invoke(command.targetUnitId, command.metadata, command.value);
                         if (command.buildingUnitName != 0)
                             BuildingPurchaseConfirmed?.Invoke(command.targetUnitId, (UnitName)command.buildingUnitName,
-                                new CardId(CardType.Unit, command.metadata));
-                        break;
-                    }
-
-                    case BattleCommandType.CardPlay:
-                        ApplyCardPlayToLocalHand(command.targetUnitId, command.metadata, command.value,
-                            (HandCardSource)command.cardSource, command.characterCardReadyTick);
-                        OnUnitCardPlayed?.Invoke(command.targetUnitId);
-                        break;
-
-                    case BattleCommandType.BuildingStockChange:
-                        ApplyBuildingStockToLocal(command);
+                                new CardId(command.type == BattleCommandType.ItemGain ? CardType.Item : CardType.Unit,
+                                    command.metadata));
                         break;
 
                     case BattleCommandType.BuildingUpgrade:
-                        ApplyBuildingUpgradeToLocal(command);
-                        break;
-
-                    case BattleCommandType.Summon:
-                        // 部署登场（B6c）：按命令携带的全量状态即时建 view（快照权威自愈兜底）
-                        if (command.summonUnit != null && !_views.ContainsKey(command.summonUnit.unitId))
-                        {
-                            CreateView(command.summonUnit, fromSnapshot: false);
-                            PlayBuildingSource(command.buildingSourceId, summon: true);
-                            _voiceDirector?.Request(command.summonUnit.unitId, BattleVoiceKind.Deploy);
-                            RefreshAllFormations();
-                        }
+                        if (_views.TryGetValue(command.targetUnitId, out var building) && building != null)
+                            building.PlayBuildingUpgradeCue();
                         break;
 
                     case BattleCommandType.SkillCast:
@@ -1934,7 +1466,7 @@ namespace GIC.Battle
                         // 前摇期投射物视觉由投射物命令的 launchMs 延迟起飞承载
                         GICLog.Info($"[BattlePlayer] 技能施放：{command.actorUnitId} → {(SkillName)command.value}" +
                                     $" 方向 {(Direction2D)command.direction}");
-                        if (_views.TryGetValue(command.actorUnitId, out var caster))
+                        if (IsCurrentSkillPose(command) && _views.TryGetValue(command.actorUnitId, out var caster))
                         {
                             // 动作轨（B-S4c）：技能资产 动作视频≠null → 立牌从头播一次性动作片（拉弓-释放-收势，
                             // 时长≈时轮 totalTime）；播完按当前移动意图恢复，准备期间保留上一帧。
@@ -1954,18 +1486,9 @@ namespace GIC.Battle
                             // 且命令序在 Move 之后，把刚翻好的朝向又改回右）
                             if (skillData == null || skillData.skillType != SkillType.Move)
                                 caster.SetFacing(command.aimX != 0 ? command.aimX < 0 : IsLeftFacing(command.direction));
-                            // P4-D CD 转圈即时起点（决策九十五）：cdTicks>0=新施放——HUD 记就绪时刻
-                            //（战技/爆发两槽）；移动施放 cdTicks=0 与技能缺载不发
-                            if (skillData != null && command.cdTicks > 0)
-                                SkillCasted?.Invoke(command.actorUnitId, skillData.skillType, command.cdTicks);
                             var actionClip = skillData?.当前动作片;
                             float releaseRate = command.castRate > 0 ? command.castRate / 1000f : 1f;
-                            if (skillData?.skillType == SkillType.Move)
-                            {
-                                // 没有视频的新移动技能也要清掉旧登记，不能继续沿用上一技能的片。
-                                RegisterMoveVideo(caster, skillData, releaseRate);
-                            }
-                            else if (actionClip != null)
+                            if (skillData?.skillType != SkillType.Move && actionClip != null)
                             {
                                 // B-S4c 校准批次：播放速度=战斗回放速度×技能校准倍率（0/负=按 1，非法回落原速）
                                 var 校准速度 = skillData.动作片播放速度 > 0f ? skillData.动作片播放速度 : 1f;
@@ -1975,7 +1498,7 @@ namespace GIC.Battle
                                     skillData.动作片缩放补偿, skillData.动作片位置偏移,
                                     packedAlpha: skillData.当前动作片Alpha打包); // 打包片直读 alpha 区跳过运行时抠色
                             }
-                            else if (skillData != null)
+                            else if (skillData != null && skillData.skillType != SkillType.Move)
                             {
                                 // 程序化立牌动作（2026-11-09 低成本眷属表现）：该技能没有动作片时，静态立牌
                                 // 单位自己演「倾身+向前突进+收回」（攻击瞬间换 攻击立牌图）；视频单位
@@ -1986,9 +1509,8 @@ namespace GIC.Battle
                                     : 0.42f;
                                 caster.PlayPaperdollAttack(castSeconds / releaseRate);
                             }
-                            if (skillData?.skillType != SkillType.Move
-                                && _tickSkillFlow?.Simulation?.IsCastLocked(command.actorUnitId) == true)
-                                caster.SetMoveAnimation(false); // 先交动作请求，再更新移动意图，避免中途启动一次待机解码。
+                            if (skillData?.skillType != SkillType.Move && Simulation?.IsCastLocked(command.actorUnitId) == true)
+                                caster.SetMoveAnimation(false);
                         }
                         if (command.tickJudgment != 0) RegisterRainCues(command, segment.startTick, ref rainCues);
                         else StartCoroutine(PlayLegacySkillVfxCoroutine(command));
@@ -2017,12 +1539,6 @@ namespace GIC.Battle
             foreach (var playback in playbacks)
                 yield return playback;
 
-            // 按当前布局态收拢/散开重排（执行阶段=收拢重叠格心；阶段切换事件负责切态）
-            RefreshAllFormations();
-
-            // P6 退役件清理：片播放完成确认（SegmentAck）随 ack 门控退役——Host 已无监听
-            //（旧「等全体 ack 才结算下一片」语义随回合机退役；死发送=每段刷
-            // 「BattleMessageRouter 未注册的消息类型」Warning，2026-11-05 观察局实录实锤）
         }
 
         /// <summary>攻速片片头等待——空等跳过（2026-09-30 拍板，docs/18「回合流程重排+攻速延迟执行模型」
@@ -2049,142 +1565,6 @@ namespace GIC.Battle
                 || direction == (int)Direction2D.Left || direction == (int)Direction2D.DownLeft;
         }
 
-        /// <summary>移动朝向（2026-11-09 修「往左走立牌还朝右」）：Move 命令的 direction 载荷在连续移动下
-        /// 已退化恒为 Right（A* 首路点自 P5-D 起=精确起点 → DirectionOfSegment(start,start) 兜底 Right），
-        /// 故改用**实际位移**判左右：落点(cm) − 权威站位锚点。
-        /// 判据=「横向占优」而不是绝对阈值：|dx|≥5cm 且 |dx|≥0.35|dz| 才翻（连续小步移动每拍只剩十几厘米，
-        /// 阈值一大就永远不翻；纯上下走动 |dx|≈0 恒不翻，防抖）。无精确落点时退回首段格差（L 形先横后竖）。
-        /// 只改表现、不动命令流——回放基线不受影响（旧录制的 direction 也不再用作朝向）。</summary>
-        private bool FaceLeftOfMove(UnitView view, BattleCommand command)
-        {
-            float fromX = view != null ? view.FormationAnchor.x : 0f;
-            float fromZ = view != null ? view.FormationAnchor.z : 0f;
-            float dx, dz;
-            if (command.hitX != 0 || command.hitY != 0)
-            {
-                var to = UnitCmToWorld(command.hitX, command.hitY);
-                dx = to.x - fromX;
-                dz = to.z - fromZ;
-            }
-            else if (command.path.Count > 1)
-            {
-                dx = command.path[command.path.Count - 1].x - command.path[0].x;
-                dz = command.path[command.path.Count - 1].y - command.path[0].y;
-            }
-            else
-            {
-                dx = 0f;
-                dz = 0f;
-            }
-            // 净位移过小（先横后竖/终点逼近）：退回首段格差（格=世界单位，CellSizeCm=100）
-            if (Mathf.Abs(dx) < 0.05f && command.path.Count > 1)
-            {
-                dx = command.path[1].x - command.path[0].x;
-                dz = command.path[1].y - command.path[0].y;
-            }
-            if (Mathf.Abs(dx) < 0.05f || Mathf.Abs(dx) < 0.35f * Mathf.Abs(dz))
-                return view != null ? view.FaceLeft : IsLeftFacing(command.direction);
-            return dx < 0f;
-        }
-
-        private IEnumerator PlayMoveCoroutine(UnitView view, BattleCommand command, int generation)
-        {
-            // 移动态动画（B-S4a；2026-10-05 决策四十四 per-skill 统一）：移动片内切登记的移动循环片
-            // （SkillCast 片头经 SetMoveVideo 登记）、片末回 待机（含被挡弹回段——弹回也是移动表现）；
-            // try/finally 保异常不滞留移动态
-            // 立牌朝向随**实际位移**（2026-11-09 修：Move 命令 direction 载荷在连续移动下恒为 Right——
-            // A* 首路点自 P5-D 起=精确起点，DirectionOfSegment 退化兜底 Right）；行动后保持=待机延续
-            view.SetFacing(FaceLeftOfMove(view, command));
-            view.SetMoveAnimation(true);
-            _meaningfulActionInFlight++; // 在途有意义行动：移动行走（含被挡弹回段）——空等跳过探测源
-            try
-            {
-                var path = command.path;
-                // P4-E 逐段时长=段距离/实际移速（斜向 1.41 格段不再恒 1s——与模拟同速推进；
-                // speedCm=施放时刻实际移速含 Buff，0=回落默认；_playbackSpeed 回放倍率沿用）
-                float speedWorldPerSec = (command.speedCm > 0 ? command.speedCm : BattleMetrics.DefaultMoveSpeedCm)
-                    / (float)CellMetrics.CellSizeCm;
-                // 连续移动（2026-11-05「角色闪烁/瞬移」修复）：起点=立牌当前视觉位，并跳过已经走过的
-                // 路径点。AI 每 0.5 秒重决策、摇杆变向都会换发 Move 命令；旧实现恒从 path[0] 格心起步，
-                // 已推进的立牌被拉回格心（≤半格回退），与片尾队形重排叠加即每帧在起点/终点间瞬移。
-                if (path.Count == 1 && view != null && (command.hitX != 0 || command.hitY != 0))
-                {
-                    // 同格移动（起点格=终点格，命令只带 1 个格心）：旧实现无补间→客户端不动、Host 在格内
-                    // 走到精确落点，随后每秒快照自愈再拉一次=格内瞬移。按精确落点补间即可（≤1 格行程）。
-                    Vector3 sameCellFrom = view.transform.position;
-                    Vector3 sameCellTo = UnitCmToWorld(command.hitX, command.hitY);
-                    sameCellFrom.y = sameCellTo.y;
-                    float sameCellSec = Mathf.Max(0.05f,
-                        Vector3.Distance(sameCellFrom, sameCellTo) / (speedWorldPerSec * _playbackSpeed));
-                    if ((sameCellTo - sameCellFrom).sqrMagnitude > 0.0001f)
-                    {
-                        var segFromSame = sameCellFrom;
-                        yield return BattleViewTween.Over(sameCellSec, t =>
-                        {
-                            if (view != null
-                                && (!_moveGeneration.TryGetValue(command.actorUnitId, out var c0) || c0 == generation))
-                                view.ApplyPosition(Vector3.Lerp(segFromSame, sameCellTo, t));
-                        });
-                    }
-                }
-                else if (path.Count > 1)
-                {
-                    // 补间点列（2026-11-05）：末点=命令携带的精确落点 cm（连续空间 Host 真实停点），
-                    // 其余=格心——旧实现收尾于格心，静止后与 Host 差最多半格，下一秒快照自愈再拉回=瞬移
-                    var points = new List<Vector3>(path.Count);
-                    for (int i = 0; i < path.Count; i++) points.Add(UnitCmToWorld(path[i].CenterXCm, path[i].CenterYCm));
-                    if (command.hitX != 0 || command.hitY != 0)
-                        points[points.Count - 1] = UnitCmToWorld(command.hitX, command.hitY);
-                    Vector3 startPos = view != null ? view.transform.position : points[0];
-                    startPos.y = points[0].y;
-                    int firstTarget = 1;
-                    float bestSqr = float.MaxValue;
-                    for (int i = 1; i < points.Count; i++)
-                    {
-                        float distToWp = (points[i] - startPos).sqrMagnitude;
-                        if (distToWp < bestSqr) { bestSqr = distToWp; firstTarget = i; }
-                    }
-                    for (int i = firstTarget; i < points.Count; i++)
-                    {
-                        if (view == null) break; // 中途死亡/消散拆件：停止补间（守卫族同 PlayDamageCoroutine）
-                        if (_moveGeneration.TryGetValue(command.actorUnitId, out var cur) && cur != generation)
-                            yield break; // P4-E 世代替换：新移动命令已接管（移动态/活动表由新世代 finally 管理）
-                        Vector3 from = startPos;
-                        Vector3 to = points[i];
-                        float stepSeconds = Mathf.Max(0.05f,
-                            Vector3.Distance(from, to) / (speedWorldPerSec * _playbackSpeed));
-                        var segFrom = from; // 逐段闭包快照（startPos 每段推进，lambda 不得读到新值）
-                        yield return BattleViewTween.Over(stepSeconds, t =>
-                        {
-                            if (view != null
-                                && (!_moveGeneration.TryGetValue(command.actorUnitId, out var c) || c == generation))
-                                view.ApplyPosition(Vector3.Lerp(segFrom, to, t));
-                        });
-                        startPos = to;
-                    }
-                }
-                if (path.Count > 1 && view != null
-                    && (!_moveGeneration.TryGetValue(command.actorUnitId, out var c3) || c3 == generation))
-                    view.ApplyPosition(command.hitX != 0 || command.hitY != 0
-                        ? UnitCmToWorld(command.hitX, command.hitY)
-                        : UnitCmToWorld(path[path.Count - 1].CenterXCm, path[path.Count - 1].CenterYCm));
-            }
-            finally
-            {
-                // P4-E 世代守卫：仅当世代仍归本补间（未被替换/校正）才收移动态与活动表——
-                // 被替换时移动态由新世代管理（防旧 finally 关掉新补间刚开的动画）
-                if (!_moveGeneration.TryGetValue(command.actorUnitId, out var curF) || curF == generation)
-                {
-                    if (view != null) view.SetMoveAnimation(false); // 拆件后勿触（守卫族）
-                    _activeMovePlayback.Remove(command.actorUnitId);
-                }
-                _meaningfulActionInFlight--; // 移动结算（正常/中断同收）
-            }
-        }
-
-        /// <summary>反应子类型 → 本地化反应名（短命数字对象直接求值当前语言，不挂 TextCombiner）。
-        /// 三反应全带名（2026-10-01 三次拍板「反应名都应该加上」——冻结不再例外；本地化键 Battle_ReactionFreeze=12035）；
-        /// 超导带名（决策七十四实装——Battle_ReactionSuperconduct）</summary>
         private static string ReactionNameOf(int reactionKind)
         {
             string key = null;
@@ -2204,17 +1584,6 @@ namespace GIC.Battle
         ///（短命数字对象直接求值当前语言，同 ReactionNameOf 模式）</summary>
         private static string BlockName()
             => new LocalizedString("UIText", "Battle_Block").GetLocalizedString();
-
-        /// <summary>带命中时刻的状态命令到点应用（决策七十六复测返修 WYSIWYG「应当始终遵循所见即所得」）：
-        /// 地形变化/附着图标/Buff 徽章类状态命令的通用延迟壳——箭在飞时冰不提前融/目标不提前结冰；
-        /// 挂 playbacks=段完成门控（下一片不早于到点应用，瞄准/预判读图不读到旧态）。
-        /// apply 内部自守卫（view/board 可能已销毁——场景切换/单位移除）</summary>
-        private IEnumerator PlayDelayedStateApply(float delay, System.Action apply)
-        {
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-            apply();
-        }
 
         /// <summary>伤害数字配色（2026-10-01 拍板+二次拍板「原神里反应都有自己的颜色」）：
         /// 普通伤害数字=BattlePalette 伤害数字元素色（原神数字=亮彩霓虹风，显著亮于元素主题色——
@@ -2306,23 +1675,21 @@ namespace GIC.Battle
             // 治疗不闪受击红（2026-09-25 三轮审查 S5 批修正：原实现无条件 FlashHit，
             // 治疗 +N 跳血时立牌闪红观感错误）；受击闪色维持原数字存活节律再恢复——
             // 拆独立协程不 gate ack（S5：纯装饰尾巴曾挂在 playbacks 里把每片拉长 0.8s）
-            if (view.IsBuilding)
+            if (!isHeal && view.IsBuilding)
             {
                 Vector3 push = impactDirection;
-                if (!isHeal && push.sqrMagnitude < 0.0001f && actorUnitId != null
+                if (push.sqrMagnitude < 0.0001f && actorUnitId != null
                     && _views.TryGetValue(actorUnitId, out var actor) && actor != null)
                     push = view.transform.position - actor.transform.position;
-                if (!blocked) view.ApplyHpDelta(displayValue, true, push, isCrit);
-                else view.PlayBuildingHit(push, 0, false, shedDebris: false);
+                var sim = _tickSkillFlow?.Simulation;
+                bool standing = sim == null ? view.Hp > 0 : sim.GetUnit(view.UnitId) != null;
+                view.PlayBuildingHit(push, blocked ? 0 : Mathf.Abs(displayValue), !blocked && isCrit,
+                    shedDebris: !blocked && standing);
             }
-            else
+            else if (!isHeal)
             {
-                if (!isHeal)
-                {
-                    view.FlashHit();
-                    StartCoroutine(RestoreColorAfterFlashRoutine(view));
-                }
-                if (!blocked) view.ApplyHpDelta(displayValue);
+                view.FlashHit();
+                StartCoroutine(RestoreColorAfterFlashRoutine(view));
             }
 
             // 伤害/治疗数字=原神式屏幕空间层（2026-09-24 拍板「按照原神的做法」：Overlay 画布永不遮挡、
@@ -2376,15 +1743,16 @@ namespace GIC.Battle
             if (view != null) view.RestoreColor();
         }
 
-        /// <summary>元能命中时刻应用（2026-09-25 拍板「命中时才给」）：战技获能命令带命中毫秒——
-        /// 到点再跳元能（与投射物命中表现同时刻）；0=立即不走本协程。获取类到点随跳弹「+N」元能数字
-        /// （弹字链已实现——**暂不弹**：SpawnEnergyNumber 开关守卫，2026-10-01 拍板「暂时决定不弹」；
-        /// 恢复=Inspector 勾「元能获取弹数字」）</summary>
-        private IEnumerator PlayEnergyDeltaCoroutine(UnitView view, BattleCommand command)
+        /// <summary>战技获能的可选飘字和建筑反馈在命中时播放；元能值已由模拟结算。</summary>
+        private IEnumerator PlayEnergyFeedbackCoroutine(UnitView view, BattleCommand command)
         {
             yield return new WaitForSeconds(LaunchDelayOf(command));
-            if (view == null) yield break; // 命中延迟窗口内视图被拆（同 PlayDamageCoroutine 守卫族）
-            view.ApplyEnergyDelta(command.value);
+            PlayEnergyFeedback(view, command);
+        }
+
+        private void PlayEnergyFeedback(UnitView view, BattleCommand command)
+        {
+            if (view == null) return;
             SpawnEnergyNumber(view, command.value);
             if (command.value > 0) PlayBuildingSource(command.buildingSourceId);
         }
@@ -2411,194 +1779,29 @@ namespace GIC.Battle
                 groupKey: $"energy|{view.UnitId}", plusSign: true);
         }
 
-        /// <summary>玩家资源命令命中时刻应用（B-3 摩拉掠夺，同元能「命中时才给」）：到点再发资源事件；
-        /// 0=立即不走本协程（部署扣费/秒拍发放/体力恒立即）</summary>
-        private IEnumerator PlayResourceDeltaCoroutine(BattleCommand command)
+        /// <summary>只在命中时播放建筑产效，经济已在模拟中入账。</summary>
+        private IEnumerator PlayResourceFeedbackCoroutine(BattleCommand command)
         {
             yield return new WaitForSeconds(LaunchDelayOf(command));
-            OnResourceDelta?.Invoke(command.targetUnitId, command.metadata, command.value);
+            PlayBuildingSource(command.buildingSourceId);
         }
 
-        /// <summary>物品消耗命令扣本地手牌镜像（统一消耗模型 C-1）：LatestSnapshot.resources 内该玩家
-        /// handCards 条目数量减/减尽移除——片内即时反映（HUD 角标刷新走 OnItemConsumed 事件）；
-        /// 非我方玩家命令仅镜像维护（HUD 只刷我方手牌），下一拍快照权威兜底</summary>
-        private void ApplyItemConsumeToLocalHand(string playerId, ItemName item, int amount, int durability,
-            HandCardSource source)
+        private IEnumerator PlayHarvestFeedbackCoroutine(BattleCommand command)
         {
-            var snapshot = LatestSnapshot;
-            if (snapshot == null) return;
-            PlayerResourceState res = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == playerId) { res = r; break; }
-            }
-            if (res == null) return;
-            HandCard target = null;
-            foreach (var entry in res.handCards)
-            {
-                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
-                if ((CardType)entry.cardType == CardType.Item && entry.value == (int)item
-                    && entry.durability == durability && entrySource == source) { target = entry; break; }
-            }
-            if (target == null)
-            {
-                GICLog.Warn($"[BattlePlayer] ItemConsume 镜像无条目（{playerId} {item}×{amount} 耐久{durability} 来源{source}）——快照权威自愈兜底");
-                return;
-            }
-            target.count -= amount;
-            if (target.count <= 0)
-                res.handCards.Remove(target);
+            yield return new WaitForSeconds(LaunchDelayOf(command));
+            PlayHarvestFeedback(command);
         }
 
-        /// <summary>获得物品卡命令并本地手牌镜像（命座授予/死亡掠夺）：LatestSnapshot.resources 内
-        /// 该玩家 handCards 条目按 (物品,实例耐久) 匹配——有则加数量/无则新建携带耐久条目（GainCard
-        /// 对偶——装备按耐久分实例，掠夺物耐久不变保留；货币卡走资源池不在此列）；
-        /// HUD 重建走 OnItemGained 事件；下一拍快照权威兜底</summary>
-        private void ApplyItemGainToLocalHand(string playerId, ItemName item, int amount, int durability,
-            HandCardSource source)
+        private void PlayHarvestFeedback(BattleCommand command)
         {
-            var snapshot = LatestSnapshot;
-            if (snapshot == null) return;
-            PlayerResourceState res = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == playerId) { res = r; break; }
-            }
-            if (res == null) return;
-            foreach (var entry in res.handCards)
-            {
-                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
-                if ((CardType)entry.cardType == CardType.Item && entry.value == (int)item
-                    && entry.durability == durability && entrySource == source)
-                {
-                    entry.count += amount;
-                    return;
-                }
-            }
-            var newCard = new HandCard(new CardId(item), amount, source);
-            newCard.durability = durability;
-            res.handCards.Add(newCard);
-        }
-
-        /// <summary>获得单位卡的本地手牌镜像（购买批 2026-10-22）：按 (Unit, value) 条目合并数量/
-        /// 新建条目（单位卡无耐久实例语义——同种角色多张合并 count）；镜像后 HUD 经 OnUnitCardGained
-        /// 重建手牌，下一拍快照权威自愈</summary>
-        private void ApplyCardGainToLocalHand(string playerId, int unitName, int amount, HandCardSource source)
-        {
-            var snapshot = LatestSnapshot;
-            if (snapshot == null) return;
-            PlayerResourceState res = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == playerId) { res = r; break; }
-            }
-            if (res == null) return;
-            foreach (var entry in res.handCards)
-            {
-                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
-                if ((CardType)entry.cardType == CardType.Unit && entry.value == unitName && entrySource == source)
-                {
-                    entry.count += amount;
-                    return;
-                }
-            }
-            res.handCards.Add(new HandCard(new CardId((UnitName)unitName), amount, source));
-        }
-
-        /// <summary>角色卡打出事实镜像：按精确来源扣减实际数量，并同步该玩家角色共享 readyTick。</summary>
-        private void ApplyCardPlayToLocalHand(string playerId, int unitName, int consumed,
-            HandCardSource source, int readyTick)
-        {
-            var snapshot = LatestSnapshot;
-            if (snapshot == null) return;
-            PlayerResourceState res = null;
-            foreach (var r in snapshot.resources)
-            {
-                if (r.playerId == playerId) { res = r; break; }
-            }
-            if (res == null) return;
-            res.characterCardReadyTick = readyTick;
-            if (consumed <= 0) return;
-            foreach (var entry in res.handCards)
-            {
-                var entrySource = entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source;
-                if ((CardType)entry.cardType != CardType.Unit || entry.value != unitName || entrySource != source)
-                    continue;
-                entry.count -= consumed;
-                if (entry.count <= 0) res.handCards.Remove(entry);
-                return;
-            }
-            GICLog.Warn($"[BattlePlayer] CardPlay 镜像无条目（{playerId} {(UnitName)unitName} 来源{source}）——快照权威自愈兜底");
-        }
-
-        private PlayerResourceState FindLocalResource(string playerId)
-        {
-            if (LatestSnapshot?.resources == null) return null;
-            foreach (var resource in LatestSnapshot.resources)
-                if (resource.playerId == playerId) return resource;
-            return null;
-        }
-
-        /// <summary>共享货仓命令镜像：按玩家、建筑类型和卡 ID 更新库存，下一拍快照权威自愈。</summary>
-        private void ApplyBuildingStockToLocal(BattleCommand command)
-        {
-            var res = FindLocalResource(command.actorUnitId);
-            if (res == null) return;
-            string building = ((UnitName)command.buildingUnitName).ToString();
-            BuildingStockState stock = null;
-            foreach (var candidate in res.buildingStocks)
-                if (candidate.buildingUnitName == building) { stock = candidate; break; }
-            if (stock == null)
-            {
-                stock = new BuildingStockState { buildingUnitName = building };
-                res.buildingStocks.Add(stock);
-            }
-            BuildingStockCardState card = null;
-            foreach (var candidate in stock.cards)
-                if (candidate.cardType == command.direction && candidate.cardValue == command.metadata)
-                {
-                    card = candidate;
-                    break;
-                }
-            if (card == null)
-            {
-                card = new BuildingStockCardState
-                {
-                    cardType = command.direction,
-                    cardValue = command.metadata,
-                };
-                stock.cards.Add(card);
-            }
-            card.count = command.value;
-            BuildingCommerceChanged?.Invoke();
-        }
-
-        /// <summary>建筑升级命令镜像：立即标记对应实例，购买页无需等待下一拍快照。</summary>
-        private void ApplyBuildingUpgradeToLocal(BattleCommand command)
-        {
-            if (LatestSnapshot?.units == null) return;
-            if (string.IsNullOrEmpty(command.buildingUpgradeId)) return;
-            bool added = false;
-            foreach (var state in LatestSnapshot.units)
-            {
-                if (state.unitId != command.targetUnitId) continue;
-                state.buildingUpgradeIds ??= new List<string>();
-                if (!state.buildingUpgradeIds.Contains(command.buildingUpgradeId))
-                {
-                    state.buildingUpgradeIds.Add(command.buildingUpgradeId);
-                    added = true;
-                }
-                break;
-            }
-            if (!added) return;
-            if (_views.TryGetValue(command.targetUnitId, out var view) && view != null)
-                view.ConfirmBuildingUpgrade(command.buildingUpgradeId);
-            BuildingCommerceChanged?.Invoke();
+            if (_board != null && command.value > 0 && (_fog == null || _fog.IsExplored(command.cell)))
+                SpawnMoraHarvestNumber(command.cell, command.value);
         }
 
         private void PlayBuildingSource(string unitId, bool summon = false)
         {
-            if (!string.IsNullOrEmpty(unitId) && _views.TryGetValue(unitId, out var view) && view != null)
+            if (!string.IsNullOrEmpty(unitId) && !BattleSimState.IsDead(Simulation?.GetUnit(unitId))
+                && _views.TryGetValue(unitId, out var view) && view != null)
                 view.PlayBuildingOperation(summon);
         }
 
@@ -2623,6 +1826,7 @@ namespace GIC.Battle
                 var go = new GameObject("OverheadBars");
                 go.transform.SetParent(transform, false);
                 _overheadBars = go.AddComponent<BattleOverheadBars>();
+                _overheadBars.Flow = _tickSkillFlow;
                 _overheadBars.Init(_viewCamera != null ? _viewCamera : CameraContext.Resolve());
             }
             return _overheadBars;
@@ -2631,13 +1835,6 @@ namespace GIC.Battle
         /// <summary>头顶条层访问器（BattleHud.Bind 接线用——来源玩家色解析器+相机缩放源注入；
         /// 幂等：未建层时先建空层，OnBattleStart 再逐单位 Register）</summary>
         public BattleOverheadBars OverheadBars => EnsureOverheadBars();
-
-        private IEnumerator PlayDeathCoroutine(UnitView view, float delay)
-        {
-            if (delay > 0f)
-                yield return new WaitForSeconds(delay);
-            if (view != null) view.SetCorpseVisual(true);
-        }
 
         /// <summary>消散退场协程（决策八十六批B，docs/45 §4）：延迟到位后驱动 UnitView 全渲染面
         /// 淡出（素材批落地前=通用渐隐，特效随素材批替换），淡出完成清理视图——_views/头顶条/
@@ -2650,7 +1847,8 @@ namespace GIC.Battle
             const float fadeSeconds = 0.45f;
             if (delay > 0f)
                 yield return new WaitForSeconds(delay);
-            if (view == null || view.IsBuildingCollapsing) yield break;
+            if (view == null || view.IsBuildingCollapsing || view.IsDissolving || Simulation?.GetUnit(view.UnitId) != null)
+                yield break;
             if (view.BeginBuildingCollapse())
             {
                 // The one-shot shard batch owns its own lifetime, not the dying unit or its video.
@@ -2671,6 +1869,8 @@ namespace GIC.Battle
         private void RemoveDissolvedView(UnitView view)
         {
             if (view == null) return;
+            _retiringViews.Remove(view);
+            _latestSkillPoses.Remove(view.UnitId);
             view.DisposeVideoPlayback();
             _overheadBars?.Unregister(view);
             if (_views.TryGetValue(view.UnitId, out var current) && current == view)
@@ -2699,16 +1899,23 @@ namespace GIC.Battle
 
         private void ClearViews()
         {
+            StopAllCoroutines();
+            _meaningfulActionInFlight = 0;
+            _filterFadeCo = null;
+            ClearConfirmedPresentation();
             ClearTickSkillVisuals();
             ClearUnitVideos(); // Destroy 延迟到帧末，视频输出在清理池前同步撤下。
-            if (_buildingEffectsRoot != null)
+            if (_viewRoot != null)
             {
-                _buildingEffectsRoot.gameObject.SetActive(false);
-                Destroy(_buildingEffectsRoot.gameObject);
-                _buildingEffectsRoot = null;
+                for (int i = _viewRoot.childCount - 1; i >= 0; i--)
+                {
+                    var child = _viewRoot.GetChild(i).gameObject;
+                    child.SetActive(false);
+                    Destroy(child);
+                }
             }
-            foreach (var kv in _views)
-                if (kv.Value != null) Destroy(kv.Value.gameObject);
+            _arrowPool.Clear();
+            _buildingEffectsRoot = null;
             _views.Clear();
             _unitNames.Clear(); // 战斗语音身份表随场同清（unitId 跨局不复用，残留只会污染下一次抢话权重）
             _voiceDirector?.Reset(); // 冷却/待播不跨局
@@ -2839,13 +2046,7 @@ namespace GIC.Battle
             view.SetBuffs(state.buffs);
             view.SetEquipment(state.weaponItem, state.weaponDurability, state.accessoryItems,
                 state.accessoryDurability); // 装备态（建场权威态；装备批 2026-10-18）
-            if (UsesSweptMotion && _tickSkillFlow.Simulation.Units.TryGetValue(state.unitId, out var logicUnit))
-            {
-                var pos = _tickSkillFlow.Simulation.GetPosCm(logicUnit);
-                view.Cell = BattleCell.FromCm(pos.x, pos.y);
-                view.ApplyPosition(UnitCmToWorld(pos.x, pos.y));
-            }
-            else view.ApplyPosition(UnitCmToWorld(state.PosXCm(), state.PosZCm()));
+            view.ApplyPosition(UnitCmToWorld(state.PosXCm(), state.PosZCm()));
             _views[state.unitId] = view;
             if (isSoul)
             {
@@ -2900,82 +2101,5 @@ namespace GIC.Battle
                 t.gameObject.layer = layer;
         }
 
-        /// <summary>
-        /// 立牌归位（2026-11-07 拍板「同格多单位不需要额外站队，自然即可」）：
-        /// 原两态队形（选择阶段散开 / 执行阶段收拢）整体退役——任何阶段都贴各自权威站位，
-        /// 同格多单位自然重叠。本方法只做一次幂等归零重放（收敛历史残留偏移）。
-        /// </summary>
-        /// <summary>弹性推挤补间（2026-11-08）：Host 5Hz 下发新绝对位 → 短补间滑过去（不并入段等待，
-        /// 避免每 0.2 秒一段的推挤把段播放拖长）。只写位置（ApplyPosition 同步 FormationAnchor），
-        /// 不改移动动画/朝向——推挤不是移动。</summary>
-        private IEnumerator PlayPushCoroutine(UnitView view, Vector3 target)
-        {
-            if (view == null) yield break;
-            Vector3 from = view.transform.position;
-            float duration = Mathf.Max(0.02f, 推挤补间秒);
-            float elapsed = 0f;
-            while (elapsed < duration)
-            {
-                elapsed += Time.deltaTime;
-                if (view == null || UsesDirectMovement(view.UnitId)) yield break;
-                view.ApplyPosition(Vector3.Lerp(from, target, Mathf.Clamp01(elapsed / duration)));
-                yield return null;
-            }
-            if (view != null && !UsesDirectMovement(view.UnitId)) view.ApplyPosition(target);
-        }
-
-        /// <summary>推挤打断移动补间后的**续跑**（2026-11-08「两个都在走也不许互相穿过」）：
-        /// 先短补间滑到 Host 权威位，再沿直线续跑到原移动目标。世代守卫与 PlayMoveCoroutine 同口径；
-        /// 不重复计 _meaningfulActionInFlight（旧补间仍持有其令牌，由它收尾释放）。
-        /// 注：续跑走直线（不重放剩余折线路径）——推挤位移只有厘米级，终点一致，观感无差。</summary>
-        private IEnumerator PlayMoveResumeCoroutine(UnitView view, string unitId, Vector3 pushedWorld,
-            Vector3 targetWorld, float speedWorldPerSec, int generation)
-        {
-            bool StillCurrent()
-            {
-                return view != null
-                    && (!_moveGeneration.TryGetValue(unitId, out var cur) || cur == generation);
-            }
-
-            float speed = Mathf.Max(0.01f, speedWorldPerSec * _playbackSpeed);
-            Vector3 fromPush = view != null ? view.transform.position : pushedWorld;
-            fromPush.y = pushedWorld.y;
-            float pushSeconds = Mathf.Min(0.15f,
-                Mathf.Max(0.03f, Vector3.Distance(fromPush, pushedWorld) / speed));
-            yield return BattleViewTween.Over(pushSeconds, t =>
-            {
-                if (StillCurrent()) view.ApplyPosition(Vector3.Lerp(fromPush, pushedWorld, t));
-            });
-
-            Vector3 from = pushedWorld;
-            float seconds = Mathf.Max(0.03f, Vector3.Distance(from, targetWorld) / speed);
-            yield return BattleViewTween.Over(seconds, t =>
-            {
-                if (StillCurrent()) view.ApplyPosition(Vector3.Lerp(from, targetWorld, t));
-            });
-
-            if (StillCurrent())
-            {
-                view.ApplyPosition(targetWorld);
-                view.SetMoveAnimation(false);
-                _activeMovePlayback.Remove(unitId);
-                _moveTargetWorld.Remove(unitId);
-                _moveSpeedWorldPerSec.Remove(unitId);
-            }
-        }
-
-        private void RefreshAllFormations()
-        {
-            foreach (var view in _views.Values)
-            {
-                if (view.IsSoulView) continue; // 灵魂不参与队形（决策九十一：恒钉自身位置浮于尸体上——幽灵语义）
-                // 移动补间独占位置（2026-11-05「角色闪烁/瞬移」修复）：片尾每段都会重放全场立牌，
-                // 而移动中的 view.Cell 是「出发时登记的路径终点格心」——重排会把已推进的立牌拽到终点
-                // 格心，下一帧补间又写回近起点，多段并发下每帧来回瞬移。移动中单位的位置一律由
-                // PlayMoveCoroutine 单源写入，移动结束（活动表移除）后才重新纳入。
-                if (_activeMovePlayback.Contains(view.UnitId)) continue;
-                view.ApplyFormationOffset(Vector3.zero);
-            }
-        }
     }
 }

@@ -12,7 +12,7 @@ using ShopState = GIC.Battle.BuildingShopPanelView.Availability;
 
 namespace GIC.Battle
 {
-    /// <summary>我方建筑的商店入口及快照绑定；实际购买、补货及升级仍由战斗权威端结算。</summary>
+    /// <summary>我方建筑的商店入口及当前状态绑定；实际购买、补货及升级仍由战斗权威端结算。</summary>
     public partial class BattleHud
     {
         private BuildingShopPanelView _shopView;
@@ -21,6 +21,8 @@ namespace GIC.Battle
         private bool _shopDetailOpen;
         private readonly List<ShopOffer> _shopGoods = new List<ShopOffer>();
         private readonly List<ShopOffer> _shopUpgrades = new List<ShopOffer>();
+        private readonly List<CardId> _purchaseReceipts = new List<CardId>();
+        private int _shownShopMora = -1, _shownRestockSeconds = -1;
 
         private bool BuildingShopOpen => _shopView != null && _shopView.IsOpen;
         private bool CanUseBuildingShop => BuildingShopOpen && !CombatInputBlocked && !HandCardDetailOpen && !PopupOpen;
@@ -40,6 +42,7 @@ namespace GIC.Battle
             if (_shopView == null) return;
             _shopBuildingData = data;
             _shopBuildingUnitId = unitId;
+            _shownShopMora = _shownRestockSeconds = -1;
             _shopView.Show(data.GetNameEntry(), _shopGoods, _shopUpgrades);
             RefreshShopAffordability();
             ApplyStateVisibility(); // 面板激活后，手牌要保持可见以便接收拖入购买。
@@ -127,20 +130,33 @@ namespace GIC.Battle
             }
             var stock = FindShopWarehouse();
             int completed = CompletedShopBuildings();
+            int mora = MyMora;
+            bool changed = _shownShopMora != mora;
             foreach (var offer in _shopGoods)
             {
-                offer.stock = ShopStockCount(stock, offer.card);
-                offer.capacity = offer.capacityPerBuilding * completed;
-                offer.state = IsShopCardLocked(offer.card) ? ShopState.Locked
-                    : offer.stock <= 0 ? ShopState.SoldOut
-                    : _myMora < offer.cost ? ShopState.NoMora : ShopState.Available;
+                int count = ShopStockCount(stock, offer.card), capacity = offer.capacityPerBuilding * completed;
+                var state = IsShopCardLocked(offer.card) ? ShopState.Locked
+                    : count <= 0 ? ShopState.SoldOut
+                    : mora < offer.cost ? ShopState.NoMora : ShopState.Available;
+                changed |= offer.stock != count || offer.capacity != capacity || offer.state != state;
+                offer.stock = count;
+                offer.capacity = capacity;
+                offer.state = state;
             }
-            foreach (var offer in _shopUpgrades) offer.state = ShopUpgradeAvailability(building, offer.upgrade);
+            foreach (var offer in _shopUpgrades)
+            {
+                var state = ShopUpgradeAvailability(building, offer.upgrade);
+                changed |= state != offer.state;
+                offer.state = state;
+            }
             bool restocks = _shopBuildingData.commercialConfig.restockIntervalSeconds > 0;
-            int currentTick = _session.Player.CurrentTick;
+            int currentTick = _session.Sim.CurrentTick;
             int remainingTicks = stock != null ? Mathf.Max(0, stock.nextRestockTick - currentTick) : 0;
             int seconds = Mathf.CeilToInt((float)remainingTicks / BattleMetrics.TicksPerSecond);
-            _shopView.Refresh(_myMora, restocks, seconds);
+            if (!changed && _shownRestockSeconds == seconds) return;
+            _shownShopMora = mora;
+            _shownRestockSeconds = seconds;
+            _shopView.Refresh(mora, restocks, seconds);
         }
 
         private void PurchaseShopOffer(ShopOffer offer)
@@ -179,42 +195,37 @@ namespace GIC.Battle
                 CloseHandCardDetail();
             }
             _shopDetailOpen = false;
+            _purchaseReceipts.Clear();
             _shopBuildingUnitId = null;
             _shopBuildingData = null;
         }
 
         private void OnBuildingPurchaseConfirmed(string owner, UnitName seller, CardId card)
         {
-            if (owner != _myPlayerId || !BuildingShopOpen || _shopBuildingData?.unitName != seller || _handCardsRect == null) return;
-            Vector3 destination = _handCardsRect.TransformPoint(_handCardsRect.rect.center);
-            foreach (var slot in _handCardSlots)
-                if (slot.isUnit == (card.cardType == CardType.Unit) && slot.unitValue == card.value
-                    && slot.source == (int)HandCardSource.PurchasedFreeDeploy && slot.rt != null)
-                { destination = slot.rt.TransformPoint(slot.rt.rect.center); break; }
-            _shopView.ShowReceipt(card, destination);
-            UiSfx.Play(UiSfxKind.CardFlip, .42f);
+            if (owner == _myPlayerId && BuildingShopOpen && _shopBuildingData?.unitName == seller)
+                _purchaseReceipts.Add(card);
         }
 
-        /// <summary>单位卡入手后按已更新的手牌镜像重建；物品卡统一走 OnItemGainedHandler。</summary>
-        private void OnUnitCardGainedHandler(string playerId, int unitName, int amount)
+        private void PlayPendingPurchaseReceipts()
         {
-            if (playerId != _myPlayerId) return;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot == null) return;
-            PlayerResourceState myRes = null;
-            foreach (var r in snapshot.resources)
-                if (r.playerId == _myPlayerId) { myRes = r; break; }
-            if (myRes != null) RebuildHandCards(myRes);
-        }
-
-        /// <summary>角色卡打出后按已更新的来源镜像重建；初始无限卡仅共享 CD 变化也走同一刷新。</summary>
-        private void OnUnitCardPlayedHandler(string playerId)
-        {
-            if (playerId != _myPlayerId) return;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (snapshot?.resources == null) return;
-            foreach (var r in snapshot.resources)
-                if (r.playerId == _myPlayerId) { RebuildHandCards(r); break; }
+            if (_purchaseReceipts.Count == 0) return;
+            if (BuildingShopOpen && _handCardsRect != null)
+            {
+                foreach (var card in _purchaseReceipts)
+                {
+                    Vector3 destination = _handCardsRect.TransformPoint(_handCardsRect.rect.center);
+                    foreach (var slot in _handCardSlots)
+                        if (slot.isUnit == (card.cardType == CardType.Unit) && slot.unitValue == card.value
+                            && slot.source == (int)HandCardSource.PurchasedFreeDeploy && slot.rt != null)
+                        {
+                            destination = slot.rt.TransformPoint(slot.rt.rect.center);
+                            break;
+                        }
+                    _shopView.ShowReceipt(card, destination);
+                    UiSfx.Play(UiSfxKind.CardFlip, .42f);
+                }
+            }
+            _purchaseReceipts.Clear();
         }
     }
 }

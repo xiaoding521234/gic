@@ -83,25 +83,15 @@ namespace GIC.Battle
 
         private BattleTerrainRules.Placement GetDeployPlacement(Vector2Int point, UnitConfig.UnitData data, int? previewCost = null)
         {
-            var snapshot = _session?.Player?.LatestSnapshot;
-            if (data == null) return BattleTerrainRules.Placement.Unavailable;
+            var sim = _session?.Sim;
+            if (data == null || sim == null) return BattleTerrainRules.Placement.Unavailable;
             int cost = previewCost ?? (_playedHandCard?.source == (int)HandCardSource.PurchasedFreeDeploy
                 ? 0 : data.GetEffectiveDeployCost());
-            if (data.IsCharacter && IsCharacterHandCoolingDown(snapshot))
-                return BattleTerrainRules.Placement.Unavailable;
-            var sim = _session?.Sim;
-            if (sim != null)
-            {
-                if (sim.GetMora(_myPlayerId) < cost
-                    || !DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)
-                    || !DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data)) return BattleTerrainRules.Placement.Unavailable;
-                return DeployUnitExecutor.CheckDeployPoint(sim, _myPlayerId, point, data, DeployBodyVisible);
-            }
-            if (snapshot == null || _myMora < cost
-                || !PassesBuildingStarPreview(data, snapshot) || !PassesBuildingLimitPreview(data, snapshot))
-                return BattleTerrainRules.Placement.Unavailable;
-            return DeployUnitExecutor.IsDeployPointValid(_board.Map, FogFilteredSnapshot(snapshot), _unitConfig,
-                _myPlayerId, point.x, point.y, data) ? BattleTerrainRules.Placement.Allowed : BattleTerrainRules.Placement.Unsupported;
+            if (data.IsCharacter && sim.IsCharacterCardCoolingDown(_myPlayerId)
+                || sim.GetMora(_myPlayerId) < cost
+                || !DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)
+                || !DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data)) return BattleTerrainRules.Placement.Unavailable;
+            return DeployUnitExecutor.CheckDeployPoint(sim, _myPlayerId, point, data, DeployBodyVisible);
         }
 
         private void ShowDeployPlacementTip(BattleTerrainRules.Placement placement)

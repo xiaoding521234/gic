@@ -20,7 +20,7 @@ namespace GIC.Battle
         private GameObject _moveWheel;
         private RectTransform _moveKnob;
         private Vector2 _aimPointerScreen, _dragPressLocal;
-        private int _dragPreviewTick = -1;
+        private int _dragPreviewRevision = -1;
         private bool _applicationPaused;
         private bool _skillConfirmationSent;
 
@@ -240,7 +240,7 @@ namespace GIC.Battle
                 || (_session?.Sim is BattleSimState sim && !BattleSimState.CanAct(sim.GetUnit(_selectedUnitId)))))
                 ExitAiming();
             UpdateDirectMovement();
-            if (_dragAiming && _session?.Flow != null && _dragPreviewTick != _session.Flow.CurrentTick)
+            if (_dragAiming && _session?.Flow != null && _dragPreviewRevision != _session.Flow.ConfirmedRevision)
                 UpdateDragAimPreview(_aimPointerScreen);
         }
 

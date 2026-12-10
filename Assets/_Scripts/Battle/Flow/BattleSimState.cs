@@ -1697,69 +1697,76 @@ namespace GIC.Battle
         /// 此前 DeployUnitExecutor 手写 9 字段的部分状态，登场回合附着图标/元能/防御等客户端显示偏差，下回合快照才自愈）</summary>
         public UnitState BuildUnitState(string unitId, Unit unit)
         {
+            var state = new UnitState();
+            ReadUnitState(unitId, unit, state);
+            return state;
+        }
+
+        /// <summary>将当前单位写入该 unitId 专用的读缓存；不改变单位，也不新建快照列表。</summary>
+        internal void ReadUnitState(string unitId, Unit unit, UnitState state)
+        {
             var identity = unit.GetUnitComponent<UnitIdentity>();
             var stats = unit.GetUnitComponent<UnitStats>();
             var element = unit.GetUnitComponent<UnitElement>();
             var status = unit.GetUnitComponent<UnitStatus>();
 
-            var state = new UnitState
-            {
-                unitId = unitId,
-                unitName = identity?.UnitName.ToString() ?? "",
-                playerId = identity?.OwnerPlayerID ?? "",
-                team = (int)(identity?.Team ?? TeamType.A),
-                position = GetPosition(unit),
-                hp = stats?.HP ?? 0,
-                maxHp = stats?.GetStatStruct(StatType.HP).Max ?? 0,
-                attack = stats?.Attack ?? 0,
-                defense = stats?.Defense ?? 0,
-                attackSpeed = stats?.AttackSpeed ?? 0,
-                moveSpeed = stats?.MoveSpeed ?? 0,
-                dyedElement = (int)(element?.DyedElement ?? ElementType.Physical),
-                dyedLayers = element?.DyedLayers ?? 0, // 多层附着（决策七十四铺路——客户端暂不消费，Host 编译视图初值用）
-                isCorpse = status != null && status.IsDead ? 1 : 0,
-                isFrozen = status != null && status.IsFrozen ? 1 : 0,
-                isSoul = unit.IsSoul ? 1 : 0, // 灵魂标记（决策九十一）：客户端建幽灵立牌+地脉视角专属显示
-                dimension = (int)unit.Dimension, // 所在维度（决策九十一）：0=主世界，1=地脉；非主维度单位不入主世界交互域（快照消费方过滤）
-                volume = unit.Volume,
-                energy = stats?.Energy ?? 0,
-                maxEnergy = stats?.GetStatStruct(StatType.Energy).Max ?? 0,
-                sanity = stats?.Sanity ?? 0,
-                // 受击圆柱直径：走单出口解析（显式配置优先；未配的眷属 1~2★ 回落 0.35，其余 0.5）
-                // ——2026-11-09 眷属批：客户端盘径/命中预判读的是本快照值，故解析必须发生在 Host
-                cylinderDiameter = BattleMetrics.CylinderDiameterOf(unit),
-                constellation = unit.ConstellationLevel, // 命座（B8 批：展示/升命门控真源）
-                tier = (int)BattleHeuristics.TierOf(unit), // 操控层级单源（TierOverrideStars 覆盖随此进快照——客户端门控同源）
-                exploreVision = stats?.VisionRange ?? 0, // 与探查同源的视野终值，画面破雾进度不从快照推算。
-                hasPositionCm = SweptMovementEnabled,
-                posX = GetPosCm(unit).x,   // 连续位置（决策九十五 P3，蓝图 §8）：弹道求交/欧氏域真值源
-                posZ = GetPosCm(unit).y,
-                attackCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Normal), // 攻击 CD 剩余（HUD CD 转圈 P4 接线）
-                burstCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Burst),   // 爆发 CD 剩余
-                isUnderConstruction = unit.IsUnderConstruction,
-                constructionStartTick = unit.ConstructionStartTick,
-                constructionFinishTick = unit.ConstructionFinishTick,
-                constructionBaseHp = unit.ConstructionBaseHp,
-                constructionStep = unit.ConstructionStep,
-                commercialInitialized = unit.CommercialInitialized,
-            };
+            state.unitName ??= identity?.UnitName.ToString() ?? "";
+            state.unitId = unitId;
+            state.playerId = identity?.OwnerPlayerID ?? "";
+            state.team = (int)(identity?.Team ?? TeamType.A);
+            state.position = GetPosition(unit);
+            var posCm = GetPosCm(unit);
+            state.hp = stats?.HP ?? 0;
+            state.maxHp = stats?.GetStatStruct(StatType.HP).Max ?? 0;
+            state.attack = stats?.Attack ?? 0;
+            state.defense = stats?.Defense ?? 0;
+            state.attackSpeed = stats?.AttackSpeed ?? 0;
+            state.moveSpeed = stats?.MoveSpeed ?? 0;
+            state.dyedElement = (int)(element?.DyedElement ?? ElementType.Physical);
+            state.dyedLayers = element?.DyedLayers ?? 0; // 多层附着（决策七十四铺路——客户端暂不消费，Host 编译视图初值用）
+            state.isCorpse = status != null && status.IsDead ? 1 : 0;
+            state.isFrozen = status != null && status.IsFrozen ? 1 : 0;
+            state.isSoul = unit.IsSoul ? 1 : 0; // 灵魂标记（决策九十一）：客户端建幽灵立牌+地脉视角专属显示
+            state.dimension = (int)unit.Dimension; // 所在维度（决策九十一）：0=主世界，1=地脉；非主维度单位不入主世界交互域（快照消费方过滤）
+            state.volume = unit.Volume;
+            state.energy = stats?.Energy ?? 0;
+            state.maxEnergy = stats?.GetStatStruct(StatType.Energy).Max ?? 0;
+            state.sanity = stats?.Sanity ?? 0;
+            // 受击圆柱直径：走单出口解析（显式配置优先；未配的眷属 1~2★ 回落 0.35，其余 0.5）
+            // ——2026-11-09 眷属批：客户端盘径/命中预判读的是本快照值，故解析必须发生在 Host
+            state.cylinderDiameter = BattleMetrics.CylinderDiameterOf(unit);
+            state.constellation = unit.ConstellationLevel; // 命座（B8 批：展示/升命门控真源）
+            state.tier = (int)BattleHeuristics.TierOf(unit); // 操控层级单源（TierOverrideStars 覆盖随此进快照——客户端门控同源）
+            state.exploreVision = stats?.VisionRange ?? 0; // 与探查同源的视野终值，画面破雾进度不从快照推算。
+            state.hasPositionCm = SweptMovementEnabled;
+            state.posX = posCm.x;
+            state.posZ = posCm.y;
+            state.attackCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Normal); // 攻击 CD 剩余（HUD CD 转圈 P4 接线）
+            state.burstCdRemainTicks = SkillCdRemainTicks(unitId, GIC.Data.SkillType.Burst);
+            state.isUnderConstruction = unit.IsUnderConstruction;
+            state.constructionStartTick = unit.ConstructionStartTick;
+            state.constructionFinishTick = unit.ConstructionFinishTick;
+            state.constructionBaseHp = unit.ConstructionBaseHp;
+            state.constructionStep = unit.ConstructionStep;
+            state.commercialInitialized = unit.CommercialInitialized;
+            state.constellationChoices.Clear();
             state.constellationChoices.AddRange(unit.ConstellationChoices);
+            state.buildingUpgradeIds.Clear();
             state.buildingUpgradeIds.AddRange(unit.BuildingUpgradeIds);
             var harvest = GetHarvestChannel(unitId);
-            if (harvest != null)
-            {
-                state.harvestActive = 1;
-                state.harvestNode = harvest.nodeCell;
-                state.harvestStartTick = harvest.startTick;
-                state.harvestFinishTick = harvest.finishTick;
-            }
+            state.harvestActive = harvest != null ? 1 : 0;
+            state.harvestNode = harvest?.nodeCell ?? default;
+            state.harvestStartTick = harvest?.startTick ?? 0;
+            state.harvestFinishTick = harvest?.finishTick ?? 0;
             // 装备态（装备批 2026-10-18）：武器+配件槽位表（含耐久）——客户端血条右侧图标行+瞄准域
             //「有空槽」预判的数据源；无 UnitEquipment 组件（异常）=空表
             var equipment = unit.GetUnitComponent<UnitEquipment>();
+            state.weaponItem = (int)(equipment?.Weapon ?? default);
+            state.weaponDurability = equipment?.WeaponDurability ?? 0;
+            state.accessoryItems.Clear();
+            state.accessoryDurability.Clear();
             if (equipment != null)
             {
-                state.weaponItem = equipment.Weapon.HasValue ? (int)equipment.Weapon.Value : 0;
-                state.weaponDurability = equipment.WeaponDurability;
                 for (int i = 0; i < equipment.AccessorySlotCount; i++)
                 {
                     var accessory = equipment.Accessories[i];
@@ -1767,19 +1774,20 @@ namespace GIC.Battle
                     state.accessoryDurability.Add(equipment.GetAccessoryDurability(i));
                 }
             }
-            foreach (var buff in unit.Buffs)
-                state.buffs.Add(new BuffState
-                {
-                    type = (int)buff.Type,
-                    buffKey = buff.Config != null ? buff.Config.name : "", // 具名身份（决策五十七——客户端徽章匹配/图标解析按 key）
-                    level = buff.Level,
-                    remainingTurns = buff.RemainingSeconds,
-                    // 来源（2026-10-06 头顶 Buff 图标批）：来源单位 id（客户端描环按其玩家色）+
-                    // 来源技能 id（客户端图标取 SkillConfig.icon；反应类 Buff=0 回落元素图标）
-                    sourceUnitId = buff.AppliedSource?.GetUnitComponent<UnitIdentity>()?.UnitID ?? "",
-                    sourceSkillId = buff.SourceSkillId,
-                });
-            return state;
+            for (int i = 0; i < unit.Buffs.Count; i++)
+            {
+                if (i == state.buffs.Count) state.buffs.Add(new BuffState());
+                var buff = unit.Buffs[i];
+                var badge = state.buffs[i];
+                badge.type = (int)buff.Type;
+                badge.buffKey = buff.Config != null ? buff.Config.name : "";
+                badge.level = buff.Level;
+                badge.remainingTurns = buff.RemainingSeconds;
+                badge.sourceUnitId = buff.AppliedSource?.GetUnitComponent<UnitIdentity>()?.UnitID ?? "";
+                badge.sourceSkillId = buff.SourceSkillId;
+            }
+            if (state.buffs.Count > unit.Buffs.Count)
+                state.buffs.RemoveRange(unit.Buffs.Count, state.buffs.Count - unit.Buffs.Count);
         }
 
         public BattleSnapshot TakeSnapshot(int turnNumber)

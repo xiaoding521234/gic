@@ -11,6 +11,8 @@ namespace GIC.Battle
         private float _tick;
 
         internal bool Active { get; private set; }
+        internal bool Matches(bool active, int start, int finish)
+            => Active == active && (!active || (_start == start && _finish == finish));
         internal float Progress => Active ? Mathf.Clamp((_tick - _start) / (_finish - _start), 0f, 0.995f) : 1f;
         internal float BuiltHeight
         {
