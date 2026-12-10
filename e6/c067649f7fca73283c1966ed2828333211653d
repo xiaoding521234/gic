@@ -1,0 +1,36 @@
+Assets/_Scripts/Battle/View/BattleHud.Build.cs
+  s_4a5f28db373e89::t_6d1ae68ddedf9b 41
+Assets/_Scripts/Battle/View/MoveStickHitArea.cs
+  s_4a5f28db373e89::t_6d1ae68ddedf9b 1-51
+Assets/_Scripts/Battle/View/BattleHud.DirectInput.cs
+  s_4a5f28db373e89::t_6d1ae68ddedf9b 12-13,109-122,125
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_4a5f28db373e89::t_6d1ae68ddedf9b 2088
+Assets/_Scripts/Battle/View/MoveStickHitArea.cs.meta
+  s_4a5f28db373e89::t_6d1ae68ddedf9b 1-11
+Assets/_Scripts/Editor/Tool/ReplayRunner.DirectControls.cs
+  s_4a5f28db373e89::t_a8d543c8015a7e 9,33,117-122,124-148,156-160
+  s_4a5f28db373e89::t_c5ecaccf3c288b 123,149-155
+  s_4a5f28db373e89::t_96f1967b7cefb7 161-162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6c067649f7fca73283c1966ed2828333211653d",
+  "prompts": {},
+  "sessions": {
+    "s_4a5f28db373e89": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f72-8f35-7bb2-af9a-0a2ff95337a1",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6d1ae68ddedf9b": 3,
+    "t_a8d543c8015a7e": 3,
+    "t_c5ecaccf3c288b": 3
+  }
+}
