@@ -1,0 +1,41 @@
+Assets/Resources/Configs/SkillAimStyle.asset
+  s_58b08d0c9a153d::t_1919fb0d2ae41d 1-31
+Assets/_Scripts/UI/AimCompassGraphic.cs
+  s_58b08d0c9a153d::t_1e5e015a99bc33 13-14,21,23-24,54,59-60
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_58b08d0c9a153d::t_1e5e015a99bc33 2564
+Assets/_Scripts/Battle/View/AimIndicatorView.cs
+  s_58b08d0c9a153d::t_1e5e015a99bc33 14,60,68,71,73,87,103,116,138-139
+Assets/_Scripts/Battle/View/BattleHud.AimPresentation.cs
+  s_58b08d0c9a153d::t_1e5e015a99bc33 10-11,16,21-22,25,28,39,75,94,114,118-119,141-143,170,172-173
+Assets/_Scripts/Battle/View/AimIndicatorStyle.cs
+  s_58b08d0c9a153d::t_1919fb0d2ae41d 1-69
+Assets/_Scripts/Battle/View/AimIndicatorArt.cs
+  s_58b08d0c9a153d::t_1919fb0d2ae41d 50,103,105,122,124-125,127,140,143-145,151-155,161,178,187-188,197-198,201,215-217,221-223,228,265,288,291-292,294-295,297,311-312,314,322,332
+Assets/_Scripts/Editor/Tool/SkillAimArtChecks.cs
+  s_58b08d0c9a153d::t_1b14940398d873 15-18,21,24,27,32,47,65,71-73,78,81,84-85,90-119
+  s_58b08d0c9a153d::t_9c18f823585a84 120-121
+docs/15-输入系统.md
+  s_58b08d0c9a153d::t_1b14940398d873 105-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d0c13392b09b4ab6a4909af58758665fd3458192",
+  "prompts": {},
+  "sessions": {
+    "s_58b08d0c9a153d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e77-f61c-7a01-a8a0-5a5600da586d",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1919fb0d2ae41d": 10,
+    "t_1b14940398d873": 10,
+    "t_1e5e015a99bc33": 10
+  }
+}
