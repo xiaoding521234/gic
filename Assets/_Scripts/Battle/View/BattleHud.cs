@@ -88,7 +88,7 @@ namespace GIC.Battle
         [Tooltip("使用条件不足（资源不够等）时整键置暗系数——图标/底板/色环基准色统一乘该值（RGB 乘、alpha 不动=变暗非变透明）；与 AI 自主键 45% 半透明为正交机制，同键命中时视觉叠加")]
         [SerializeField, Range(0f, 1f)] private float 资源不足变暗系数 = 0.6f; // 首版 0.45 目检「太暗」调亮（2026-10-04）
 
-        [Header("瞄准预览增强（2026-10-15 拍板：预计命中单位描边+每命中单位一条玩家色竖线+方向技能箭头显示；同日二轮拍板：箭头铺满整格加黑描边、竖线逐命中单位各一条）")]
+        [Header("瞄准预览：额外命中竖线")]
         [Tooltip("预计命中竖线显示总开关——2026-10-15 四轮拍板「暂时移除竖线（不删除）」：false=不建竖线（链路/材质/重建逻辑全保留，勾选即复原）")]
         [SerializeField] private bool 显示命中竖线 = false;
         [Tooltip("预计命中竖线宽度（世界单位）——每个预判命中单位各一条的软渐变竖线（实心亮芯+光肩，非生硬直线）")]
@@ -97,19 +97,12 @@ namespace GIC.Battle
         [SerializeField] private float 命中竖线高度 = 1.8f;
         [Tooltip("命中竖线亮度呼吸频率（次/秒）")]
         [SerializeField] private float 命中竖线脉动频率 = 1.2f;
-        [Tooltip("方向技能箭头带宽（世界单位；2026-10-15 二轮拍板「铺满整个格子」=与逐格高亮同足印；纹理设计面 1 格×1 格、tiling=(带长,1)）")]
-        [SerializeField] private float 瞄准箭头带宽 = 0.92f;
-        [Tooltip("箭头 chevron 滚动速度（格/秒）——悬停或已落地（金色待定）方向持续循环滚动")]
-        [SerializeField] private float 瞄准箭头滚动速度 = 1.1f;
 
         /// <summary>补偿小圆盘贴图的透明边距，使可见缘贴齐名义半径。</summary>
         private const float 实心盘贴图补偿 = 1.202f;
 
         /// <summary>圆环内侧留出一圈透底间隙。</summary>
         private const float 大盘填充内缩比例 = 11f / 340f;
-
-        // 瞄准常量（运行时计算用）
-        // （2026-10-15 拍板「瞄准显示的距离应当和射出飞行物距离一致」，旧常量 8 对全员失真）
 
         // ==================== 运行引用 ====================
 
@@ -256,38 +249,10 @@ namespace GIC.Battle
         /// 能命中敌人 / 移动该格实际能走到 / 单位指向全推荐 / 部署=碰撞判定链镜像（2026-09-25 拍板）</summary>
         private readonly HashSet<BattleCell> _aimRecommendedCells = new HashSet<BattleCell>();
 
-        // ==================== 瞄准预览增强（2026-10-15 拍板：预计命中单位描边+落点玩家色光柱+方向技能箭头） ====================
-
-        /// <summary>P4-C 自由角瞄准指示器（决策九十五蓝图 §4.1「真圆/线段/落点指示器」——取代四方向
-        /// 箭头与方向型逐格贴片）：射程环（技能=DirectionRangeCmOf cm 单源；移动=不限距无环）+方向线
-        ///（chevron 滚动带复用，自由角 yaw）+落点金圈（AoERadius 真圆/单体=受击圆柱半径；黑描边环=
-        /// 底座盘同语言）。BuildAimIndicators 建会话实例、ClearHighlights 销、RefreshAimIndicators 驱动
-        ///（着色：拖拽=待定金、点击悬停=白、静止=推荐/不推荐）</summary>
-        private GameObject _aimRangeRing;
-        private GameObject _aimBandLine;
-        private GameObject _aimLandingDisc;
-        private GameObject _aimLandingOutline;
-        private Material _aimRingMaterial;      // 射程环（瞄准推荐色半透；OnDestroy 释放）
-        private Material _aimBandMaterial;      // 方向线（chevron 纹理；tiling/滚动/着色单实例）
-        private Material _aimLandingMaterial;   // 落点金圈（瞄准已选色半透）
-        private float _aimBandScrollPhase;
-        private bool _aimBandScroll;
-        private Vector3? _aimBandEndWorld; // 屏幕让位看实际绘制的线段终点，不看未裁剪的技能射程。
-
-        /// <summary>当前瞄准会话射程（cm；0=移动不限距/无射程）——射程环半径/点击钳边共用</summary>
-        private int _aimRangeCm;
+        // 自由角判定来源与预计命中结果；美术消费见 BattleHud.AimPresentation。
         private SkillAimPreview<string> _aimLinePreview;
         private (Vector2Int Start, Vector2Int End, Vector2Int Impact, bool HasContact) _aimLineTrace;
         private int _lastLineAimRefresh = -1;
-
-        /// <summary>落点金圈半径（世界单位）——AoE 技能=AoERadius 真圆半径、单体=受击圆柱半径 0.25</summary>
-        private float _aimLandingRadiusWorld = 0.25f;
-
-        /// <summary>当前瞄准会话是否 LineBurst（整线迸发——伤害域=线段，无落点金圈）</summary>
-        private bool _aimIsLineBurst;
-
-        /// <summary>射程环带宽（世界单位=8cm——固定带宽不随半径缩放，CreateRing 比例带在大半径下过粗）</summary>
-        private const float 瞄准指示环带宽 = 0.08f;
 
         /// <summary>P4-C 待定落点连续位置（cm）——拖拽=盘解析落点、点击=射程钳边落点；
         /// FillAimVector/指示器优先消费（格=其含格近似）</summary>
@@ -305,10 +270,6 @@ namespace GIC.Battle
         /// <summary>预计命中单位集（直线技能活动方向预判——描边刷新数据源；空集=无预览）</summary>
         private readonly HashSet<string> _aimHitUnitIds = new HashSet<string>();
         private readonly List<string> _aimHitIdsScratch = new List<string>();
-
-        /// <summary>自施放光环的真圆范围，半径由 Buff 与当前命座决定。</summary>
-        private GameObject _aimRadiusBlock;
-        private Material _aimRadiusBlockMaterial;
 
         /// <summary>瞄准待定格（2026-09-26 拍板：点可选格不再立即提交——格子变金待定、
         /// 可点其它可选格变更、点空白=取消技能回选中态；确认提交=顶部「完成选择」按钮）。
@@ -341,15 +302,9 @@ namespace GIC.Battle
         /// <summary>拖拽自由角瞄准向量 Z（千分定点，同上）</summary>
         private int _dragAimVecZ;
 
-        // 拖动瞄准圆盘（2026-09-26 拍板「和王者一样，技能上显示一个大圆盘，并且手指拖拽位置还有小圆盘；
-        // 圆盘不可超出屏幕边缘」+同日三拍「大圆盘太小/小圆盘不超大圆盘/选中格精确性全在大圆盘内」；
-        // 2026-09-28 拍板「大盘改圆角矩形，贴合格子战场」）：运行时建在 HUD 画布（非布局件、
-        // Image.raycastTarget 全关勿拦截；换美术素材改 EnsureDragWheel 的 sprite 加载即可——
-        // 大盘=DragWheelFill/DragWheelRing 圆角矩形素材+小盘=disc.png 实心圆盘）
+        // 技能罗盘与移动摇杆各自显示；输入仍只读盘心、夹取后的小盘位置与真实头像矩形。
         private GameObject _dragWheelRoot;
-        private RectTransform _dragWheelBigFill;  // 大盘填充（DragWheelFill 圆角矩形×底盘半透明）
-        private RectTransform _dragWheelBigRing;  // 大盘描环（DragWheelRing 圆角矩形细环×高亮金）
-        private RectTransform _dragWheelSmall;    // 小圆盘（disc.png×瞄准已选色——与金色待定格同色系联动）
+        private AimCompassGraphic _dragCompass;
         private Vector2 _dragWheelCenterLocal;    // 大盘中心（自适应位：键心沿两轴夹进画布内，画布局部）——格子判定基准/转盘原点
         private Vector2 _dragDiscLocal;           // 小圆盘画布局部（指针贴身、夹在盘内）——瞄准解析唯一输入（对盘心取差=盘上位置）
 
@@ -559,11 +514,7 @@ namespace GIC.Battle
             foreach (var kv in _aimHitLineMats)                        // 命中竖线材质（2026-10-15 二轮；单光柱方案已废随字段删除）
                 if (kv.Value != null) Destroy(kv.Value);
             _aimHitLineMats.Clear();
-            if (_aimRingMaterial != null) Destroy(_aimRingMaterial);       // P4-C 指示器材质（射程环/方向线/落点圈）
-            if (_aimBandMaterial != null) Destroy(_aimBandMaterial);
-            if (_aimLandingMaterial != null) Destroy(_aimLandingMaterial);
-            if (_aimRadiusBlockMaterial != null)                       // 范围提示整块材质（2026-10-15）
-                Destroy(_aimRadiusBlockMaterial);
+            _aimIndicator?.Dispose();
         }
 
         // ==================== 数据回调 ====================
@@ -768,7 +719,7 @@ namespace GIC.Battle
                     UpdateAimPreviewFx();
             }
             UpdateGridEmphasis(); // 2026-11-10 画面增强批：格线常态极弱、操作期提亮
-            UpdateAimFxAnimation(); // 瞄准增强动画推进（2026-10-15：箭头 chevron 滚动+光柱呼吸）
+            UpdateAimHitLineAnimation();
             UpdateSelectMarkerFog(); // 迷雾批 2026-10-17：选中的敌方单位走进迷雾——选中弧光随隐
 
             // 命座选择期间才显示完成按钮；进入部署选点后仍由棋盘确定落点。
@@ -784,6 +735,7 @@ namespace GIC.Battle
         {
             UpdateHandCardDrag(); // 在 EventSystem 采样后更新拖拽姿态与光泽
             UpdateKeyboardSkillInput();
+            UpdateAimPresentation();
             UpdateDeployGhost();
             if (_skillPaymentDirty) RefreshSkillPayments();
             RefreshBufferedSkillFeedback();
@@ -798,7 +750,7 @@ namespace GIC.Battle
                 if (_pendingTargetUnitId != null)
                     previewEnd = FindVisibleCameraUnit(player, _pendingTargetUnitId)?.transform.position;
                 else if (IsFreeAngleAim())
-                    previewEnd = _aimBandEndWorld;
+                    previewEnd = _aimPresentationEnd;
                 else if (_board?.Map != null)
                     previewEnd = _board.CellToWorld(_pendingAimCell.Value);
             }
@@ -1719,10 +1671,10 @@ namespace GIC.Battle
             var views = _session?.Player?.Views;
             if (views == null) return;
             string selected = _selectedUnitId;
-            string target = _state == HudState.Aiming && !string.IsNullOrEmpty(_pendingTargetUnitId)
+            string target = _state == HudState.Aiming && !_aimOverCancel && !string.IsNullOrEmpty(_pendingTargetUnitId)
                 ? _pendingTargetUnitId
                 : null;
-            bool hitPreview = _state == HudState.Aiming && _aimHitUnitIds.Count > 0;
+            bool hitPreview = _state == HudState.Aiming && !_aimOverCancel && _aimHitUnitIds.Count > 0;
             foreach (var kv in views)
             {
                 var view = kv.Value;
@@ -2443,7 +2395,16 @@ namespace GIC.Battle
         {
             _aimPointerScreen = screen;
             _dragPreviewTick = _session.Flow?.CurrentTick ?? -1;
+            _aimOverCancel = ReleaseOverCancelButton(screen);
             UpdateDragWheel(screen);
+            var offset = _dragDiscLocal - _dragWheelCenterLocal;
+            if (_aimOverCancel)
+            {
+                SetDragAvatarHover(-1);
+                ClearPendingAimCell();
+                _dragCompass?.SetAim(offset, false, false, true);
+                return;
+            }
             bool directionSkill = IsLineSkill(_aimDef);
             BattleCell? cell;
             UnitState targetUnit = null;
@@ -2486,8 +2447,9 @@ namespace GIC.Battle
             }
             if (cell.HasValue) SetPendingAimCellWithTarget(cell.Value, targetUnit);
             else ClearPendingAimCell();
-            // P4-C：自由角拖拽格内微移（同格异落点）也要驱动指示器三件+向量预判——同格幂等早退护不到
+            // 同格异角仍要重采首段命中，但不必等待下一次棋格变化。
             if (IsFreeAngleAim()) UpdateAimPreviewFx();
+            _dragCompass?.SetAim(offset, cell.HasValue, _aimHitUnitIds.Count > 0, false);
         }
 
         /// <summary>盘心到小盘的方向即施放角；盘距用于连续落点预览，拖回死区取消。</summary>
@@ -2579,11 +2541,7 @@ namespace GIC.Battle
         {
             EnsureDragWheel();
             if (_dragWheelRoot == null) return;
-            _dragWheelRoot.SetActive(true);
-
-            // 大盘中心=技能键圆心（rect 世界角→画布局部；Overlay 画布世界坐标=屏幕像素）→
-            // 自适应夹取：盘心沿两轴夹进 [盘半边+小盘半径+屏幕边距] 画布内（方形盘两轴同值，
-            // 盘上任一点皆在屏内可拖到）
+            _dragWheelCenterLocal = Vector2.zero;
             if (def?.rect != null)
             {
                 def.rect.GetWorldCorners(_handCornersBuffer);
@@ -2594,16 +2552,19 @@ namespace GIC.Battle
                 float loX = rect.xMin + fit, hiX = rect.xMax - fit;
                 float loY = rect.yMin + fit, hiY = rect.yMax - fit;
                 // 画布过小（fit 装不下）时回退画布中心，勿让 Clamp 反转
-                var local = new Vector2(
+                _dragWheelCenterLocal = new Vector2(
                     hiX > loX ? Mathf.Clamp(keyCenter.x, loX, hiX) : (rect.xMin + rect.xMax) * 0.5f,
                     hiY > loY ? Mathf.Clamp(keyCenter.y, loY, hiY) : (rect.yMin + rect.yMax) * 0.5f);
-                _dragWheelCenterLocal = local;
-                _dragWheelBigFill.anchoredPosition = local;
-                _dragWheelBigRing.anchoredPosition = local;
                 MoveDragButtonToWheelCenter(def); // 技能键临时挪到盘心作摇杆底座（2026-09-27 拍板）
             }
-            else _dragWheelCenterLocal = Vector2.zero;
-            BuildDragAvatarGrid(def); // 指定单位型：盘内候选头像阵列（2026-10-05；其它技能类型直通不建）
+            _dragDiscLocal = _dragWheelCenterLocal;
+            var face = _dragCompass.rectTransform;
+            face.sizeDelta = Vector2.one * (2f * 拖动瞄准大盘半边);
+            face.anchoredPosition = _dragWheelCenterLocal;
+            _dragCompass.SetStyle(_aimTint, 拖动瞄准小圆盘半径, IsCurrentAimUnitTargeted());
+            _dragCompass.SetAim(Vector2.zero, false, false, false);
+            _dragWheelRoot.SetActive(true);
+            BuildDragAvatarGrid(def);
             RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, pointerScreen, null, out _dragPressLocal);
         }
 
@@ -2644,10 +2605,7 @@ namespace GIC.Battle
 
             // 径向夹取保留任意拖向，横拖和斜拖的最大距离一致。
             Vector2 d = local - (IsCurrentAimUnitTargeted() ? _dragWheelCenterLocal : _dragPressLocal);
-            local = _dragWheelCenterLocal + Vector2.ClampMagnitude(d, AimWheelTravelRadius);
-
-            _dragDiscLocal = local;
-            _dragWheelSmall.anchoredPosition = local;
+            _dragDiscLocal = _dragWheelCenterLocal + Vector2.ClampMagnitude(d, AimWheelTravelRadius);
         }
 
         /// <summary>圆盘隐藏（松手/会话收口；幂等）——临时挪到盘心的技能键随盘一并还原回槽；
@@ -2655,6 +2613,7 @@ namespace GIC.Battle
         private void HideDragWheel()
         {
             if (_dragWheelRoot != null) _dragWheelRoot.SetActive(false);
+            _aimOverCancel = false;
             ClearDragAvatarGrid();
             RestoreDragMovedButton();
         }
@@ -2692,7 +2651,7 @@ namespace GIC.Battle
             _dragAvatarGrid = new GameObject("DragAimAvatars", typeof(RectTransform));
             var gridRt = (RectTransform)_dragAvatarGrid.transform;
             gridRt.SetParent(_dragWheelRoot.transform, false);
-            gridRt.SetAsLastSibling(); // 阵列画在盘填充/描环之上、小盘之下（小盘随后再抬到最顶）
+            gridRt.SetAsLastSibling(); // 指向型用头像反馈替代刻度盘上的小盘。
 
             int cols = 4;
             while (cols * cols < count) cols++; // 4×4=16 容纳不下 → 5×5（以此类推）
@@ -2733,7 +2692,6 @@ namespace GIC.Battle
                 _dragAvatarRects.Add(rt);
                 _dragAvatarUnits.Add(u);
             }
-            if (_dragWheelSmall != null) _dragWheelSmall.SetAsLastSibling(); // 小盘保持最顶（指针盘可见）
         }
 
         /// <summary>头像阵列销毁（HideDragWheel 单点收口；幂等）</summary>
@@ -2770,30 +2728,23 @@ namespace GIC.Battle
                 _dragAvatarRects[index].localScale = Vector3.one * (_dragAvatarBaseScale * 拖动瞄准头像悬停放大);
         }
 
-        /// <summary>圆盘三件懒建（首次拖动起手时建，BattleHud 随战斗实例销毁即回收）</summary>
+        /// <summary>技能罗盘懒建；左手移动仍使用原有摇杆 prefab。</summary>
         private void EnsureDragWheel()
         {
-            if (_dragWheelRoot != null || _canvas == null) return;
-            // 结构真源=DragAimWheel.prefab（2026-10-26 fix-batch2 ①c 烘焙迁移：全拉伸壳+三盘件
-            // 结构/sprite 入 prefab；尺寸随 BattleHud 序列化字段、颜色随 BattlePalette——运行时绑定）
-            var prefab = Resources.Load<GameObject>("Prefabs/Battle/DragAimWheel");
-            if (prefab == null)
-            {
-                GICLog.Warn("[BattleHud] DragAimWheel.prefab 未找到（Resources/Prefabs/Battle/）——拖动瞄准盘不显示");
-                return;
-            }
-            var canvasRt = (RectTransform)_canvas.transform;
-            _dragWheelRoot = Instantiate(prefab, canvasRt, false);
-            var rootRt = (RectTransform)_dragWheelRoot.transform;
-            rootRt.SetAsLastSibling(); // 盘画在 HUD 最上层（仅视觉，无射线）
-            _dragWheelRoot.SetActive(false); // 初始隐藏（prefab 烘焙 false——保险重申防误存激活态）
+            if (_dragWheelRoot != null || CanvasRect == null) return;
+            _dragWheelRoot = new GameObject("SkillAimCompass", typeof(RectTransform));
+            _dragWheelRoot.SetActive(false);
+            var root = (RectTransform)_dragWheelRoot.transform;
+            root.SetParent(CanvasRect, false);
+            root.anchorMin = Vector2.zero;
+            root.anchorMax = Vector2.one;
+            root.sizeDelta = root.anchoredPosition = Vector2.zero;
 
-            _dragWheelBigFill = BindWheelDisc(rootRt, "BigFill", 拖动瞄准大盘半边 * (1f - 大盘填充内缩比例),
-                new Color(Palette.按钮底盘.r, Palette.按钮底盘.g, Palette.按钮底盘.b, 0.45f));
-            _dragWheelBigRing = BindWheelDisc(rootRt, "BigRing", 拖动瞄准大盘半边,
-                new Color(Palette.高亮金.r, Palette.高亮金.g, Palette.高亮金.b, 0.8f));
-            _dragWheelSmall = BindWheelDisc(rootRt, "SmallDisc", 拖动瞄准小圆盘半径 * 实心盘贴图补偿,
-                Palette.瞄准已选色);
+            var face = new GameObject("CompassFace", typeof(RectTransform), typeof(AimCompassGraphic));
+            _dragCompass = face.GetComponent<AimCompassGraphic>();
+            _dragCompass.rectTransform.SetParent(root, false);
+            _dragCompass.rectTransform.anchorMin = _dragCompass.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            _dragCompass.raycastTarget = false;
         }
 
         /// <summary>prefab 盘件绑定（节点/中心锚/sprite=prefab 契约；尺寸=半径×2 与色运行时绑定——
@@ -2826,9 +2777,10 @@ namespace GIC.Battle
 
         private UnitState VisibleSelectedState(BattleSnapshot snapshot)
         {
-            if (string.IsNullOrEmpty(_selectedUnitId)) return null;
-            var selected = snapshot?.units?.FirstOrDefault(u => u?.unitId == _selectedUnitId);
-            return selected != null && FogVisible(selected) ? selected : null;
+            if (string.IsNullOrEmpty(_selectedUnitId) || snapshot?.units == null) return null;
+            foreach (var unit in snapshot.units)
+                if (unit?.unitId == _selectedUnitId) return FogVisible(unit) ? unit : null;
+            return null;
         }
 
         /// <summary>详情面板自适应摆位（技能键入口——键矩形版核心 PositionSkillPopupBesideKey 共用，
@@ -3038,19 +2990,18 @@ namespace GIC.Battle
 
         private void ShowAimHighlights()
         {
-            ClearHighlights();
-            if (_highlightRoot == null) return;
+            ClearHighlights(endSession: false);
+            var skill = GetSelectedSkillData(_aimDef);
+            PrepareAimPresentation(skill);
 
-            // P4-C 自由角指示器（决策九十五蓝图 §4.1「真圆/线段/落点指示器」）：方向型（战技/爆发
-            // 非指向非自施放）与移动走射程环+方向线+落点金圈三件，四方向箭头与逐格贴片域退役；
-            // 单位指向/自施放/部署/物品/装备维持逐格贴片（目标域即语义本身）
             if (IsFreeAngleAim())
             {
-                BuildAimIndicators();
-                UpdateAimPreviewFx(); // 会话初始态：无落点=指示器隐藏、预计命中描边清
+                if (!_aimDef.IsMove && skill != null)
+                    _aimLinePreview = new SkillAimPreview<string>(skill, _session.Sim?.TickSkillHitsEnabled ?? true);
                 return;
             }
 
+            if (_highlightRoot == null) return;
             foreach (var cell in _aimCells)
             {
                 // 分色（2026-09-23 拍板）：推荐/不推荐（推荐集差集；色值=BattlePalette 两字段）
@@ -3070,20 +3021,7 @@ namespace GIC.Battle
                 _highlightQuads.Add(quad);
                 _aimQuadByCell[cell] = quad.GetComponent<MeshRenderer>(); // 待定金格材质换装索引
             }
-
-            // 当前光环按所在格的格心距离结算，与施法朝向无关。
-            var selfCastData = _aimDef != null ? GetSelectedSkillData(_aimDef) : null;
-            if (selfCastData != null && selfCastData.IsSelfCast() && _aimCells.Count > 0)
-            {
-                var selState = VisibleSelectedState(_session?.Player?.LatestSnapshot);
-                int auraRadius = SelfCastAuraRadiusOf(selfCastData, selState);
-                if (auraRadius > 0) ShowAimRadiusBlock(_aimCells.First(), auraRadius);
-            }
-            UpdateAimPreviewFx(); // 会话初始态：预计命中描边清（悬停/待定起再驱动）
         }
-
-        // ==================== 自施放光环范围提示（2026-10-15 拍板「额外加上范围提示……完整的一块，
-        // 可以参考滚动带」——寒冰之棱半径提示；复用原语供未来「选格降闪电攻击半径内敌人」类技能） ====================
 
         /// <summary>从自施放技能引用的 Buff 与命座快照读提示半径（厘米）。</summary>
         private int SelfCastAuraRadiusOf(SkillConfig.SkillData skillData, UnitState sel)
@@ -3101,30 +3039,7 @@ namespace GIC.Battle
             return 0;
         }
 
-        private void ShowAimRadiusBlock(BattleCell center, int radiusCm)
-        {
-            HideAimRadiusBlock();
-            if (radiusCm <= 0 || _highlightRoot == null) return;
-            _aimRadiusBlockMaterial ??= BattleViewFactory.CreateTransparentUnlitMaterial(Palette.瞄准推荐色);
-            var disc = BattleViewFactory.CreateDisc(_highlightRoot, "AimRadiusBlock", _aimRadiusBlockMaterial);
-            var world = _board.CellToWorld(center);
-            float radius = radiusCm / (float)CellMetrics.CellSizeCm;
-            world.y = _board.GetFootprintHeight(world.x, world.z, radius) + 0.03f;
-            disc.transform.position = world;
-            disc.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            float diameter = 2f * radius;
-            disc.transform.localScale = new Vector3(diameter, diameter, 1f);
-            disc.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimRadiusBlockSortingOrder;
-            _aimRadiusBlock = disc;
-        }
-
-        /// <summary>收掉范围提示整块（ClearHighlights/重建前调用——quad 销毁材质单实例保留复用）</summary>
-        private void HideAimRadiusBlock()
-        {
-            if (_aimRadiusBlock != null) { Destroy(_aimRadiusBlock); _aimRadiusBlock = null; }
-        }
-
-        // ==================== P4-C 自由角瞄准指示器（决策九十五蓝图 §4.1：射程环+方向线+落点金圈） ====================
+        // ==================== 自由角瞄准坐标和命中预览 ====================
 
         /// <summary>方向型/移动瞄准会话是否走自由角指示器（IsLineSkill=战技/爆发非指向非自施放；
         /// 移动=不限距走点）——点击式与拖拽式共用；单位指向/自施放/部署/物品/装备维持逐格贴片域</summary>
@@ -3182,81 +3097,18 @@ namespace GIC.Battle
         /// 射程为半径的圆钳；移动/无射程=不限距直通。落点含格可走性由调用方判（Host 权威兜底）</summary>
         private Vector2Int ClampAimLanding(Vector2Int cm)
         {
-            if (_aimRangeCm <= 0) return cm; // 移动/无射程=不限距
+            int rangeCm = _aimLinePreview?.RangeCm ?? 0;
+            if (rangeCm <= 0) return cm; // 移动/无射程=不限距
             var snapshot = _session?.Player?.LatestSnapshot;
             var sel = snapshot != null ? snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId) : null;
             if (sel == null) return cm;
             var origin = AimOriginCm(sel);
             int dx = cm.x - origin.x, dz = cm.y - origin.y;
             float distSq = (float)dx * dx + (float)dz * dz;
-            float rangeSq = (float)_aimRangeCm * _aimRangeCm;
+            float rangeSq = (float)rangeCm * rangeCm;
             if (distSq <= rangeSq) return cm;
-            float t = _aimRangeCm / Mathf.Sqrt(distSq);
+            float t = rangeCm / Mathf.Sqrt(distSq);
             return new Vector2Int(Mathf.RoundToInt(origin.x + dx * t), Mathf.RoundToInt(origin.y + dz * t));
-        }
-
-        /// <summary>建指示器三件（会话级——ShowAimHighlights 调）：射程环（技能=DirectionRangeCmOf
-        /// cm 单源、固定带宽不随半径缩放；移动=不限距无环）+方向线（chevron 带自由角）+落点金圈
-        ///（AoERadius 真圆/单体=受击圆柱半径；黑描边环=底座盘同语言）。位置姿态随
-        /// RefreshAimIndicators 逐帧驱动</summary>
-        private void BuildAimIndicators()
-        {
-            var snapshot = _session.Player.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            if (sel == null) return;
-            var data = GetSelectedSkillData(_aimDef);
-            float y = _board.OverlayPlane + 0.03f;
-
-            // 射程与落点半径：移动=不限距（无环；落点圈=受击圆柱半径）；技能=时轮射程 cm+AoE 真圆；
-            // LineBurst（整线迸发）=伤害域为线段，无落点金圈
-            _aimRangeCm = 0;
-            _aimLinePreview = null;
-            _aimLandingRadiusWorld = 0.25f; // 单体档=受击圆柱半径（直径 0.5 格）
-            _aimIsLineBurst = false;
-            if (!_aimDef.IsMove && data != null)
-            {
-                _aimLinePreview = new SkillAimPreview<string>(data, _session.Sim?.TickSkillHitsEnabled ?? true);
-                _aimRangeCm = _aimLinePreview.RangeCm;
-                _aimIsLineBurst = _aimLinePreview.IsLineBurst;
-                if (_aimLinePreview.SplashMm > 0)
-                    _aimLandingRadiusWorld = _aimLinePreview.SplashMm / (float)TickSkillGeometry.CellMm;
-            }
-
-            var originCm = AimOriginCm(sel);
-            var origin = CmToWorld(originCm.x, originCm.y);
-            if (_aimRangeCm > 0)
-            {
-                if (_aimRingMaterial == null)
-                    _aimRingMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(Palette.瞄准推荐色);
-                var ringColor = Palette.瞄准推荐色; ringColor.a *= 0.45f;
-                _aimRingMaterial.color = ringColor; // 环体恒半透
-                _aimRangeRing = BattleViewFactory.CreateRangeRing(_highlightRoot, "AimRangeRing",
-                    _aimRangeCm / (float)CellMetrics.CellSizeCm, 瞄准指示环带宽, _aimRingMaterial);
-                _aimRangeRing.transform.position = new Vector3(origin.x, y, origin.z);
-                _aimRangeRing.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                _aimRangeRing.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimRadiusBlockSortingOrder;
-            }
-
-            if (_aimBandMaterial == null)
-            {
-                _aimBandMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(Color.white);
-                _aimBandMaterial.mainTexture = BattleViewFactory.AimArrowBandTexture; // chevron 带纹理复用
-            }
-            _aimBandLine = BattleViewFactory.CreateQuad(_highlightRoot, "AimBandLine", _aimBandMaterial);
-            _aimBandLine.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimOverlaySortingOrder;
-            _aimBandLine.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-
-            if (_aimLandingMaterial == null)
-                _aimLandingMaterial = BattleViewFactory.CreateTransparentUnlitMaterial(Palette.瞄准已选色);
-            var discColor = Palette.瞄准已选色; discColor.a *= 0.5f;
-            _aimLandingMaterial.color = discColor;
-            _aimLandingDisc = BattleViewFactory.CreateDisc(_highlightRoot, "AimLandingDisc", _aimLandingMaterial);
-            _aimLandingDisc.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimOverlaySortingOrder;
-            _aimLandingDisc.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            _aimLandingOutline = BattleViewFactory.CreateRing(_highlightRoot, "AimLandingOutline",
-                BattleViewFactory.DiscOutlineMaterial);
-            _aimLandingOutline.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimOverlayTopSortingOrder;
-            _aimLandingOutline.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         }
 
         /// <summary>活动落点 cm（拖拽=待定落点；点击式=悬停落点〔钳边后〕优先、无悬停回落待定）</summary>
@@ -3279,89 +3131,12 @@ namespace GIC.Battle
             return new Vector2Int(caster.PosXCm(), caster.PosZCm());
         }
 
-        private Vector3 AimMmToWorld(Vector2Int point)
-            => _board.ContinuousCellToWorld(point.x / (float)TickSkillGeometry.CellMm, point.y / (float)TickSkillGeometry.CellMm);
-
-        /// <summary>方向带使用实际截断后的线段；投射物只在预计接触处画落点圈。</summary>
-        private void RefreshAimIndicators()
-        {
-            _aimBandEndWorld = null;
-            if (_aimBandLine == null) return;
-            var snapshot = _session?.Player?.LatestSnapshot;
-            var sel = snapshot?.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
-            var landing = ActiveLandingCm();
-            bool show = sel != null && landing.HasValue;
-            bool isLine = _aimLinePreview != null;
-            _aimBandScroll = show;
-            _aimBandLine.SetActive(show);
-            bool showDisc = show && !_aimIsLineBurst && (!isLine || _aimLineTrace.HasContact);
-            if (_aimLandingDisc != null) _aimLandingDisc.SetActive(showDisc);
-            if (_aimLandingOutline != null) _aimLandingOutline.SetActive(showDisc);
-            var originCm = sel != null ? AimOriginCm(sel) : default;
-            if (isLine && sel != null && _aimRangeRing != null)
-            {
-                var center = CmToWorld(originCm.x, originCm.y);
-                _aimRangeRing.transform.position = new Vector3(center.x, _aimRangeRing.transform.position.y, center.z);
-            }
-            if (!show) return;
-
-            var from = isLine ? AimMmToWorld(_aimLineTrace.Start) : CmToWorld(originCm.x, originCm.y);
-            var toWorld = isLine ? AimMmToWorld(_aimLineTrace.End) : CmToWorld(landing.Value.x, landing.Value.y);
-            Vector2 delta = new Vector2(toWorld.x - from.x, toWorld.z - from.z);
-            float dist = delta.magnitude;
-            if (dist < (isLine ? 0.001f : 0.05f))
-            {
-                _aimBandLine.SetActive(false);
-                _aimBandScroll = false;
-                if (_aimLandingDisc != null) _aimLandingDisc.SetActive(false);
-                if (_aimLandingOutline != null) _aimLandingOutline.SetActive(false);
-                return;
-            }
-            var dir = delta / dist;
-            float bandEnd = isLine ? dist : Mathf.Max(0.8f, dist);
-            float bandStart = isLine ? 0f : 0.5f;
-            float bandLen = bandEnd - bandStart;
-            float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
-            var rot = Quaternion.Euler(90f, 0f, 0f) * Quaternion.Euler(0f, 0f, -yaw); // 平铺后绕法线旋（同旧带）
-            float mid = (bandStart + bandEnd) * 0.5f;
-            float bandY = _board.OverlayPlane + 0.03f;
-            _aimBandEndWorld = new Vector3(from.x + dir.x * bandEnd, bandY, from.z + dir.y * bandEnd);
-            _aimBandMaterial.mainTextureScale = new Vector2(bandLen, 1f); // 1 节 chevron/格
-            _aimBandLine.transform.position = new Vector3(from.x + dir.x * mid, bandY, from.z + dir.y * mid);
-            _aimBandLine.transform.rotation = rot;
-            int lineWidthMm = _aimLinePreview?.LineWidthMm ?? 0;
-            float bandWidth = lineWidthMm > 0 ? lineWidthMm / (float)TickSkillGeometry.CellMm : 瞄准箭头带宽;
-            _aimBandLine.transform.localScale = new Vector3(bandLen, bandWidth, 1f);
-
-            if (showDisc)
-            {
-                var impact = isLine ? AimMmToWorld(_aimLineTrace.Impact) : toWorld;
-                var discPoint = new Vector2(impact.x, impact.z);
-                float y = _board.GetFootprintHeight(discPoint.x, discPoint.y, _aimLandingRadiusWorld) + 0.03f;
-                var discPos = new Vector3(discPoint.x, y, discPoint.y);
-                _aimLandingDisc.transform.position = discPos;
-                _aimLandingOutline.transform.position = discPos;
-                _aimLandingDisc.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
-                _aimLandingOutline.transform.localScale = new Vector3(_aimLandingRadiusWorld * 2f, _aimLandingRadiusWorld * 2f, 1f);
-            }
-
-            // 着色（拖拽=待定金 > 点击悬停白 > 静止推荐/不推荐——推荐=该角度预计命中非空）
-            Color c = _dragAimVecX != 0 || _dragAimVecZ != 0 ? Palette.瞄准已选色
-                : _dragAiming || _hoverAimCm.HasValue ? Palette.瞄准悬停色
-                : _aimHitUnitIds.Count > 0 ? Palette.瞄准推荐色 : Palette.瞄准不推荐色;
-            _aimBandMaterial.color = c;
-        }
-
-        // ==================== 瞄准预览增强（光柱+预计命中描边，2026-10-15 拍板） ====================
-
-        /// <summary>瞄准预览总刷新（悬停/待定变化单点调）：预计命中单位描边+逐单位竖线+自由角指示器。
-        /// 非自由角形态（部署/指向/自施放）指示器自守卫（RefreshAimIndicators 空引用早退）</summary>
+        /// <summary>使用现有瞄准输入刷新预计命中；世界绘制在 LateUpdate 统一读取结果。</summary>
         private void UpdateAimPreviewFx()
         {
-            if (_session == null) return;
-            if (_aimLinePreview != null) _lastLineAimRefresh = _session.Flow?.CurrentTick ?? -1;
+            if (_session == null || _aimLinePreview == null) return;
+            _lastLineAimRefresh = _session.Flow?.CurrentTick ?? -1;
             UpdateAimHitPreview();
-            RefreshAimIndicators(); // P4-C 自由角指示器（方向型/移动；其余型内部自守卫）
         }
 
         /// <summary>预计命中竖线材质（按单位归属 playerId 缓存——同玩家多单位共享一实例；
@@ -3482,19 +3257,9 @@ namespace GIC.Battle
             _aimLineTrace = _aimLinePreview.Query(sim?.Map ?? _board.Map, origin, aim, _aimHitIdsScratch);
         }
 
-        /// <summary>方向预判技能实例缓存（按 SkillData 引用失效重建——拖动逐帧调用免分配）</summary>
-        /// <summary>瞄准增强动画推进（Update 每帧，Aiming 态）：方向线 chevron 持续循环滚动
-        ///（P4-C 自由角单带）+命中竖线亮度呼吸</summary>
-        private void UpdateAimFxAnimation()
+        private void UpdateAimHitLineAnimation()
         {
-            if (_state != HudState.Aiming) return;
-            float dt = Time.deltaTime;
-            if (_aimBandScroll && _aimBandMaterial != null)
-            {
-                _aimBandScrollPhase += dt * 瞄准箭头滚动速度;
-                _aimBandMaterial.mainTextureOffset = new Vector2(-_aimBandScrollPhase, 0f); // 负向=沿方向线流出
-            }
-            if (_aimHitLines.Count > 0)
+            if (_state == HudState.Aiming && _aimHitLines.Count > 0)
             {
                 float pulse = 0.8f + 0.2f * (0.5f - 0.5f * Mathf.Cos(Mathf.PI * 2f * 命中竖线脉动频率 * Time.time));
                 foreach (var kv in _aimHitLineMats)
@@ -3507,24 +3272,23 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>瞄准高亮材质（推荐/不推荐双色；底图=BattleViewFactory.AimCellTexture 白芯+内嵌
-        /// 黑边——2026-09-24 拍板加黑边；色值走 palette 可调（2026-09-23 拍板分色），
-        /// 每次进瞄准态刷新。懒建单实例复用——曾每格 new Material 且清理只销 quad 不销材质，
-        /// 反复进出瞄准态无限累积已修，docs/14 §63）</summary>
         private Material GetAimRecommendedMaterial()
         {
-            if (_aimRecommendedMaterial == null)
-                _aimRecommendedMaterial = BattleViewFactory.CreateAimCellMaterial(Palette.瞄准推荐色);
-            _aimRecommendedMaterial.color = Palette.瞄准推荐色;
-            return _aimRecommendedMaterial;
+            var color = Palette.瞄准推荐色;
+            if (_aimPresentationSkill != null) color = new Color(_aimTint.r, _aimTint.g, _aimTint.b, 0.78f);
+            return BindAimCellMaterial(ref _aimRecommendedMaterial, color);
         }
 
         private Material GetAimNotRecommendedMaterial()
+            => BindAimCellMaterial(ref _aimNotRecommendedMaterial, Palette.瞄准不推荐色);
+
+        private Material BindAimCellMaterial(ref Material slot, Color color)
         {
-            if (_aimNotRecommendedMaterial == null)
-                _aimNotRecommendedMaterial = BattleViewFactory.CreateAimCellMaterial(Palette.瞄准不推荐色);
-            _aimNotRecommendedMaterial.color = Palette.瞄准不推荐色;
-            return _aimNotRecommendedMaterial;
+            if (slot == null) slot = BattleViewFactory.CreateTransparentUnlitMaterial(color);
+            else if (slot.color != color) slot.color = color;
+            var texture = _aimPresentationSkill != null ? BattleViewFactory.SkillAimCellTexture : BattleViewFactory.AimCellTexture;
+            if (slot.mainTexture != texture) slot.mainTexture = texture;
+            return slot;
         }
 
         // ==================== 瞄准待定金格（2026-09-26 拍板：点格待定+完成选择确认） ====================
@@ -3632,40 +3396,21 @@ namespace GIC.Battle
             renderer.sharedMaterial = material;
         }
 
-        /// <summary>待定金格材质（色=BattlePalette.瞄准已选色——原神风格金；懒建单实例，
-        /// 每次刷新活色，OnDestroy 释放，与推荐/不推荐两材质同生命周期）</summary>
         private Material GetAimPendingMaterial()
-        {
-            if (_aimPendingMaterial == null)
-                _aimPendingMaterial = BattleViewFactory.CreateAimCellMaterial(Palette.瞄准已选色);
-            _aimPendingMaterial.color = Palette.瞄准已选色;
-            return _aimPendingMaterial;
-        }
+            => BindAimCellMaterial(ref _aimPendingMaterial, Palette.瞄准已选色);
 
-        /// <summary>悬停提亮材质（色=BattlePalette.瞄准悬停色；懒建单实例，同生命周期）</summary>
         private Material GetAimHoverMaterial()
-        {
-            if (_aimHoverMaterial == null)
-                _aimHoverMaterial = BattleViewFactory.CreateAimCellMaterial(Palette.瞄准悬停色);
-            _aimHoverMaterial.color = Palette.瞄准悬停色;
-            return _aimHoverMaterial;
-        }
+            => BindAimCellMaterial(ref _aimHoverMaterial, Palette.瞄准悬停色);
 
-        private void ClearHighlights()
+        private void ClearHighlights(bool endSession = true)
         {
             foreach (var quad in _highlightQuads)
                 if (quad != null) Destroy(quad);
             _highlightQuads.Clear();
             _aimQuadByCell.Clear();
-            HideAimRadiusBlock(); // 范围提示整块随会话收口（2026-10-15）
-            // 瞄准增强件随会话收口（P4-C）：指示器三件（射程环/方向线/落点圈+描边环）销毁、
-            // 命中竖线销毁、预计命中描边清
-            if (_aimRangeRing != null) { Destroy(_aimRangeRing); _aimRangeRing = null; }
-            if (_aimBandLine != null) { Destroy(_aimBandLine); _aimBandLine = null; }
-            if (_aimLandingDisc != null) { Destroy(_aimLandingDisc); _aimLandingDisc = null; }
-            if (_aimLandingOutline != null) { Destroy(_aimLandingOutline); _aimLandingOutline = null; }
-            _aimBandScroll = false;
-            _aimBandEndWorld = null;
+            if (endSession) _aimIndicator?.Hide();
+            _aimPresentationEnd = null;
+            _aimPresentationSkill = null;
             _aimLinePreview = null;
             _aimLineTrace = default;
             _lastLineAimRefresh = -1;

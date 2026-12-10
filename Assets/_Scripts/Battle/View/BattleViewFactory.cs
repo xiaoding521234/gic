@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using GIC.Data;
@@ -177,113 +176,39 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>新建瞄准格材质（白芯黑边底图 × tint 纯色，透明配方复用 CreateTransparentUnlitMaterial。
-        /// 调用方负责持有与 OnDestroy 释放）</summary>
-        public static Material CreateAimCellMaterial(Color color)
-        {
-            var material = CreateTransparentUnlitMaterial(color);
-            material.mainTexture = AimCellTexture;
-            return material;
-        }
+        private static Texture2D _skillAimCellTexture;
 
-        // ==================== 瞄准增强程序纹理（2026-10-15 瞄准预览批；与 AimCellTexture 同族——
-        // 指示器类程序生成免资产文件，rgb 恒白由材质 tint 承色，alpha 承形状/渐变） ====================
-
-        private static Texture2D _aimArrowBandTexture;
-
-        /// <summary>方向箭头带纹理（256×256 单节 chevron 平铺，Repeat+Bilinear；设计面=1 格×1 格，
-        /// tiling=(带长,1)）。2026-10-15 二轮拍板「箭头非常不明显——应当和之前的格子一样铺满整个格子，
-        /// 参考格子高亮加黑色描边」：上下长边 24px（9.4%=AimCellTexture 边框同比例）纯黑描边环 +
-        /// 实心车道底（rgb 195 略暗于 chevron=滚动有对比）+ 粗亮 chevron（rgb 255 全亮、笔画 σ10 加粗）
-        /// ——U 向=前进向，offset 滚动 chevron 流动、V 向黑边恒定不动（U 滚动不动 V 边=单 quad 承载
-        /// 「实心车道+描边+滚动箭羽」三层视觉）</summary>
-        public static Texture2D AimArrowBandTexture
+        /// <summary>技能可选格的淡底与四角刻线；物品、装备保持原贴片。</summary>
+        internal static Texture2D SkillAimCellTexture
         {
             get
             {
-                if (_aimArrowBandTexture != null) return _aimArrowBandTexture;
-                const int s = 256;
-                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
-                {
-                    name = "BattleAimArrowBandTexture",
-                    wrapMode = TextureWrapMode.Repeat,
-                    filterMode = FilterMode.Bilinear,
-                };
-                var pixels = new Color32[s * s];
-                const int border = 24;                    // 长边黑描边宽（9.4%=格子高亮同比例）
-                float apexX = s * 0.68f, baseX = s * 0.30f, midY = s * 0.5f;
-                float chevronSigma2 = 2f * 10f * 10f;    // chevron 笔画高斯（二轮加粗 5.5→10）
-                const byte laneV = 195;                   // 车道底亮度（略暗于 chevron=对比滚动）
-                for (int y = 0; y < s; y++)
-                {
-                    for (int x = 0; x < s; x++)
+                if (_skillAimCellTexture != null) return _skillAimCellTexture;
+                const int size = 96;
+                var pixels = new Color32[size * size];
+                for (int z = 0; z < size; z++)
+                    for (int x = 0; x < size; x++)
                     {
-                        byte v, a;
-                        if (y < border || y >= s - border)
-                        {
-                            v = 0; a = 255;               // 长边黑描边（rgb 0 乘任意 tint 恒黑=格子高亮同语言）
-                        }
-                        else
-                        {
-                            // 实心车道底 + 粗亮 chevron（臂起止=描边内缘，贴边画满整格宽）
-                            float d = Mathf.Min(
-                                DistToSegment(x, y, baseX, border, apexX, midY),
-                                DistToSegment(x, y, baseX, s - border, apexX, midY));
-                            float chev = Mathf.Exp(-d * d / chevronSigma2);
-                            v = chev > 0.5f ? (byte)255 : laneV;
-                            a = 255;
-                        }
-                        pixels[y * s + x] = new Color32(v, v, v, a);
+                        float a = Mathf.Abs((x + 0.5f) * (2f / size) - 1f);
+                        float b = Mathf.Abs((z + 0.5f) * (2f / size) - 1f);
+                        float edge = Mathf.Max(Mathf.Max(a, b) - 0.94f, (a + b - 1.65f) * 0.7071f);
+                        float fill = 1f - Mathf.SmoothStep(0f, 1f, (edge + 0.04f) / 0.05f);
+                        float corner = Mathf.SmoothStep(0f, 1f, (Mathf.Min(a, b) - 0.53f) / 0.06f);
+                        float rim = (1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(edge + 0.052f) / 0.048f)) * corner;
+                        float cut = (1f - Mathf.SmoothStep(0f, 1f, Mathf.Abs(edge + 0.052f) / 0.095f)) * corner;
+                        byte v = (byte)Mathf.RoundToInt(Mathf.Lerp(255f - 236f * cut, 255f, rim));
+                        byte alpha = (byte)Mathf.RoundToInt(Mathf.Max(fill * 39f, cut * 197f + rim * 58f));
+                        pixels[z * size + x] = new Color32(v, v, v, alpha);
                     }
-                }
-                tex.SetPixels32(pixels);
-                tex.Apply(false, true);
-                _aimArrowBandTexture = tex;
-                return tex;
-            }
-        }
-
-        private static Texture2D _aimArrowHeadTexture;
-
-        /// <summary>方向箭头头部纹理（256×256 实心三角指向 +U，Clamp+Bilinear；设计面=1 格×1 格）。
-        /// 2026-10-15 二轮拍板同批加黑描边：三角内缘 8px 纯黑描边环（格子高亮同语言）+ 白芯 +
-        /// 边外 8px 白羽化软边（不生硬）。非滚动——悬停/待定只滚 chevron 带，箭头静止指向前方</summary>
-        public static Texture2D AimArrowHeadTexture
-        {
-            get
-            {
-                if (_aimArrowHeadTexture != null) return _aimArrowHeadTexture;
-                const int s = 256;
-                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
                 {
-                    name = "BattleAimArrowHeadTexture",
+                    name = "BattleSkillAimCell",
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
                 };
-                var pixels = new Color32[s * s];
-                float apexX = 236f, tailX = 28f, midY = 128f, halfH = 104f;
-                const float rim = 8f;                     // 内缘黑描边宽
-                float halo2 = 2f * 6f * 6f;               // 边外羽化
-                for (int y = 0; y < s; y++)
-                {
-                    for (int x = 0; x < s; x++)
-                    {
-                        float d = DistToTriangleInterior(x, y, tailX, midY - halfH, apexX, midY, tailX, midY + halfH);
-                        byte r, g, b, a;
-                        if (d <= -rim) { r = g = b = 255; a = 255; }   // 白芯
-                        else if (d <= 0f) { r = g = b = 0; a = 255; }  // 内缘黑描边
-                        else                                                    // 边外白羽化
-                        {
-                            r = g = b = 255;
-                            a = (byte)Mathf.RoundToInt(Mathf.Exp(-d * d / halo2) * 255f);
-                        }
-                        pixels[y * s + x] = new Color32(r, g, b, a);
-                    }
-                }
-                tex.SetPixels32(pixels);
-                tex.Apply(false, true);
-                _aimArrowHeadTexture = tex;
-                return tex;
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                return _skillAimCellTexture = texture;
             }
         }
 
@@ -419,82 +344,6 @@ namespace GIC.Battle
             tex.Apply(false, true);
             _leyLineVignetteSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), s);
             return _leyLineVignetteSprite;
-        }
-
-        private static readonly System.Collections.Generic.Dictionary<int, Texture2D> _aimRadiusBlockTextures
-            = new System.Collections.Generic.Dictionary<int, Texture2D>();
-
-        /// <summary>范围提示整块纹理（按半径缓存；Clamp+Bilinear；设计面=(2R+1)格×(2R+1)格、每格 128px
-        /// ——AimCellTexture 同密度）。2026-10-15 拍板「范围提示……不是复用现有的单格高亮，而是完整
-        /// 的一块，可以参考滚动带」：实心白底（材质 tint 承色=格子高亮同语言）+ **整块外缘**黑描边环
-        /// （12px=9.4% 单格宽——AimCellTexture 内嵌黑边同比例；块中间无格线=完整一块）。
-        /// 复用族=自施放光环瞄准（寒冰之棱半径提示）+未来「选格降闪电攻击半径内敌人」类技能的范围
-        /// 提示（提示中心跟随待定格）</summary>
-        public static Texture2D AimRadiusBlockTexture(int radius)
-        {
-            int n = radius * 2 + 1;
-            if (_aimRadiusBlockTextures.TryGetValue(radius, out var cached) && cached != null) return cached;
-            const int cell = 128, border = 12;          // 每格 128px；描边 12px=AimCellTexture 边框同比例
-            int s = cell * n;
-            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
-            {
-                name = $"BattleAimRadiusBlockTexture_{n}x{n}",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear,
-            };
-            var pixels = new Color32[s * s];
-            for (int y = 0; y < s; y++)
-            {
-                for (int x = 0; x < s; x++)
-                {
-                    bool edge = x < border || y < border || x >= s - border || y >= s - border;
-                    // 黑描边 rgb 0（乘任意 tint 恒黑）+ 白芯 rgb 255（材质 tint 承色）——alpha 恒满
-                    byte v = edge ? (byte)0 : (byte)255;
-                    pixels[y * s + x] = new Color32(v, v, v, 255);
-                }
-            }
-            tex.SetPixels32(pixels);
-            tex.Apply(false, true);
-            _aimRadiusBlockTextures[radius] = tex;
-            return tex;
-        }
-
-        /// <summary>范围提示整块材质（白底纹理+调色 tint——CreateAimCellMaterial 同族）</summary>
-        public static Material CreateAimRadiusBlockMaterial(Color color, int radius)
-        {
-            var material = CreateTransparentUnlitMaterial(color);
-            material.mainTexture = AimRadiusBlockTexture(radius);
-            return material;
-        }
-
-        /// <summary>点到线段距离（箭头 chevron 高斯距离场用）</summary>
-        private static float DistToSegment(float px, float py, float ax, float ay, float bx, float by)
-        {
-            float abx = bx - ax, aby = by - ay;
-            float lenSq = abx * abx + aby * aby;
-            float t = lenSq > 0f ? Mathf.Clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0f, 1f) : 0f;
-            float dx = px - (ax + abx * t), dy = py - (ay + aby * t);
-            return Mathf.Sqrt(dx * dx + dy * dy);
-        }
-
-        /// <summary>点到三角形三边的最小距离（形内=0——软边只作用边缘；箭头头部用）</summary>
-        private static float DistToTriangleInterior(float px, float py,
-            float ax, float ay, float bx, float by, float cx, float cy)
-        {
-            bool inside = SameSide(px, py, ax, ay, bx, by, cx, cy)
-                && SameSide(px, py, bx, by, cx, cy, ax, ay)
-                && SameSide(px, py, cx, cy, ax, ay, bx, by);
-            if (inside) return 0f;
-            return Mathf.Min(
-                Mathf.Min(DistToSegment(px, py, ax, ay, bx, by), DistToSegment(px, py, bx, by, cx, cy)),
-                DistToSegment(px, py, cx, cy, ax, ay));
-        }
-
-        private static bool SameSide(float px, float py, float ax, float ay, float bx, float by, float cx, float cy)
-        {
-            float d1 = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
-            float d2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-            return d1 * d2 >= 0f;
         }
 
         /// <summary>主世界战斗渲染层名（2026-10-25 维度泄漏修复拍板 A：世界特效 quad/圆盘统一挂
@@ -643,55 +492,6 @@ namespace GIC.Battle
             go.AddComponent<MeshFilter>().sharedMesh = _discOutlineMesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
             return go;
-        }
-
-        /// <summary>射程环 mesh 缓存（P4-C 瞄准指示器——按 (半径mm,带宽mm) 键复用；Destroy 物体不销
-        /// mesh，§63① mesh 条款同 _discMesh/_discOutlineMesh 常驻口径）</summary>
-        private static readonly Dictionary<int, Mesh> _rangeRingMeshes = new Dictionary<int, Mesh>();
-
-        /// <summary>世界层射程环（P4-C 自由角瞄准指示器，决策九十五蓝图 §4.1）：**固定带宽**圆环 mesh
-        ///（内径=radius−带宽/2、外径=radius+带宽/2——带宽不随半径等比缩放；CreateRing 的 3.5% 比例带
-        /// 在大半径〔如安柏射程 8 格〕下会粗成 0.56 格宽带）。mesh 按 (半径mm,带宽mm) 缓存；
-        /// localScale 恒 (1,1,1)（几何已按半径烘焙）；姿态（平铺 Euler 90°X）由调用方补</summary>
-        public static GameObject CreateRangeRing(Transform parent, string name,
-            float radiusWorld, float bandWidth, Material sharedMaterial)
-        {
-            int radiusMm = Mathf.Max(50, Mathf.RoundToInt(radiusWorld * 1000f));
-            int bandMm = Mathf.Max(20, Mathf.RoundToInt(bandWidth * 1000f));
-            int key = radiusMm * 100003 + bandMm;
-            if (!_rangeRingMeshes.TryGetValue(key, out var mesh) || mesh == null)
-            {
-                const int segs = 64;
-                float rIn = (radiusMm - bandMm * 0.5f) / 1000f;
-                float rOut = (radiusMm + bandMm * 0.5f) / 1000f;
-                var vertices = new Vector3[segs * 2];
-                var triangles = new int[segs * 6];
-                for (int i = 0; i < segs; i++)
-                {
-                    float angle = 2f * Mathf.PI * i / segs;
-                    var d = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                    vertices[i] = d * rIn;
-                    vertices[segs + i] = d * rOut;
-                    int next = (i + 1) % segs;
-                    int inA = i, inB = next, outA = segs + i, outB = segs + next;
-                    int t = i * 6;
-                    triangles[t] = inA; triangles[t + 1] = inB; triangles[t + 2] = outB;
-                    triangles[t + 3] = inA; triangles[t + 4] = outB; triangles[t + 5] = outA;
-                }
-                mesh = new Mesh { name = "BattleRangeRing_" + radiusMm + "_" + bandMm };
-                mesh.vertices = vertices;
-                mesh.triangles = triangles;
-                mesh.RecalculateNormals();
-                mesh.RecalculateBounds();
-                _rangeRingMeshes[key] = mesh;
-            }
-
-            var ring = new GameObject(name);
-            ring.transform.SetParent(parent, false);
-            ring.AddComponent<MeshFilter>().sharedMesh = mesh;
-            ring.AddComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
-            SetMainWorldLayer(ring); // 维度渲染层（2026-10-25 泄漏修复：瞄准件全走工厂）
-            return ring;
         }
     }
 }
