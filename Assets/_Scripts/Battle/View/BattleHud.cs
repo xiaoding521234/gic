@@ -2080,13 +2080,12 @@ namespace GIC.Battle
             if (def == null || eventData.button != PointerEventData.InputButton.Left) return;
             // 禁止 UGUI 在同一事件尾部补发 click，即使这根手指没有获得拖拽控制权。
             eventData.eligibleForClick = false;
-            if (CombatInputBlocked || _keyboardSkillDef != null || (BrowseUiOpen && !PopupOpen) || _deployAimUnit != 0) return;
             if (def.IsMove)
             {
-                if (def.button != null && !def.button.IsInteractable()) return;
                 BeginMoveDrag(eventData);
                 return;
             }
+            if (CombatInputBlocked || _keyboardSkillDef != null || (BrowseUiOpen && !PopupOpen) || _deployAimUnit != 0) return;
             if (_dragAiming || _movePointer.Owns(eventData.pointerId) || CanvasRect == null) return;
             if (GetSelectedSkillData(def)?.skillType.IsActive() != true) return;
             if (_state == HudState.Aiming) ExitAiming();

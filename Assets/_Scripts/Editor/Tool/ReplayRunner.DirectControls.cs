@@ -6,6 +6,7 @@ using GIC.Battle;
 using GIC.Data;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace GIC.Editor
 {
@@ -29,6 +30,7 @@ namespace GIC.Editor
                 catch (Exception e) { failures += Check(report, name, false, e.Message); }
             }
 
+            RunCase("移动圆形起拖区独立于图标，随布局移动且不接管点击", VerifyMoveStickHitArea);
             RunCase("任意起手/松手顺序，两个手势不串触点", VerifyPointerCapture);
             RunCase("战技前后摇停步；结束后按最新方向续走", () =>
             {
@@ -110,6 +112,52 @@ namespace GIC.Editor
             RunCase("断线时清除已缓存技能和未封存的换招", VerifyBufferedSkillDisconnect);
             report.Append(failures == 0 ? $"\nPASS：{cases}/{cases}" : $"\nFAIL：{failures}/{cases} 项不通过");
             return report.ToString();
+        }
+
+        private static void VerifyMoveStickHitArea()
+        {
+            var root = new GameObject("MoveStickHitAreaCheck", typeof(RectTransform));
+            try
+            {
+                var canvas = (RectTransform)root.transform;
+                canvas.sizeDelta = new Vector2(1920f, 1080f);
+                canvas.localScale = Vector3.one * 0.75f;
+                var button = (RectTransform)new GameObject("Move", typeof(RectTransform)).transform;
+                button.SetParent(canvas, false);
+                button.sizeDelta = Vector2.one * 187f;
+                bool canDrag = true;
+                var area = MoveStickHitArea.Create(canvas, button, 240f, () => canDrag);
+                bool Hit(Vector3 world) => area.Raycast(RectTransformUtility.WorldToScreenPoint(null, world), null);
+                Vector3 AtOffset(float x, float y) => button.TransformPoint(button.rect.center)
+                    + canvas.TransformVector(new Vector3(x, y, 0));
+
+                Expect(Hit(AtOffset(239f, 0f)) && Hit(AtOffset(160f, 160f)), "图标外、圆内的触点也应能起拖");
+                Expect(!Hit(AtOffset(241f, 0f)) && !Hit(AtOffset(200f, 200f)), "圆外与外接矩形四角不能起拖");
+                Expect(area.color.a == 0f && button.sizeDelta == Vector2.one * 187f
+                    && area.transform.GetSiblingIndex() < button.GetSiblingIndex(), "热区应透明且排在控件后方");
+                Expect(ExecuteEvents.GetEventHandler<IDragHandler>(area.gameObject) == area.gameObject
+                    && ExecuteEvents.GetEventHandler<IPointerClickHandler>(area.gameObject) == null,
+                    "扩展区只接拖动，不触发按钮点按");
+
+                var oldCenter = AtOffset(0f, 0f);
+                button.anchoredPosition = new Vector2(320f, 60f);
+                button.localScale = Vector3.one * 0.6f;
+                Expect(!Hit(oldCenter) && Hit(AtOffset(239f, 0f)) && !Hit(AtOffset(241f, 0f)),
+                    "热区应跟随移动键位置，半径不随图标缩放");
+                canDrag = false;
+                Expect(!Hit(AtOffset(0f, 0f)), "不允许移动时扩展区不能拦截指针");
+
+                var release = new PointerEventData(EventSystem.current)
+                    { pointerId = 2, position = RectTransformUtility.WorldToScreenPoint(null, AtOffset(350f, 0f)) };
+                bool ended = false;
+                area.DragEnded += e => ended = e == release;
+                ExecuteEvents.Execute(area.gameObject, release, ExecuteEvents.endDragHandler);
+                Expect(ended, "已捕获的拖动在圈外松手也要转发结束事件");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         private static void VerifyPointerCapture()

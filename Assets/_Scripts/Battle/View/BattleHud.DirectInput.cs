@@ -9,6 +9,8 @@ namespace GIC.Battle
 {
     public partial class BattleHud
     {
+        [SerializeField, Min(16f), Tooltip("移动摇杆起拖热区的半径（画布单位），不改变按钮或摇杆的大小")]
+        private float _moveStickActivationRadius = 240f;
         [SerializeField, Min(16f)] private float _moveStickRadius = 128f;
         [SerializeField, Range(0f, 0.9f)] private float _moveStickDeadZone = 0.22f;
 
@@ -104,10 +106,23 @@ namespace GIC.Battle
             return DirectMovementSystem.CanControl(unit, _myPlayerId) ? unit : null;
         }
 
+        private void ResolveMoveStickHitArea()
+        {
+            var def = _moveDef;
+            if (def?.rect == null) return;
+            var area = MoveStickHitArea.Create(CanvasRect, def.rect, _moveStickActivationRadius, CanBeginMoveDrag);
+            area.DragBegan += e => OnSkillButtonDragBegin(def, e);
+            area.DragMoved += e => OnSkillButtonDrag(def, e);
+            area.DragEnded += e => OnSkillButtonDragEnd(def, e);
+        }
+
+        private bool CanBeginMoveDrag() => _moveDef?.rect != null && _moveDef.rect.gameObject.activeInHierarchy
+            && !CombatInputBlocked && !BrowseUiOpen && _keyboardSkillDef == null && _deployAimUnit == 0
+            && (_moveDef.button == null || _moveDef.button.IsInteractable()) && SelectedControllableUnit() != null;
+
         private void BeginMoveDrag(PointerEventData pointer)
         {
-            if (CombatInputBlocked || BrowseUiOpen
-                || SelectedControllableUnit() == null || CanvasRect == null) return;
+            if (!CanBeginMoveDrag() || CanvasRect == null) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, pointer.pressPosition, null, out var press)
                 || !_movePointer.TryCapture(pointer.pointerId, _aimPointer)) return;
 
