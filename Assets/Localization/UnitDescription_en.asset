@@ -73,9 +73,8 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3008
-    m_Localized: A free-spirited bard who resides in the City of Winds. His true
-      identity is Barbatos, the Anemo Archon of Mondstadt, who for a thousand years
-      has celebrated freedom through song and poetry.
+    m_Localized: A bard who drifts through Mondstadt, fond of apples and good company.
+      With a strum of his lyre, even an old legend gets a new tune.
     m_Metadata:
       m_Items: []
   - m_Id: 3009
@@ -173,40 +172,37 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 4007
-    m_Localized: A mysterious consultant of Wangsheng Funeral Parlor, knowledgeable
-      in all matters. In truth, he is the mortal vessel of Morax, the Geo Archon,
-      who safeguards Liyue in the name of contracts.
+    m_Localized: A consultant at Wangsheng Funeral Parlor, well versed in Liyue's
+      rites and lore. He remembers every word of a contract, but not always his Mora.
     m_Metadata:
       m_Items: []
   - m_Id: 5004
-    m_Localized: The Raiden Shogun of Inazuma, whose true name is Ei. She promised
-      her people unchanging 'Eternity,' once ruling through a puppet while her true
-      self secluded in the Plane of Euthymia, pursuing eternal stillness.
+    m_Localized: Ei, Inazuma's Electro Archon, created a puppet to rule the shogunate
+      in her stead. She withdrew into the Plane of Euthymia to seek an eternity that
+      could withstand erosion.
     m_Metadata:
       m_Items: []
   - m_Id: 6004
-    m_Localized: The Dendro Archon of Sumeru, the Lesser Lord Kusanali. Bearing profound
-      wisdom beneath a childlike guise, she weaves Sumeru's future through dreams
-      and imagination, guarding the leaves of the Tree of Knowledge.
+    m_Localized: Sumeru's Lesser Lord Kusanali once explored the world beyond the
+      Sanctuary of Surasthana in dreams. She has a knack for explaining difficult
+      ideas through unexpected comparisons.
     m_Metadata:
       m_Items: []
   - m_Id: 7004
-    m_Localized: The superstar of Fontaine, once known as the 'Queen of all waters,
-      kindreds, peoples, and laws.' She was the human half of the Hydro Archon Focalors,
-      enduring five centuries of solitary performance. Now, as a mortal, she finally
-      begins her own life.
+    m_Localized: Fontaine's brightest star can steal the show even from the gallery at
+      a trial. She knows the applause of the Opera Epiclese well, but still watches
+      how the audience reacts.
     m_Metadata:
       m_Items: []
   - m_Id: 8001
-    m_Localized: The Pyro Archon of Natlan, the God of War. Her blazing will illuminates
-      all of Natlan as its brightest Sun. To protect her people's future, she is
-      willing to burn herself, composing a poem of rebirth.
+    m_Localized: Natlan's Pyro Archon bears the Ancient Name Kiongozi. She can make
+      the Stadium of the Sacred Flame roar, and when battle calls, she stands beside
+      the tribes.
     m_Metadata:
       m_Items: []
   - m_Id: 2004
-    m_Localized: Third of the Fatui Harbingers, codenamed 'Damselette.' She wields
-      the power of the moon and once sang a mournful lament by a coffin. Fragile
-      in appearance, she possesses strength far beyond ordinary.
+    m_Localized: Nod-Krai's Moon Goddess Kuutar was once Damselette, the Third Fatui
+      Harbinger. For all her titles, she likes it best when friends call her by name.
     m_Metadata:
       m_Items: []
   - m_Id: 10001
