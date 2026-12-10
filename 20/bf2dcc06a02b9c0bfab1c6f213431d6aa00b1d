@@ -1,0 +1,221 @@
+Assets/_Scripts/Battle/Flow/BuildingEffectsSystem.cs
+  s_4286e0a2407cca::t_052c904589c02a 95-98,109-112,236
+Assets/_Scripts/Battle/View/BuildingFoley.cs.meta
+  s_4286e0a2407cca::t_a167cafa7cd2d8 1-8
+Assets/_Scripts/Battle/Flow/BuildingCommerceSystem.cs
+  s_4286e0a2407cca::t_052c904589c02a 295,298-300,463-465
+Assets/Shaders/FrozenSprite.shader
+  s_4286e0a2407cca::t_7ef0b570bf49f4 37,72,90,101,110,119-143
+Assets/_Scripts/Battle/View/BuildingShopPanelView.cs
+  s_4286e0a2407cca::t_879159b3be71d1 56,96,138,159,174,176-177,179,238,257,295,482,585-589,631
+  s_4286e0a2407cca::t_66047035965e0b 57-62,81-83,92-95,97,111-137,139-141,150,156-158,160-164,166-173,175,178,180-199,211-212,254-256,273,292-294,296-299,352,383,466-472,577,590,627-630
+  s_4286e0a2407cca::t_92d6fac88dc682 591
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_4286e0a2407cca::t_052c904589c02a 1222
+Assets/_Scripts/Editor/Tool/BuildingPresentationSelfTest.cs
+  s_4286e0a2407cca::t_cb642b3b217492 113-119,123-125,131-135
+  s_4286e0a2407cca::t_5c3bb1a1ee9ec5 2,111-112,129,194-203,206-208,214-229
+  s_4286e0a2407cca::t_ed74be46bcd031 22-23,100-110,126-128,130,136-140
+  s_4286e0a2407cca::t_a01e49f9509b63 120-122
+  s_4286e0a2407cca::t_d7bff36dc23d57 141-142
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_4286e0a2407cca::t_46d82a4008f6d0 602
+  s_4286e0a2407cca::t_7542db66393614 592-594
+  s_4286e0a2407cca::t_b801ebe7d92171 584-591,595-601,603-605
+Assets/Resources/Battle/BuildingMotion.meta
+  s_4286e0a2407cca::t_b568834b728afb 1-5
+Assets/_Scripts/Battle/View/BattleHud.DeployPreview.cs
+  s_4286e0a2407cca::t_f2e225173944f3 2,13-16,69-71,73-74,84,88-89,134,158-182,186-197,199-201,225-241,255-257,277,282-283,289-329
+  s_4286e0a2407cca::t_7542db66393614 108-110,112,183-185
+  s_4286e0a2407cca::t_46d82a4008f6d0 72
+tools/tests/unit-video/Program.cs
+  s_4286e0a2407cca::t_4cb9a06fae604f 14-15,63-64,72,80
+  s_4286e0a2407cca::t_7542db66393614 16-19
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_4286e0a2407cca::t_879159b3be71d1 450,539
+  s_4286e0a2407cca::t_b801ebe7d92171 1918
+  s_4286e0a2407cca::t_46d82a4008f6d0 3993-3995
+ArtSources/Buildings/foley.py
+  s_4286e0a2407cca::t_dcc39053481d4a 1-14,16-50
+  s_4286e0a2407cca::t_3c062ff729acc1 15
+Assets/Shaders/BattleBuildingSite.shader
+  s_4286e0a2407cca::t_cdba68af7ded9f 55-63
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_4286e0a2407cca::t_7cf172e2f5a6f2 133-135,894
+Assets/_Scripts/Battle/View/BuildingFoley.cs
+  s_4286e0a2407cca::t_dcc39053481d4a 1-38
+ArtSources/Buildings/motion.py
+  s_4286e0a2407cca::t_8b4d1d295d887f 1-12,15-186
+  s_4286e0a2407cca::t_12b1e27d99eeec 13-14
+ArtSources/Buildings/models.py
+  s_4286e0a2407cca::t_70498a81a864f9 52,61,64-66,73,86-88,94-95,102,118,121,126-127,130,132,150,155-157,161,176,185-186,214,221-222,229,232-233,248,250,259,282,285,287,295,297,305,317,320-334,340,342,383
+  s_4286e0a2407cca::t_8e9c436e7ca9b8 13,17,27,107-117,119-120,178-184,187-189
+  s_4286e0a2407cca::t_0ce4a23eed0ad4 4,363,379
+Assets/_Scripts/Battle/View/UnitView.Building.cs
+  s_4286e0a2407cca::t_7cf172e2f5a6f2 87,184,192-197,302,312
+  s_4286e0a2407cca::t_5ec85a418353bd 2,17-19,26,34,41,45,59-61,68,90-134,141,148-162,167-180,182,242,255-261,289,374-376
+  s_4286e0a2407cca::t_cb642b3b217492 20,200
+  s_4286e0a2407cca::t_8e32806f748594 181,324-326,328-329
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_4286e0a2407cca::t_66047035965e0b 1888
+  s_4286e0a2407cca::t_8e32806f748594 2656
+  s_4286e0a2407cca::t_034273c6587176 186,446,776,778-779,1744,1750,1812,1814-1815,1832,1886-1887,1898-1900,1923,2292-2305,2389,2580-2581,2585,2587,2589-2590,2593-2595,2599-2604,2883,2886-2888
+Assets/_Scripts/Battle/View/BuildingFractureView.cs
+  s_4286e0a2407cca::t_3e22e6bd3ea1e4 15-20,31,33,35,39,43-69,75-76,78,81-84,89-92,98-103,105-112,115-144,146-154,156-162,165-166,174-175,177,179-180,182,184,186-188,208-209,220,230-254,264-268,282-284,290,293-294,296,299-300
+  s_4286e0a2407cca::t_755c17108987bf 339,341-346,348,350-357,359-386,394-398,400,402-408,410-425,427
+  s_4286e0a2407cca::t_92fec43fb7f212 167-173
+Assets/Resources/Battle/BuildingMotion/alchemy_workshop_light.png.meta
+  s_4286e0a2407cca::t_b568834b728afb 1-29
+Assets/_Scripts/Battle/View/BattleHud.BuildingShop.cs
+  s_4286e0a2407cca::t_879159b3be71d1 25,169,173,175,186-195
+  s_4286e0a2407cca::t_f58e04dc10dcda 196-197
+Assets/_Scripts/Battle/View/BuildingMotion.cs.meta
+  s_4286e0a2407cca::t_a167cafa7cd2d8 1-8
+tools/tests/unit-video/UnitViewDependencies.cs
+  s_4286e0a2407cca::t_4cb9a06fae604f 10-17,28-33,48-55,72,78,83-85
+  s_4286e0a2407cca::t_64bfbf9a1e1421 92
+Assets/Resources/Battle.meta
+  s_4286e0a2407cca::t_a167cafa7cd2d8 1-5
+Assets/_Scripts/Battle/View/BannerChestView.cs.meta
+  s_4286e0a2407cca::t_a167cafa7cd2d8 1-8
+Assets/Resources/Battle/BuildingMotion/alchemy_workshop_paint.png.meta
+  s_4286e0a2407cca::t_b568834b728afb 1-29
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_4286e0a2407cca::t_052c904589c02a 167,170-171
+  s_4286e0a2407cca::t_06ec4792508c48 172
+Assets/_Scripts/Battle/View/BattleBoard.cs
+  s_4286e0a2407cca::t_6976b516ef8062 184-185,342-344,385-397,401,408,412-414,416,418-429,515,519-524
+  s_4286e0a2407cca::t_66047035965e0b 154-155
+ArtSources/Buildings/README.md
+  s_4286e0a2407cca::t_bbd3149f3172b0 3-5,12-13,19-22,26-27
+Assets/_Scripts/Battle/View/BuildingAssemblyView.cs.meta
+  s_4286e0a2407cca::t_a167cafa7cd2d8 1-8
+Assets/_Scripts/Battle/View/BuildingSiteVfx.cs
+  s_4286e0a2407cca::t_8e32806f748594 109-111,134
+  s_4286e0a2407cca::t_cdba68af7ded9f 8,41,61-62,74,76-77,86-87,105,107-108,112-113,137-138,166-174
+tools/verify-building-motion.py
+  s_4286e0a2407cca::t_bbd3149f3172b0 1-75
+Assets/_Scripts/Battle/View/BuildingMotion.cs
+  s_4286e0a2407cca::t_cb642b3b217492 97-99
+  s_4286e0a2407cca::t_e439ccfff8e592 17,89,115
+  s_4286e0a2407cca::t_6a48dfe99201f9 1-16,18-88,90-96,100-114,116-133
+ArtSources/Buildings/paint.py
+  s_4286e0a2407cca::t_0a59879c0159fe 39,46,50,351-373,376-379,384,418-421,442-443
+  s_4286e0a2407cca::t_a8b4a532a61b59 232,260-261,264
+Assets/_Scripts/Battle/View/BuildingAssemblyView.cs
+  s_4286e0a2407cca::t_f9b334259b6060 1-23,27-68,76,78-82,84-101,103,116-122,124-130,132-150,158-227
+  s_4286e0a2407cca::t_e439ccfff8e592 24-25,83,102,104-115,123,131,151-152
+  s_4286e0a2407cca::t_7cf172e2f5a6f2 26,69-75,77,153-157
+Assets/_Scripts/Battle/View/BannerChestView.cs
+  s_4286e0a2407cca::t_6976b516ef8062 1-7,9-31,33-67,78-96
+  s_4286e0a2407cca::t_3c062ff729acc1 73-77
+  s_4286e0a2407cca::t_7542db66393614 8,32,68-72
+Assets/Resources/Audios/Building.meta
+  s_4286e0a2407cca::t_a242a6df0bee56 1-5
+Assets/Resources/Audios/Building/bell.wav.meta
+  s_4286e0a2407cca::t_c57b394dc2bb1b 1-17
+Assets/Resources/Audios/Building/collapse.wav.meta
+  s_4286e0a2407cca::t_f58343fe24a93b 1-17
+Assets/Resources/Audios/Building/lock.wav.meta
+  s_4286e0a2407cca::t_d9e08050ff74cf 1-17
+Assets/Resources/Audios/Building/stone.wav.meta
+  s_4286e0a2407cca::t_584d2d173ca2cf 1-17
+Assets/Resources/Audios/Building/timber.wav.meta
+  s_4286e0a2407cca::t_15a431b2309ecd 1-17
+Assets/Resources/Battle/BuildingMotion/alchemy_workshop.json
+  s_4286e0a2407cca::t_b73574dcb535a1 1
+Assets/Resources/Battle/BuildingMotion/alchemy_workshop.json.meta
+  s_4286e0a2407cca::t_f7265decd9a024 1-4
+Assets/Resources/Battle/BuildingMotion/favonius_banner.json
+  s_4286e0a2407cca::t_4d151b1e38c302 1
+Assets/Resources/Battle/BuildingMotion/favonius_banner.json.meta
+  s_4286e0a2407cca::t_58f0b59bf666c0 1-4
+Assets/Resources/Battle/BuildingMotion/favonius_banner_light.png.meta
+  s_4286e0a2407cca::t_37dac05849c601 1-29
+Assets/Resources/Battle/BuildingMotion/favonius_banner_paint.png.meta
+  s_4286e0a2407cca::t_7bc3cd0590128c 1-29
+Assets/Resources/Battle/BuildingMotion/favonius_cathedral.json
+  s_4286e0a2407cca::t_ec84d0ddf7a883 1
+Assets/Resources/Battle/BuildingMotion/favonius_cathedral.json.meta
+  s_4286e0a2407cca::t_b782e9667c97a3 1-4
+Assets/Resources/Battle/BuildingMotion/favonius_cathedral_light.png.meta
+  s_4286e0a2407cca::t_1ff42f5199f1bc 1-29
+Assets/Resources/Battle/BuildingMotion/favonius_cathedral_paint.png.meta
+  s_4286e0a2407cca::t_bcbd6d3faf1ebb 1-29
+Assets/Resources/Battle/BuildingMotion/good_hunter.json.meta
+  s_4286e0a2407cca::t_a30e67efad64b3 1-4
+Assets/Resources/Battle/BuildingMotion/good_hunter_light.png.meta
+  s_4286e0a2407cca::t_5fb7ceec261362 1-29
+Assets/Resources/Battle/BuildingMotion/good_hunter_paint.png.meta
+  s_4286e0a2407cca::t_05e2a71eac7902 1-29
+Assets/Resources/Battle/BuildingMotion/knights_of_favonius.json
+  s_4286e0a2407cca::t_a856de6349fef2 1
+Assets/Resources/Battle/BuildingMotion/knights_of_favonius.json.meta
+  s_4286e0a2407cca::t_496abac2bbdeee 1-4
+Assets/Resources/Battle/BuildingMotion/knights_of_favonius_light.png.meta
+  s_4286e0a2407cca::t_68673ccf1c02b4 1-29
+Assets/Resources/Battle/BuildingMotion/knights_of_favonius_paint.png.meta
+  s_4286e0a2407cca::t_45f3dccd403d2c 1-29
+Assets/Resources/Battle/BuildingMotion/protocol_core.json
+  s_4286e0a2407cca::t_b9ea05c1717809 1
+Assets/Resources/Battle/BuildingMotion/protocol_core.json.meta
+  s_4286e0a2407cca::t_45027148b5661f 1-4
+Assets/Resources/Battle/BuildingMotion/protocol_core_light.png.meta
+  s_4286e0a2407cca::t_723a3efa3d8a8e 1-29
+Assets/Resources/Battle/BuildingMotion/protocol_core_paint.png.meta
+  s_4286e0a2407cca::t_4d49ba62dcce7e 1-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "20bf2dcc06a02b9c0bfab1c6f213431d6aa00b1d",
+  "prompts": {},
+  "sessions": {
+    "s_4286e0a2407cca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25de5-b825-70e3-bcf6-697bfa5f3f15",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_034273c6587176": 3,
+    "t_052c904589c02a": 3,
+    "t_0a59879c0159fe": 3,
+    "t_0ce4a23eed0ad4": 3,
+    "t_3c062ff729acc1": 3,
+    "t_3e22e6bd3ea1e4": 5,
+    "t_46d82a4008f6d0": 3,
+    "t_4cb9a06fae604f": 3,
+    "t_5c3bb1a1ee9ec5": 5,
+    "t_5ec85a418353bd": 3,
+    "t_64bfbf9a1e1421": 3,
+    "t_66047035965e0b": 3,
+    "t_6976b516ef8062": 3,
+    "t_6a48dfe99201f9": 3,
+    "t_70498a81a864f9": 3,
+    "t_7542db66393614": 3,
+    "t_755c17108987bf": 5,
+    "t_7cf172e2f5a6f2": 3,
+    "t_7ef0b570bf49f4": 3,
+    "t_879159b3be71d1": 3,
+    "t_8b4d1d295d887f": 3,
+    "t_8e32806f748594": 5,
+    "t_8e9c436e7ca9b8": 3,
+    "t_a01e49f9509b63": 4,
+    "t_a167cafa7cd2d8": 3,
+    "t_a8b4a532a61b59": 3,
+    "t_b568834b728afb": 3,
+    "t_b801ebe7d92171": 3,
+    "t_bbd3149f3172b0": 3,
+    "t_cb642b3b217492": 4,
+    "t_cdba68af7ded9f": 3,
+    "t_dcc39053481d4a": 3,
+    "t_e439ccfff8e592": 5,
+    "t_ed74be46bcd031": 3,
+    "t_f2e225173944f3": 3,
+    "t_f9b334259b6060": 3
+  }
+}
