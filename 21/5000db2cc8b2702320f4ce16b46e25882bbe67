@@ -1,0 +1,30 @@
+Assets/Localization/UnitDescription_zh-TW.asset
+  s_4b139939767941::t_142f7131c2d756 66,146,150,154,158,162,166
+Assets/Localization/UnitDescription_ja.asset
+  s_4b139939767941::t_142f7131c2d756 66,146,150,154,158,162,166
+Assets/Localization/UnitDescription_ru.asset
+  s_4b139939767941::t_142f7131c2d756 126-137,335-345,349-363,367-379,383-397,401-412,416-427
+Assets/Localization/UnitDescription_zh-Hans.asset
+  s_4b139939767941::t_142f7131c2d756 66,146,150,154,158,162,166
+Assets/Localization/UnitDescription_en.asset
+  s_4b139939767941::t_142f7131c2d756 76-77,175-176,180-182,186-188,192-194,198-200,204-205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "215000db2cc8b2702320f4ce16b46e25882bbe67",
+  "prompts": {},
+  "sessions": {
+    "s_4b139939767941": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f74-01b4-7ba0-b9aa-572f8b20b05f",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_142f7131c2d756": 1
+  }
+}
