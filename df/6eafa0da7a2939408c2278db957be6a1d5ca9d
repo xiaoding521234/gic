@@ -1,0 +1,23 @@
+Assets/Resources/Configs/UnitConfig.asset
+  s_301449855db0f0::t_8b5da417e8855f 3319,3321,3343,3438,3440,3462,3553,3555,3577,3678,3680,3702,3784,3786,3808,3896,3898,3920
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_301449855db0f0::t_c64cc55786137e 144,232-234,597,622,649,668
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_301449855db0f0::t_7cb919ca7bbb80 39,48,152-154,171-172,184-186,197,256,258,265,583-615
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "df6eafa0da7a2939408c2278db957be6a1d5ca9d",
+  "prompts": {},
+  "sessions": {
+    "s_301449855db0f0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f76-261c-7b12-8d47-8e9587bc1c16",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
