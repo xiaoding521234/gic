@@ -96,10 +96,8 @@ namespace GIC.Data
             /// 可视化=视觉即判定，判定恒在地面格）；血条/名字/Buff 行挂倾斜组随浮空同步抬高</summary>
             public float 离地高度 = 0.05f;
 
-            /// <summary>立牌额外缩放（2026-09-27 拍板新增，乘在 BattlePlayer「全身立牌放大倍数」之上；
-            /// 1=不缩放。**2026-11-09 起承担「设定身高比例」**——基准=凯亚 185cm 记 1.0，
-            /// 其余角色 = 设定身高 ÷ 185（芭芭拉 160→0.865、安柏 158→0.854）。配合下面的
-            /// 立牌主体占比，立牌主体（不是画布）的屏上高度恒 = 0.55 × 本值）</summary>
+            /// <summary>立牌额外缩放，乘在 BattlePlayer「全身立牌放大倍数」之上，1=不额外缩放。
+            /// 角色以凯亚 185cm = 1 为基准；建筑按底座与立面比例调整，只改外观，不改变判定直径。</summary>
             public float 额外缩放 = 1f;
 
             /// <summary>立牌主体占比（2026-11-09 新增；0 或 1=按画布高直接铺满，旧行为）：待机立牌动画
@@ -165,11 +163,10 @@ namespace GIC.Data
             /// 两客户端预览四处同读，改配置即全链路响应）</summary>
             public bool 与友方互不阻挡 = false;
 
-            /// <summary>受击圆柱直径（格=世界单位；2026-09-29 协议核心批新增）：连续命中判定的
-            /// per-unit 受击体直径（docs/05 §5.3「受击体=立牌真实大小的圆柱」），底座圆盘同源可视化
-            /// （视觉即判定）、选中弧光贴紧值按它折算。0=未指定回落全局 BattleMetrics.UnitCylinderDiameter
-            /// （0.42——消费侧经 BattleMetrics.CylinderDiameterOf 单出口解析，Data 层勿反向引用 Battle 常量）；
-            /// 协议核心=0.8（近乎占满格，大目标易命中=攻城手感）</summary>
+            /// <summary>即时制体积：占地、碰撞、受击与底座圆盘共用的直径（格=世界单位）。
+            /// 建筑按底座宽度配置，不按尖顶高度。0=由 BattleMetrics.CylinderDiameterOf 解析默认值。</summary>
+            [InspectorName("体积（受击圆柱直径）")]
+            [Min(0f), Tooltip("单位：格。占地、阻挡、受击和底座圆盘共用此直径；0 使用默认值。")]
             public float 受击圆柱直径 = 0f;
 
             [Header("重量（弹性碰撞的质量，2026-11-08）")]
@@ -400,10 +397,7 @@ namespace GIC.Data
                 }
             }
 
-            /// <summary>单位体积单出口（2026-09-27 复审收口：原「Building?2:1」在 Unit.Volume 与部署校验各写一份=双源，
-            /// 违反 docs/20 §1.6 判定规则字段单源）。docs/05 §5.3：角色/造物=1、建筑=2，格子体积容量 3——
-            /// 体积判定在阻挡规则之上，无视阻挡配置不可绕过。消费方=Unit.Volume（移动/占据）与
-            /// DeployUnitExecutor.IsDeployCellValid（部署预判，实例化前）两链路同读</summary>
+            /// <summary>旧格轨的体积计数，保留给旧快照字段。即时制不使用格容量，以受击圆柱直径判定。</summary>
             public int GetVolume() => unitType == UnitType.Building ? 2 : 1;
 
             /// <summary>

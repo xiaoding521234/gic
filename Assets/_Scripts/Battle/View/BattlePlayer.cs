@@ -45,8 +45,9 @@ namespace GIC.Battle
 
 
 
+        internal const float DefaultFullBodyStandeeScale = 2f;
         [Tooltip("全身立牌（UnitData.立牌图）放大倍数：全身立绘人物在图中占比小，放大对齐头像版人物观感（2026-09-21 先试 2.5；2026-09-27 拍板 2.5→2：站立全身图 tight bounds 撑满 1.375 格超格子、且比安柏视频立牌（主体仅占帧 69~87%）高 15~45%，降至 2 后显示高=1.1 格）；血条/名字/Buff 行尺寸不变、随立牌顶抬高；头像版（无立牌图回落 avatar）恒为原尺寸")]
-        [SerializeField, Min(0.1f)] private float 全身立牌放大倍数 = 2f;
+        [SerializeField, Min(0.1f)] private float 全身立牌放大倍数 = DefaultFullBodyStandeeScale;
 
         [Header("地脉灵魂表现（决策九十一，2026-10-25）")]
         [Tooltip("灵魂立牌不透明度（半透明冰蓝 tint 强度——「认出是谁的灵魂」）")]
@@ -1942,11 +1943,17 @@ namespace GIC.Battle
             return d.unitType != UnitType.Building;
         }
 
+        internal (Quaternion Facing, float Tilt) StandeeOrientation => (_billboardRotation, 立牌后倾角);
+
         internal float DeploySpriteHeight(UnitConfig.UnitData data)
-            => UnitView.AvatarHeight * (data.立牌图 != null ? 全身立牌放大倍数 : 1f) * data.额外缩放
-                * (data.unitType != UnitType.Building && UnitTierHelper.FromStars(data.starLevel) == UnitTier.Familiar
-                    ? BattleMetrics.FamiliarVisualScale : 1f)
-                / (data.立牌主体占比 > 0.05f ? Mathf.Min(data.立牌主体占比, 1.2f) : 1f);
+        {
+            bool familiar = data.unitType != UnitType.Building && UnitTierHelper.FromStars(data.starLevel) == UnitTier.Familiar;
+            return UnitView.StandeeCanvasHeight(StandeeScale(data, familiar), data.立牌主体占比);
+        }
+
+        private float StandeeScale(UnitConfig.UnitData data, bool familiar)
+            => (data?.立牌图 != null ? 全身立牌放大倍数 : 1f) * (data?.额外缩放 ?? 1f)
+                * (familiar ? BattleMetrics.FamiliarVisualScale : 1f);
 
         private void CreateView(UnitState state, bool fromSnapshot = true, int? snapshotTick = null)
         {
@@ -1959,11 +1966,9 @@ namespace GIC.Battle
             bool isSoul = state.isSoul != 0;
 
             Sprite avatar = null;
-            bool useFullBody = false;
             VideoClip idleVideo = null;
             SkillConfig.SkillData moveVideo = null;
             var prewarmClips = new List<VideoClip>(); // 动作片预热线（决策四十五）：本单位全部技能动作视频（含 Move）
-            float unitScale = 1f;   // UnitData.额外缩放（2026-09-27 拍板：乘在全身立牌放大倍数之上，1=不缩放；2026-11-09 起=设定身高比例）
             float idleContentRatio = 1f; // UnitData.立牌主体占比（待机片人物主体占片高；1=不折算画布留白）
             float hoverHeight = 0f; // UnitData.离地高度（2026-09-27 拍板：飞行/悬浮单位纸片人整体上浮）
             float standForward = 0f; // UnitData.立牌前移（2026-10-14 拍板：俯视立牌视觉重心补偿，0=不移动）
@@ -1977,8 +1982,7 @@ namespace GIC.Battle
             {
                 _unitNames[state.unitId] = unitName; // 战斗语音：命令只带 unitId，这里登记角色身份
                 // 全身立牌（立牌图）人物占比小，按 Inspector 倍数整体放大；缺立牌图的单位回落头像原尺寸
-                useFullBody = unitData.立牌图 != null;
-                avatar = useFullBody ? unitData.立牌图 : unitData.avatar;
+                avatar = unitData.立牌图 != null ? unitData.立牌图 : unitData.avatar;
                 // （单位名世界空间文本已随 2026-10-06 命座徽章批退役——名字显示改血条上方命座数字）
                 // 立牌循环动画（B-S3 视频路线）：视频（绿幕+运行时 ChromaKey 抠色）；null=静态立牌兜底
                 // （序列帧路线已退役——2026-10-05 拍板全库移除，旧尝试遗留零单位在用）。
@@ -1996,7 +2000,6 @@ namespace GIC.Battle
                         if (!prewarmClips.Contains(d.当前动作片)) prewarmClips.Add(d.当前动作片);
                         if (moveVideo == null && d.skillType == SkillType.Move) moveVideo = d;
                     }
-                unitScale = unitData.额外缩放;
                 idleContentRatio = unitData.立牌主体占比;
                 hoverHeight = unitData.离地高度;
                 standForward = unitData.立牌前移;
@@ -2014,7 +2017,6 @@ namespace GIC.Battle
             // 眷属档（2026-11-09 眷属批）：立牌整体 70% + 头顶条整体 0.7 且无刻度（体现「比伙伴低廉」）。
             // 一次解析两处复用（建场缩放 / 命座徽章显隐同源），避免重复查配置
             bool familiarTier = ResolveIsFamiliar(state);
-            float tierVisualScale = familiarTier ? BattleMetrics.FamiliarVisualScale : 1f;
             // 有房间玩家色时底座用房间色；调试直开时按本端队伍兜底。
             string localPlayerId = _localPlayerIdResolver?.Invoke();
             var localTeam = string.IsNullOrEmpty(localPlayerId) ? TeamType.A : _teamOfResolver?.Invoke(localPlayerId) ?? TeamType.A;
@@ -2024,7 +2026,7 @@ namespace GIC.Battle
                 _billboardRotation, 立牌后倾角, state.hp, state.maxHp,
                 // 眷属立牌整体缩到 70%（2026-11-09 用户拍板「眷属单位要缩小为 70%」）——判定圆柱另有
                 // FamiliarCylinderDiameter=0.35（BattleMetrics 单源，随快照下发），两者互相独立
-                (useFullBody ? 全身立牌放大倍数 : 1f) * unitScale * tierVisualScale, idleVideo, hoverHeight,
+                StandeeScale(unitData, familiarTier), idleVideo, hoverHeight,
                 state.cylinderDiameter, standForward, buildingModel, buildingModelWidth,
                 idleContentRatio, attackStand, paperdollAction); // per-unit 受击圆柱直径（协议核心批：快照真源与 Host 判定同源——眷属快照已解析为 0.35）；立牌前移（俯视立牌格心视觉补偿）；主体占比（2026-11-09 尺寸归一化）；攻击立牌图+程序化动作（2026-11-09 低成本眷属表现）
             bool followsSurface = !isSoul && hoverHeight <= 0f && unitData?.unitType != UnitType.Building

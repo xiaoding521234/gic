@@ -3316,9 +3316,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 1.40
+    "\u989D\u5916\u7F29\u653E": 1.30
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.25
+    "\u7ACB\u724C\u524D\u79FB": 0.23
     hideInBackpack: 0
     starLevel: 5
     deployCost: -64
@@ -3340,7 +3340,7 @@ MonoBehaviour:
     blockEnemies: 1
     blockedByEnemies: 1
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 0
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.98
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64
@@ -3435,9 +3435,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 1.04
+    "\u989D\u5916\u7F29\u653E": 0.86
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.13
+    "\u7ACB\u724C\u524D\u79FB": 0.11
     hideInBackpack: 0
     starLevel: 1
     deployCost: 50
@@ -3459,7 +3459,7 @@ MonoBehaviour:
     blockEnemies: 0
     blockedByEnemies: 0
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.44
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64
@@ -3550,9 +3550,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 0.92
+    "\u989D\u5916\u7F29\u653E": 0.76
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.18
+    "\u7ACB\u724C\u524D\u79FB": 0.15
     hideInBackpack: 0
     starLevel: 2
     deployCost: -64
@@ -3574,7 +3574,7 @@ MonoBehaviour:
     blockEnemies: 0
     blockedByEnemies: 0
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.78
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64
@@ -3675,9 +3675,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 1.28
+    "\u989D\u5916\u7F29\u653E": 1.35
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.22
+    "\u7ACB\u724C\u524D\u79FB": 0.23
     hideInBackpack: 0
     starLevel: 3
     deployCost: -64
@@ -3699,7 +3699,7 @@ MonoBehaviour:
     blockEnemies: 0
     blockedByEnemies: 0
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 1.20
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64
@@ -3781,9 +3781,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 1.35
+    "\u989D\u5916\u7F29\u653E": 1.54
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.24
+    "\u7ACB\u724C\u524D\u79FB": 0.27
     hideInBackpack: 0
     starLevel: 3
     deployCost: -64
@@ -3805,7 +3805,7 @@ MonoBehaviour:
     blockEnemies: 0
     blockedByEnemies: 0
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 1.06
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64
@@ -3893,9 +3893,9 @@ MonoBehaviour:
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u7F29\u653E": 1
     "\u4E13\u5C5E\u5F39\u5C04\u7269\u65CB\u8F6C\u901F\u5EA6": 0
     "\u79BB\u5730\u9AD8\u5EA6": 0
-    "\u989D\u5916\u7F29\u653E": 0.92
+    "\u989D\u5916\u7F29\u653E": 0.80
     "\u7ACB\u724C\u4E3B\u4F53\u5360\u6BD4": 1
-    "\u7ACB\u724C\u524D\u79FB": 0.18
+    "\u7ACB\u724C\u524D\u79FB": 0.16
     hideInBackpack: 0
     starLevel: 2
     deployCost: -64
@@ -3917,7 +3917,7 @@ MonoBehaviour:
     blockEnemies: 0
     blockedByEnemies: 0
     "\u4E0E\u53CB\u65B9\u4E92\u4E0D\u963B\u6321": 1
-    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.8
+    "\u53D7\u51FB\u5706\u67F1\u76F4\u5F84": 0.86
     "\u91CD\u91CF": 20
     selfElement: 0
     "\u653B\u51FB\u89C6\u91CE": -64

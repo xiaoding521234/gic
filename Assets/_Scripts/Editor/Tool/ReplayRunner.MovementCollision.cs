@@ -36,7 +36,7 @@ namespace GIC.Editor
             RunCase("完全不可达的新落点不会吞掉原路径", VerifyClampedNoOpKeepsRoute);
             RunCase("点走对向和摇杆对向均侧让，不交换穿透", VerifyHeadOnMovement);
             RunCase("右侧贴建筑，点走和摇杆改走左侧", VerifyOpenShoulder);
-            RunCase("右侧只能迈一厘米时，不在死角抖动或顶走友军", () => VerifyOpenShoulder(coreZ: 84));
+            RunCase("右侧只能迈一厘米时，不在死角抖动或顶走友军", () => VerifyOpenShoulder(coreClearanceCm: 1));
             RunCase("地面绕建筑；在途新障碍可重新规划", VerifyStaticDetour);
             RunCase("尸体按原有空地层挡，飞越地面建筑", VerifyCorpsePlanes);
             RunCase("同拍转角播放经过真路点，不补间穿水", VerifyTraceCorner);
@@ -45,6 +45,7 @@ namespace GIC.Editor
             RunCase("25cm 窄水跨步，松开后在对岸停止且双端与回放逐拍一致", VerifyFineCrossingSync);
             RunCase("脚下融冰与跨步两岸失效均退回原岸", VerifyFineTerrainRetreat);
             RunCase("连续部署在厘米位置结算，失败不扣费", VerifyFineDeployment);
+            RunCase("旗帜和总部使用各自的部署占地与碰撞直径", VerifyBuildingFootprintDeployment);
             RunCase("破雾效率默认/覆写、取最大值、不在视野时续存进度", VerifyFogRates);
             RunCase("未破雾禁止圆体通过和部署，安柏完成后摇杆可通过", VerifyFogTraversal);
             RunCase("同批输入下双端与回放的破雾与移动状态一致", VerifyFogSync);
@@ -148,6 +149,9 @@ namespace GIC.Editor
         private static int CollisionRadius(Unit unit)
             => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(unit) * CellMetrics.CellSizeCm * 0.5f);
 
+        private static int CoreContactDistance(AmberTickFixture fixture, Unit unit)
+            => CollisionRadius(unit) + CollisionRadius(fixture.Sim.GetLivingCore(AmberTickFixture.P1));
+
         private static long MovementDistanceSq(Vector2Int a, Vector2Int b)
         {
             long x = (long)a.x - b.x, z = (long)a.y - b.y;
@@ -164,7 +168,8 @@ namespace GIC.Editor
                 unit.GetUnitComponent<UnitStats>().SetBaseValue(StatType.MoveSpeed, 60);
                 f.MoveTo(unit, AmberTickFixture.P1, 186, 150);
                 var path = f.Sim.ActiveMovers.Single();
-                f.Spawn(0, UnitName.ProtocolCore, 250, 150); // The obstacle did not exist at path issuance.
+                // Place the contact at 185cm regardless of the core's configured size.
+                f.Spawn(0, UnitName.ProtocolCore, 185 + CoreContactDistance(f, unit), 150);
                 f.StepTo(1);
                 Expect(path.Blocked == swept && path.Arrived != swept
                     && f.Sim.GetPosCm(unit) == new Vector2Int(swept ? 185 : 186, 150), "末步落点或版本闸错误");
@@ -176,8 +181,9 @@ namespace GIC.Editor
             using var f = new AmberTickFixture(replay: true);
             var a = f.Spawn(0, UnitName.Kaeya, 137, 150);
             var b = f.Spawn(0, UnitName.Kaeya, 185, 150);
-            var core = f.Spawn(0, UnitName.ProtocolCore, 250, 150);
-            int contact = CollisionRadius(b) + CollisionRadius(core);
+            int contact = CoreContactDistance(f, b);
+            var corePos = new Vector2Int(185 + contact, 150);
+            var core = f.Spawn(0, UnitName.ProtocolCore, corePos.x, corePos.y);
             f.StepTo(1);
             Expect(f.Sim.GetPosCm(a) == new Vector2Int(135, 150) && f.Sim.GetPosCm(b) == new Vector2Int(185, 150),
                 "贴墙一方没有合法退路，另一方应让出重叠");
@@ -188,7 +194,7 @@ namespace GIC.Editor
                 Expect(MovementDistanceSq(f.Sim.GetPosCm(b), f.Sim.GetPosCm(core)) >= (long)contact * contact,
                     $"第 {i} 拍把同队单位压进建筑");
             }
-            Expect(f.Sim.GetPosCm(core) == new Vector2Int(250, 150), "建筑被推动");
+            Expect(f.Sim.GetPosCm(core) == corePos, "建筑被推动");
 
             using var open = new AmberTickFixture(replay: true);
             a = open.Spawn(0, UnitName.Kaeya, 325, 250);
@@ -247,15 +253,16 @@ namespace GIC.Editor
             }
         }
 
-        private static void VerifyOpenShoulder() => VerifyOpenShoulder(coreZ: 85);
+        private static void VerifyOpenShoulder() => VerifyOpenShoulder(coreClearanceCm: 0);
 
-        private static void VerifyOpenShoulder(int coreZ)
+        private static void VerifyOpenShoulder(int coreClearanceCm)
         {
             foreach (bool useStick in new[] { false, true })
             {
                 using var f = new AmberTickFixture(replay: true);
                 var walker = f.Spawn(0, UnitName.Kaeya, 125, 150);
                 var ally = f.Spawn(0, UnitName.Kaeya, 175, 150);
+                int coreZ = 150 - CoreContactDistance(f, walker) - coreClearanceCm;
                 var core = f.Spawn(0, UnitName.ProtocolCore, 125, coreZ);
                 int allyTouch = CollisionRadius(walker) + CollisionRadius(ally);
                 int coreTouch = CollisionRadius(walker) + CollisionRadius(core);
@@ -572,6 +579,39 @@ namespace GIC.Editor
                 && confirmed.SequenceEqual(new[] { (1, false), (2, true) })
                 && f.Sim.Units.Values.Any(unit => f.Sim.GetPosCm(unit) == new Vector2Int(x, z)),
                 "合法部署必须保留厘米落点，并对这次请求发出成功结果");
+        }
+
+        private static void VerifyBuildingFootprintDeployment()
+        {
+            using var f = new AmberTickFixture(fineTerrain: true);
+            const string player = AmberTickFixture.P1;
+            var core = f.Sim.GetLivingCore(player);
+            var center = new Vector2Int(250, 150);
+            f.Sim.SetPosCm(core, center.x, center.y);
+            var config = Resources.Load<UnitConfig>("Configs/UnitConfig");
+            var flag = config.GetUnitData(UnitName.FavoniusBanner);
+            var headquarters = config.GetUnitData(UnitName.KnightsOfFavonius);
+            int coreRadius = RTSMovementSystem.RadiusCmOf(core);
+            var flagContact = center + new Vector2Int(coreRadius + DeployUnitExecutor.RadiusOf(flag), 0);
+            var hqContact = center + new Vector2Int(coreRadius + DeployUnitExecutor.RadiusOf(headquarters), 0);
+            BattleTerrainRules.Placement Check(Vector2Int point, UnitConfig.UnitData data)
+                => DeployUnitExecutor.CheckDeployPoint(f.Sim, player, point, data);
+
+            Expect(Check(flagContact, flag) == BattleTerrainRules.Placement.Allowed
+                && Check(flagContact - Vector2Int.right, flag) == BattleTerrainRules.Placement.Occupied
+                && Check(flagContact, headquarters) == BattleTerrainRules.Placement.Occupied
+                && Check(hqContact, headquarters) == BattleTerrainRules.Placement.Allowed,
+                "部署必须在各自圆体的接触边界放行，不能让大建筑挤进小建筑的落点");
+            var edge = new Vector2Int(50, center.y);
+            Expect(Check(edge, flag) == BattleTerrainRules.Placement.Allowed
+                && Check(edge, headquarters) == BattleTerrainRules.Placement.OutsideMap,
+                "靠边部署须校验整个建筑占地，而不是只校验圆心");
+
+            var building = f.Spawn(0, headquarters.unitName, hqContact.x, hqContact.y);
+            var state = f.Sim.BuildUnitState(AmberTickFixture.Id(building), building);
+            Expect(RTSMovementSystem.RadiusCmOf(building) == DeployUnitExecutor.RadiusOf(headquarters)
+                && BattleMetrics.CylinderDiameterOf(state) == headquarters.受击圆柱直径,
+                "部署、落地后的碰撞和快照底座必须同读总部的直径");
         }
     }
 }

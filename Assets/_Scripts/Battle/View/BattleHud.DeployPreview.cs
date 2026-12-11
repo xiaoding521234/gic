@@ -212,8 +212,9 @@ namespace GIC.Battle
             _deployAllowed = BattleViewFactory.CreateTransparentUnlitMaterial(new Color(0.28f, 0.96f, 0.60f, 0.97f));
             _deployDenied = BattleViewFactory.CreateTransparentUnlitMaterial(new Color(1f, 0.32f, 0.30f, 0.97f));
             float diameter = 2f * DeployUnitExecutor.RadiusOf(data) / CellMetrics.ChunkSizeCm;
+            bool building = data.unitType == UnitType.Building;
             GameObject ring;
-            if (data.unitType == UnitType.Building)
+            if (building)
             {
                 _deployPending = BattleViewFactory.CreateTransparentUnlitMaterial(new Color(1f,.74f,.38f,.88f));
                 _deployAllowed.color = new Color(.55f,.94f,1f,.94f);
@@ -242,21 +243,22 @@ namespace GIC.Battle
 
             var card = new GameObject("Silhouette");
             card.transform.SetParent(_deployGhost.transform, false);
-            card.transform.localRotation = data.unitType == UnitType.Building
-                ? BattleViewFactory.StandeeFacing(_camera.GetComponent<Camera>() ?? _session.Player.ViewCamera) * Quaternion.Euler(55f, 0f, 0f)
-                : Quaternion.Euler(55f, 0f, 0f);
+            var player = _session.Player;
+            var (facing, tilt) = building ? player.StandeeOrientation : (Quaternion.identity, BattleViewFactory.StandeeTiltDegrees);
+            card.transform.localRotation = facing * Quaternion.Euler(tilt, 0f, 0f);
             card.layer = _deployGhost.layer;
             _deploySilhouette = card.AddComponent<SpriteRenderer>();
             var sprite = data.立牌图 != null ? data.立牌图 : data.avatar;
             _deploySilhouette.sprite = sprite;
             _deploySilhouette.sortingOrder = BattleMetrics.AvatarSortingOrder;
             if (sprite == null || sprite.bounds.size.y <= 0.001f) return;
-            float height = _session.Player.DeploySpriteHeight(data);
+            float height = player.DeploySpriteHeight(data);
             float scale = height / sprite.bounds.size.y;
             card.transform.localScale = Vector3.one * scale;
-            card.transform.localPosition = card.transform.localRotation * new Vector3(
-                -sprite.bounds.center.x * scale, -sprite.bounds.min.y * scale, 0f)
-                + new Vector3(0f, data.离地高度, data.立牌前移);
+            // 建筑前移沿立牌局部 -Z，与入场后的 AvatarTilt 一致。
+            var offset = facing * new Vector3(0f, data.离地高度, building ? -data.立牌前移 : data.立牌前移);
+            card.transform.localPosition = offset + card.transform.localRotation * new Vector3(
+                -sprite.bounds.center.x * scale, -sprite.bounds.min.y * scale, 0f);
         }
 
         private void ClearDeployGhost()

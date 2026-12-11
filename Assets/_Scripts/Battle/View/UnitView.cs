@@ -141,8 +141,7 @@ namespace GIC.Battle
         }
         private Color _baseColor = Color.white;
 
-        /// <summary>受击圆柱直径（协议核心批 2026-09-29：per-unit 受击体——Create 传入，0=回落全局 0.42；
-        /// 底座圆盘可视化同源=视觉即判定；OrbitBeamsWorld 选中弧光贴紧折算消费 BattleHud）</summary>
+        /// <summary>权威快照解析的受击圆柱直径；底座圆盘与选中弧光同源。</summary>
         private float _cylinderDiameter = BattleMetrics.UnitCylinderDiameter;
         public float CylinderDiameter => _cylinderDiameter;
 
@@ -229,6 +228,9 @@ namespace GIC.Battle
         private float _avatarDisplayHeight = AvatarHeight;
 
         internal const float AvatarHeight = 0.55f;
+
+        internal static float StandeeCanvasHeight(float avatarScale, float contentRatio)
+            => AvatarHeight * avatarScale / (contentRatio > 0.05f ? Mathf.Min(contentRatio, 1.2f) : 1f);
 
         // ==================== 立牌朝向（B-S4a 方向镜像，2026-09-29 拍板③：素材统一朝右单份复用） ====================
         // 行动方向 ∈ {上,左上,左,左下} → 朝左（水平镜像），其余 → 朝右；行动后保持（待机延续朝向）；
@@ -592,8 +594,7 @@ namespace GIC.Battle
                 // 主体真正同高（西风骑士立牌留白 4.4% → 不折算就白白矮一截）。0/1=不折算（旧行为）。
                 // 注意：_avatarDisplayHeight 恒=主体真实显示高（头顶条锚点=0.55×额外缩放，不随留白飘高），
                 // 只有 sprite 自身的画布高才折算
-                float spriteContentRatio = idleContentRatio > 0.05f ? Mathf.Min(idleContentRatio, 1.2f) : 1f;
-                float displayHeight = AvatarHeight * avatarScale / spriteContentRatio;
+                float displayHeight = StandeeCanvasHeight(avatarScale, idleContentRatio);
                 float worldHeight = baseSprite.bounds.size.y;
                 float scale = worldHeight > 0f ? displayHeight / worldHeight : 1f;
                 spriteGo.transform.localScale = Vector3.one * scale;
@@ -618,8 +619,7 @@ namespace GIC.Battle
                 // 画布里的空白留白不再让角色白矮（安柏待机片留白 0.759 vs 凯亚/芭芭拉 0.973）；
                 // 折算后各片主体屏上高 = AvatarHeight×avatarScale×（该片主体占片比 ÷ comp 归一），
                 // 头顶条锚点仍用 0.55×额外缩放（=真实身高），色条不随留白飘高
-                float contentRatio = idleContentRatio > 0.05f ? Mathf.Min(idleContentRatio, 1.2f) : 1f;
-                float videoDisplayHeight = AvatarHeight * avatarScale / contentRatio;
+                float videoDisplayHeight = StandeeCanvasHeight(avatarScale, idleContentRatio);
                 float videoAspect = idleVideo.height > 0 ? idleVideo.width / (float)idleVideo.height : 1f;
                 view._videoMaterial = BattleViewFactory.CreateChromaKeyMaterial();
                 view._videoMaterial.mainTexture = null;
@@ -646,8 +646,7 @@ namespace GIC.Battle
                 view.EnablePaperdollAction(attackSprite);
             }
 
-            // 玩家色底座圆盘（B5 连续判定：受击圆柱的可视化——直径=该单位受击圆柱直径
-            // （协议核心批 per-unit：默认 0.42/协议核心 0.8），视觉即判定，docs/18 决策二）。
+            // 玩家色底座圆盘直接显示单位受击圆柱直径。
             // 半透明投影感（2026-09-27 拍板：实体色板读作「坑/板」，
             // 脚站盘心显陷地——主因归圆盘，用户目检归因）；sortingOrder=-1 恒先画于一切 ≥0 透明件
             // （瞄准贴片 0/立牌 10/箭矢 12）之下、焊接水面（-2）之上——**2026-10-06 实证勘正**
@@ -666,7 +665,7 @@ namespace GIC.Battle
 
             // 不透明黑描边环（2026-10-06 拍板「底部圆盘加不透明黑色描边」；同日追拍「太粗了，砍一半」
             // =外露 7%→3.5%）：垫在盘缘正下方 0.001——环内半（46.5%~50%）被半透明盘压暗成自然过渡、
-            // 外半（50%~53.5%）露出纯黑实心描边（外露宽=盘径 3.5%，核心 0.8 大盘自动加粗）；
+            // 外半（50%~53.5%）露出纯黑实心描边（外露宽=盘径 3.5%，大盘自动加粗）；
             // opaque 队列+深度写入=天然画于水面/透明件之上（环更近相机，透明件在其像素处 ZTest 淘汰），
             // 与盘(-1)/水面(-2) 的 sortingOrder 透明排序体系正交——描边在水格上同样实心不被冲刷
             var outlineGo = BattleViewFactory.CreateRing(root.transform, "BaseDiscOutline",

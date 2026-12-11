@@ -20,7 +20,7 @@ namespace GIC.Editor
             VerifyLighting();
             VerifyBuildingArtwork();
             VerifyArticulatedBuildings();
-            Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight and articulated building artwork.");
+            Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight, building artwork and footprints.");
         }
 
         private static void VerifyLighting()
@@ -104,6 +104,7 @@ namespace GIC.Editor
             {
                 var art = BuildingMotion.Get(unit.unitName);
                 Require(art != null && art.FeatureIndex >= 0, $"{unit.unitName}: missing the shared artwork and joint layout.");
+                VerifyPaintedFootprint(unit, art);
                 for (int i = 0; i < art.Art.parts.Length; i++)
                 {
                     var part = art.Art.parts[i];
@@ -138,6 +139,18 @@ namespace GIC.Editor
                             "Damage must accumulate and then clear with HP restoration.");
                 }
             }
+        }
+
+        private static void VerifyPaintedFootprint(UnitConfig.UnitData unit, BuildingMotion art)
+        {
+            var footing = art.Art.parts.Single(part => part.id == "base");
+            var spriteSize = unit.立牌图.bounds.size;
+            float height = UnitView.StandeeCanvasHeight(BattlePlayer.DefaultFullBodyStandeeScale * unit.额外缩放, unit.立牌主体占比);
+            float paintedWidth = footing.Canvas.width * spriteSize.x / spriteSize.y * height;
+            float diameter = unit.受击圆柱直径;
+            // Allow the painted steps to extend past the contact circle, but keep the two comparable.
+            Require(diameter > 0f && diameter >= paintedWidth * .80f && diameter <= paintedWidth * 1.12f,
+                $"{unit.unitName}: collision diameter {diameter:F2} does not match the painted footing ({paintedWidth:F2} wide).");
         }
 
         private static void VerifyClock()

@@ -31,15 +31,12 @@ namespace GIC.Battle
         /// launchMs 到点再弹已支持，零客户端改动）</summary>
         public const float BuffLayerStaggerSeconds = 0.15f;
 
-        /// <summary>单位受击/碰撞圆柱直径（世界单位=格；底座圆盘可视化同源，视觉即判定——docs/18 决策二）。
-        /// **决策九十五（蓝图 §3.2）**：碰撞圆=受击圆柱统一 0.5 格（「体积=1/4 格」拍板释义——
-        /// 1 格 2×2 容 4 个单位；per-unit 覆写保留、协议核心 0.8 不变；旧基线 0.42 已换代，
-        /// 底座圆盘视觉随常量自动放大）</summary>
+        /// <summary>未覆写时的标准受击/碰撞圆柱直径（世界单位=格）；底座圆盘可视化同源。</summary>
         public const float UnitCylinderDiameter = 0.5f;
 
         /// <summary>眷属（1~2★）碰撞/受击圆柱直径（2026-11-09 用户拍板「体积也从 50 改为 35」）：
         /// 与立牌缩到 70% 的视觉体量配套——眷属要「一眼看出比伙伴低廉」，挤在一起也用更小的圆；
-        /// 未显式配 受击圆柱直径 的眷属统一取本值（显式值仍优先，协议核心 0.8 不受影响）。
+        /// 未显式配 受击圆柱直径 的眷属统一取本值（显式值仍优先，建筑不参与眷属缩小）。
         /// 消费方=碰撞圆半径（移动/弹性分离）、投射物与线段命中判定、部署重叠校验、AI 驻位接触钳、
         /// 底座圆盘与选中弧光视觉——全部经 CylinderDiameterOf 三重载，改这一处即全链生效</summary>
         public const float FamiliarCylinderDiameter = 0.35f;
@@ -49,26 +46,15 @@ namespace GIC.Battle
         /// 只乘在立牌显示高（UnitData.额外缩放）之上，不影响判定圆柱（圆柱走 FamiliarCylinderDiameter）</summary>
         public const float FamiliarVisualScale = 0.7f;
 
-        /// <summary>per-unit 受击圆柱直径单出口（协议核心批 2026-09-29）：声明值>0 用声明值（协议核心=0.8，
-        /// 大目标易命中=攻城手感），0=回落全局 0.5（眷属回落 0.35）。四消费方同源：ProjectileResolver 接触判定
-        /// （Host 权威）、EffectCompiler.WouldHitProjectile 命中预判（推荐色口径）、UnitView 底座圆盘视觉
-        /// （视觉即判定）、OrbitBeamsWorld 选中弧光贴紧折算</summary>
+        /// <summary>快照携带已解析的直径，供底座和命中预判使用；旧快照缺省时回落标准值。</summary>
         public static float CylinderDiameterOf(UnitState state)
             => state != null && state.cylinderDiameter > 0f ? state.cylinderDiameter : UnitCylinderDiameter;
 
-        /// <summary>per-unit 受击圆柱直径——活体 Unit 直读重载（P3：取代 RTSMovementSystem 旧
-        /// UnitState 哑实例传参〔P2 断裂面〕；UnitState 版消费方照旧）。未显式配置时按层级回落：
-        /// 眷属 1~2★=FamiliarCylinderDiameter、其余=UnitCylinderDiameter（2026-11-09 眷属批）</summary>
+        /// <summary>移动、受击与快照用的直径，与部署共用同一配置解析。</summary>
         public static float CylinderDiameterOf(Unit unit)
-        {
-            if (unit == null || unit.RawData == null) return UnitCylinderDiameter;
-            if (unit.RawData.受击圆柱直径 > 0f) return unit.RawData.受击圆柱直径;
-            return IsFamiliarLowCost(unit.RawData.unitType, unit.RawData.starLevel)
-                ? FamiliarCylinderDiameter : UnitCylinderDiameter;
-        }
+            => CylinderDiameterOf(unit != null ? unit.RawData : null);
 
-        /// <summary>per-unit 受击圆柱直径——UnitData 直读重载（P3 部署自由落点：部署单位尚未生成，
-        /// 从配置直读；三重载同口径=声明值优先、眷属回落 0.35、其余回落全局 0.5）</summary>
+        /// <summary>显式配置优先；未配置的眷属回落 0.35，其余回落 0.5。</summary>
         public static float CylinderDiameterOf(GIC.Data.UnitConfig.UnitData data)
         {
             if (data == null) return UnitCylinderDiameter;
@@ -77,8 +63,7 @@ namespace GIC.Battle
                 ? FamiliarCylinderDiameter : UnitCylinderDiameter;
         }
 
-        /// <summary>「廉价小兵」口径（2026-11-09 眷属批）：1~2★ 且**非建筑**——建筑不参与减小
-        /// （西风旗帜/猎鹿人餐馆等低星建筑保持 0.5 圆柱与全尺寸立牌）</summary>
+        /// <summary>只有非建筑的 1~2★ 单位使用眷属体积默认值。</summary>
         private static bool IsFamiliarLowCost(GIC.Data.UnitType unitType, int starLevel)
             => unitType != GIC.Data.UnitType.Building
                && GIC.Data.UnitTierHelper.FromStars(starLevel) == GIC.Data.UnitTier.Familiar;
