@@ -1833,6 +1833,50 @@ MonoBehaviour:
     m_Localized: "Part of the cathedral\u2019s excess healing restores Sanity."
     m_Metadata:
       m_Items: []
+  - m_Id: 84001
+    m_Localized: "Deal zone"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84002
+    m_Localized: "Alchemy"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84003
+    m_Localized: "Drop or tap"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84004
+    m_Localized: "Choose a card"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84005
+    m_Localized: "Cooling down"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84006
+    m_Localized: "Deck"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84007
+    m_Localized: "Drag to reorder \u00b7 Dealt cards stay \u00b7 Buildings pay to add cards"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84008
+    m_Localized: "Next to deal"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84009
+    m_Localized: "Dealt now"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84010
+    m_Localized: "Your deck is empty"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84011
+    m_Localized: "Next"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

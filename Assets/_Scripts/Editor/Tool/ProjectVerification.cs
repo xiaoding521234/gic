@@ -55,6 +55,7 @@ namespace GIC.Editor
                 LobbyPresentationSelfTest.Run();
                 BattleTerrainGeometrySelfTest.Run();
                 BuildingPresentationSelfTest.Run();
+                ReplayRunner.CheckDeckRotation();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);
                 Require(!frameSync.Contains("FAIL") && frameSync.Contains("PASS"), "Frame sync regression failed");

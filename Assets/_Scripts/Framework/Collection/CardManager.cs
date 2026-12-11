@@ -137,6 +137,34 @@ namespace GIC.Framework
             });
         }
 
+        /// <summary>移动卡组内一张卡，到目标卡的原位置；不改变收藏或入组资格。</summary>
+        public bool MoveDeckCard(int deckId, CardId moved, CardId target)
+        {
+            if (deckId < 0 || deckId >= DeckCount || moved == target) return false;
+            var order = CopyDeck(deckId).cards;
+            int from = order.IndexOf(moved), to = order.IndexOf(target);
+            if (from < 0 || to < 0) return false;
+            order.RemoveAt(from);
+            order.Insert(to, moved);
+            saveManager.Modify(s => s.progress.deckCardOrders[deckId].cards = order);
+            RebuildDeck(deckId);
+            return true;
+        }
+
+        internal void SetDeckMembership(int deckId, SaveCardData card, bool included)
+        {
+            var order = CopyDeck(deckId).cards;
+            order.Remove(card.id);
+            if (included) order.Add(card.id);
+            saveManager.Modify(s =>
+            {
+                if (included) card.AddToDeck(deckId);
+                else card.RemoveFromDeck(deckId);
+                s.progress.deckCardOrders[deckId].cards = order;
+            });
+            RebuildDeck(deckId);
+        }
+
         /// <summary>
         /// 新增卡组：尾部追加（新 deckId=当前数量，显示位也在末尾），空名（显示"卡组N"）。
         /// 达到上限返回 -1。返回新卡组 deckId。
@@ -151,6 +179,7 @@ namespace GIC.Framework
                 newId = p.deckNames.Count;
                 p.deckNames.Add("");
                 p.deckOrder.Add(newId);
+                p.deckCardOrders.Add(new SaveProgress.DeckCardOrder());
             });
             if (newId >= 0) RebuildDecksArray();
             return newId;
@@ -192,6 +221,7 @@ namespace GIC.Framework
 
                 p.deckOrder.Remove(deckId);
                 p.deckNames.RemoveAt(deckId);
+                p.deckCardOrders.RemoveAt(deckId);
 
                 // 当前卡组修正
                 if (p.currentDeck == deckId) p.currentDeck = succ;
@@ -235,14 +265,19 @@ namespace GIC.Framework
                 foreach (var card in s.ownedCards)
                     card.RemoveFromDeck(deckId);
                 var names = s.progress.deckNames;
-                if (deckId < names.Count) names[deckId] = name;
+                if (deckId < names.Count) names[deckId] = name ?? "";
+                var order = new List<CardId>();
                 foreach (var id in cards)
                 {
                     if (owned.TryGetValue(id, out var data))
+                    {
                         data.AddToDeck(deckId);
+                        if (!order.Contains(id)) order.Add(id);
+                    }
                     else
                         missing++;
                 }
+                s.progress.deckCardOrders[deckId].cards = order;
             });
             RebuildDeck(deckId);
             return missing;

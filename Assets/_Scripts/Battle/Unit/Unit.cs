@@ -75,6 +75,9 @@ namespace GIC.Battle
         /// <summary>完工赠卡与首批货是否已经结算；用于快照恢复后防止重复补货。</summary>
         [NonSerialized] public bool CommercialInitialized;
 
+        // 0 = 尚未安排；-1 = 无后续批次。
+        [NonSerialized] public int NextProductionTick;
+
         /// <summary>当前建筑实例已购买的升级 optionId；按配置中的互斥组校验。</summary>
         public readonly List<string> BuildingUpgradeIds = new List<string>();
 

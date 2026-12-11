@@ -182,6 +182,10 @@ MonoBehaviour:
     m_Localized: "このキャラクターの命ノ星座はまだ利用できません。"
     m_Metadata:
       m_Items: []
+  - m_Id: 84040
+    m_Localized: "\u3053\u306e\u30ab\u30fc\u30c9\u306f\u4eca\u306f\u4f7f\u3048\u307e\u305b\u3093\u3002"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

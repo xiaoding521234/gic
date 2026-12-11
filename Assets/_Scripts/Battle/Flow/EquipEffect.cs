@@ -43,6 +43,8 @@ namespace GIC.Battle
         internal int HandDurability = -1;
         /// <summary>本次装备消耗的手牌来源；Unspecified 保留旧行动的确定回落。</summary>
         internal HandCardSource HandSource = HandCardSource.Unspecified;
+        internal int CardInstanceId;
+        internal int CardGroup;
 
         public EquipEffect(string playerId, string targetUnitId, int item)
         {

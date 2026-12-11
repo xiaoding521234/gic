@@ -55,13 +55,20 @@ namespace GIC.Battle
                     return sim.GetMora(playerId) >= cost.amount;
                 case CostKind.Item:
                     if (BattleHeuristics.IsFamiliar(actor)) return true;
-                    var hand = sim.GetHand(playerId);
+                    if (sim.DeckRotationEnabled && cost.item == ItemName.Mora) return sim.GetMora(playerId) >= cost.amount;
+                    if (sim.DeckRotationEnabled && cost.item == ItemName.Stamina) return sim.GetStamina(playerId) >= cost.amount;
+                    var hand = sim.GetMaterialCards(playerId);
                     if (hand == null) return false;
                     var target = new CardId(cost.item);
+                    int remaining = cost.amount;
                     foreach (var entry in hand)
                     {
                         if ((CardType)entry.cardType == target.cardType && entry.value == target.value)
-                            return entry.count >= cost.amount;
+                        {
+                            if (!sim.DeckRotationEnabled) return entry.count >= cost.amount;
+                            remaining -= entry.count;
+                            if (remaining <= 0) return true;
+                        }
                     }
                     return false;
                 case CostKind.AnyItem:
@@ -137,7 +144,7 @@ namespace GIC.Battle
             if (HasAll(sim, actor, playerId, costs, out _)) return (true, 1f);
             bool familiar = BattleHeuristics.IsFamiliar(actor);
             float fill = 1f;
-            var hand = sim.GetHand(playerId);
+            var hand = sim.GetMaterialCards(playerId);
             var items = Wargame.Instance?.Context?.Get<ItemConfig>();
             foreach (var cost in costs)
             {
@@ -181,7 +188,7 @@ namespace GIC.Battle
         internal sealed class Reservations
         {
             private readonly List<(CostKind Kind, string Owner, int Amount, ItemName Item, int Durability,
-                HandCardSource Source)> _entries = new();
+                HandCardSource Source, int InstanceId)> _entries = new();
 
             internal bool TryReserve(BattleSimState sim, Unit actor, string playerId, List<SkillCostEntry> costs,
                 out SkillCostEntry missing, int? staminaOverride = null)
@@ -192,7 +199,7 @@ namespace GIC.Battle
                 var stats = actor?.GetUnitComponent<UnitStats>();
                 UnitTier? tier = actor != null ? BattleHeuristics.TierOf(actor) : (UnitTier?)null;
                 return TryReserve(costs, unitId, playerId, tier, stats?.Energy ?? 0,
-                    staminaOverride ?? sim.GetStamina(playerId), sim.GetMora(playerId), sim.GetHand(playerId),
+                    staminaOverride ?? sim.GetStamina(playerId), sim.GetMora(playerId), sim.GetMaterialCards(playerId),
                     Wargame.Instance?.Context?.Get<ItemConfig>(), out missing);
             }
 
@@ -239,16 +246,16 @@ namespace GIC.Battle
                     }
                 // 一个技能的元能支出只发一笔，避免按来源去重吞掉重复消耗条目。
                 if (energyCost > 0) _entries.Add((CostKind.Energy, unitId, energyCost, default, 0,
-                    HandCardSource.Unspecified));
+                    HandCardSource.Unspecified, 0));
                 return true;
             }
 
             private int Left(int total, CostKind kind, string owner, ItemName item = default, int durability = 0,
-                HandCardSource source = HandCardSource.Unspecified)
+                HandCardSource source = HandCardSource.Unspecified, int instanceId = 0)
             {
                 foreach (var entry in _entries)
                     if (entry.Kind == kind && entry.Owner == owner && entry.Item == item
-                        && entry.Durability == durability && entry.Source == source)
+                        && entry.Durability == durability && entry.Source == source && entry.InstanceId == instanceId)
                         total -= entry.Amount;
                 return total;
             }
@@ -257,7 +264,7 @@ namespace GIC.Battle
             {
                 if (amount <= 0) return true;
                 if (Left(pool, kind, owner) < amount) return false;
-                _entries.Add((kind, owner, amount, default, 0, HandCardSource.Unspecified));
+                _entries.Add((kind, owner, amount, default, 0, HandCardSource.Unspecified, 0));
                 return true;
             }
 
@@ -272,9 +279,10 @@ namespace GIC.Battle
                     if (item == ItemName.Mora || item == ItemName.Stamina) continue;
                     if (exact.HasValue ? exact.Value != item : !IsItemOfType(items, item, subType.Value)) continue;
                     var source = card.Source == HandCardSource.Unspecified ? HandCardSource.Regular : card.Source;
-                    int take = Math.Min(amount, Left(card.count, CostKind.Item, owner, item, card.durability, source));
+                    int take = Math.Min(amount, Left(card.count, CostKind.Item, owner, item, card.durability, source,
+                        card.instanceId));
                     if (take <= 0) continue;
-                    _entries.Add((CostKind.Item, owner, take, item, card.durability, source));
+                    _entries.Add((CostKind.Item, owner, take, item, card.durability, source, card.instanceId));
                     amount -= take;
                     if (amount == 0) return true;
                 }
@@ -283,7 +291,7 @@ namespace GIC.Battle
 
             internal bool TryReserveUse(BattleSimState sim, string playerId, ItemSubType subType, out ItemName item)
             {
-                if (ReserveItems(playerId, sim.GetHand(playerId), Wargame.Instance?.Context?.Get<ItemConfig>(),
+                if (ReserveItems(playerId, sim.GetMaterialCards(playerId), Wargame.Instance?.Context?.Get<ItemConfig>(),
                     1, null, subType))
                 {
                     item = _entries[_entries.Count - 1].Item;
@@ -305,7 +313,7 @@ namespace GIC.Battle
                         CostKind.Stamina => new StaminaEffect(entry.Owner, -entry.Amount),
                         CostKind.Mora => new MoraSpendEffect(entry.Owner, entry.Amount),
                         _ => new ItemConsumeEffect(entry.Owner, entry.Item, entry.Amount)
-                        { Durability = entry.Durability, Source = entry.Source },
+                        { Durability = entry.Durability, Source = entry.Source, CardInstanceId = entry.InstanceId },
                     };
                     costs.Add(effect);
                 }
@@ -345,7 +353,7 @@ namespace GIC.Battle
                 GICLog.Warn($"[ResourceGate] AnyItem 配了 Currency 子类型——货币=账户资源不经物品消耗链，恒不可匹配（请修正 SkillConfig）");
                 return 0;
             }
-            var hand = sim.GetHand(playerId);
+            var hand = sim.GetMaterialCards(playerId);
             if (hand == null) return 0;
             var itemConfig = Wargame.Instance?.Context?.Get<ItemConfig>();
             if (itemConfig == null)
@@ -369,11 +377,11 @@ namespace GIC.Battle
         /// <summary>同类物品条目收集（AnyItem 应用用）：手牌列表序=确定性扣减顺序（零随机）。
         /// **物化列表返回（非惰性枚举）**——扣减循环内 LoseCard 会移除手牌条目，惰性枚举=集合修改异常。
         /// 明细含实例耐久和来源（LoseCard/Consumed/原子回滚均需精确匹配同一条目）。</summary>
-        public static List<(ItemName item, int count, int durability, HandCardSource source)> CollectAnyItems(
+        public static List<(ItemName item, int count, int durability, HandCardSource source, int instanceId)> CollectAnyItems(
             BattleSimState sim, string playerId, ItemSubType subType)
         {
-            var result = new List<(ItemName, int, int, HandCardSource)>();
-            var hand = sim.GetHand(playerId);
+            var result = new List<(ItemName, int, int, HandCardSource, int)>();
+            var hand = sim.GetMaterialCards(playerId);
             if (hand == null) return result;
             var itemConfig = Wargame.Instance?.Context?.Get<ItemConfig>();
             if (itemConfig == null)
@@ -389,7 +397,7 @@ namespace GIC.Battle
                 var data = itemConfig.GetItemData(name);
                 if (data != null && data.subType == subType && entry.count > 0)
                     result.Add((name, entry.count, entry.durability,
-                        entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source));
+                        entry.Source == HandCardSource.Unspecified ? HandCardSource.Regular : entry.Source, entry.instanceId));
             }
             return result;
         }

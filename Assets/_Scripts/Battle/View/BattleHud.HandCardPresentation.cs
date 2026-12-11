@@ -104,11 +104,11 @@ namespace GIC.Battle
                 if (slot?.cooldownMask == null) continue;
                 var data = slot.isUnit ? _unitConfig?.GetUnitData((UnitName)slot.unitValue) : null;
                 bool isCharacter = data != null && data.IsCharacter;
-                bool cooling = isCharacter && remaining > 0;
+                bool cooling = isCharacter && remaining > 0 && !_alchemyMode;
                 slot.cooldownMask.enabled = cooling;
                 slot.cooldownMask.fillAmount = fraction;
                 slot.cooldownText.text = cooling ? Mathf.CeilToInt(remaining / (float)BattleMetrics.TicksPerSecond).ToString() : string.Empty;
-                if (slot.cooling && !cooling) FlashHandCardReady(slot);
+                if (slot.cooling && !cooling && !_alchemyMode) FlashHandCardReady(slot);
                 slot.cooling = cooling;
             }
         }
@@ -138,7 +138,7 @@ namespace GIC.Battle
         /// <summary>长按使用旧详情入口；单击在 OnHandCardClicked 中改为快速打出。</summary>
         private void OpenHandCardDetailsForSlot(HandCardSlot slot)
         {
-            if (slot == null || slot.rt == null || CombatInputBlocked || ConstellationConfirmationOpen) return;
+            if (slot == null || slot.rt == null || CombatInputBlocked || _alchemyMode || DeckBackpackOpen || ConstellationConfirmationOpen) return;
             if (_handDrag != null) return;
             if (PopupOpen) ClosePopup();
             UiSfx.Play(UiSfxKind.CardFlip, 0.46f);
@@ -149,7 +149,7 @@ namespace GIC.Battle
         /// <summary>单击快速打出：新部署自动选核心附近合法点，已有角色自动使用首选命座分支。</summary>
         private void QuickPlayHandCard(HandCardSlot slot)
         {
-            if (slot == null || slot.rt == null || CombatInputBlocked || _state != HudState.Idle) return;
+            if (slot == null || slot.rt == null || CombatInputBlocked || DeckBackpackOpen || !InDealZoneState || _pendingCardRequest != 0) return;
             var block = GetHandPlayBlockReason(slot);
             if (block != HandPlayBlockReason.None)
             {
@@ -215,7 +215,7 @@ namespace GIC.Battle
             }
 
             CloseHandCardDetail();
-            if (!_session.SubmitAction(action)) ShowBattleToast("Battle_DeployUnavailable");
+            if (!SubmitDealtCardAction(action, slot)) ShowBattleToast("Battle_DeployUnavailable");
         }
 
         private bool FindQuickDeployPoint(UnitConfig.UnitData data, out Vector2Int point)

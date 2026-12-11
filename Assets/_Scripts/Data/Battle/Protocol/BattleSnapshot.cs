@@ -111,6 +111,7 @@ namespace GIC.Data
 
         /// <summary>完工赠卡与首批货已结算标记。</summary>
         public bool commercialInitialized;
+        public int nextProductionTick;
 
         /// <summary>该建筑实例已购买的升级 optionId。</summary>
         public List<string> buildingUpgradeIds = new List<string>();
@@ -168,6 +169,20 @@ namespace GIC.Data
         /// 200 摩拉+60 体力，编没编货币卡都送。物品/角色条目 count=局内真源；
         /// 货币条目 count=资源池镜像（快照序列化时映射））</summary>
         public List<HandCard> handCards = new List<HandCard>();
+
+        /// <summary>循环牌库完整状态；开局客户端和回放由它重建，不从当前两张手牌推测。</summary>
+        public BattleDeckState deck;
+    }
+
+    [Serializable]
+    public class BattleDeckState
+    {
+        public List<HandCard> cards = new List<HandCard>();
+        public List<int> dealtIds = new List<int>();
+        public int nextIndex;
+        public int lastInstanceId;
+        public int group;
+        public int alchemyReadyTick;
     }
 
     /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。</summary>
@@ -197,6 +212,9 @@ namespace GIC.Data
         public int value;
         public int count;
 
+        /// <summary>循环牌库中的唯一实例；旧录制与局前卡组条目没有实例 ID。</summary>
+        public int instanceId;
+
         /// <summary>装备实例耐久（Weapon/Accessory 条目=实例身份之一；非装备恒 0）</summary>
         public int durability;
 
@@ -223,6 +241,7 @@ namespace GIC.Data
         public HandCard Clone() => new HandCard(AsCardId(), count, Source)
         {
             durability = durability,
+            instanceId = instanceId,
         };
 
         public CardId AsCardId() => new CardId((CardType)cardType, value);

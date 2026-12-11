@@ -35,7 +35,7 @@ namespace GIC.Battle
         private int _lastSubmittedSecond = -1;
         /// <summary>上次尝试购买的逻辑秒（P6 残留审计 C6，docs/active/49）：恢复「每回合（=1 秒）
         /// 至多一次购买」的 1:1 语义——决策节拍本身是 0.5 秒。</summary>
-        private int _lastPurchaseSecond = -1;
+        private int _lastDealGroup, _dealObservedTick;
 
         /// <summary>AI 玩家队伍（2026-09-25 三轮审查 C2：敌我/我军判定=TeamType 口径；操控权归属=playerId 保留）</summary>
         private TeamType MyTeam => _session != null && _session.Sim != null
@@ -164,7 +164,7 @@ namespace GIC.Battle
             // 决策快照（纯读，与选择阶段广播同源状态）——预判/目标评估的唯一状态源；
             // 战略层与评分流共用（战略层逐拍更新=Decide 头部，docs/active/42 §5 报告链〔原「每回合」措辞〕：
             // 部署早退拍也更新，保证下一次决策有连续的战略态势。）
-            var snapshot = sim.TakeSnapshot(turn);
+            var snapshot = sim.TakeSnapshot(turn, includeDeck: false);
 
             // 战略层逐拍更新（AI-5 批，docs/active/42 §5）：报告链→态势机（滞回+驻留）→军团倾向→
             // 黑板乘子→红线；配额脑消费=乘子合成（人格基线×态势乘子，乘法于消费点）+体力保底门
@@ -173,14 +173,11 @@ namespace GIC.Battle
                 $" 比值={strat.PowerRatio:F2} 乘子[军{strat.armyMul:F2}/契{strat.contractMul:F2}/升{strat.upgradeMul:F2}]" +
                 $" 意图=[{string.Join("，", strat.Intents)}]");
 
-            // ⓪-1 购买不占配额：单机同步到账，联机到权威拍才到账并供下轮决策使用。
-            TryPurchase(sim, turn);
-
             // ⓪ 部署：手牌角色卡+核心半径内有合法落点+摩拉够 → 出战（DeployUnitExecutor 校验链同源；
             //    同名单位在场〔含尸体〕=该卡暂不出战——规避升命语义烧配额〔docs/05 §5.4 尸体仅升命〕；
             //    三伙伴全上场后本分支自然空手，归位号令/操魔神评分流）
             var deploy = TryBuildDeploy(sim, turn);
-            if (deploy != null) return deploy;
+            if (deploy != null) return BindDealtCard(sim, deploy);
 
             var tracker = new CompanionBrain.CandidateTracker();
 
@@ -290,6 +287,12 @@ namespace GIC.Battle
                 GICLog.Info($"[配额脑] {_playerId} T{turn} 配额=空过放权");
             }
 
+            if (chosen?.actionType == ActionType.DeployUnit) return BindDealtCard(sim, chosen);
+            if (!tracker.All.Any(entry => entry.action.actionType == ActionType.DeployUnit))
+            {
+                var salvage = TryAlchemizeStalledGroup(sim);
+                if (salvage != null) return salvage;
+            }
             return chosen ?? Pass(turn);
         }
 
@@ -517,126 +520,48 @@ namespace GIC.Battle
         private bool OwnUnitOnField(BattleSimState sim, UnitName unitName)
             => DeployUnitExecutor.FindOwnUnitByName(sim, _playerId, unitName) != null;
 
-        // ==================== 购买分支（2026-10-23 强化批立项；凌晨批议题②购物清单化） ====================
-
-        /// <summary>
-        /// AI 购买（凌晨批议题②）：游戏规则购买**无每回合次数限制**（2026-10-24 用户勘正）——
-        /// 用购物清单循环独立提交，不占配额：
-        /// ①清单=旗帜补货（协议核心出售；手牌无旗帜卡——卡不消耗=终身部署材料，整局至多触发一次）
-        /// +角色补货（己方存活建筑可购买列表×手牌无同名卡×仅角色×配置存在×**技能已实装**
-        /// 〔任一技能 HasEffects——观察局实锤琴技能全占位，买半成品=浪费；琴技能实装批自然激活〕）；
-        /// ②预算=当前摩拉 − 摩拉红线（AITuning.摩拉红线——与升命红线同源的保底语义，购买不掏空
-        /// 部署/升命资金池）；每项另须预留部署价，已受理的购买立即从本轮预算扣除；
-        /// ③价值序=旗帜（部署锚+经济使能件）→角色 unitName 升序（购买价值无客观序，枚举序铁律）；
-        /// ④循环购入直至清单耗尽/预算不足（手牌守卫在清单构建期一次性评估+同名单去重=无重复购）。
-        /// 购物上限 8 件/秒=防御性护栏（正常对局清单 1~3 件远达不到）。
-        /// 解锁门槛由 Host BuyCardExecutor 权威校验兜底（AI 未解锁角色=购买落空零损失）；
-        /// 失败静默——下一拍再试。商店建筑枚举序=unitId 升序（确定性枚举序铁律）。
-        /// </summary>
-        private void TryPurchase(BattleSimState sim, int turn)
+        // AI 和玩家都必须提交本组的确切实例。
+        private ActionData BindDealtCard(BattleSimState sim, ActionData action)
         {
-            // P6 残留审计 C6（docs/active/49）：决策节拍=每 0.5 秒，旧「每回合至多一次」注释对应的
-            // 实际门控不存在——补逻辑秒门控，恢复「每回合（=1 秒）至多一次」的 1:1 语义。
-            if (turn == _lastPurchaseSecond) return;
-            _lastPurchaseSecond = turn;
+            if (!sim.DeckRotationEnabled) return action;
+            var card = sim.FindDeployCard(_playerId, new CardId((UnitName)action.deployUnitName),
+                (HandCardSource)action.deployCardSource);
+            if (card == null) return null;
+            action.cardInstanceId = card.instanceId;
+            action.cardGroup = sim.DeckFor(_playerId).Group;
+            return action;
+        }
 
-            var hand = sim.GetHand(_playerId);
-            if (hand == null) return;
-            var unitConfig = Wargame.Instance?.Context?.Get<UnitConfig>();
-            if (unitConfig == null) return;
-            var itemConfig = Wargame.Instance?.Context?.Get<ItemConfig>();
-            int moraRedLine = AITuningConfig.Instance.摩拉红线;
+        private ActionData TryAlchemizeStalledGroup(BattleSimState sim)
+        {
+            var belt = sim.DeckFor(_playerId);
+            if (belt == null || belt.Dealt.Count == 0) return null;
+            if (_lastDealGroup != belt.Group)
+            {
+                _lastDealGroup = belt.Group;
+                _dealObservedTick = sim.CurrentTick;
+            }
+            if (sim.CurrentTick - _dealObservedTick < 3 * BattleMetrics.TicksPerSecond
+                || sim.CurrentTick < belt.AlchemyReadyTick || sim.IsCharacterCardCoolingDown(_playerId)) return null;
 
-            // —— 购物清单构建（tier 0=旗帜/1=角色；档内 unitName 升序）——
-            var list = new List<(int tier, int unitName, int cost, int deployReserve)>();
-
-            // ① 旗帜补货（协议核心出售）：手牌无旗帜卡 → 买一张（卡不消耗=终身部署材料）
-            bool handHasFlag = false;
-            foreach (var card in hand)
+            var context = Wargame.Instance?.Context;
+            var units = context?.Get<UnitConfig>();
+            var items = context?.Get<ItemConfig>();
+            HandCard selected = null;
+            int bestScore = int.MaxValue;
+            foreach (var card in belt.Dealt)
             {
-                if (card.IsUnit && card.value == (int)UnitName.FavoniusBanner) { handHasFlag = true; break; }
+                // 只为推进轮换牺牲初始永久卡，不把最后一组永久战力烧空。
+                if (card.IsInitialInfinite && belt.Dealt.Count == belt.Cards.Count) continue;
+                int reward = BattleSimState.AlchemyMoraFor(card.AsCardId(), units, items);
+                if (reward == 0) continue;
+                int score = reward + (card.IsInitialInfinite ? 100 : 0);
+                if (score >= bestScore) continue;
+                bestScore = score;
+                selected = card;
             }
-            if (!handHasFlag)
-            {
-                var flagData = unitConfig.GetUnitData(UnitName.FavoniusBanner);
-                if (flagData != null)
-                {
-                    var flagCard = new CardId(UnitName.FavoniusBanner);
-                    list.Add((0, (int)UnitName.FavoniusBanner,
-                        flagCard.PurchaseCostOf(unitConfig, itemConfig), flagData.GetEffectiveDeployCost()));
-                }
-            }
-
-            // ② 角色补货：自己存活建筑的可购买列表 × 手牌无同名卡 × 仅角色卡 × 配置存在
-            //    × 技能已实装 → 入清单（unitId 升序枚举+多建筑同售去重）
-            var shopBuildings = new List<KeyValuePair<string, Unit>>();
-            foreach (var kv in sim.SortedUnits())
-            {
-                var unit = kv.Value;
-                if (unit == null || BattleSimState.IsDead(unit) || unit.IsUnderConstruction) continue;
-                var identity = unit.GetUnitComponent<UnitIdentity>();
-                if (identity == null || identity.OwnerPlayerID != _playerId) continue;
-                var data = unit.RawData;
-                if (data == null || data.unitType != UnitType.Building) continue;
-                if (data.可购买卡片 == null || data.可购买卡片.Count == 0) continue;
-                shopBuildings.Add(kv);
-            }
-            shopBuildings.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key)); // unitId 升序（枚举序铁律）
-            var seenCharacters = new HashSet<int>();
-            foreach (var shop in shopBuildings)
-            {
-                foreach (var purchasable in shop.Value.RawData.可购买卡片)
-                {
-                    if (purchasable.cardType != CardType.Unit) continue; // 物品卡不买（无使用档=死牌）
-                    if (!seenCharacters.Add(purchasable.value)) continue; // 多建筑同售去重（清单内同名一张）
-                    bool inHand = false;
-                    foreach (var card in hand)
-                    {
-                        if (card.IsUnit && card.value == purchasable.value) { inHand = true; break; }
-                    }
-                    if (inHand) continue; // 卡不消耗——手牌已有同名卡再买=死牌
-                    var data = unitConfig.GetUnitData(purchasable.AsUnitName());
-                    if (data == null) continue; // 缺配置（琴未入 UnitConfig）=免费死牌不买
-                    if (data.unitType == UnitType.Building) continue; // 建筑卡不买（卡组自备）
-                    // 技能已实装门槛（2026-10-23 观察局实锤：琴在 UnitConfig 但技能全占位
-                    // 〔SkillFactory 未配置效果原子×5〕——AI 买半成品角色=纯浪费；技能实装批自然进购买域）
-                    bool anySkillImplemented = false;
-                    if (data.skills != null)
-                    {
-                        foreach (var skill in data.skills)
-                        {
-                            if (skill == null || skill.data == null) continue;
-                            if (skill.data.HasEffects) { anySkillImplemented = true; break; }
-                        }
-                    }
-                    if (!anySkillImplemented) continue;
-                    list.Add((1, purchasable.value,
-                        purchasable.PurchaseCostOf(unitConfig, itemConfig), data.GetEffectiveDeployCost()));
-                }
-            }
-            list.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier)
-                : a.unitName.CompareTo(b.unitName)); // 价值序：旗帜→角色 unitName 升序（枚举序铁律）
-
-            // 联机尚未扣费，不能重复按同一余额报价；未受理的购买不占预算。
-            int remainingMora = sim.GetMora(_playerId);
-            int accepted = 0;
-            foreach (var item in list)
-            {
-                if (accepted >= 8) break;
-                if (remainingMora - item.cost - item.deployReserve < moraRedLine) continue;
-                if (!_session.SubmitAction(new ActionData
-                {
-                    playerId = _playerId,
-                    actionType = ActionType.BuyCard,
-                    buyCardType = (int)CardType.Unit,
-                    buyCardValue = item.unitName,
-                    turnNumber = turn,
-                })) continue;
-                remainingMora -= item.cost;
-                accepted++;
-                GICLog.Info($"[配额脑] {_playerId} T{turn} 购买已受理 {(UnitName)item.unitName}" +
-                    $"（{item.cost} 摩拉，预留部署 {item.deployReserve}，红线 {moraRedLine}，本轮已受理 {accepted}）");
-            }
+            return selected == null ? null : new ActionData { playerId = _playerId,
+                actionType = ActionType.AlchemizeCard, cardInstanceId = selected.instanceId, cardGroup = belt.Group };
         }
 
         // ==================== 升命候选（AI-1 批，2026-10-12 docs/active/42 §11） ====================

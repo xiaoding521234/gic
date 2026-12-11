@@ -222,9 +222,9 @@ namespace GIC.UI
                 // HUD 与联机开局门都通过后再建录制，避免一次装配失败覆盖“最新录制”的入口。
                 if (BattleRecorder.Enabled && launchConfig?.IsSandbox != true)
                 {
-                    var hands = playerSetups.ToDictionary(s => s.PlayerId, s => _session.Sim.GetHand(s.PlayerId).ToList());
                     BattleRecorder.CaptureSetup(battleSeed, launchConfig?.MapConfigName ?? BattleLaunchConfig.DefaultMapName,
-                        _session.Sim.Map, (int)_session.Sim.FogMode, playerSetups, spawnCells, hands, _session.IsNetworked);
+                        _session.Sim.Map, (int)_session.Sim.FogMode, playerSetups, spawnCells,
+                        _session.Sim.TakeSnapshot(0).resources, _session.IsNetworked);
                 }
                 _session.StartBattle();
             }
@@ -298,22 +298,17 @@ namespace GIC.UI
                 }
             }
 
-            var localOwnedUnitIds = _saveManager?.CurrentSave?.EnumerateOwnedUnitIds().ToList();
             foreach (var setup in playerSetups)
             {
                 bool remoteHuman = _networkBattle && !setup.IsAI && setup.PlayerId != PlayerID.Host;
-                _session.SetPurchaseUnlocks(setup.PlayerId, remoteHuman
-                    ? _roomManager?.GetUploadedOwnedUnitIds(setup.PlayerId)
-                    : localOwnedUnitIds);
-                _session.Sim.RegisterHand(setup.PlayerId, new List<HandCard>());
-                foreach (var handCard in BuildHandForPlayer(setup, remoteHuman))
+                foreach (var entry in BuildDeckForPlayer(setup, remoteHuman))
                 {
-                    var card = handCard.AsCardId();
-                    _session.Sim.GainCard(setup.PlayerId, card, handCard.count, -1, handCard.Source);
+                    _session.Sim.GainCard(setup.PlayerId, entry.AsCardId(), entry.count, source: entry.Source);
                 }
-                _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Mora), BattleMetrics.InitialMora);
-                _session.Sim.GainCard(setup.PlayerId, new CardId(ItemName.Stamina), BattleMetrics.InitialStamina);
+                _session.Sim.ApplyMoraDelta(setup.PlayerId, BattleMetrics.InitialMora);
+                _session.Sim.ApplyStaminaDelta(setup.PlayerId, BattleMetrics.InitialStamina);
             }
+            _session.Sim.DealEmptyHands();
 
             // AI 玩家配额脑（B6b 评分制→D 批次操控分层收窄：号令/操魔神/空过，docs/32 §6；
             // 眷属/伙伴自主脑在 Host 秒拍流程内联运行（FamiliarBrain/CompanionBrain），非挂件）。
@@ -437,11 +432,12 @@ namespace GIC.UI
 
         // ==================== 卡组来源（2026-10-11 联机批） ====================
 
-        /// <summary>AI 使用默认卡组，远端使用本局已上报的卡组（空表合法）。</summary>
-        private IReadOnlyList<HandCard> BuildHandForPlayer(BattlePlayerSetup setup, bool remoteHuman)
+        /// <summary>AI 使用默认卡组，远端使用本局已上报的有序卡组。</summary>
+        private IReadOnlyList<HandCard> BuildDeckForPlayer(BattlePlayerSetup setup, bool remoteHuman)
         {
             if (setup.IsAI) return BattleDeckBuilder.BuildAIDefaultDeck();
-            return remoteHuman ? _roomManager.GetUploadedDeck(setup.PlayerId) : BuildHandFromCurrentDeck();
+            return remoteHuman ? BattleDeckBuilder.SanitizeUploadedDeck(_roomManager.GetUploadedDeck(setup.PlayerId))
+                : BattleDeckBuilder.BuildCurrentDeck(_saveManager, _cardManager);
         }
 
         // ==================== 战斗地图音乐（轮换链，参考大厅位置曲模式） ====================
@@ -578,8 +574,6 @@ namespace GIC.UI
         /// 从玩家存档当前卡组构建初始手牌获得清单（2026-10-11 联机批：逻辑抽入 BattleDeckBuilder
         /// 单源——CoopScreen 的 LAN 客户端卡组上报同链；本方法保留为 host 侧便捷入口）
         /// </summary>
-        private List<HandCard> BuildHandFromCurrentDeck()
-            => BattleDeckBuilder.BuildCurrentDeck(_saveManager, _cardManager);
 
         /// <summary>
         /// 关闭快捷键先取消键盘技能瞄准；无瞄准时仍进入退出确认。

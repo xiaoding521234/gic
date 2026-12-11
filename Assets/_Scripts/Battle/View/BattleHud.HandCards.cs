@@ -71,6 +71,10 @@ namespace GIC.Battle
             public CanvasGroup group;
             public bool isUnit;
             public int unitValue;     // 卡枚举值：isUnit=UnitName；物品卡=ItemName（2026-10-16 可打出物品批——打出路由消费）
+            public int instanceId;
+            public int dealGroup;
+            public RectTransform visual;
+            public TextMeshProUGUI alchemyValue;
             public int durability;    // 装备实例耐久（决策八十一——装备条目按耐久分实例，打出路由/提交载荷消费；非装备 0）
             public int source;        // HandCardSource；与条目键、行动提交和 Host 扣卡使用同一身份
             public Vector3 baseScale; // 手牌壳内原始 localScale（回槽还原用——壳 0.7×槽缩放）
@@ -79,6 +83,7 @@ namespace GIC.Battle
             public TextMeshProUGUI infiniteMark;
             public Image readyFlash;
             public bool cooling;
+            public bool dealing;
             public Coroutine flashRoutine;
             public HandCardLongPressHandler longPress;
         }
@@ -163,6 +168,7 @@ namespace GIC.Battle
         /// 装备条目按耐久分实例，同物异耐久=不同卡不同键；非装备零追加保持旧键形态）</summary>
         private string HandEntryKey(HandCard h)
         {
+            if (h.instanceId != 0) return h.instanceId.ToString();
             int source = h.source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : h.source;
             if ((CardType)h.cardType == CardType.Item)
             {
@@ -211,7 +217,7 @@ namespace GIC.Battle
         /// <summary>卡条目接线（RebuildHandCards 每张建好的 wrapper 调）：登记槽位+挂拖拽转发件+CanvasGroup。
         /// durability=装备实例耐久（决策八十一——打出路由/提交载荷消费；非装备 0）</summary>
         private void AttachHandCardInteraction(GameObject wrapperGo, Card card, string key, bool isUnit, int unitValue,
-            int durability = 0, int source = (int)HandCardSource.Regular)
+            int durability = 0, int source = (int)HandCardSource.Regular, int instanceId = 0)
         {
             var slot = new HandCardSlot
             {
@@ -220,6 +226,9 @@ namespace GIC.Battle
                 group = wrapperGo.AddComponent<CanvasGroup>(),
                 isUnit = isUnit,
                 unitValue = unitValue,
+                instanceId = instanceId,
+                dealGroup = _shownDeal,
+                visual = card != null ? (RectTransform)card.transform : null,
                 durability = durability,
                 source = source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : source,
                 baseScale = wrapperGo.transform.localScale,
@@ -252,7 +261,8 @@ namespace GIC.Battle
                 if (s.key == key) { slot = s; break; }
             if (slot == null || slot.rt == null) return;
             if (slot.longPress != null && slot.longPress.ConsumeLongPress()) return;
-            QuickPlayHandCard(slot);
+            if (_alchemyMode) SubmitAlchemy(slot);
+            else QuickPlayHandCard(slot);
         }
 
         /// <summary>卡牌详情面板是否开着（OnBoardTap 点外收口用）</summary>
@@ -426,7 +436,7 @@ namespace GIC.Battle
         {
             if (_handPlayBoundary == null) return;
             var st = _handDrag;
-            bool dragging = st != null && st.lifted;
+            bool dragging = st != null && st.lifted && !_alchemyMode && !OverAlchemy(st.pointer, st.camera);
             float target = dragging ? (st.inPlayZone ? 出牌区命中不透明度 : 出牌区不透明度) : 0f;
             float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 28f);
             if (dragging)
@@ -450,14 +460,15 @@ namespace GIC.Battle
         /// 手牌仅 Idle 态可见可拖；打出态再拖（regrab）=瞄准中抓回反悔/挪位，仅打出的那张可抓</summary>
         private void OnHandCardBeginDrag(HandCardSlot slot, PointerEventData e)
         {
-            if (e.button != PointerEventData.InputButton.Left || CombatInputBlocked || _canvas == null) return;
+            if (e.button != PointerEventData.InputButton.Left || CombatInputBlocked || DeckBackpackOpen
+                || _pendingCardRequest != 0 || _canvas == null) return;
             if (_handDrag != null)
             {
                 e.eligibleForClick = false;
                 return; // 一次只能拖一张。
             }
             bool regrab = _state == HudState.Aiming && _playedHandCard == slot;
-            if (!regrab && _state != HudState.Idle) return; // 手牌仅手牌态可拖
+            if (!regrab && !InDealZoneState) return; // 手牌仅手牌态可拖
 
             var st = new HandCardDragState
             {
@@ -490,6 +501,11 @@ namespace GIC.Battle
             {
                 Vector2 d = e.position - e.pressPosition;
                 float threshold = Mathf.Clamp(手牌拖拽上提阈值 * _canvas.scaleFactor, st.pointerId < 0 ? 6f : 10f, 24f);
+                if (slot.instanceId != 0 && d.sqrMagnitude >= threshold * threshold)
+                {
+                    LiftHandCard(st, e);
+                    return;
+                }
                 // 横移占优且越阈值=手牌滑动意图——整段手势转交 ScrollRect（原滚动行为零回归）
                 if (Mathf.Abs(d.x) >= threshold && Mathf.Abs(d.x) > Mathf.Abs(d.y))
                 {
@@ -534,7 +550,7 @@ namespace GIC.Battle
             rt.SetAsLastSibling();
             st.baseScale = HandScaleInParent(st.slot, layer);
             st.pointer = st.lastPointer = e.position;
-            st.inPlayZone = PointerInPlayZone(st.pointer);
+            st.inPlayZone = !_alchemyMode && !OverAlchemy(st.pointer, st.camera) && PointerInPlayZone(st.pointer);
             st.block = st.regrab ? HandPlayBlockReason.None : GetHandPlayBlockReason(st.slot);
             PlaceHandCardAtPointer(st);
             CloseHandCardDetail(); // 拖起即收详情（详情悬浮在棋盘上方，让位打出流程视线）
@@ -567,7 +583,7 @@ namespace GIC.Battle
             if (!st.lifted) return;
             UpdateHandInsertMarker(-1);
             st.pointer = e.position;
-            st.inPlayZone = PointerInPlayZone(st.pointer);
+            st.inPlayZone = !_alchemyMode && !OverAlchemy(st.pointer, st.camera) && PointerInPlayZone(st.pointer);
             if (st.inPlayZone) st.rt.localRotation = Quaternion.identity;
             PlaceHandCardAtPointer(st);
 
@@ -578,7 +594,12 @@ namespace GIC.Battle
                 return;
             }
 
-            if (st.inPlayZone)
+            if (OverAlchemy(e.position, st.camera))
+            {
+                if (!SubmitAlchemy(slot)) FlyHandCardToSlot(slot);
+            }
+            else if (_alchemyMode) FlyHandCardToSlot(slot);
+            else if (st.inPlayZone)
             {
                 HandleHandCardPlayed(slot);
                 // 建筑拖拽的施工图已经给出落点，无需再点击一次；其它牌沿用原瞄准手势。
@@ -668,7 +689,7 @@ namespace GIC.Battle
         private void UpdateHandCardDrag()
         {
             var st = _handDrag;
-            bool wrongMode = st != null && (st.regrab ? _playedHandCard != st.slot || _state != HudState.Aiming : _state != HudState.Idle);
+            bool wrongMode = st != null && (st.regrab ? _playedHandCard != st.slot || _state != HudState.Aiming : !InDealZoneState);
             if (st != null && (wrongMode || CombatInputBlocked || PointerLost(st.pointerId) || st.rt == null))
             {
                 CancelHandCardDrag();
@@ -679,9 +700,9 @@ namespace GIC.Battle
             int insertIndex = -1;
             if (st != null && st.lifted)
             {
-                st.inPlayZone = PointerInPlayZone(st.pointer);
+                st.inPlayZone = !_alchemyMode && !OverAlchemy(st.pointer, st.camera) && PointerInPlayZone(st.pointer);
                 st.block = st.regrab ? HandPlayBlockReason.None : GetHandPlayBlockReason(st.slot);
-                if (!st.regrab && !st.inPlayZone)
+                if (!st.regrab && !st.inPlayZone && !OverAlchemy(st.pointer, st.camera) && st.slot.instanceId == 0)
                 {
                     AutoScrollHandWhileDrag(st.pointer, dt);
                     insertIndex = ComputeHandInsertIndex(st.pointer, st.fromIndex);
@@ -692,7 +713,8 @@ namespace GIC.Battle
                 float tiltTarget = Mathf.Clamp(-velocity.x * 拖拽倾斜系数, -拖拽最大倾斜角, 拖拽最大倾斜角);
                 st.tilt = Mathf.Lerp(st.tilt, tiltTarget, 1f - Mathf.Exp(-dt * 20f));
                 st.rt.localRotation = Quaternion.Euler(0f, 0f, st.tilt);
-                bool ready = st.inPlayZone && st.block == HandPlayBlockReason.None;
+                bool ready = (st.inPlayZone && st.block == HandPlayBlockReason.None)
+                    || (OverAlchemy(st.pointer, st.camera) && CanAlchemize);
                 float scale = ready ? 出牌区命中缩放 : 手牌拖拽缩放;
                 st.rt.localScale = Vector3.Lerp(st.rt.localScale, st.baseScale * scale, 1f - Mathf.Exp(-dt * 26f));
                 PlaceHandCardAtPointer(st);
@@ -809,7 +831,7 @@ namespace GIC.Battle
         {
             foreach (var s in _handCardSlots)
             {
-                if (s == null || s.rt == null) continue;
+                if (s == null || s.rt == null || s.dealing) continue;
                 var reason = GetHandPlayBlockReason(s);
                 // 角色 CD 由竖向遮罩表达，不再叠加整卡透明度，避免双层变暗。
                 s.group.alpha = s.isUnit && reason != HandPlayBlockReason.None
@@ -822,7 +844,7 @@ namespace GIC.Battle
         /// <summary>手牌区内松手=插到当前位置（智能让位的终点）：更新显示序（槽列表+缓存）+飞回槽位收口</summary>
         private void DropHandCardIntoHand(HandCardDragState st, Vector2 screenPos)
         {
-            int k = ComputeHandInsertIndex(screenPos, st.fromIndex);
+            int k = st.slot.instanceId == 0 ? ComputeHandInsertIndex(screenPos, st.fromIndex) : st.fromIndex;
             if (k != st.fromIndex)
             {
                 _handCardSlots.RemoveAt(st.fromIndex);
@@ -838,7 +860,7 @@ namespace GIC.Battle
         private void HandleHandCardPlayed(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null) return;
-            if (CombatInputBlocked || _state != HudState.Idle)
+            if (CombatInputBlocked || !InDealZoneState || _pendingCardRequest != 0)
             {
                 FlyHandCardToSlot(slot);
                 return;
@@ -1007,7 +1029,7 @@ namespace GIC.Battle
                 ShowBattleToast("Battle_PurchaseNoMora");
                 return;
             }
-            if (!_session.SubmitAction(action)) return;
+            if (!SubmitDealtCardAction(action, _playedHandCard)) return;
             GICLog.Info($"[BattleHud] {_myPlayerId} 上交：升命 {(UnitName)action.deployUnitName}");
             ExitAiming(); // 打出卡飞回手牌槽（卡不消耗）
             SetTip("Battle_TipSubmitted");
@@ -1043,7 +1065,7 @@ namespace GIC.Battle
         private void SettleHandCardsOnRebuild()
         {
             CancelHandCardDrag();
-            if (_constellationSelection != null) ExitAiming();
+            if (_constellationSelection != null || _itemUseAimItem != 0 || _equipAimItem != 0) ExitAiming();
             StopHandReturn();
             UpdateHandInsertMarker(-1);
             _handSlotsNeedSettle = false;

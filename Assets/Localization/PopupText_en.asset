@@ -182,6 +182,10 @@ MonoBehaviour:
     m_Localized: "Constellations are not available for this character."
     m_Metadata:
       m_Items: []
+  - m_Id: 84040
+    m_Localized: "This card is no longer available for that action."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -120,7 +120,8 @@ namespace GIC.Editor
                         CultureInfo.InvariantCulture, out expectedFinalHash))
                     return "FAIL：缺少或无法读取终局状态 hash";
                 if (header.players == null || header.players.Count < 2
-                    || header.players.Any(p => p == null || p.moraIncomePercent <= 0))
+                    || header.players.Any(p => p == null || p.moraIncomePercent <= 0
+                        || p.resources?.deck == null || p.resources.playerId != p.playerId))
                     return "FAIL：回放开局名册或玩家规则不完整";
                 if (header.isNetworked && (recording.AiBatches.Count != 0 || recording.Submits.Count != 0)
                     || !header.isNetworked && recording.Inputs.Count != 0)
@@ -281,6 +282,7 @@ namespace GIC.Editor
                 { BattleDebugPlayerIds.P2, new List<HandCard> { MoraCard(), StaminaCard() } },
             };
             if (finishBattle) hands[BattleDebugPlayerIds.P1].Add(new HandCard(new CardId(UnitName.Kaeya), 1));
+            hands[BattleDebugPlayerIds.P1].Add(new HandCard(new CardId(UnitName.FavoniusBanner), 1));
 
             foreach (var setup in setups) setup.ResolveRules();
             var header = new ReplayHeaderLine
@@ -305,20 +307,26 @@ namespace GIC.Editor
             try
             {
                 BattleRecorder.Enabled = true;
-                BattleRecorder.CaptureSetup(seed, BattleLaunchConfig.DefaultMapName, mapConfig.BuildData(), (int)BattleFogMode.None,
-                    setups, spawnCells, hands, isNetworked, directory);
-                path = BattleRecorder.CurrentPath;
-                if (path == null) return "FAIL：合成录制未产出文件";
                 logicRoot = new GameObject("SelfTestRecordRoot") { hideFlags = HideFlags.HideAndDontSave };
                 var sim = BuildSimFromHeader(header, logicRoot);
+                BattleRecorder.CaptureSetup(seed, BattleLaunchConfig.DefaultMapName, mapConfig.BuildData(), (int)BattleFogMode.None,
+                    setups, spawnCells, sim.TakeSnapshot(0).resources, isNetworked, directory);
+                path = BattleRecorder.CurrentPath;
+                if (path == null) return "FAIL：合成录制未产出文件";
                 var live = logicRoot.AddComponent<RTSFlowController>();
                 var transport = new CollectingTransport();
                 live.Bind(sim, transport, isNetworked: isNetworked);
                 live.StartBattle();
-                if (!live.OnSubmitAction(BuyUnitInput(BattleDebugPlayerIds.P1, UnitName.FavoniusBanner)))
-                    return "FAIL：录制自测购买旗帜未受理";
+                var belt = sim.DeckFor(BattleDebugPlayerIds.P1);
+                if (!live.OnSubmitAction(new ActionData { playerId = BattleDebugPlayerIds.P1,
+                        actionType = ActionType.AlchemizeCard, cardGroup = belt.Group,
+                        cardInstanceId = belt.Dealt.Last().instanceId }))
+                    return "FAIL：录制自测炼金未受理";
                 if (finishBattle)
                 {
+                    if (isNetworked)
+                        while (live.CurrentTick < BattleMetrics.InputDelayTicks)
+                            if (!Tick(live)) return "FAIL：炼金输入未结算";
                     string failure = PlayTerminalFixture(live, sim, center);
                     if (failure != null) return failure;
                     if (transport.BattleOver?.winnerTeam != (int)TeamType.A
@@ -387,17 +395,20 @@ namespace GIC.Editor
                 string failure = VerifyTerminalReplayVariants(lines, variant);
                 if (failure != null) return failure;
             }
-            string title = finishBattle ? "购买、核心摧毁、终局校验" : "购买、hash、非整秒停录";
+            string title = finishBattle ? "炼金、核心摧毁、终局校验" : "炼金、hash、非整秒停录";
             return (isNetworked ? "联机" : "单机") + $"回放自测（{title}）→ " + summary;
         }
 
         private static string PlayTerminalFixture(RTSFlowController live, BattleSimState sim, BattleCell deployCell)
         {
             const string player = BattleDebugPlayerIds.P1;
+            var belt = sim.DeckFor(player);
+            int deployTick = live.CurrentTick + BattleMetrics.InputDelayTicks;
             if (!live.OnSubmitAction(new ActionData { playerId = player, actionType = ActionType.DeployUnit,
+                    cardInstanceId = belt.Dealt.Single(c => c.value == (int)UnitName.Kaeya).instanceId, cardGroup = belt.Group,
                     deployUnitName = (int)UnitName.Kaeya, deployCell = deployCell }))
                 return "FAIL：终局自测部署未受理";
-            while (live.CurrentTick <= BattleMetrics.InputDelayTicks)
+            while (live.CurrentTick <= deployTick)
                 if (!Tick(live)) return "FAIL：终局自测部署拍未推进";
 
             var caster = sim.SortedUnits().FirstOrDefault(p => p.Value.RawData?.unitName == UnitName.Kaeya);
@@ -487,6 +498,7 @@ namespace GIC.Editor
             sim.CombatRevisionEnabled = header.formatVersion >= ReplayHeaderLine.CombatRevisionFormat;
             sim.CombatSystemsEnabled = header.formatVersion >= ReplayHeaderLine.CombatSystemsFormat;
             sim.SwitchOutroEnabled = header.formatVersion >= ReplayHeaderLine.SwitchOutroFormat;
+            sim.DeckRotationEnabled = header.formatVersion >= ReplayHeaderLine.DeckRotationFormat;
 
             var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
             foreach (var pl in header.players)
@@ -507,13 +519,19 @@ namespace GIC.Editor
             }
             foreach (var pl in header.players)
             {
-                sim.RegisterHand(pl.playerId, new List<HandCard>());
+                if (sim.DeckRotationEnabled && pl.resources != null)
+                {
+                    if (!sim.RestoreDeckResources(pl.resources)) throw new FormatException("回放开局牌库无效");
+                    continue;
+                }
+                if (!sim.DeckRotationEnabled) sim.RegisterHand(pl.playerId, new List<HandCard>());
                 if (pl.hand == null) continue;
                 foreach (var h in pl.hand)
                     sim.GainCard(pl.playerId, h.AsCardId(), h.count,
                         header.formatVersion >= ReplayHeaderLine.ExactEndTickFormat ? h.durability : -1,
                         h.Source);
             }
+            sim.DealEmptyHands();
             return sim;
         }
 
@@ -678,7 +696,7 @@ namespace GIC.Editor
 
             var header = new ReplayHeaderLine
             {
-                formatVersion = ReplayHeaderLine.CurrentFormat,
+                formatVersion = ReplayHeaderLine.DeckRotationFormat - 1,
                 seed = 20261106,
                 mapName = BattleLaunchConfig.DefaultMapName,
                 fogMode = (int)BattleFogMode.None,
@@ -818,7 +836,9 @@ namespace GIC.Editor
                 header.players[1].aiDifficulty = (int)AIDifficulty.Providence;
                 const int providenceIncomePercent = 175; // Deliberately differs from the installed tuning asset.
                 header.players[1].moraIncomePercent = providenceIncomePercent;
+                header.formatVersion = ReplayHeaderLine.CurrentFormat;
                 var hostSim2 = BuildSimFromHeader(header, root);
+                header.formatVersion = ReplayHeaderLine.DeckRotationFormat - 1;
                 var startMsg = new BattleStartMessage
                 {
                     rulesVersion = BattleStartMessage.CurrentRulesVersion,

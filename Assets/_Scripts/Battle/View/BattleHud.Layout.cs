@@ -209,7 +209,8 @@ namespace GIC.Battle
                 SetLayoutWidgetActive(key, showSkills);
             SetLayoutWidgetActive("move", showSkills);
             SetLayoutWidgetActive("passive", showSkills); // 被动技能盘（2026-10-07）：随技能盘成组显隐
-            SetLayoutWidgetActive("hand", !acting || BuildingShopOpen); // 购买面板开=手牌保持显示（拖入目标可见+热区几何有效，2026-10-22 用户报障②）
+            SetLayoutWidgetActive("hand", _state != HudState.Aiming);
+            if (_state == HudState.Aiming) SetAlchemyMode(false);
             SetLayoutWidgetActive("quick", !SeatEliminated);
             SetLayoutWidgetActive("cancel", _state == HudState.Aiming || BufferedSkillSlot.HasValue);
         }
@@ -225,6 +226,8 @@ namespace GIC.Battle
         private void EnterLayoutEdit()
         {
             if (_layoutEditing) return;
+            CloseDeckBackpack();
+            SetAlchemyMode(false);
             _layoutEditing = true; // 先立旗：随后的显隐调用经编辑态强制全显
             ExitAiming();
             DeselectUnit(); // → Idle（编辑前清瞄准/选中）

@@ -245,10 +245,6 @@ namespace GIC.Framework
         /// <summary>取玩家上报卡组；空卡组与未上报不是一回事。</summary>
         public IReadOnlyList<HandCard> GetUploadedDeck(string playerID) => _battleExchange?.GetDeck(playerID)?.Entries;
 
-        /// <summary>取玩家声明的收藏；缺失时不回落到房主收藏。</summary>
-        public IReadOnlyList<int> GetUploadedOwnedUnitIds(string playerID)
-            => _battleExchange?.GetDeck(playerID)?.OwnedUnitIds;
-
         /// <summary>是否远端真人（host 视角：非 AI、有活动网络连接且非本机连接）——就绪/卡组等待名单用</summary>
         private bool IsRemoteHuman(string playerID)
         {

@@ -15,7 +15,7 @@ var buildingFiles = new[] { "UnitView.Building.cs", "BuildingMotion.cs", "Buildi
     "BuildingFractureView.cs", "BuildingSiteVfx.cs", "BuildingFoley.cs", "BannerChestView.cs", "BattleDaylight.cs" };
 foreach (var file in videoFiles.Concat(buildingFiles).Concat(new[] { "UnitView.cs", "UnitView.FrostBurst.cs",
     "BattlePlayer.cs", "BattlePlayer.DirectMovement.cs", "BattleBoard.cs", "BattleHud.cs", "BattleHud.SkillInput.cs",
-    "BattleHud.BuildingShop.cs", "BattleHud.HandCards.cs", "BattleHud.DeployPreview.cs", "BuildingShopPanelView.cs",
+    "BattleHud.Deck.cs", "BattleHud.DealAnimation.cs", "BattleDeckArt.cs", "BattleHud.HandCards.cs", "BattleHud.DeployPreview.cs",
     "../../UI/Screen/Battle/BattleScreen.cs" }))
 {
     var errors = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(view, file))).GetDiagnostics()

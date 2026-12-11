@@ -179,6 +179,7 @@ namespace GIC.Battle
             }
             else GICLog.Warn("[BattleHud] 布局槽缺失：confirm");
 
+            BuildDeckHud();
             ResolveLayoutEntryButton(); // Layout 分件
             ResolveLayoutToolbar();     // Layout 分件
         }

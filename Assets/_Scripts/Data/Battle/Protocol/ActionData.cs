@@ -53,6 +53,12 @@ namespace GIC.Data
 
         [InspectorName("建筑升级")]
         BuildingUpgrade = 14,
+
+        [InspectorName("炼金")]
+        AlchemizeCard = 15,
+
+        [InspectorName("移动牌库卡片")]
+        ReorderDeck = 16,
     }
 
     /// <summary>
@@ -68,6 +74,16 @@ namespace GIC.Data
 
         [Header("提交时刻（逻辑秒）")]
         public int turnNumber;
+
+        /// <summary>本局的卡实例 ID；打出和炼金还必须匹配发牌组号，不能用陈旧输入打出下一组。</summary>
+        public int cardInstanceId;
+        public int cardGroup;
+
+        /// <summary>重排的目标实例；移动到它原来的位置，不改动本组已发的牌。</summary>
+        public int reorderTargetCardId;
+
+        /// <summary>本端输入回执标识，不参与结算。</summary>
+        public int cardRequestId;
 
         [Header("移动参数")]
         public Direction2D direction = Direction2D.Right;

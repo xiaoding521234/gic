@@ -52,7 +52,7 @@ namespace GIC.Battle
             _rejectedDeployPoint = null;
             _deployReplyDeadline = _session.Flow.CurrentTick + BattleMetrics.MaxInputLeadTicks + BattleMetrics.TicksPerSecond;
             SetDeployTip("Battle_DeployPending");
-            if (!_session.SubmitAction(action)) RejectDeployPoint();
+            if (!SubmitDealtCardAction(action, _playedHandCard)) RejectDeployPoint();
         }
 
         private void OnPointDeploymentResolved(ActionData action, bool applied)
@@ -153,17 +153,7 @@ namespace GIC.Battle
             UnitConfig.UnitData data = null;
             Vector2 screen = default;
             int? previewCost = null;
-            var offer = CanUseBuildingShop ? _shopView.Dragged : null;
-            if (offer?.IsGoods == true && offer.card.cardType == CardType.Unit)
-            {
-                screen = _shopView.DragScreenPoint;
-                if (!_shopView.Contains(screen, null) && !IsPointerNearHand(CanvasRect, screen))
-                {
-                    data = _unitConfig?.GetUnitData(offer.card.AsUnitName());
-                    previewCost = offer.cost;
-                }
-            }
-            else if (_handDrag?.slot?.isUnit == true && _handDrag.lifted && _handDrag.inPlayZone)
+            if (_handDrag?.slot?.isUnit == true && _handDrag.lifted && _handDrag.inPlayZone)
             {
                 data = _unitConfig?.GetUnitData((UnitName)_handDrag.slot.unitValue);
                 screen = _handDrag.pointer;

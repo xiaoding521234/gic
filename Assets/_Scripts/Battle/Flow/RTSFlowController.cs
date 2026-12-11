@@ -67,6 +67,7 @@ namespace GIC.Battle
         /// 终局发 Finished）</summary>
         public event Action<BattlePhase, int> OnPhaseChanged;
         internal event Action<ActionData, bool> OnPointDeploymentResolved;
+        internal event Action<ActionData, bool> OnDeckActionResolved;
 
         private BattleSimState _sim;
         internal BattleSimState Simulation => _sim;
@@ -205,6 +206,7 @@ namespace GIC.Battle
             if (CheckBattleEnded()) return;
 
             bool aiBeat = CurrentTick % BattleMetrics.AiBeatTicks == 0;
+            _sim.DealEmptyHands();
             _sim.AdvanceFog();
             if (IsReplay)
             {
@@ -322,6 +324,7 @@ namespace GIC.Battle
 
             // 秒拍只负责公共每秒规则；周期效果由 Buff/建筑资产自己的间隔秒字段门控。
             _resolver.ResolveSecondBeat(second);
+            _sim.DealEmptyHands();
 
             if (CheckBattleEnded()) return; // 秒拍内终局不再广播快照
 
@@ -410,10 +413,16 @@ namespace GIC.Battle
             }
             if (_sim.IsPlayerEliminated(action.playerId)) return false;
 
+            if (action.actionType is ActionType.BuyCard or ActionType.BuildingUpgrade)
+                return !_sim.DeckRotationEnabled;
+            if (action.actionType == ActionType.ReorderDeck)
+                return _sim.DeckRotationEnabled && action.cardInstanceId > 0 && action.reorderTargetCardId > 0;
+            if (BattleSimState.UsesDealtCard(action.actionType) && _sim.DeckRotationEnabled)
+                return action.cardInstanceId > 0 && action.cardGroup > 0;
+
             // 玩家级行动无行动单位；其执行器根据结算时的状态判定是否成功。
             if (action.actionType == ActionType.DeployUnit || action.actionType == ActionType.UseItem
-                || action.actionType == ActionType.EquipItem || action.actionType == ActionType.BuyCard
-                || action.actionType == ActionType.BuildingUpgrade)
+                || action.actionType == ActionType.EquipItem)
                 return true;
             if (action.actionType == ActionType.CancelSkillBuffer) return _sim.SkillBufferEnabled;
             if (action.actionType == ActionType.SwitchCharacter)
@@ -479,6 +488,7 @@ namespace GIC.Battle
         {
             if (action.actionType != ActionType.BuyCard
                 && action.actionType != ActionType.BuildingUpgrade
+                && action.actionType != ActionType.AlchemizeCard && action.actionType != ActionType.ReorderDeck
                 && action.actionType != ActionType.CancelSkillBuffer
                 && action.actionType != ActionType.SwitchCharacter
                 && !(_sim.SkillBufferEnabled && SkillInputBuffer.IsConfirmation(action))
@@ -595,6 +605,7 @@ namespace GIC.Battle
             // 未在施法时仍按原提交窗即时施放。
             if (!_sim.SkillBufferEnabled || !SkillInputBuffer.IsConfirmation(action) || !ResolveBufferedSkills())
                 CheckBattleEnded();
+            _sim.DealEmptyHands();
             ConfirmedRevision++;
         }
 
@@ -620,6 +631,9 @@ namespace GIC.Battle
                 if (disconnected) _sim.SkillInputs.Cancel(action.playerId);
             }
             bool applied = _resolver.ResolveSubmittedAction(action);
+            if (!IsReplay && action.cardRequestId != 0
+                && (BattleSimState.UsesDealtCard(action.actionType) || action.actionType == ActionType.ReorderDeck))
+                OnDeckActionResolved?.Invoke(action, applied);
             if (!IsReplay && action.actionType == ActionType.DeployUnit && action.deployRequestId != 0)
                 OnPointDeploymentResolved?.Invoke(action, applied);
         }
@@ -785,6 +799,7 @@ namespace GIC.Battle
         {
             CurrentTick = 0;
             _sim.CurrentTick = 0;
+            _sim.DealEmptyHands();
             _sim.SeedInitialFog();
             _accumulator = 0f;
             _inputTimeline = IsNetworked ? new BattleInputTimeline() : null;
@@ -853,6 +868,7 @@ namespace GIC.Battle
                 hash = hash * 31 + unit.ConstructionBaseHp;
                 hash = hash * 31 + unit.ConstructionStep;
                 hash = hash * 31 + (unit.CommercialInitialized ? 1 : 0);
+                if (sim.DeckRotationEnabled) hash = hash * 31 + unit.NextProductionTick;
                 foreach (var upgrade in unit.BuildingUpgradeIds)
                     foreach (char c in upgrade) hash = hash * 31 + c;
                 hash = hash * 31 + stats.Energy;
@@ -914,6 +930,11 @@ namespace GIC.Battle
                 hash = hash * 31 + sim.GetMora(pid);
                 hash = hash * 31 + sim.GetStamina(pid);
                 hash = hash * 31 + sim.GetCharacterCardReadyTick(pid);
+                if (sim.DeckRotationEnabled)
+                {
+                    if (sim.DeckFor(pid) is BattleCardBelt belt) hash = belt.AddToHash(hash);
+                    continue;
+                }
                 var hand = sim.GetHand(pid);
                 if (hand != null)
                 {

@@ -48,7 +48,6 @@ namespace GIC.Battle
         private readonly BattleMessageRouter _clientRouter = new BattleMessageRouter();
         /// <summary>F2 本地 Sim 回环路由（客户端 BattleResolver 产出的 Segment/Snapshot → View）</summary>
         private readonly BattleMessageRouter _localRouter = new BattleMessageRouter();
-        private readonly Dictionary<string, HashSet<int>> _purchaseUnlocks = new Dictionary<string, HashSet<int>>();
         private Transform _logicRoot;
         private string _rulesFingerprint;
         private bool _disposed;
@@ -236,7 +235,10 @@ namespace GIC.Battle
             var map = msg.map;
             if (!map.HasValidTerrainLayout()) return false;
             // 渲染使用独立地形副本，再向本端模拟的已确认地形对齐。
-            sim = new BattleSimState(map.Clone(), msg.seed) { LogicRoot = root, FogMode = (BattleFogMode)msg.fogMode };
+            sim = new BattleSimState(map.Clone(), msg.seed)
+            {
+                LogicRoot = root, FogMode = (BattleFogMode)msg.fogMode, DeckRotationEnabled = true,
+            };
             return TryBuildClientSimUnits(sim, msg);
         }
 
@@ -260,23 +262,14 @@ namespace GIC.Battle
                 var coreState = msg.initialSnapshot.units.FirstOrDefault(u =>
                     u != null && u.playerId == pl.PlayerId && u.unitName == nameof(UnitName.ProtocolCore));
                 var res = msg.initialSnapshot.resources.FirstOrDefault(r => r != null && r.playerId == pl.PlayerId);
-                if (coreState == null || res?.handCards == null
-                    || res.handCards.Exists(h => h == null || h.count <= 0)) return false;
+                if (coreState == null || !sim.RestoreDeckResources(res)) return false;
                 var core = UnitFactory.CreateUnitWithData(coreData);
                 if (core == null) return false;
                 core.transform.SetParent(sim.LogicRoot, false);
                 if (sim.RegisterUnit(core, pl.PlayerId, pl.Team, coreState.position) != coreState.unitId)
                     return false;
                 if (coreState.hasPositionCm) sim.SetPosCm(core, coreState.posX, coreState.posZ);
-                sim.RegisterHand(pl.PlayerId, new List<HandCard>());
-                sim.SetCharacterCardReadyTick(pl.PlayerId, res.characterCardReadyTick);
-                core.CommercialInitialized = coreState.commercialInitialized;
-                core.BuildingUpgradeIds.AddRange(coreState.buildingUpgradeIds);
-                var resourceState = sim.GetResourceState(pl.PlayerId);
-                foreach (var stock in res.buildingStocks)
-                    resourceState.buildingStocks.Add(stock.Clone());
-                foreach (var h in res.handCards)
-                    sim.GainCard(pl.PlayerId, h.AsCardId(), h.count, h.durability, h.Source);
+                core.NextProductionTick = coreState.nextProductionTick;
             }
             return true;
         }
@@ -301,7 +294,7 @@ namespace GIC.Battle
             BattlePlayer player, RTSFlowController flow, Transform logicRoot, int seed,
             List<BattlePlayerSetup> roster, bool isNetworked, string rulesFingerprint = null)
         {
-            var sim = new BattleSimState(map, seed);
+            var sim = new BattleSimState(map, seed) { DeckRotationEnabled = true };
             var session = new BattleSession
             {
                 Sim = sim,
@@ -317,8 +310,7 @@ namespace GIC.Battle
                     ? PlayerID.Host
                     : roster?.FirstOrDefault(p => !p.IsAI)?.PlayerId ?? BattleDebugPlayerIds.P1,
             };
-            flow.Bind(sim, transport, isHost: true, isNetworked: isNetworked,
-                ownsPurchaseUnit: session.OwnsPurchaseUnit);
+            flow.Bind(sim, transport, isHost: true, isNetworked: isNetworked);
 
             // 远端上行输入保留连接身份；同进程行动直接走 Flow。
             session._hostRouter.Register<InputCommandMessage>(BattleMessageType.InputCommand,
@@ -368,6 +360,7 @@ namespace GIC.Battle
         public void StartBattle()
         {
             if (_disposed || !IsHostSide || Flow.Phase != BattlePhase.Idle) return;
+            Sim.DealEmptyHands();
             Sim.SeedInitialFog();
             Transport.HostSend(BattleMessageType.BattleStart, new BattleStartMessage
             {
@@ -409,15 +402,6 @@ namespace GIC.Battle
         // ==================== 客户端入口 ====================
 
         public bool SubmitAction(ActionData action) => Flow != null && Flow.OnSubmitAction(action);
-
-        /// <summary>开局装配时复制收藏许可，仅供本局房主接纳购买，不进入模拟或开局广播。</summary>
-        internal void SetPurchaseUnlocks(string playerId, IEnumerable<int> ownedUnitIds)
-        {
-            if (ownedUnitIds != null) _purchaseUnlocks[playerId] = new HashSet<int>(ownedUnitIds);
-        }
-
-        private bool OwnsPurchaseUnit(string playerId, int unitId)
-            => _purchaseUnlocks.TryGetValue(playerId, out var ownedUnits) && ownedUnits.Contains(unitId);
 
         // ==================== 调试单位生成 ====================
 

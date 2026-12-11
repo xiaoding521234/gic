@@ -182,6 +182,10 @@ MonoBehaviour:
     m_Localized: "该角色的命座尚未开放"
     m_Metadata:
       m_Items: []
+  - m_Id: 84040
+    m_Localized: "\u8fd9\u5f20\u5361\u73b0\u5728\u65e0\u6cd5\u64cd\u4f5c"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

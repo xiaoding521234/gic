@@ -33,11 +33,10 @@ namespace GIC.Battle
 
         // ==================== 录制入口（接线点各一处） ====================
 
-        /// <summary>开局配置录制（BattleScreen 开局装配手牌注册后调）：开新文件写 header 行。
-        /// 参数=演算复现所需的全部初始态（卡组构建上游不录——hands 即初始态终点）</summary>
+        /// <summary>记录有序牌库、发牌窗口和资源余额，不从手牌反推初始牌库。</summary>
         public static void CaptureSetup(int seed, string mapConfigName, BattleMapData openingMap, int fogMode,
             List<BattlePlayerSetup> players, Dictionary<string, BattleCell> spawnCells,
-            Dictionary<string, List<HandCard>> hands, bool isNetworked = false, string outputDirectory = null)
+            List<PlayerResourceState> resources, bool isNetworked = false, string outputDirectory = null)
         {
             if (!Enabled) return;
 
@@ -87,7 +86,7 @@ namespace GIC.Battle
                     team = (int)p.Team,
                     spawnX = cell.x,
                     spawnY = cell.y,
-                    hand = hands != null && hands.TryGetValue(p.PlayerId, out var hand) ? hand : new List<HandCard>(),
+                    resources = resources?.Find(state => state.playerId == p.PlayerId),
                     isAI = p.IsAI ? 1 : 0,
                     aiDifficulty = (int)p.AIDifficulty,
                     moraIncomePercent = p.MoraIncomePercent,
@@ -210,7 +209,8 @@ namespace GIC.Battle
         public const int BuildingCommerceFormat = 21;
         public const int NaturalResourceCadenceFormat = 22;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
-        public const int CurrentFormat = 24;
+        public const int DeckRotationFormat = 25;
+        public const int CurrentFormat = DeckRotationFormat;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;
@@ -229,6 +229,7 @@ namespace GIC.Battle
         public int spawnX;
         public int spawnY;
         public List<HandCard> hand;
+        public PlayerResourceState resources;
 
         public int isAI;
         public int aiDifficulty = (int)AIDifficulty.Grandmaster;

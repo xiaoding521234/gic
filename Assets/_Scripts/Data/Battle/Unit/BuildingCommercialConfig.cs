@@ -51,8 +51,8 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 建筑经营配置。货仓按玩家与建筑类型共享；每座完工建筑贡献一份 stockCap。
-    /// completionGiftCards 在完工时直接以 0 摩拉部署来源加入手牌，不进入货仓。
+    /// 建筑产卡沿用配置里的品种和周期；现役规则不读取库存数量或升级。
+    /// completionGiftCards 仅标记完工批次的品种，循环牌库同样需要为该批卡支付摩拉。
     /// </summary>
     [Serializable]
     public class BuildingCommercialConfig

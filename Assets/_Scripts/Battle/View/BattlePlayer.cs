@@ -147,7 +147,6 @@ namespace GIC.Battle
             _fog.Init(mode, _board, this, localPlayerIdResolver, teamOfResolver);
         }
 
-        internal event Action<string, UnitName, CardId> BuildingPurchaseConfirmed;
 
         /// <summary>战斗结束事件（2026-09-25 三轮审查 S10 轻量全灭软停；订阅方=HUD 胜负提示，
         /// 结算画面=B8）</summary>
@@ -1447,14 +1446,6 @@ namespace GIC.Battle
                                     SpawnSoulDecayNumber(statChanged, command.value);
                             }
                         }
-                        break;
-
-                    case BattleCommandType.ItemGain:
-                    case BattleCommandType.CardGain:
-                        if (command.buildingUnitName != 0)
-                            BuildingPurchaseConfirmed?.Invoke(command.targetUnitId, (UnitName)command.buildingUnitName,
-                                new CardId(command.type == BattleCommandType.ItemGain ? CardType.Item : CardType.Unit,
-                                    command.metadata));
                         break;
 
                     case BattleCommandType.BuildingUpgrade:

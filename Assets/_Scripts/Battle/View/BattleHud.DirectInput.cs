@@ -273,17 +273,19 @@ namespace GIC.Battle
 
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused) InterruptCombatInput(releaseControl: false);
+            if (!focused) { SetAlchemyMode(false); InterruptCombatInput(releaseControl: false); }
         }
 
         private void OnApplicationPause(bool paused)
         {
             _applicationPaused = paused;
-            if (paused) InterruptCombatInput(releaseControl: false);
+            if (paused) { SetAlchemyMode(false); InterruptCombatInput(releaseControl: false); }
         }
 
         private void OnDisable()
         {
+            CloseDeckBackpack();
+            SetAlchemyMode(false);
             InterruptCombatInput(releaseControl: true);
             if (_constellationSelection != null) ExitAiming();
             HideConstellationOptions(immediate: true);

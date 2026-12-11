@@ -92,6 +92,22 @@ namespace GIC.Framework
             }
 
             Sort();
+            var orders = save.progress.deckCardOrders;
+            if (orders == null || _deckId >= orders.Count || orders[_deckId]?.cards == null) return;
+            ApplyOrder(_cards, orders[_deckId].cards);
+        }
+
+        internal static void ApplyOrder(List<SaveCardData> cards, IReadOnlyList<CardId> order)
+        {
+            int fixedCount = 0;
+            foreach (var id in order)
+            {
+                int index = cards.FindIndex(fixedCount, card => card.id == id);
+                if (index < 0) continue; // 已移除成员、重复或旧档残留。
+                var card = cards[index];
+                cards.RemoveAt(index);
+                cards.Insert(fixedCount++, card);
+            }
         }
     }
 

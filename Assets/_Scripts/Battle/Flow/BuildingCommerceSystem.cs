@@ -6,7 +6,7 @@ using GIC.Framework;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 建筑经营系统：按玩家与建筑类型共享货仓，负责完工初始化、周期补货、全价购买和实例升级。
+    /// 旧规则回归夹具使用的建筑经营系统；循环牌库对局不创建货仓，也不接受购买或升级。
     /// 所有计数与计时都只读 Host tick；UI 不直接修改库存。随机补货复用战斗确定性 RNG。
     /// </summary>
     public sealed class BuildingCommerceSystem

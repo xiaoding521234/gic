@@ -278,7 +278,7 @@ namespace GIC.Data
 
     /// <summary>
     /// 客户端卡组上报（客户端 -> 服务器，OnlyHost）：收到 StartBattleEvent 后各真人客户端
-    /// 回报初始卡组和已持有单位 ID。后者仅供房主接纳购买，不是账号认证结果。
+    /// 按出牌顺序回报初始卡组。
     /// </summary>
     public class ClientDeckEvent : BaseEvent
     {
@@ -286,7 +286,6 @@ namespace GIC.Data
         public int RulesVersion;
         public string RulesFingerprint;
         public List<HandCard> Entries = new List<HandCard>();
-        public List<int> OwnedUnitIds = new List<int>();
 
         public ClientDeckEvent()
         {

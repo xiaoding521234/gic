@@ -229,6 +229,14 @@ namespace GIC.Framework
         public List<string> deckNames = new List<string>();
         /// <summary>卡组显示顺序（值为 deckId；显示编号=下标+1）。拖拽排序只改此表，卡牌 inDecks 引用的 deckId 恒定不变</summary>
         public List<int> deckOrder = new List<int> { 0, 1, 2, 3, 4, 5, 6 };
+        /// <summary>各卡组内部的发牌顺序，下标与 deckNames 共用。旧档空表沿用原排序。</summary>
+        public List<DeckCardOrder> deckCardOrders = new List<DeckCardOrder>();
+
+        [Serializable]
+        public sealed class DeckCardOrder
+        {
+            public List<CardId> cards = new List<CardId>();
+        }
 
         // 锚点位置信息
         public int currentPosition = (int)PositionName.SnezhnayaCastle;
@@ -290,7 +298,7 @@ namespace GIC.Framework
         public void EnsureDecksValid()
         {
             deckNames ??= new List<string>();
-            deckNames.RemoveAll(x => x == null);
+            for (int i = 0; i < deckNames.Count; i++) deckNames[i] ??= "";
 
             if (deckNames.Count == 0)
             {
@@ -301,6 +309,15 @@ namespace GIC.Framework
                 deckNames.RemoveRange(CardManager.MaxDeckCount, deckNames.Count - CardManager.MaxDeckCount);
 
             int n = deckNames.Count;
+
+            deckCardOrders ??= new List<DeckCardOrder>();
+            if (deckCardOrders.Count > n) deckCardOrders.RemoveRange(n, deckCardOrders.Count - n);
+            while (deckCardOrders.Count < n) deckCardOrders.Add(new DeckCardOrder());
+            for (int i = 0; i < n; i++)
+            {
+                deckCardOrders[i] ??= new DeckCardOrder();
+                deckCardOrders[i].cards ??= new List<CardId>();
+            }
 
             deckOrder ??= new List<int>();
             bool valid = deckOrder.Count == n;

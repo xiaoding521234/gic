@@ -206,10 +206,6 @@ namespace GIC.Battle
         private int _itemUseAimSource;
         private int _equipAimSource;
 
-        /// <summary>手牌卡按钮容器（hand 布局件内；RebuildHandCards 重建。
-        /// 2026-09-23 审查 R1：滚动壳四层结构上移 prefab hand 槽，代码只寻址 _handScroll/_handContent+建卡条目）</summary>
-        private readonly List<UnityEngine.UI.Button> _handCardButtons = new List<UnityEngine.UI.Button>();
-
         /// <summary>手牌滚动（B6c-2：卡多时横向滑动，同背包滚动视图结构——ScrollRect+Viewport 裁剪+Content）</summary>
         private UnityEngine.UI.ScrollRect _handScroll;
         private RectTransform _handContent;
@@ -355,10 +351,10 @@ namespace GIC.Battle
         /// 战斗内设置钮批——UIManager 池化面板开态）/手牌卡详情（含全部
         /// 数据面板）/技能详情弹窗——Update 每帧重估写入 session.SelectTimerPaused，打开期间持续保持
         /// （跨阶段边界自洽：设置开着进选择阶段=倒计时冻结不偷跑）；单人局门控在 BattleSession 侧</summary>
-        private bool BrowseUiOpen => _layoutEditing || PopupOpen || BuildingShopOpen || BattleBrowseOverlayOpen;
+        private bool BrowseUiOpen => _layoutEditing || PopupOpen || BattleBrowseOverlayOpen;
 
         // 技能详情、建筑商店随换人关闭；其余浏览层不应被速览切人打断。
-        private bool BattleBrowseOverlayOpen => HandCardDetailOpen || ConstellationOpen
+        private bool BattleBrowseOverlayOpen => DeckBackpackOpen || HandCardDetailOpen || ConstellationOpen
             || (_handStatsPanel != null && _handStatsPanel.gameObject.activeInHierarchy)
             || (UIManager.Instance != null && UIManager.Instance.IsOpen(Screens.Settings))
             || (_externalBrowseOpen != null && _externalBrowseOpen());
@@ -384,7 +380,7 @@ namespace GIC.Battle
             InitMyResourceChipIcons(); // B6d：chip 图标走 [Autowired] ItemConfig——必须在注入后初始化（寻址阶段为 null）
             ApplySavedLayoutOnStart();
 
-            _session.Player.BuildingPurchaseConfirmed += OnBuildingPurchaseConfirmed;
+            _session.Flow.OnDeckActionResolved += OnDeckActionResolved;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
             // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
             _session.Player.SetPlayerColorOf(pid => BattlePlayerColors.Resolve(_session, _myPlayerId, pid));
@@ -458,11 +454,14 @@ namespace GIC.Battle
             {
                 if (_session.Player != null)
                 {
-                    _session.Player.BuildingPurchaseConfirmed -= OnBuildingPurchaseConfirmed;
                     _session.Player.BattleOver -= OnBattleOverHandler;
                 }
                 _session.OnPhaseChanged -= OnPhaseChanged;
-                if (_session.Flow != null) _session.Flow.OnPointDeploymentResolved -= OnPointDeploymentResolved;
+                if (_session.Flow != null)
+                {
+                    _session.Flow.OnPointDeploymentResolved -= OnPointDeploymentResolved;
+                    _session.Flow.OnDeckActionResolved -= OnDeckActionResolved;
+                }
             }
             if (_camera != null)
                 _camera.OnBoardTap -= OnBoardTap;
@@ -509,7 +508,8 @@ namespace GIC.Battle
                 // 清瞄准/清选中回手牌态（技能盘收起=决策六执行阶段变化首版）
                 ExitAiming();
                 DeselectUnit();
-                CloseBuildingShop(); // 购买面板随阶段收口（选择阶段专属交互，docs/45 §7.4）
+                CloseDeckBackpack();
+                SetAlchemyMode(false);
                 CancelHandCardDrag(); // 手牌拖拽中断收口（决策五十四：卡瞬回原槽防悬空在拖拽层）
                 CloseHandCardDetail(); // 手牌卡详情随阶段收口（原执行阶段棋盘视线让位给预览；统计面板随卡详情联动收）
                 SetTip("Battle_Finished");
@@ -553,6 +553,8 @@ namespace GIC.Battle
             if (!_eliminationShown && CurrentHudPhase == BattlePhase.Selecting && SeatEliminated)
             {
                 _eliminationShown = true;
+                CloseDeckBackpack();
+                SetAlchemyMode(false);
                 CancelHandCardDrag();
                 CloseHandCardDetail();
                 DeselectUnit();
@@ -592,6 +594,7 @@ namespace GIC.Battle
             UpdateKeyboardSkillInput();
             RefreshConfirmedHud();
             UpdateHandCardPresentation();
+            UpdateDeckHud();
             UpdateSkillCooldowns();
             UpdateAimPresentation();
             UpdateDeployGhost();
@@ -672,7 +675,6 @@ namespace GIC.Battle
                 bool moraChanged = _shownMora != (resource?.mora ?? 0);
                 RefreshMyResourceChips(resource);
                 RefreshHand(sim.GetHand(_myPlayerId));
-                RefreshShopAffordability();
 
                 bool rosterChanged = _hudRosterRevision != player.UnitRosterRevision;
                 bool cooling = sim.IsCharacterCardCoolingDown(_myPlayerId);
@@ -694,7 +696,6 @@ namespace GIC.Battle
                 RefreshLiveAimCells(units);
                 _skillPaymentDirty = true;
             }
-            PlayPendingPurchaseReceipts();
         }
 
         private void RefreshHand(IReadOnlyList<HandCard> hand)
@@ -704,23 +705,28 @@ namespace GIC.Battle
             {
                 _shownHandCount = count;
                 _handTextCombiner?.ClearAllEntries();
-                _handTextCombiner?.AddEntry(new LocalizedString("UIText", "Battle_Hand"));
+                _handTextCombiner?.AddEntry(new LocalizedString("UIText", "Battle_DealZone"));
                 _handTextCombiner?.AddStaticEntry(" ×" + count);
             }
             if (_handContent == null) return;
-            bool rebuild = _shownHand.Count != count;
+            int deal = _session?.Sim?.DeckFor(_myPlayerId)?.Group ?? 0;
+            bool rotated = _shownDeal != deal;
+            bool rebuild = rotated || _shownHand.Count != count;
             for (int i = 0; !rebuild && i < count; i++)
             {
                 var old = _shownHand[i];
                 var entry = hand[i];
                 rebuild = old.cardType != entry.cardType || old.value != entry.value
-                    || old.source != entry.source || old.durability != entry.durability;
+                    || old.source != entry.source || old.durability != entry.durability
+                    || old.instanceId != entry.instanceId;
             }
             if (rebuild)
             {
+                _shownDeal = deal;
+                if (rotated) _handDisplayOrder.Clear();
                 _shownHand.Clear();
                 if (hand != null) foreach (var entry in hand) _shownHand.Add(entry.Clone());
-                RebuildHandCards(hand ?? Array.Empty<HandCard>());
+                RebuildHandCards(hand ?? Array.Empty<HandCard>(), rotated);
             }
             for (int i = 0; i < count; i++)
             {
@@ -741,18 +747,16 @@ namespace GIC.Battle
         /// 每选择阶段头随快照重建（Card 淡入被 OnlyDisplay 跳过，无闪烁）。
         /// 2026-09-23 审查 R1：滚动壳（HandCards→HandScroll→HandViewport→HandContent 四层）上移
         /// BattleHud.prefab 的 hand 槽内——本方法只建卡条目；壳寻址=ResolveMiscWidgets，缺失已 Warn</summary>
-        private void RebuildHandCards(IReadOnlyList<HandCard> hand)
+        private void RebuildHandCards(IReadOnlyList<HandCard> hand, bool rotated)
         {
             if (_handContent == null) return; // 壳未寻到（prefab 缺 HandCards），手牌不显示
 
             SettleHandCardsOnRebuild(); // 拖拽/飞行/打出态收口（决策五十四：重建将销毁全部 wrapper）
 
-            foreach (var btn in _handCardButtons)
-                if (btn != null) Destroy(btn.gameObject);
-            _handCardButtons.Clear();
+            RetireHandCards(rotated);
             _handCardSlots.Clear(); // 手牌拖拽分件：槽列表随重建重铺（显示序=列表序）
             _handItemCards.Clear();
-            if (_handScroll != null) _handScroll.normalizedPosition = Vector2.zero;
+            if (_handScroll != null) _handScroll.StopMovement();
 
             // 显示序（决策五十四拖拽重排缓存）：纯本地显示层——协议 handCards 顺序不动；
             // 缓存命中的键按缓存序在前，新获得条目按协议序殿后
@@ -790,7 +794,7 @@ namespace GIC.Battle
             // 单位配置=[Autowired] 注入（Y10），不再 Resources.Load
             // 手牌规格=Card.prefab 原生 160×240（保持收藏卡原比例，与背包同款）
             float cardWidth = 手牌卡宽, gap = 手牌卡间距; // 规格常量归手牌拖拽分件单源（决策五十四）
-            float rowWidth = count * cardWidth + (count - 1) * gap;
+            float rowWidth = Mathf.Max(0, count * cardWidth + (count - 1) * gap);
             // content 宽恒=行宽+左右边距 60（**勿夹到视口宽**——窄于视口才有 Elastic 拖程，
             // "1 张卡也能滑动"；宽于视口=正常滚动），卡排相对 content 中心对称排；
             // 高=手牌窗口高+底裕（2026-10-19 窗口顶加高防裁角标，行顶距=手牌行顶距单源）
@@ -865,7 +869,8 @@ namespace GIC.Battle
                     if (isUnit) saveData.SaveUnit(cardId.AsUnitName(), 1);
                     else saveData.SaveItem(cardId.AsItemName(), prepareCount);
                     card.SetViewType(ViewType.OnlyDisplay);
-                    card.Init(saveData, null); // 手牌不挂详情面板（点卡=角色进部署瞄准/物品提示）
+                    card.Init(saveData, null);
+                    if (handEntry.HasFreeDeploy && card.部署费数字 != null) card.部署费数字.text = "0";
 
                     if (!isUnit)
                         _handItemCards[(cardId.AsItemName(), handEntry.durability, handEntry.source)] = card;
@@ -900,11 +905,11 @@ namespace GIC.Battle
                 // 面板（2026-10-10 拍板「点击手牌时，应当弹出卡牌详情面板」，分件 OnHandCardClicked）
                 var capturedKey = HandEntryKey(handEntry); // 装备条目键含实例耐久（决策八十一）
                 btn.onClick.AddListener(() => OnHandCardClicked(capturedKey));
-                _handCardButtons.Add(btn);
                 AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value,
-                    handEntry.durability, handEntry.source);
+                    handEntry.durability, handEntry.source, handEntry.instanceId);
                 builtIndex++;
             }
+            if (rotated) AnimateIncomingDeal();
             WriteBackHandDisplayOrder(); // 显示序缓存=本次实铺序（剪除已不存在的键；拖拽重排经此跨重建保持）
             RefreshHandCardPlayStates(); // 打出条件变暗初刷（后续随资源链/快照刷新，2026-10-23）
         }
@@ -1077,7 +1082,7 @@ namespace GIC.Battle
 
         private void OnBoardTap(Vector2 screenPos)
         {
-            if (CombatInputBlocked || _dragAiming || _keyboardSkillDef != null) return;
+            if (CombatInputBlocked || DeckBackpackOpen || _dragAiming || _keyboardSkillDef != null) return;
             if (ConstellationConfirmationOpen) { ExitAiming(); return; }
             if (_camera == null || _board == null || _board.Map == null) return;
             if (HandCardDetailOpen)
@@ -1534,7 +1539,6 @@ namespace GIC.Battle
                 CancelBufferedSkill();
                 SuspendMovement(releaseControl: true);
                 if (_state != HudState.Aiming && PopupOpen) ClosePopup();
-                CloseBuildingShop();
             }
             ExitAiming();
             _selectedUnitId = unitId;
@@ -1546,7 +1550,6 @@ namespace GIC.Battle
             UpdateQuickSelectionHighlight(); // 快捷面板行高亮随选中即时刷新（2026-10-06）
             SetTip("Battle_TipUnitSelected");
             SubmitCharacterSwitch(unitId);
-            TryOpenBuildingShop(unitId); // 购买面板（决策八十六批E：我方存活建筑选中态专属面板；敌方=纯查看不弹）
         }
 
         private void DeselectUnit()
@@ -1558,7 +1561,6 @@ namespace GIC.Battle
             _selectedUnitId = null;
             _state = HudState.Idle;
             ClosePopup();
-            CloseBuildingShop(); // 购买面板随取消选中收口（换选/点空白同路，docs/45 §7.4）
             HideSelectMarker();
             ApplyStateVisibility();
             RefreshOutlines(); // 选中/目标描边随选中一并清（2026-10-05）
@@ -1680,7 +1682,7 @@ namespace GIC.Battle
             _equipAimSource = 0;
             if (wasDeployAim || wasItemUseAim || wasEquipAim)
             {
-                _state = HudState.Idle;
+                _state = _selectedUnitId == null ? HudState.Idle : HudState.UnitSelected;
                 _aimDef = null;
                 _aimCells.Clear();
                 _aimRecommendedCells.Clear();
@@ -1690,7 +1692,7 @@ namespace GIC.Battle
                 // 打出卡飞回手牌槽（2026-10-07 返拍「不应该把我的卡销毁」：卡不消耗可重复出战——
                 // 提交成功/拖回反悔/取消钮/超时/阶段切换全部同一收口飞回，无消耗销毁路径）
                 if (_playedHandCard != null) FlyHandCardToSlot(_playedHandCard);
-                SetTip("Battle_TipSelect");
+                SetTip(_selectedUnitId == null ? "Battle_TipSelect" : "Battle_TipUnitSelected");
                 return;
             }
             _state = HudState.UnitSelected;
@@ -1919,7 +1921,7 @@ namespace GIC.Battle
                 };
                 // 日志先于 SubmitAction（同部署分支勘正——ExitAiming 同步清零会把物品读成 None）
                 GICLog.Info($"[BattleHud] {_myPlayerId} 上交：使用 {(ItemName)_itemUseAimItem} → {drinker.unitId}");
-                _session.SubmitAction(useAction);
+                if (!SubmitDealtCardAction(useAction, _playedHandCard)) return false;
                 ExitAiming(); // 打出卡经 ExitAiming 统一飞回手牌槽（数量扣减由 ItemConsume 命令镜像）
                 return true;
             }
@@ -1963,7 +1965,7 @@ namespace GIC.Battle
                 // 日志先于 SubmitAction（同饮用分支勘正——ExitAiming 同步清零）
                 GICLog.Info($"[BattleHud] {_myPlayerId} 上交：装备 {(ItemName)_equipAimItem}" +
                             $"（耐久 {_equipAimDurability}）→ {equipTarget.unitId}");
-                _session.SubmitAction(equipAction);
+                if (!SubmitDealtCardAction(equipAction, _playedHandCard)) return false;
                 ExitAiming(); // 打出卡经 ExitAiming 统一飞回（装备段 ItemConsume 镜像扣数量+EquipItem 命令挂图标/刷角标）
                 return true;
             }

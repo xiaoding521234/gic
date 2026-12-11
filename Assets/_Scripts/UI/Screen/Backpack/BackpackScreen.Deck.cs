@@ -189,8 +189,7 @@ namespace GIC.UI
 
             if (isInDeck)
             {
-                saveManager.Modify(_ => cardData.RemoveFromDeck(currentDeckId));
-                cardManager.RebuildDeck(currentDeckId);
+                cardManager.SetDeckMembership(currentDeckId, cardData, false);
                 RefreshCurrentDeckCache();
                 UpdateCardDeckVisual(cardData, false);
 
@@ -210,8 +209,7 @@ namespace GIC.UI
 
                 if (GetCurrentDeckCount() < CardManager.MaxDeckSize)
                 {
-                    saveManager.Modify(_ => cardData.AddToDeck(currentDeckId));
-                    cardManager.RebuildDeck(currentDeckId);
+                    cardManager.SetDeckMembership(currentDeckId, cardData, true);
                     RefreshCurrentDeckCache();
                     UpdateCardDeckVisual(cardData, true);
                     PlayAddToDeckVoice(cardData);
@@ -267,7 +265,7 @@ namespace GIC.UI
 
             if (currentDeckId < 0 || currentDeckId >= cardManager.decks.Length) return;
 
-            // 用 deck.Cards（已排序）而非 currentDeckCards（HashSet 无序）
+            Canvas.ForceUpdateCanvases();
             foreach (var cardData in cardManager.decks[currentDeckId].Cards)
             {
                 Card card = _deckCardPool.Get(cardData, cardDetailView);
@@ -279,6 +277,17 @@ namespace GIC.UI
 
                 if (card.selectButton != null) card.selectButton.Group = null;
                 deckSpawnedCards.Add(card);
+                var drag = card.GetComponent<DeckCardReorderDrag>() ?? card.gameObject.AddComponent<DeckCardReorderDrag>();
+                var art = card.transform.Find("Content") as RectTransform ?? (RectTransform)card.transform;
+                drag.Bind((RectTransform)deckContent, art, target =>
+                {
+                    var targetData = target.GetComponent<Card>()?.saveCardData;
+                    if (targetData != null && cardManager.MoveDeckCard(currentDeckId, cardData.id, targetData.id))
+                    {
+                        RefreshDeckPanel();
+                        UiSfx.Play(UiSfxKind.ClickSoft, 0.35f);
+                    }
+                });
             }
         }
 

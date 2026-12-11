@@ -368,8 +368,7 @@ namespace GIC.UI
                 MatchId = config.MatchId,
                 RulesVersion = BattleStartMessage.CurrentRulesVersion,
                 RulesFingerprint = fingerprint,
-                Entries = BattleDeckBuilder.BuildCurrentDeck(saveManager, cardManager),
-                OwnedUnitIds = saveManager?.CurrentSave?.EnumerateOwnedUnitIds().ToList() ?? new List<int>(),
+                Entries = BattleDeckBuilder.BuildCurrentDeck(saveManager, cardManager, fallback: false),
             });
 
             StartCoroutine(StartGameTransition(config));

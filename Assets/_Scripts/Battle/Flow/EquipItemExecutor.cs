@@ -35,7 +35,10 @@ namespace GIC.Battle
             // 手牌持有校验（Host 权威——实例三元组匹配：cardType==Item + value + 实例耐久；
             // 装备条目按耐久分实例〔决策八十一〕，非装备物品恒 0 不受影响）
             var source = (HandCardSource)action.itemCardSource;
-            if (!sim.HasCard(action.playerId, new CardId(itemName), action.equipDurability, source)
+            var selected = sim.DeckRotationEnabled
+                ? sim.MatchDealtCard(action, new CardId(itemName), action.equipDurability, source) : null;
+            if ((sim.DeckRotationEnabled ? selected == null
+                    : !sim.HasCard(action.playerId, new CardId(itemName), action.equipDurability, source))
                 || (sim.CombatSystemsEnabled && action.equipDurability < 0))
             {
                 GICLog.Warn($"[EquipItem] {action.playerId} 手牌无 {itemName}（耐久 {action.equipDurability}）实例，装备拒绝（手牌形态：{DumpHand(sim, action.playerId)}）");
@@ -109,7 +112,9 @@ namespace GIC.Battle
                 Replenish = alreadyHeld,
                 IncomingDurability = incoming,
                 HandDurability = sim.CombatSystemsEnabled ? action.equipDurability : -1,
-                HandSource = source,
+                HandSource = selected?.Source ?? source,
+                CardInstanceId = selected?.instanceId ?? 0,
+                CardGroup = action.cardGroup,
             });
 
             GICLog.Info($"[EquipItem] {action.playerId} {(alreadyHeld ? "补充耐久" : "装备")} {itemName}" +

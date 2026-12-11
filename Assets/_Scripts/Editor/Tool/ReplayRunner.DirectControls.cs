@@ -236,7 +236,7 @@ namespace GIC.Editor
         {
             foreach (bool burstFirst in new[] { false, true })
             {
-                int format = burstFirst ? ReplayHeaderLine.DirectControlsFormat : ReplayHeaderLine.CurrentFormat;
+                int format = burstFirst ? ReplayHeaderLine.DirectControlsFormat : ReplayHeaderLine.DeckRotationFormat - 1;
                 using var f = new AmberTickFixture(format: format, replay: true);
                 var first = burstFirst ? SkillName.Amber_ArrowRain : SkillName.Amber_DoubleShot;
                 var next = burstFirst ? SkillName.Amber_DoubleShot : SkillName.Amber_ArrowRain;

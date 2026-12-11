@@ -537,7 +537,7 @@ namespace GIC.Editor
             internal bool Exposed => Target.Buffs.Any(b => b.Type == BuffType.VisionExposed);
 
             internal AmberTickFixture(int targetX = 750, int targetZ = 350, BattleFogMode fog = BattleFogMode.None,
-                int format = ReplayHeaderLine.CurrentFormat, bool networked = false, bool host = true, bool replay = false,
+                int format = ReplayHeaderLine.DeckRotationFormat - 1, bool networked = false, bool host = true, bool replay = false,
                 bool fineTerrain = false)
             {
                 _root = new GameObject("AmberTickFixture") { hideFlags = HideFlags.HideAndDontSave };

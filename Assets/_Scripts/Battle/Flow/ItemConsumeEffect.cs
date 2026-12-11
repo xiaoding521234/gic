@@ -31,6 +31,9 @@ namespace GIC.Battle
         /// <summary>指定物品模式的手牌来源；未指定时由 BattleSimState 按固定优先级回落。</summary>
         public HandCardSource Source = HandCardSource.Unspecified;
 
+        internal int CardInstanceId;
+        internal int CardGroup;
+
         /// <summary>申请消耗量</summary>
         public int Amount;
 

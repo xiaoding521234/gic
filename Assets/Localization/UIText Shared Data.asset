@@ -1811,6 +1811,50 @@ MonoBehaviour:
     m_Key: Shop_Upgrade_CathedralOverflowSanity_Desc
     m_Metadata:
       m_Items: []
+  - m_Id: 84001
+    m_Key: Battle_DealZone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84002
+    m_Key: Battle_AlchemyTable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84003
+    m_Key: Battle_AlchemyDrop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84004
+    m_Key: Battle_AlchemyChoose
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84005
+    m_Key: Battle_AlchemyCooling
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84006
+    m_Key: Battle_DeckBackpack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84007
+    m_Key: Battle_DeckOrderHint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84008
+    m_Key: Battle_DeckNext
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84009
+    m_Key: Battle_DeckDealt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84010
+    m_Key: Battle_DeckEmpty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 84011
+    m_Key: Battle_DeckNextTag
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

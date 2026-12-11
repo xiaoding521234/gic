@@ -11,7 +11,7 @@ namespace GIC.Battle
     /// Host 侧战场状态访问门面（快照生成 / 效应应用 / unitId 注册 / 地形查询）。
     /// 逻辑 Unit = 现有 MonoBehaviour 组件容器（Host 场景实例化，docs/22 §4）。
     /// </summary>
-    public class BattleSimState
+    public partial class BattleSimState
     {
         public BattleMapData Map { get; }
 
@@ -533,6 +533,8 @@ namespace GIC.Battle
                     deckCardCount = 0,
                 };
             }
+            if (DeckRotationEnabled && !_deckBelts.ContainsKey(playerId))
+                _deckBelts.Add(playerId, new BattleCardBelt());
         }
 
         public IReadOnlyList<string> PlayerIds => _playerIds;
@@ -555,6 +557,7 @@ namespace GIC.Battle
 
         public IReadOnlyList<HandCard> GetHand(string playerId)
         {
+            if (DeckRotationEnabled) return DeckFor(playerId)?.Dealt;
             return _hands.TryGetValue(playerId, out var hand) ? hand : null;
         }
 
@@ -618,7 +621,7 @@ namespace GIC.Battle
         {
             if (!_resources.TryGetValue(playerId, out var res)) return;
             res.mora = Math.Max(0, res.mora + delta);
-            SyncCurrencyEntry(playerId, ItemName.Mora, res.mora);
+            if (!DeckRotationEnabled) SyncCurrencyEntry(playerId, ItemName.Mora, res.mora);
         }
 
         /// <summary>体力增量（货币物品牌堆张数变化：秒拍发放/行动消耗/开局获得共用入口）。
@@ -627,7 +630,7 @@ namespace GIC.Battle
         {
             if (!_resources.TryGetValue(playerId, out var res)) return;
             res.stamina = Math.Max(0, res.stamina + delta);
-            SyncCurrencyEntry(playerId, ItemName.Stamina, res.stamina);
+            if (!DeckRotationEnabled) SyncCurrencyEntry(playerId, ItemName.Stamina, res.stamina);
         }
 
         // ==================== 获得卡片 / 失去卡片（2026-09-25 拍板：手牌构建唯一入口，获得/失去对称） ====================
@@ -656,6 +659,12 @@ namespace GIC.Battle
                 if (itemData != null
                     && (itemData.subType == ItemSubType.Weapon || itemData.subType == ItemSubType.Accessory))
                     entryDurability = itemData.GetInt(nameof(SkillParamKey.Durability), 0);
+            }
+
+            if (DeckRotationEnabled && !IsCurrencyCard(cardId))
+            {
+                DeckFor(playerId)?.Append(cardId, count, Math.Max(0, entryDurability), source);
+                return;
             }
 
             var entry = FindHandEntry(playerId, cardId, entryDurability, source);
@@ -700,7 +709,7 @@ namespace GIC.Battle
         /// 非装备恒 0——默认值兼容既有调用方）。
         /// </summary>
         public bool LoseCard(string playerId, CardId cardId, int count, int durability = 0,
-            HandCardSource source = HandCardSource.Unspecified)
+            HandCardSource source = HandCardSource.Unspecified, int instanceId = 0)
         {
             if (count <= 0) return true;
 
@@ -712,6 +721,9 @@ namespace GIC.Battle
                 else ApplyStaminaDelta(playerId, -count);
                 return true;
             }
+
+            if (DeckRotationEnabled)
+                return DeckFor(playerId)?.RemoveMaterial(cardId, count, durability, source, instanceId) == true;
 
             var entry = FindHandEntry(playerId, cardId, durability, source);
             if (entry == null || entry.count < count) return false;
@@ -796,7 +808,9 @@ namespace GIC.Battle
         /// 固定顺序回落，同来源内保持手牌序，确保 Host、客户端与回放选择一致。</summary>
         internal HandCard FindDeployCard(string playerId, CardId cardId, HandCardSource requestedSource)
         {
-            if (cardId.cardType != CardType.Unit || !_hands.TryGetValue(playerId, out var hand)) return null;
+            if (cardId.cardType != CardType.Unit) return null;
+            var hand = GetHand(playerId);
+            if (hand == null) return null;
             HandCard fallback = null;
             int fallbackRank = int.MaxValue;
             foreach (var entry in hand)
@@ -1749,6 +1763,7 @@ namespace GIC.Battle
             state.constructionBaseHp = unit.ConstructionBaseHp;
             state.constructionStep = unit.ConstructionStep;
             state.commercialInitialized = unit.CommercialInitialized;
+            state.nextProductionTick = unit.NextProductionTick;
             state.constellationChoices.Clear();
             state.constellationChoices.AddRange(unit.ConstellationChoices);
             state.buildingUpgradeIds.Clear();
@@ -1790,7 +1805,7 @@ namespace GIC.Battle
                 state.buffs.RemoveRange(unit.Buffs.Count, state.buffs.Count - unit.Buffs.Count);
         }
 
-        public BattleSnapshot TakeSnapshot(int turnNumber)
+        public BattleSnapshot TakeSnapshot(int turnNumber, bool includeDeck = true)
         {
             var snapshot = new BattleSnapshot { turnNumber = turnNumber };
 
@@ -1816,9 +1831,16 @@ namespace GIC.Battle
                     deckCardCount = res.deckCardCount,
                     characterCardReadyTick = res.characterCardReadyTick,
                 };
-                foreach (var stock in res.buildingStocks)
-                    snapshotRes.buildingStocks.Add(stock.Clone());
-                if (_hands.TryGetValue(kv.Key, out var hand))
+                if (DeckRotationEnabled && DeckFor(kv.Key) is BattleCardBelt belt)
+                {
+                    if (includeDeck) snapshotRes.deck = belt.Capture();
+                    snapshotRes.deckCardCount = belt.Cards.Count;
+                    snapshotRes.handCardCount = belt.Dealt.Count;
+                }
+                else
+                    foreach (var stock in res.buildingStocks) snapshotRes.buildingStocks.Add(stock.Clone());
+                var hand = GetHand(kv.Key);
+                if (hand != null)
                 {
                     // 货币条目 count=资源池镜像（真源=池）；普通条目 count=局内真源
                     foreach (var entry in hand)

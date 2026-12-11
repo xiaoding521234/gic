@@ -32,6 +32,7 @@ namespace GIC.Battle
 
         /// <summary>共享货仓、补货与建筑升级；每局随 resolver 创建。</summary>
         private readonly BuildingCommerceSystem _buildingCommerce;
+        private readonly BuildingProductionSystem _buildingProduction;
 
         public BattleResolver(BattleSimState sim, IBattleTransport transport, IBattleResolverHost flow)
         {
@@ -40,16 +41,17 @@ namespace GIC.Battle
             _flow = flow;
             _buildingEffects = new BuildingEffectsSystem(sim);
             _buildingConstruction = new BuildingConstructionSystem(sim);
-            _buildingCommerce = new BuildingCommerceSystem(sim);
+            if (sim.DeckRotationEnabled) _buildingProduction = new BuildingProductionSystem(sim);
+            else _buildingCommerce = new BuildingCommerceSystem(sim);
         }
 
         /// <summary>逐 tick 推进施工与经营。完工初始化、补货和核心升级命令在调用点原子推送。</summary>
         public void ResolveConstructionTick()
         {
             _buildingConstruction.AdvanceTick();
-            _buildingCommerce.AdvanceTick();
-            var commands = _buildingCommerce.DrainCommands();
-            if (commands.Count == 0) return;
+            _buildingCommerce?.AdvanceTick();
+            var commands = _buildingProduction?.AdvanceTick() ?? _buildingCommerce?.DrainCommands();
+            if (commands == null || commands.Count == 0) return;
             PushSegment(new Segment
             {
                 turnNumber = _sim.BattleSecond,
@@ -92,14 +94,34 @@ namespace GIC.Battle
             }
             if (action.actionType == ActionType.BuyCard)
             {
+                if (_sim.DeckRotationEnabled) return false;
                 if (!BuyCardExecutor.TryResolve(_sim, action, out var purchase)) return false;
                 PushSegment(purchase);
                 return true;
             }
             if (action.actionType == ActionType.BuildingUpgrade)
             {
+                if (_sim.DeckRotationEnabled) return false;
                 if (!BuildingCommerceSystem.TryUpgrade(_sim, action, out var upgrade)) return false;
                 PushSegment(upgrade);
+                return true;
+            }
+            if (action.actionType == ActionType.ReorderDeck)
+                return _sim.DeckFor(action.playerId)?.Reorder(action.cardInstanceId, action.reorderTargetCardId) == true;
+            if (action.actionType == ActionType.AlchemizeCard)
+            {
+                if (!_sim.TryAlchemize(action, out int reward)) return false;
+                PushSegment(new Segment
+                {
+                    turnNumber = action.turnNumber,
+                    sliceIndex = -1,
+                    startTick = _sim.CurrentTick,
+                    insertedInstantAction = 1,
+                    commands = new List<BattleCommand>
+                    {
+                        BattleCommand.StatChange(action.playerId, -1, 0, BattleCommand.StatKindMora, reward),
+                    },
+                });
                 return true;
             }
             int slice = _sliceCounter++;
@@ -689,7 +711,7 @@ namespace GIC.Battle
 
             // 片前快照（瞬发效应读取状态）+ 片内附着编译视图（2026-10-01 双蒸发修复）：
             // 同片多次命中的反应消耗/新附着随编译序对后续命中可见——快照只是附着初值
-            var snapshot = _sim.TakeSnapshot(turnNumber);
+            var snapshot = _sim.TakeSnapshot(turnNumber, includeDeck: false);
             var effects = new List<BattleEffect>();
             var casts = new List<BattleCommand>(); // 时轮施放事件（B-S1）
             var vanishes = new List<BattleCommand>();
@@ -906,7 +928,7 @@ namespace GIC.Battle
                 startTick = _sim.CurrentTick, // 决策九十五即时制：段产生时刻（客户端绝对时刻播放）
             };
 
-            var snapshot = _sim.TakeSnapshot(turnNumber);
+            var snapshot = _sim.TakeSnapshot(turnNumber, includeDeck: false);
             var effects = new List<BattleEffect>();
             foreach (var action in itemActions)
             {
@@ -1702,15 +1724,29 @@ namespace GIC.Battle
                 {
                     int remaining = itemConsume.Amount;
                     itemConsume.Consumed.Clear();
+                    if (_sim.DeckRotationEnabled && itemConsume.CardGroup > 0)
+                    {
+                        var belt = _sim.DeckFor(itemConsume.TargetUnitId);
+                        var card = belt?.FindDealt(itemConsume.CardInstanceId, itemConsume.CardGroup);
+                        if (card != null && belt.Play(card, consume: true))
+                        {
+                            itemConsume.AppliedAmount = 1;
+                            itemConsume.Consumed.Add((card.value, 1, card.durability, card.source));
+                        }
+                        continue;
+                    }
                     if (itemConsume.AnyOfSubType)
                     {
-                        foreach (var anyPair in ResourceGate.CollectAnyItems(
-                                     _sim, itemConsume.TargetUnitId, (ItemSubType)itemConsume.SubType))
+                        var matches = ResourceGate.CollectAnyItems(_sim, itemConsume.TargetUnitId,
+                            (ItemSubType)itemConsume.SubType);
+                        if (_sim.DeckRotationEnabled && remaining > ResourceGate.CountAnyItems(
+                                _sim, itemConsume.TargetUnitId, (ItemSubType)itemConsume.SubType)) continue;
+                        foreach (var anyPair in matches)
                         {
                             if (remaining <= 0) break;
                             int take = System.Math.Min(remaining, anyPair.count);
                             if (_sim.LoseCard(itemConsume.TargetUnitId, new CardId(anyPair.item), take,
-                                    anyPair.durability, anyPair.source))
+                                    anyPair.durability, anyPair.source, anyPair.instanceId))
                             {
                                 itemConsume.Consumed.Add(((int)anyPair.item, take, anyPair.durability, (int)anyPair.source));
                                 remaining -= take;
@@ -1721,7 +1757,7 @@ namespace GIC.Battle
                     {
                         if (_sim.LoseCard(itemConsume.TargetUnitId,
                                 new CardId((ItemName)itemConsume.Item), itemConsume.Amount, itemConsume.Durability,
-                                itemConsume.Source))
+                                itemConsume.Source, itemConsume.CardInstanceId))
                         {
                             itemConsume.Consumed.Add((itemConsume.Item, itemConsume.Amount, itemConsume.Durability,
                                 (int)itemConsume.Source));
@@ -1913,8 +1949,11 @@ namespace GIC.Battle
                     var item = (ItemName)equip.Item;
                     var cardId = new CardId(item);
                     bool paidFromHand = equip.HandDurability >= 0;
+                    var belt = paidFromHand && _sim.DeckRotationEnabled ? _sim.DeckFor(equip.PlayerId) : null;
+                    var dealt = belt?.FindDealt(equip.CardInstanceId, equip.CardGroup);
                     if (paidFromHand && (BattleSimState.IsDead(target)
-                        || !_sim.HasCard(equip.PlayerId, cardId, equip.HandDurability))) continue;
+                        || (_sim.DeckRotationEnabled ? dealt == null
+                            : !_sim.HasCard(equip.PlayerId, cardId, equip.HandDurability, equip.HandSource)))) continue;
                     int incoming = equip.IncomingDurability;
                     bool isWeapon = itemData.subType == ItemSubType.Weapon;
                     if (paidFromHand ? equipment.HasEquipped(item) : equip.Replenish)
@@ -1949,8 +1988,8 @@ namespace GIC.Battle
                         equip.SlotIndex = slot;
                         equip.DurabilityLeft = equipment.GetAccessoryDurability(slot);
                     }
-                    if (equip.Applied && paidFromHand && _sim.LoseCard(equip.PlayerId, cardId, 1,
-                            equip.HandDurability, equip.HandSource))
+                    if (equip.Applied && paidFromHand && (belt != null ? belt.Play(dealt, consume: true)
+                            : _sim.LoseCard(equip.PlayerId, cardId, 1, equip.HandDurability, equip.HandSource)))
                     {
                         var cost = new ItemConsumeEffect(equip.PlayerId, item, 1)
                         { Durability = equip.HandDurability, Source = equip.HandSource, AppliedAmount = 1 };

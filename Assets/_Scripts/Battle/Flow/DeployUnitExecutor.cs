@@ -279,8 +279,10 @@ namespace GIC.Battle
             }
 
             // 同 ID 不同来源是不同手牌条目。旧输入不指定来源时由 Sim 按固定优先级选择。
-            var selectedCard = sim.FindDeployCard(action.playerId, new CardId(unitName),
-                (HandCardSource)action.deployCardSource);
+            var cardId = new CardId(unitName);
+            var source = (HandCardSource)action.deployCardSource;
+            var selectedCard = sim.DeckRotationEnabled ? sim.MatchDealtCard(action, cardId, 0, source)
+                : sim.FindDeployCard(action.playerId, cardId, source);
             if (selectedCard == null)
             {
                 GICLog.Warn($"[DeployUnit] {action.playerId} 手牌无 {unitName}（来源 {(HandCardSource)action.deployCardSource}），部署拒绝");
@@ -430,6 +432,16 @@ namespace GIC.Battle
             readyTick = sim.GetCharacterCardReadyTick(playerId);
             var source = selectedCard.Source == HandCardSource.Unspecified
                 ? HandCardSource.Regular : selectedCard.Source;
+            if (sim.DeckRotationEnabled)
+            {
+                if (!sim.DeckFor(playerId).Play(selectedCard, !selectedCard.IsInitialInfinite)) return false;
+                if (data.IsCharacter)
+                    readyTick = sim.CurrentTick + Math.Max(0, data.GetEffectiveDeployCooldownSeconds())
+                        * BattleMetrics.TicksPerSecond;
+                command = BattleCommand.CardPlay(playerId, selectedCard.value,
+                    selectedCard.IsInitialInfinite ? 0 : 1, source, readyTick);
+                return true;
+            }
             if (!data.IsCharacter)
             {
                 if (selectedCard.IsInitialInfinite) return true;

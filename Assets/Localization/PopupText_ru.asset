@@ -212,6 +212,10 @@ MonoBehaviour:
     m_Localized: "Созвездия этого персонажа пока недоступны."
     m_Metadata:
       m_Items: []
+  - m_Id: 84040
+    m_Localized: "\u0421\u0435\u0439\u0447\u0430\u0441 \u044d\u0442\u043e \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0441 \u043a\u0430\u0440\u0442\u043e\u0439 \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u043e."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
