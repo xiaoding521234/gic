@@ -1,0 +1,29 @@
+Assets/Localization/UnitTitle_en.asset
+  s_4b139939767941::t_0d70b565fb4a6c 162
+Assets/Localization/UnitTitle_ja.asset
+  s_4b139939767941::t_7406983b02129d 162
+Assets/Localization/UnitTitle_ru.asset
+  s_4b139939767941::t_5858e135da61b0 174
+Assets/Localization/UnitTitle_zh-Hans.asset
+  s_4b139939767941::t_d99bc15258f927 162
+Assets/Localization/UnitTitle_zh-TW.asset
+  s_4b139939767941::t_4bb520a4f9238a 162
+Assets/StreamingAssets/pet_knowledge.json
+  s_4b139939767941::t_dee90c5f170af0 733,743
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd4a59a38f66e9fe2d07679a9c77836ffca97a03",
+  "prompts": {},
+  "sessions": {
+    "s_4b139939767941": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25f74-01b4-7ba0-b9aa-572f8b20b05f",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
