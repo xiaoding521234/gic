@@ -201,7 +201,9 @@ namespace GIC.Battle
             {
                 var damageCount = Find(skill, SkillParamKey.DamageCount);
                 int count = damageCount?.value ?? 1;
-                if ((clip.kind != (int)SkillJudgmentKind.LineBurst && clip.kind != (int)SkillJudgmentKind.LineProjectile)
+                bool sector = clip.kind == (int)SkillJudgmentKind.SectorBurst90;
+                if ((!sector && clip.kind != (int)SkillJudgmentKind.LineBurst && clip.kind != (int)SkillJudgmentKind.LineProjectile)
+                    || (sector && timeline.resolveJudgmentOnTick)
                     || !FiniteNonNegative(clip.startTime) || !FiniteNonNegative(clip.hitInterval)
                     || !FiniteNonNegative(clip.hitDiameter) || !FiniteNonNegative(clip.projectileSpeed)
                     || clip.maxRange <= 0 || (damageCount != null && damageCount.baseType != SkillBaseType.Fixed)

@@ -141,6 +141,7 @@ namespace GIC.Data
         [Header("标识")]
         public BattleCommandType type;
         public string actorUnitId;
+        // On SkillCast this is populated only for a confirmed Outro recipient.
         public string targetUnitId;
 
         [Header("定位")]

@@ -897,6 +897,7 @@ namespace GIC.Editor
                 var judgmentClips = timeline != null
                     ? SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile)
                         .Count + SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineBurst).Count
+                        + SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.SectorBurst90).Count
                     : 0;
                 bool hasHitEffect = data.effects != null && data.effects.Exists(e => e != null
                     && (e.trigger is SkillEffectTrigger.OnHit or SkillEffectTrigger.OnContact));

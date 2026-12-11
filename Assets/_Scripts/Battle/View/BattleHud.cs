@@ -1099,8 +1099,6 @@ namespace GIC.Battle
                 return;
             }
 
-            if (!TryPickBoardCell(screenPos, out var cell, out bool inBounds)) return;
-
             // 点击拾取升级（2026-10-05 拍板「点立牌也能选中，点击立牌/所在地面/底座圆盘同规」）：
             // 立牌=55° 后仰的悬空面片，平面取格会把立牌上的点击解析到身后格（视差 §86 同族）——
             // 先做屏幕空间面片命中（多立牌重叠取离相机最近者），命中则点击目标=该单位及其所在格；
@@ -1113,8 +1111,9 @@ namespace GIC.Battle
             // 视同未点）
             var paperdollUnit = PickPaperdollUnit(screenPos, snapshot);
             var precise = paperdollUnit;
-            var targetCell = paperdollUnit != null ? paperdollUnit.position : cell;
-            bool targetInBounds = paperdollUnit != null || inBounds;
+            var targetCell = paperdollUnit?.position ?? default;
+            bool targetInBounds = paperdollUnit != null;
+            if (!targetInBounds && !TryPickBoardCell(screenPos, out targetCell, out targetInBounds)) return;
 
             switch (_state)
             {
@@ -1239,11 +1238,24 @@ namespace GIC.Battle
         /// 「尸体也能点选查看」）。precise=立牌精确指到的单位（可空，含尸体）。序=己方活体 → 队友
         /// 活体 → 敌方活体 → 尸体垫底（己方优先与旧 FindUnitAt(Mine) 兼容，队友插入使 2v2 队友
         /// 单位可选中——2026-09-26 拍板「任意单位可选中」补全）：
-        /// ① 该格已有当前选中单位（重复点击）→ 轮换到该格下一个单位（活体轮尽轮到尸体）；
-        /// ② 精确点到非当前选中的立牌（含尸体立牌）→ 直接选它；
+        /// ① 精确点到其它立牌 → 直接选它；重复点当前可操控角色的立牌 → 尝试自延奏；
+        /// ② 其余重复点格 → 轮换到该格下一个单位（活体轮尽轮到尸体）；
         /// ③ 其余 → 按序选首个。格上无单位：deselectOnEmpty 决定点空白=取消选中（UnitSelected）或无操作（Idle）</summary>
         private void HandleSelectionTap(BattleCell cell, UnitState precise, BattleSnapshot snapshot, bool deselectOnEmpty)
         {
+            if (precise != null)
+            {
+                if (precise.unitId != _selectedUnitId)
+                {
+                    SelectUnit(precise.unitId);
+                    return;
+                }
+                if (CharacterSwitchSystem.CanSwitchTo(_session.Sim, _myPlayerId, precise.unitId))
+                {
+                    SubmitCharacterSwitch(precise.unitId, repeatSelection: true);
+                    return;
+                }
+            }
             var units = UnitsAtCellOrdered(snapshot, cell);
             if (units.Count == 0)
             {
@@ -1256,8 +1268,7 @@ namespace GIC.Battle
                 SelectUnit(units[(selIdx + 1) % units.Count].unitId); // 重复点击该格 → 轮换
                 return;
             }
-            var target = precise != null && precise.unitId != _selectedUnitId ? precise : units[0];
-            SelectUnit(target.unitId);
+            SelectUnit(units[0].unitId);
         }
 
         /// <summary>该格的可选中单位，序=己方活体 → 队友活体 → 敌方活体 → 尸体垫底（各段快照序内
@@ -2995,7 +3006,7 @@ namespace GIC.Battle
                         continue;
                     _aimLinePreview.AddObservedBody(pair.Key, pos, BattleMetrics.CylinderDiameterOf(pair.Value), pair.Key);
                 }
-            _aimLineTrace = _aimLinePreview.Query(AimMap, origin, aim, _aimHitIdsScratch);
+            _aimLineTrace = _aimLinePreview.Query(AimMap, origin, aim, _aimHitIdsScratch, sampleSectorRim: true);
         }
 
         private void UpdateAimHitLineAnimation()
@@ -3350,8 +3361,13 @@ namespace GIC.Battle
             if (sim == null) return;
             var selected = sim.GetUnit(_selectedUnitId);
             if (selected != null)
+            {
                 foreach (var def in _skillButtons)
                     ApplySkillPayment(sim, selected, def.displayedSkill, def.view);
+                foreach (var icon in _passiveIcons)
+                    if (icon.data.skillType == SkillType.Enso)
+                        ApplySkillPayment(sim, selected, icon.data, icon.view);
+            }
             foreach (var row in _quickRows)
             {
                 var actor = sim.GetUnit(row.unitId);
@@ -3364,11 +3380,21 @@ namespace GIC.Battle
         private void ApplySkillPayment(BattleSimState sim, Unit actor, SkillConfig.SkillData skill, SkillIconView view)
         {
             if (skill == null || view == null) return;
-            var (canPay, fill) = actor != null && actor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == _myPlayerId
+            var identity = actor?.GetUnitComponent<UnitIdentity>();
+            bool own = identity != null && identity.OwnerPlayerID == _myPlayerId;
+            var (canPay, fill) = own
                 ? ResourceGate.PreviewSkillPayment(sim, actor, _myPlayerId, skill.costs)
                 : (true, 1f);
             view.SetConditionDimmed(!canPay, 资源不足变暗系数);
             view.SetResourceProgress(fill);
+            // Full energy is independent of stamina and cooldown; those keep their existing overlays.
+            int energyCost = 0;
+            if (own && (skill.skillType is SkillType.Enso or SkillType.Burst) && skill.costs != null)
+                foreach (var cost in skill.costs)
+                    if (cost != null && cost.kind == CostKind.Energy && cost.amount > 0) energyCost += cost.amount;
+            bool charged = energyCost > 0 && !BattleSimState.IsDead(actor) && BattleSimState.HasEnoughEnergy(actor, energyCost)
+                && (skill.skillType != SkillType.Enso || CharacterSwitchSystem.CanSwitchTo(sim, _myPlayerId, identity.UnitID));
+            view.SetEnergyCue(skill.skillType, charged);
         }
 
         /// <summary>移动按钮刷新（特殊技能）：数据链走 skills[Move]（InitWithData 染角色元素色底+主动环；

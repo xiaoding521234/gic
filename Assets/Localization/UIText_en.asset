@@ -917,7 +917,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 12049
-    m_Localized: "Switch to another living Companion or Archon you control to trigger this Outro on them, if the outgoing character has enough Energy."
+    m_Localized: "Switch to another living Companion or Archon you control to trigger the outgoing character\u2019s Outro on them, if they have enough Energy. Press the selected character\u2019s shortcut again or click their standee again to trigger an Outro on themself."
     m_Metadata:
       m_Items: []
   - m_Id: 12051

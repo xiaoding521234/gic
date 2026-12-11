@@ -21,15 +21,23 @@ namespace GIC.Battle
             return BattleHeuristics.TierOf(unit) is UnitTier.Companion or UnitTier.Archon;
         }
 
-        internal bool TrySwitchTo(BattleSimState sim, ActionData input, out ActionData outro)
+        internal bool TrySwitchTo(BattleSimState sim, ActionData input, out ActionData outro, out bool changedCharacter)
         {
             outro = null;
+            changedCharacter = false;
             if (!CanSwitchTo(sim, input.playerId, input.targetUnitId)) return false;
             string previous = ActiveFor(input.playerId);
-            if (previous == input.targetUnitId) return false;
+            bool same = previous == input.targetUnitId;
+            // A stale repeat must not cast from a different character; with no active character it can reselect.
+            if (same && !input.repeatSelection) return false;
+            if (!same && input.repeatSelection && CanSwitchTo(sim, input.playerId, previous)) return false;
 
-            _active[input.playerId] = input.targetUnitId;
-            sim.SkillInputs.Cancel(input.playerId);
+            if (!same)
+            {
+                changedCharacter = true;
+                _active[input.playerId] = input.targetUnitId;
+                sim.SkillInputs.Cancel(input.playerId);
+            }
             if (!CanSwitchTo(sim, input.playerId, previous)) return true;
 
             var caster = sim.GetUnit(previous);
@@ -40,7 +48,7 @@ namespace GIC.Battle
                 {
                     playerId = input.playerId, unitId = previous, targetUnitId = input.targetUnitId,
                     actionType = ActionType.SwitchCharacter, skillIndex = i,
-                    submitTick = input.submitTick, turnNumber = input.turnNumber,
+                    repeatSelection = same, submitTick = input.submitTick, turnNumber = input.turnNumber,
                 };
                 break;
             }

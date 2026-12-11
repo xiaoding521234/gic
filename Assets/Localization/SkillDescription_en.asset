@@ -75,7 +75,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3002001
-    m_Localized: "\u00b7Thrust a line of frost {DamageDistance} cm in the chosen direction.\n\u00b7Enemies the line touches take {Damage} Cryo DMG. Steal up to {MoraPlunder} Mora for each enemy hit."
+    m_Localized: "\u00b7Unleash frost in a 90\u00b0 sector with a radius of {DamageDistance} cm in the chosen direction.\n\u00b7Enemies hit take {Damage} Cryo DMG. Steal up to {MoraPlunder} Mora per enemy hit."
     m_Metadata:
       m_Items: []
   - m_Id: 3002002

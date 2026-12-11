@@ -59,7 +59,8 @@ namespace GIC.Battle
 
         private static bool IsTriggeredOutro(BattleSimState sim, ActionData action, SkillConfig.SkillData data)
             => sim.SwitchOutroEnabled && action.actionType == ActionType.SwitchCharacter && data?.skillType == SkillType.Enso
-                && action.unitId != action.targetUnitId && sim.CharacterSwitch.ActiveFor(action.playerId) == action.targetUnitId
+                && (action.unitId == action.targetUnitId) == action.repeatSelection
+                && sim.CharacterSwitch.ActiveFor(action.playerId) == action.targetUnitId
                 && CharacterSwitchSystem.CanSwitchTo(sim, action.playerId, action.unitId)
                 && CharacterSwitchSystem.CanSwitchTo(sim, action.playerId, action.targetUnitId);
 
@@ -151,6 +152,9 @@ namespace GIC.Battle
                     aim.x, aim.y, cdTicks, castRate,
                     casterState?.PosXCm() ?? 0, casterState?.PosZCm() ?? 0);
                 cast.tickJudgment = effects.Exists(effect => effect is TickSkillResolver.Request) ? 1 : 0;
+                if (skill.RawData.skillType == SkillType.Enso && effects.Exists(effect => effect is EnergyEffect energy
+                    && energy.Category == EnergyEffect.CategoryEnsoGain && energy.TargetUnitId == action.targetUnitId))
+                    cast.targetUnitId = action.targetUnitId;
                 if (reveal != null)
                 {
                     cast.path = reveal.Cells;

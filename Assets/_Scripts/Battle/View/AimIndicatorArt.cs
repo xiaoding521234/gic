@@ -193,6 +193,34 @@ namespace GIC.Battle
 
         #region Paths
 
+        internal static void Sector(Batch b, AimIndicatorStyle.Settings style, IReadOnlyList<Vector2> rim, Color tint)
+        {
+            if (rim.Count < 2) return;
+            float w = style.EdgeStroke;
+            var ink = Alpha(style.Ink, 0.63f);
+            var edge = Alpha(Rim(tint, style), 0.95f);
+            var center = Alpha(tint, 0.14f * style.AreaFill);
+            var fill = Alpha(tint, 0.37f * style.AreaFill);
+            for (int i = 1; i < rim.Count; i++)
+            {
+                var a = rim[i - 1];
+                var z = rim[i];
+                int n = b.Points.Count;
+                b.Vertex(Vector2.zero, center); b.Vertex(a, fill); b.Vertex(z, fill);
+                b.Face(n, n + 1, n + 2);
+                Stroke(b, a, z, w * 1.8f, ink, ink);
+                Stroke(b, a, z, w * 0.72f, edge, edge);
+            }
+            for (int i = 0; i < rim.Count; i += rim.Count - 1)
+            {
+                Stroke(b, Vector2.zero, rim[i], w * 1.8f, ink, ink);
+                Stroke(b, Vector2.zero, rim[i], w * 0.72f, Alpha(tint, 0.36f), edge);
+            }
+            var axis = rim[rim.Count / 2];
+            if (axis.sqrMagnitude > 0.12f)
+                Diamond(b, axis * 0.78f, axis.normalized, w * 2.2f, w * 1.1f, edge, tint);
+        }
+
         // +X is the forward axis. Only the reachable segment gets a solid stroke.
         internal static void Path(Batch b, AimIndicatorStyle.Settings style, float length, float reach,
             float width, Color tint, PathKind kind)

@@ -12,11 +12,14 @@ namespace GIC.Battle
         internal const int CellMm = CellMetrics.CellSizeCm * 10;
 
         internal static bool IsEnabled(bool enabled, SkillConfig.SkillData skill)
-            => enabled && skill?.timeline != null && skill.timeline.resolveJudgmentOnTick;
+            => enabled && skill?.timeline != null && skill.timeline.resolveJudgmentOnTick
+                && skill.timeline.clips?.Exists(c => c?.trackType == SkillTrackType.Judgment
+                    && c.kind == (int)SkillJudgmentKind.SectorBurst90) != true;
 
         internal static List<SkillTimelineClip> JudgmentClips(SkillTimelineAsset timeline, out bool isBurst)
         {
             var clips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineBurst);
+            if (clips.Count == 0) clips = SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.SectorBurst90);
             isBurst = clips.Count > 0;
             return isBurst ? clips : SkillTimelineQuery.JudgmentClips(timeline, SkillJudgmentKind.LineProjectile);
         }
@@ -26,6 +29,7 @@ namespace GIC.Battle
         internal readonly struct LineSpec
         {
             internal readonly int RangeCm, SpeedCm, DiameterMm;
+            internal readonly bool IsSector;
             internal bool IsProjectile => SpeedCm > 0;
 
             internal LineSpec(SkillTimelineClip clip, bool isBurst)
@@ -34,9 +38,99 @@ namespace GIC.Battle
                 SpeedCm = isBurst ? 0 : clip != null && clip.projectileSpeed > 0f
                     ? Math.Max(1, Mathf.RoundToInt(clip.projectileSpeed)) : BattleMetrics.ProjectileSpeedCmPerSecond;
                 DiameterMm = Mathf.RoundToInt((clip?.hitDiameter ?? 0f) * CellMm);
+                IsSector = clip?.kind == (int)SkillJudgmentKind.SectorBurst90;
             }
 
             internal int HitRadiusMm(int bodyRadiusMm) => DiameterMm > 0 ? DiameterMm / 2 : bodyRadiusMm;
+        }
+
+        /// <summary>A 90-degree sector clipped ray by ray, not at the first obstacle on its axis.</summary>
+        internal readonly struct Sector
+        {
+            private const int HalfSteps = 32;
+            private readonly BattleMapData _map;
+            private readonly Vector2Int _aim, _side;
+            private readonly int _radius;
+            internal readonly Vector2Int Start;
+
+            internal Sector(BattleMapData map, Vector2Int start, Vector2Int aim, int rangeCm)
+            {
+                _map = map;
+                Start = start;
+                _aim = aim == Vector2Int.zero ? Vector2Int.right : aim;
+                _side = new Vector2Int(-_aim.y, _aim.x);
+                _radius = rangeCm * 10;
+            }
+
+            private Vector2Int RayEnd(Vector2Int direction)
+            {
+                // Keep sub-unit precision when projecting the direction; no trig in the simulation.
+                int length = RTSMovementSystem.SqrtI(Squared(direction) * 1024L);
+                return Start + At(Vector2Int.zero, direction * 32, _radius, Math.Max(1, length));
+            }
+
+            private Vector2Int ClipRay(Vector2Int direction, List<CellSpan> spans = null)
+                => Trace(_map, Start, RayEnd(direction), spans);
+
+            private Vector2Int RimDirection(int step) => _aim * HalfSteps + _side * step;
+
+            internal Vector2Int AxisEnd => ClipRay(_aim);
+
+            internal void SampleRim(List<Vector2Int> rim)
+            {
+                rim.Clear();
+                for (int i = -HalfSteps; i <= HalfSteps; i++)
+                    rim.Add(ClipRay(RimDirection(i)));
+            }
+
+            internal List<BattleCell> SweptCells()
+            {
+                var cells = new List<BattleCell>();
+                var seen = new HashSet<BattleCell>();
+                var spans = new List<CellSpan>();
+                for (int i = -HalfSteps; i <= HalfSteps; i++)
+                {
+                    spans.Clear();
+                    ClipRay(RimDirection(i), spans);
+                    foreach (var span in spans)
+                        if (seen.Add(span.Cell)) cells.Add(span.Cell);
+                }
+                return cells;
+            }
+
+            internal bool HitsTarget(Vector2Int center, int bodyRadiusMm)
+            {
+                var offset = center - Start;
+                long distanceSq = Squared(offset);
+                long limit = (long)_radius + bodyRadiusMm;
+                if (distanceSq > limit * limit) return false;
+                long front = (long)offset.x * _aim.x + (long)offset.y * _aim.y;
+                long side = (long)offset.x * _side.x + (long)offset.y * _side.y;
+                bool Hits(Vector2Int from, Vector2Int end) => from != end
+                    && TryContact(from - center, end - center, bodyRadiusMm, out _);
+                if (front >= Math.Abs(side))
+                {
+                    if (offset == Vector2Int.zero)
+                    {
+                        var cell = TerrainCellAt(_map, Start);
+                        return _map.HasTerrain(cell.x, cell.y);
+                    }
+                    var end = distanceSq <= (long)_radius * _radius ? center : RayEnd(offset);
+                    var clipped = Trace(_map, Start, end);
+                    if (clipped == end || Hits(Start, clipped)) return true;
+                }
+                else
+                {
+                    // A body that doesn't touch either unclipped flank cannot overlap the sector.
+                    var near = side < 0 ? _aim - _side : _aim + _side;
+                    var far = _aim * 2 - near;
+                    if (!Hits(Start, RayEnd(near)) && !Hits(Start, RayEnd(far))) return false;
+                }
+                // A circle partly in the shadow of a void may still touch a neighboring clear ray.
+                for (int i = -HalfSteps; i <= HalfSteps; i++)
+                    if (Hits(Start, ClipRay(RimDirection(i)))) return true;
+                return false;
+            }
         }
 
         internal readonly struct Line

@@ -97,7 +97,7 @@ namespace GIC.Battle
         }
 
         /// <summary>重建图标列（先清后铺；同快捷面板行内图标建法——Skill.prefab 实例+SkillIconView 全链，
-        /// 被动色环/元素色底由 InitWithData 现有链接管；无资源门槛/层级门控=恒亮恒可点，查看态同拍板口径）</summary>
+        /// 被动色环/元素色底由 InitWithData 接管；延奏的水位由统一支付刷新更新，不限制点击查看。）</summary>
         private void RebuildPassiveIcons(List<SkillConfig.SkillData> passive, UnitConfig.UnitData unitData)
         {
             ClearPassiveIcons();
@@ -131,7 +131,7 @@ namespace GIC.Battle
                 var icon = new PassiveSkillIcon { data = data, rt = rt, view = view };
                 if (view.selectButton != null)
                 {
-                    // 点击直连开详情面板（onClick 含 Button.Press 置灰门——被动恒 interactable）；
+                    // 点击直连开详情面板，未充满也可查看；
                     // 勿挂 SkillDragForwarder：被动无瞄准语义
                     view.selectButton.onClick.AddListener(() => OnPassiveIconClicked(icon));
                 }

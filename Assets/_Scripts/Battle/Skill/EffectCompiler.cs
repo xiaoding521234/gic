@@ -218,6 +218,17 @@ namespace GIC.Battle
                 {
                     foreach (var clip in clips)
                     {
+                        var spec = new TickSkillGeometry.LineSpec(clip, true);
+                        if (spec.IsSector)
+                        {
+                            var sector = new TickSkillGeometry.Sector(sim.Map, new Vector2Int(fromXCm, fromZCm) * 10,
+                                aim, spec.RangeCm);
+                            var swept = sector.SweptCells();
+                            for (int i = 0; i < damageCount; i++)
+                                CompileBurstSegment(sim, action, snapshot, skillData, sector.Start, swept, sector.HitsTarget,
+                                    damagePercent, RateSeconds(clip.startTime + clip.hitInterval * i, rate), effects);
+                            continue;
+                        }
                         var spans = new List<TickSkillGeometry.CellSpan>();
                         var line = BuildSnapshotBurstLine(sim.Map, fromXCm, fromZCm, aim, clip, spans);
                         var cells = CellsOf(spans);
@@ -287,14 +298,19 @@ namespace GIC.Battle
             => sim.FogMode != BattleFogMode.None && ConstellationRules.TrySkillRule(sim.GetUnit(sourceId), skill,
                 ConstellationRuleKind.RevealLine, out _);
 
-        /// <summary>整线迸发单段：按时轮宽度判定这条线上的敌人，也改变中心线实际穿过的格子。</summary>
         private static void CompileLineBurstSegment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
             SkillConfig.SkillData skillData, TickSkillGeometry.Line line, List<BattleCell> cells, int attackPercent,
             float launchSeconds, List<BattleEffect> effects)
+            => CompileBurstSegment(sim, action, snapshot, skillData, line.Start, cells, line.HitsBurstTarget,
+                attackPercent, launchSeconds, effects);
+
+        private static void CompileBurstSegment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
+            SkillConfig.SkillData skillData, Vector2Int start, List<BattleCell> cells, Func<Vector2Int, int, bool> hits,
+            int attackPercent, float launchSeconds, List<BattleEffect> effects)
         {
             var skillElement = SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData);
             var casterTeam = sim.GetTeamOf(action.playerId);
-            var fromCell = TickSkillGeometry.CellAt(line.Start);
+            var fromCell = TickSkillGeometry.CellAt(start);
             AppendLineTerrain(sim, skillElement, cells, launchSeconds, effects);
 
             bool firstContact = true;
@@ -302,7 +318,7 @@ namespace GIC.Battle
             {
                 if ((TeamType)enemy.team == casterTeam) continue;
                 var center = new Vector2Int(enemy.PosXCm(), enemy.PosZCm()) * 10;
-                if (!line.HitsBurstTarget(center, TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(enemy)))) continue;
+                if (!hits(center, TickSkillGeometry.RadiusMm(BattleMetrics.CylinderDiameterOf(enemy)))) continue;
                 effects.AddRange(CompileOnHit(sim, action, snapshot, skillData, enemy.unitId,
                     attackPercent, 0, fromCell, 0f, 0f, launchSeconds, launchSeconds, firstContact: firstContact));
                 firstContact = false;

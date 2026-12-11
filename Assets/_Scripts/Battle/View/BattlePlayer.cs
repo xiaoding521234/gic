@@ -287,6 +287,7 @@ namespace GIC.Battle
         {
             _daylight.Reset();
             ClearTickSkillVisuals();
+            ClearOutroCues();
             ClearUnitVideos();
             // 维度视角清理（2026-10-26 返修）：相机可能跨对局存活（场景复用/沙盒重开等路径）——退出时
             // 把 mask 归位主世界视角（幂等重算同式）+还原底色，防脏值流入下一场（「只剩血条」根因的另一半）
@@ -377,6 +378,7 @@ namespace GIC.Battle
             RefreshUnitGrounding();
             UpdateMovementVisuals();
             _fog?.RefreshUnitVisibility();
+            UpdateOutroCues();
             UpdateArrowRain(); // 同拍地形与伤害命令已处理，再播放落箭反馈。
         }
 
@@ -699,6 +701,7 @@ namespace GIC.Battle
             GICLog.Info(message.IsDraw ? "[BattlePlayer] 战斗结束：平局"
                 : $"[BattlePlayer] 战斗结束：胜方队伍 {(TeamType)message.winnerTeam}");
             ClearTickSkillVisuals();
+            ClearOutroCues();
             DeriveClientPhase(BattlePhase.Finished, _clientSecond); // 终局相位派生（唯一非 Selecting 相位）
             BattleOver?.Invoke(message);
         }
@@ -1467,6 +1470,7 @@ namespace GIC.Battle
                         // 前摇期投射物视觉由投射物命令的 launchMs 延迟起飞承载
                         GICLog.Info($"[BattlePlayer] 技能施放：{command.actorUnitId} → {(SkillName)command.value}" +
                                     $" 方向 {(Direction2D)command.direction}");
+                        if (!string.IsNullOrEmpty(command.targetUnitId)) PlayOutroCue(command);
                         if (IsCurrentSkillPose(command) && _views.TryGetValue(command.actorUnitId, out var caster))
                         {
                             // 动作轨（B-S4c）：技能资产 动作视频≠null → 立牌从头播一次性动作片（拉弓-释放-收势，
@@ -1905,6 +1909,7 @@ namespace GIC.Battle
             _filterFadeCo = null;
             ClearConfirmedPresentation();
             ClearTickSkillVisuals();
+            ClearOutroCues();
             ClearUnitVideos(); // Destroy 延迟到帧末，视频输出在清理池前同步撤下。
             if (_viewRoot != null)
             {

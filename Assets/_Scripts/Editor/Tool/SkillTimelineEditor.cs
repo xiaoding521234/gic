@@ -795,6 +795,8 @@ namespace GIC.Editor
                     clip.kind = Convert.ToInt32(evt.newValue ?? SkillJudgmentKind.LineProjectile);
                     MarkDirtyLight();
                     RefreshStatusAndClipLabels();
+                    RefreshClipPanel();
+                    RefreshValidation();
                 });
                 row1.Add(kindField);
             }
@@ -832,20 +834,24 @@ namespace GIC.Editor
             // 判定轨载荷（投射物规格）——同样一行 2 个
             if (track == SkillTrackType.Judgment)
             {
-                var row3 = new VisualElement();
-                row3.style.flexDirection = FlexDirection.Row;
-                row3.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
-                row3.style.marginTop = 4;
-                row3.Add(FloatFieldOf("弹速", clip.projectileSpeed, v => { clip.projectileSpeed = Mathf.Max(0f, v); MarkDirtyLight(); }));
-                var diameterLabel = clip.kind == (int)SkillJudgmentKind.LineBurst ? "命中总宽（格）" : "判定直径（格）";
-                row3.Add(FloatFieldOf(diameterLabel, clip.hitDiameter, v => { clip.hitDiameter = Mathf.Max(0f, v); MarkDirtyLight(); }));
-                panel.Add(row3);
+                bool sector = clip.kind == (int)SkillJudgmentKind.SectorBurst90;
+                if (!sector)
+                {
+                    var row3 = new VisualElement();
+                    row3.style.flexDirection = FlexDirection.Row;
+                    row3.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
+                    row3.style.marginTop = 4;
+                    row3.Add(FloatFieldOf("弹速", clip.projectileSpeed, v => { clip.projectileSpeed = Mathf.Max(0f, v); MarkDirtyLight(); }));
+                    var diameterLabel = clip.kind == (int)SkillJudgmentKind.LineBurst ? "命中总宽（格）" : "判定直径（格）";
+                    row3.Add(FloatFieldOf(diameterLabel, clip.hitDiameter, v => { clip.hitDiameter = Mathf.Max(0f, v); MarkDirtyLight(); }));
+                    panel.Add(row3);
+                }
 
                 var row3b = new VisualElement();
                 row3b.style.flexDirection = FlexDirection.Row;
                 row3b.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
                 row3b.style.marginTop = 2;
-                var rangeField = new IntegerField("射程") { value = clip.maxRange };
+                var rangeField = new IntegerField(sector ? "半径 (cm)" : "射程") { value = clip.maxRange };
                 rangeField.style.width = 170;
                 rangeField.style.marginLeft = 8;
                 rangeField.style.flexShrink = 0; // 防压缩（输入框被压成「(」的教训——shrink 只换行不压缩）
@@ -856,6 +862,8 @@ namespace GIC.Editor
                     MarkDirtyLight();
                 });
                 row3b.Add(rangeField);
+                panel.Add(row3b);
+                if (sector) return;
                 row3b.Add(FloatFieldOf("箭高", clip.projectileHeight, v =>
                 {
                     clip.projectileHeight = Mathf.Max(0f, v); // 0=默认 0.45；绝对面内高语义（立牌底起算——贴弓读数即实战值，2026-10-05 十轮定案）
@@ -868,7 +876,6 @@ namespace GIC.Editor
                 hint.style.marginLeft = 8;
                 hint.style.whiteSpace = WhiteSpace.Normal; // 窄栏下折行不溢出
                 row3b.Add(hint);
-                panel.Add(row3b);
             }
 
             // 表现轨 cueName

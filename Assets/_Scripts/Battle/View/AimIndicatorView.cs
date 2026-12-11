@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using static GIC.Battle.AimIndicatorArt;
@@ -17,6 +18,9 @@ namespace GIC.Battle
         private readonly bool _linearColors = QualitySettings.activeColorSpace == ColorSpace.Linear;
         private (float Radius, Color Tint) _rangeShape;
         private (float Length, float Reach, float Width, Color Tint, PathKind Kind) _pathShape;
+        private readonly List<Vector2> _sectorRim = new List<Vector2>();
+        private Color _sectorTint;
+        private bool _isSectorPath;
         private (float Radius, Color Tint, SealKind Kind) _sealShape;
         private float _openedAt, _opacity = -1f;
         private bool _visible;
@@ -96,14 +100,34 @@ namespace GIC.Battle
             float reach = axis.magnitude;
             if (reach < 0.003f) { HidePath(); return; }
             activeLength = Mathf.Clamp(activeLength, 0f, reach);
-            if (_pathShape != (activeLength, reach, width, tint, kind))
+            if (_isSectorPath || _pathShape != (activeLength, reach, width, tint, kind))
             {
+                _isSectorPath = false;
                 _pathShape = (activeLength, reach, width, tint, kind);
                 _batch.Clear();
                 Path(_batch, _style, activeLength, reach, width, tint, kind);
                 Upload(_path);
             }
             _path.Place(start, Along(axis / reach));
+        }
+
+        internal void ShowSector(Vector3 center, Vector2Int start, IReadOnlyList<Vector2Int> rim, Color tint)
+        {
+            const float unitsPerMm = 1f / TickSkillGeometry.CellMm;
+            bool changed = !_isSectorPath || tint != _sectorTint || _sectorRim.Count != rim.Count;
+            for (int i = 0; !changed && i < rim.Count; i++)
+                changed = _sectorRim[i] != (Vector2)(rim[i] - start) * unitsPerMm;
+            if (changed)
+            {
+                _isSectorPath = true;
+                _sectorTint = tint;
+                _sectorRim.Clear();
+                foreach (var point in rim) _sectorRim.Add((Vector2)(point - start) * unitsPerMm);
+                _batch.Clear();
+                Sector(_batch, _style, _sectorRim, tint);
+                Upload(_path);
+            }
+            _path.Place(center, OnGround);
         }
 
         internal void ShowSeal(Vector3 center, float radius, Color tint, SealKind kind)

@@ -309,7 +309,8 @@ namespace GIC.Battle
             var unit = player?.LiveUnitSnapshot?.units?.FirstOrDefault(x => x?.unitId == unitId);
             if (unit == null || unit.playerId != _myPlayerId || unit.dimension != (int)BattleDimension.MainWorld) return;
             player.SetDimensionView(BattleDimension.MainWorld);
-            if (_selectedUnitId != unitId) SelectUnit(unitId);
+            if (_selectedUnitId == unitId) SubmitCharacterSwitch(unitId, repeatSelection: true);
+            else SelectUnit(unitId);
         }
 
         /// <summary>选中行高亮（SelectUnit/DeselectUnit/快照刷新三处驱动；选中=高亮金低透明底）</summary>

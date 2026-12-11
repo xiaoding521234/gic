@@ -98,7 +98,8 @@ namespace GIC.Battle
                         else
                             _terrainSources.Remove(command.cell);
                         break;
-                    case BattleCommandType.SkillCast when !string.IsNullOrEmpty(command.actorUnitId):
+                    case BattleCommandType.SkillCast when !string.IsNullOrEmpty(command.actorUnitId)
+                        && command.actorUnitId != command.targetUnitId:
                         if (!BattleSimState.CanAct(sim.GetUnit(command.actorUnitId))) break;
                         var skill = LoadSkillData(command.value);
                         if (skill?.skillType == SkillType.Move)

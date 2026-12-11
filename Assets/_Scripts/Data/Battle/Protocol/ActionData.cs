@@ -78,6 +78,9 @@ namespace GIC.Data
         public string targetUnitId;
         public BattleCell targetCell;
 
+        /// <summary>Explicit repeat selection: attempt an Outro on the currently controlled character.</summary>
+        public bool repeatSelection;
+
         /// <summary>玩家已确认的技能输入可预存；旧回放和 AI 不带此标记。</summary>
         public bool bufferSkill;
 

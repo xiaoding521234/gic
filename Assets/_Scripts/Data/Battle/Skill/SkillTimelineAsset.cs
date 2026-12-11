@@ -41,6 +41,7 @@ namespace GIC.Data
         [InspectorName("整线迸发")] LineBurst = 2,
         [InspectorName("指向单位")] TargetedUnit = 3,  // 延奏/契约类（单位指向，docs/18 决策二）——后续批次接线
         [InspectorName("范围迸发")] AreaBurst = 4,     // 以格为中心 AoE——占位（后续技能用）
+        [InspectorName("90° 扇形迸发")] SectorBurst90 = 5, // 施放快照判定；maxRange 是扇形半径。
     }
 
     /// <summary>

@@ -167,12 +167,15 @@ namespace GIC.Battle
             return true;
         }
 
-        private void SubmitCharacterSwitch(string unitId)
+        private void SubmitCharacterSwitch(string unitId, bool repeatSelection = false)
         {
             var sim = _session?.Sim;
             if (CombatInputBlocked || !CharacterSwitchSystem.CanSwitchTo(sim, _myPlayerId, unitId)) return;
             _session.SubmitAction(new ActionData
-                { playerId = _myPlayerId, actionType = ActionType.SwitchCharacter, targetUnitId = unitId });
+            {
+                playerId = _myPlayerId, actionType = ActionType.SwitchCharacter,
+                targetUnitId = unitId, repeatSelection = repeatSelection,
+            });
         }
 
         private void CancelSkillButtonPresses()

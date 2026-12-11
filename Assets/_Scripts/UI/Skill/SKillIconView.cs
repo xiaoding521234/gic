@@ -17,6 +17,10 @@ namespace GIC.UI
 
         private OrbitBeamsUi _selectBeams; // 选中态两束元素色环绕弧光（打钩图 2026-09-27 全项目退役，运行时建件勿入 prefab）
         private Color _elementColor = Color.white;
+        private ElementType _elementType;
+        private SkillChargeGraphic _energyCue;
+        private bool _burstCharged;
+        private float _conditionFactor = 1f;
 
         // 使用条件不足置暗的四图基准色（SetConditionDimmed 用——InitWithData 每次刷新时缓存）
         private Color _baseIconColor = Color.white;
@@ -59,6 +63,7 @@ namespace GIC.UI
 
         public void InitWithData(SkillConfig.SkillData skillData, UnitConfig.UnitData unitData, ViewType viewType, SkillDetailView skillDetailView)
         {
+            if (this.skillData != skillData || this.unitData != unitData) SetEnergyCue(default, false);
             this.viewType = viewType;
             this.skillData = skillData;
             this.unitData = unitData;
@@ -67,9 +72,8 @@ namespace GIC.UI
             // 元素染色（2026-09-10 拍板：图案保持白色不染，底图染亮元素色；色值=配置文件。
             // 2026-09-10 晚曾试"图案染提亮元素色"，用户目检后取消——勿再主动提案）
             // 底图为白基底圆板，乘色后即完整元素亮色；无 unitData 回退物理灰防白底白图
-            Color elementColor = unitData != null
-                ? ElementFactionConfig.Instance.GetElementColor(unitData.selfElement)
-                : ElementFactionConfig.Instance.GetElementColor(ElementType.Physical);
+            _elementType = unitData?.selfElement ?? ElementType.Physical;
+            Color elementColor = ElementFactionConfig.Instance.GetElementColor(_elementType);
             if (skillIcon != null)
             {
                 MissingImageGuard.Assign(skillIcon, skillData.icon); // 技能图标缺失兜底（2026-10-06 拍板全位点接入）
@@ -101,6 +105,8 @@ namespace GIC.UI
             _baseBadgeColor = skillBadge != null ? skillBadge.color : Color.white;
             _baseBadgeFillColor = _badgeFill != null ? _badgeFill.color : Color.white;
             _baseCircleColor = skillCircle != null ? skillCircle.color : SkillCircleColor.colorAvailable;
+            _conditionFactor = 1f;
+            RefreshCircleTint();
         }
 
         /// <summary>使用条件不足整体置暗（2026-10-04 战斗 HUD 拍板「不止图标，包括底面、圆环」）：
@@ -114,7 +120,8 @@ namespace GIC.UI
             if (skillIcon != null) skillIcon.color = Darken(_baseIconColor, f);
             if (skillBadge != null) skillBadge.color = Darken(_baseBadgeColor, f);
             if (_badgeFill != null) _badgeFill.color = Darken(_baseBadgeFillColor, f);
-            if (skillCircle != null) skillCircle.color = Darken(_baseCircleColor, f);
+            _conditionFactor = f;
+            RefreshCircleTint();
         }
 
         /// <summary>底面资源进度填充件（懒建，2026-10-06 拍板「爆发/延奏/契约等消耗键底面按百分比
@@ -152,6 +159,33 @@ namespace GIC.UI
         {
             var fill = EnsureBadgeFill();
             if (fill != null) fill.fillAmount = Mathf.Clamp01(progress01);
+        }
+
+        internal void SetEnergyCue(SkillType type, bool charged)
+        {
+            bool burst = charged && type == SkillType.Burst;
+            if (_burstCharged != burst)
+            {
+                _burstCharged = burst;
+                RefreshCircleTint();
+            }
+            if (!charged)
+            {
+                if (_energyCue != null && _energyCue.gameObject.activeSelf) _energyCue.gameObject.SetActive(false);
+                return;
+            }
+            if (skillBadge == null) return;
+            if (_energyCue == null)
+                _energyCue = SkillChargeGraphic.Create((RectTransform)skillBadge.transform, skillCircle?.transform);
+            _energyCue.SetCharge(type, _elementType, _elementColor);
+            if (!_energyCue.gameObject.activeSelf) _energyCue.gameObject.SetActive(true);
+        }
+
+        private void RefreshCircleTint()
+        {
+            if (skillCircle == null) return;
+            var tint = _burstCharged ? BurstReadyArt.Rim(_elementType, _elementColor) : _baseCircleColor;
+            skillCircle.color = Darken(tint, _conditionFactor);
         }
 
         /// <summary>RGB 乘暗系数、alpha 保持（Color 运算符连 alpha 一起乘=变透明，非本拍板语义）</summary>

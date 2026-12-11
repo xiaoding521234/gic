@@ -145,6 +145,12 @@ namespace GIC.Battle
         private float _cylinderDiameter = BattleMetrics.UnitCylinderDiameter;
         public float CylinderDiameter => _cylinderDiameter;
 
+        internal bool TryGetVisibleDiscCenter(out Vector3 center)
+        {
+            center = _baseDisc != null ? _baseDisc.position : transform.position;
+            return isActiveAndEnabled && _baseDiscRenderer != null && _baseDiscRenderer.enabled && !IsCorpse;
+        }
+
         private int _hp;
         private int _maxHp;
 

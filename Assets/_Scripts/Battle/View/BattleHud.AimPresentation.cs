@@ -92,8 +92,16 @@ namespace GIC.Battle
         {
             var aim = _aimLinePreview;
             var style = AimStyle;
-            _aimIndicator?.ShowRange(origin, aim.RangeCm / (float)CellMetrics.CellSizeCm, _aimTint);
             var trace = _aimLineTrace;
+            if (aim.IsSector && ActiveLandingCm().HasValue && aim.SectorRim.Count > 0)
+            {
+                _aimIndicator?.ShowRange(origin, 0f, _aimTint);
+                _aimIndicator?.ShowSector(AimWorldAtMm(trace.Start, plane), trace.Start, aim.SectorRim, _aimTint);
+                _aimIndicator?.HideSeal();
+                if (trace.End != trace.Start) _aimPresentationEnd = AimWorldAtMm(trace.End, plane);
+                return;
+            }
+            _aimIndicator?.ShowRange(origin, aim.RangeCm / (float)CellMetrics.CellSizeCm, _aimTint);
             if (!ActiveLandingCm().HasValue || trace.End == trace.Start)
             {
                 _aimIndicator?.HidePath();

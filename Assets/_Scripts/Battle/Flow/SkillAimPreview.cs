@@ -12,8 +12,11 @@ namespace GIC.Battle
         private readonly float _overrideDiameter;
         private readonly List<(string Id, Vector2Int CenterCm, float Diameter, T Value)> _bodies
             = new List<(string, Vector2Int, float, T)>();
+        private readonly List<Vector2Int> _sectorRim = new List<Vector2Int>();
 
         internal int RangeCm => _spec.RangeCm;
+        internal bool IsSector => _spec.IsSector;
+        internal IReadOnlyList<Vector2Int> SectorRim => _sectorRim;
         internal bool IsLineBurst => !_spec.IsProjectile;
         internal int LineWidthMm => IsLineBurst ? _spec.DiameterMm : 0;
         internal int SplashMm { get; }
@@ -41,11 +44,20 @@ namespace GIC.Battle
             => _bodies.Add((id, centerCm, diameter, value));
 
         internal (Vector2Int Start, Vector2Int End, Vector2Int Impact, bool HasContact) Query(
-            BattleMapData map, Vector2Int originCm, Vector2Int resolvedAim, List<T> hits)
+            BattleMapData map, Vector2Int originCm, Vector2Int resolvedAim, List<T> hits, bool sampleSectorRim = false)
         {
             hits.Clear();
             var start = originCm * 10;
             if (map == null || RangeCm <= 0) return (start, start, start, false);
+            if (IsSector)
+            {
+                var sector = new TickSkillGeometry.Sector(map, start, resolvedAim, RangeCm);
+                foreach (var body in _bodies)
+                    if (sector.HitsTarget(body.CenterCm * 10, TickSkillGeometry.RadiusMm(body.Diameter))) hits.Add(body.Value);
+                if (sampleSectorRim) sector.SampleRim(_sectorRim);
+                var end = sector.AxisEnd;
+                return (start, end, end, hits.Count > 0);
+            }
             if (!_resolveOnTick && !IsLineBurst)
                 return QuerySnapshotProjectile(map, originCm, resolvedAim, hits);
             var line = new TickSkillGeometry.Line(map, start, resolvedAim, _spec);

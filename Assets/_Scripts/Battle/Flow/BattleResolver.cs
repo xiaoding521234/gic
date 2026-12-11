@@ -78,8 +78,8 @@ namespace GIC.Battle
             if (action == null) return false;
             if (action.actionType == ActionType.SwitchCharacter)
             {
-                if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro)) return false;
-                if (_sim.DirectControlsEnabled)
+                if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro, out bool changedCharacter)) return false;
+                if (_sim.DirectControlsEnabled && changedCharacter)
                     ResolveDirectMovement(new ActionData { playerId = action.playerId, actionType = ActionType.Move,
                         moveContinuous = true, releaseMoveControl = true, turnNumber = action.turnNumber });
                 action = outro;
