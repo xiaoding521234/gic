@@ -1,0 +1,115 @@
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 213
+Assets/_Scripts/Battle/View/UnitView.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 148-153
+Assets/_Scripts/Battle/Flow/CharacterSwitchSystem.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 24,27,30-33,35-40,51
+Assets/_Scripts/Battle/Flow/SkillExecutor.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 62-63,155-157
+Assets/_Scripts/Battle/Skill/EffectCompiler.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 221-231,304-309,313,321
+Assets/Localization/UIText_zh-Hans.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 907
+Assets/Localization/SkillDescription_ja.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 78
+Assets/Localization/SkillDescription_ru.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 82
+Assets/_Scripts/Battle/View/BattleHud.QuickPanel.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 312-313
+Assets/Resources/Configs/SkillTimelines/Kaeya_Frostgnaw.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 21
+Assets/_Scripts/UI/Skill/SKillIconView.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 20-23,66,75-76,108-109,123-124,164-189
+  s_7081c97a0f4e31::t_9cf4d20f16144d 190
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 81-82
+Assets/_Scripts/Battle/View/AimIndicatorView.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 2,21-23,103,105,114-130
+  s_7081c97a0f4e31::t_743cc14acb6cdf 131-132
+Assets/_Scripts/Battle/View/BattlePlayer.ConfirmedState.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 101-102
+Assets/_Scripts/Editor/UnitConfigEditor.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 900
+Assets/_Scripts/Data/Battle/Skill/SkillTimelineAsset.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 44
+Assets/_Scripts/Data/Battle/Protocol/BattleCommand.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 144
+Assets/_Scripts/Battle/View/BattleHud.SkillInput.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 170,175-178
+Assets/Localization/UIText_ja.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 909
+Assets/Localization/UIText_ru.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 994
+Assets/_Scripts/Battle/View/AimIndicatorArt.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 196-223
+Assets/_Scripts/Battle/View/BattleHud.PassivePanel.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 100,134
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 1114-1116,1241-1242,1246-1258,1271,3009,3364,3367-3370,3383-3385,3390-3397
+docs/units/蒙德/凯亚.md
+  s_7081c97a0f4e31::t_3cdabb35f3bece 55,59-60,67,72,103,115,243,245,251,293-294
+Assets/_Scripts/Battle/View/BattleHud.AimPresentation.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 96-104
+Assets/Localization/UIText_zh-TW.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 899
+Assets/Localization/SkillDescription_en.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 78
+Assets/Localization/UIText_en.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 920
+Assets/_Scripts/Editor/Tool/SkillTimelineEditor.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 798-799,837-848,854,865-866
+Assets/_Scripts/Battle/Flow/CharacterKitValidation.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 204-206
+Assets/Localization/SkillDescription_zh-Hans.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 78
+docs/07-势力机制/蒙德.md
+  s_7081c97a0f4e31::t_3cdabb35f3bece 3,10
+Assets/_Scripts/Data/Battle/Protocol/ActionData.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 81-83
+docs/units/蒙德/安柏.md
+  s_7081c97a0f4e31::t_3cdabb35f3bece 112,255
+Assets/_Scripts/Battle/Flow/TickSkillGeometry.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 15-17,22,32,41,47-133
+  s_7081c97a0f4e31::t_fd4101c073fbc1 134-135
+Assets/_Scripts/Battle/View/BattlePlayer.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 290,381,704,1473,1912
+Assets/_Scripts/Battle/Flow/SkillAimPreview.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 15,18-19,47,52-60
+Assets/Localization/SkillDescription_zh-TW.asset
+  s_7081c97a0f4e31::t_3cdabb35f3bece 78
+Assets/_Scripts/Data/Battle/Protocol/BattleMessages.cs
+  s_7081c97a0f4e31::t_3cdabb35f3bece 45
+Assets/_Scripts/Battle/View/BattlePlayer.Outro.cs
+  s_7081c97a0f4e31::t_b165a046b18be8 1-196
+Assets/_Scripts/Battle/View/BattlePlayer.Outro.cs.meta
+  s_7081c97a0f4e31::t_4aac034ca97e79 1-11
+Assets/_Scripts/Battle/View/ResonanceWaveArt.cs
+  s_7081c97a0f4e31::t_174905446e9b8f 1-142
+Assets/_Scripts/UI/Skill/BurstReadyArt.cs
+  s_7081c97a0f4e31::t_d9a045667c0cf5 1-266
+Assets/_Scripts/UI/Skill/BurstReadyArt.cs.meta
+  s_7081c97a0f4e31::t_f6ff0390c3ae9a 1-11
+Assets/_Scripts/UI/Skill/SkillChargeGraphic.cs
+  s_7081c97a0f4e31::t_922f6c48207c72 1-79
+Assets/_Scripts/UI/Skill/SkillChargeGraphic.cs.meta
+  s_7081c97a0f4e31::t_a80ea9f0bca604 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac54e367503431ec9de54efefd4aff93c2e4a448",
+  "prompts": {},
+  "sessions": {
+    "s_7081c97a0f4e31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a263b4-152e-7762-84cd-9f3b62fef8d5",
+        "model": "group/gpt-6.2-sol"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3cdabb35f3bece": 4
+  }
+}
