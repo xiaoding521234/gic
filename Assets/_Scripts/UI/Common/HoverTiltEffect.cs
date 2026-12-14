@@ -583,6 +583,7 @@ namespace GIC.UI
         }
 
         /// <summary>无贴图光泽层；可跟随卡面 stencil 和滚动视口裁切。</summary>
+        [RequireComponent(typeof(CanvasRenderer))]
         private class SurfaceSheenGraphic : MaskableGraphic
         {
             private static readonly int SurfaceId = Shader.PropertyToID("_Surface");

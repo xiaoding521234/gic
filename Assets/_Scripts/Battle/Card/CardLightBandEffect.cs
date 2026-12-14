@@ -157,6 +157,7 @@ namespace GIC.Battle
     /// <summary>
     /// 自定义 Graphic，直接生成全屏 quad，不依赖 Sprite
     /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public class LightBandGraphic : Graphic
     {
         protected override void OnPopulateMesh(VertexHelper vh)

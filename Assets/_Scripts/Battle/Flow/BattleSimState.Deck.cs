@@ -50,6 +50,20 @@ namespace GIC.Battle
 
         internal const int AlchemyCooldownTicks = 5 * BattleMetrics.TicksPerSecond;
 
+        /// <summary>
+        /// 建筑产卡（Produced）的打出应付价：部署卡=部署价（购买价同源），物品/装备=星级摩拉价值。
+        /// 非 Produced 来源恒 0（正常物品打出不收费，PurchasedFreeDeploy 已付费）。
+        /// 这是「入库不付费、打出才扣费」的单源；HUD 预检、AI 估值与执行器共用。
+        /// </summary>
+        internal static int ProducedDueCost(HandCard card, UnitConfig units = null, ItemConfig items = null)
+        {
+            if (card == null || !card.IsProduced) return 0;
+            var context = Wargame.Instance?.Context;
+            units ??= context?.Get<UnitConfig>();
+            items ??= context?.Get<ItemConfig>();
+            return card.AsCardId().PurchaseCostOf(units, items);
+        }
+
         internal static int AlchemyMoraForStars(int stars) => stars switch
         {
             1 => 1, 2 => 2, 3 => 10, 4 => 20, 5 => 30, _ => 0,

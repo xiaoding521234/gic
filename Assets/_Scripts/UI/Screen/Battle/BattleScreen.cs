@@ -303,7 +303,8 @@ namespace GIC.UI
                 bool remoteHuman = _networkBattle && !setup.IsAI && setup.PlayerId != PlayerID.Host;
                 foreach (var entry in BuildDeckForPlayer(setup, remoteHuman))
                 {
-                    _session.Sim.GainCard(setup.PlayerId, entry.AsCardId(), entry.count, source: entry.Source);
+                    // 牌库装配以「牌」为单位：货币卡也作为真实卡入库（资源池仍由下方初始值单独发放）。
+                    _session.Sim.GainDeckCard(setup.PlayerId, entry.AsCardId(), entry.count, source: entry.Source);
                 }
                 _session.Sim.ApplyMoraDelta(setup.PlayerId, BattleMetrics.InitialMora);
                 _session.Sim.ApplyStaminaDelta(setup.PlayerId, BattleMetrics.InitialStamina);

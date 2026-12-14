@@ -103,6 +103,19 @@ namespace GIC.Battle
                 }
             }
 
+            // 建筑产卡（Produced）打出才付费：装备成功装槽时按星级摩拉价值扣（普通装备卡恒 0）。
+            int due = BattleSimState.ProducedDueCost(selected);
+            if (due > 0)
+            {
+                if (sim.GetMora(action.playerId) < due)
+                {
+                    GICLog.Info($"[EquipItem] {action.playerId} 装备生产卡 {itemName} 摩拉不足" +
+                                $"（{sim.GetMora(action.playerId)}/{due}），装备落空");
+                    return false;
+                }
+                effects.Add(new MoraSpendEffect(action.playerId, due));
+            }
+
             // 在新版规则中只在装入槽位或实际补充后扣同一张牌。
             if (!sim.CombatSystemsEnabled)
                 effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1)

@@ -372,6 +372,7 @@ namespace GIC.Battle
         }
 
         /// <summary>出牌区用薄光提示原有边界，不覆盖棋盘。渐隐顶点共用一张网格。</summary>
+        [RequireComponent(typeof(CanvasRenderer))]
         private class HandPlayBoundary : Graphic
         {
             protected override void OnPopulateMesh(VertexHelper vh)
@@ -778,8 +779,14 @@ namespace GIC.Battle
             if (!slot.isUnit)
             {
                 var item = _itemConfig?.GetItemData((ItemName)slot.unitValue);
-                return IsHandEquipment(item) || item?.HasEffects == true
-                    ? HandPlayBlockReason.None : HandPlayBlockReason.UnsupportedItem;
+                if (!IsHandEquipment(item) && item?.HasEffects != true) return HandPlayBlockReason.UnsupportedItem;
+                // 建筑产卡（Produced）打出才付费：物品/装备按星级摩拉价值预检。
+                if (slot.source == (int)HandCardSource.Produced)
+                {
+                    int due = new CardId(CardType.Item, slot.unitValue).PurchaseCostOf(_unitConfig, _itemConfig);
+                    if (MyMora < due) return HandPlayBlockReason.Mora;
+                }
+                return HandPlayBlockReason.None;
             }
             var data = _unitConfig != null ? _unitConfig.GetUnitData((UnitName)slot.unitValue) : null;
             if (data == null) return HandPlayBlockReason.None;

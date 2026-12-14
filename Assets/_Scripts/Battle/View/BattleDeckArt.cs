@@ -4,6 +4,7 @@ using UnityEngine.UI;
 namespace GIC.Battle
 {
     /// <summary>发牌区的铜边、炼金刻盘与燃烧粒子。使用同一 UI 网格，不创建运行时材质。</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class BattleDeckArt : MaskableGraphic
     {
         internal enum Style { Plate, Rail, Crucible, Cards, Combustion }

@@ -18,6 +18,8 @@ namespace GIC.Battle
         internal IReadOnlyList<HandCard> Cards => _cards;
         internal IReadOnlyList<HandCard> Dealt => _dealt;
         // 技能自动消耗未发的物品，不会替玩家改变当前二选一。
+        // 货币卡（摩拉/体力）走资源池门槛，建筑产卡（Produced）必须在实际打出时才付费，
+        // 两者都不进入技能材料池——否则可绕过牌库轮换/打出收费。
         internal IReadOnlyList<HandCard> Materials
         {
             get
@@ -26,7 +28,8 @@ namespace GIC.Battle
                 _materialRevision = Revision;
                 _materials.Clear();
                 foreach (var card in _cards)
-                    if (!card.IsUnit && !_dealt.Contains(card)) _materials.Add(card);
+                    if (!card.IsUnit && !card.IsCurrency && !card.IsProduced && !_dealt.Contains(card))
+                        _materials.Add(card);
                 return _materials;
             }
         }
@@ -35,8 +38,39 @@ namespace GIC.Battle
         internal int Revision { get; private set; }
         internal int AlchemyReadyTick { get; private set; }
 
+        /// <summary>牌库中尚未打出的建筑产卡数（含已发到本组的两张——它们在打出或炼金前仍占位）。</summary>
+        internal int CountProduced(CardId id)
+        {
+            int count = 0;
+            foreach (var card in _cards)
+                if (card.IsProduced && card.AsCardId() == id) count++;
+            return count;
+        }
+
+        /// <summary>下一组从牌头起的落点（NextIndex 越界时回绕；count=0 返回 0）。</summary>
+        internal int NextGroupStart(int cardCount)
+            => cardCount <= 0 ? 0 : NextIndex % cardCount;
+
         internal void Append(CardId id, int count, int durability, HandCardSource source)
         {
+            if (count <= 0) return;
+            if (id.cardType == CardType.Item
+                && (id.AsItemName() == ItemName.Mora || id.AsItemName() == ItemName.Stamina))
+            {
+                // 货币卡是「一张带数量的叠卡」：牌库只占一个卡位、发牌组不被死卡灌满；
+                // 炼金每次从叠里烧 1 张（数量角标=剩余张数）。
+                foreach (var existing in _cards)
+                {
+                    if (!existing.IsCurrency || existing.AsCardId() != id
+                        || existing.Source != source || existing.durability != durability) continue;
+                    existing.count += count;
+                    Revision++;
+                    return;
+                }
+                _cards.Add(new HandCard(id, count, source) { durability = durability, instanceId = ++_lastInstanceId });
+                Revision++;
+                return;
+            }
             for (int i = 0; i < count; i++)
                 _cards.Add(new HandCard(id, 1, source) { durability = durability, instanceId = ++_lastInstanceId });
             Revision++;
@@ -71,7 +105,16 @@ namespace GIC.Battle
         internal bool Play(HandCard card, bool consume)
         {
             if (card == null || !_dealt.Contains(card)) return false;
-            if (consume) RemoveAt(_cards.IndexOf(card));
+            if (consume)
+            {
+                // 货币叠卡：每次只烧 1 张，叠尚有剩余时保留在牌库等待下一轮发牌。
+                if (card.IsCurrency && card.count > 1)
+                {
+                    card.count--;
+                    Revision++;
+                }
+                else RemoveAt(_cards.IndexOf(card));
+            }
             Deal();
             return true;
         }
@@ -143,10 +186,12 @@ namespace GIC.Battle
             var byId = new Dictionary<int, HandCard>();
             foreach (var entry in state.cards)
             {
-                if (entry == null || entry.count != 1 || entry.instanceId <= 0 || entry.instanceId > state.lastInstanceId
-                    || entry.value <= 0 || entry.IsCurrency || entry.durability < 0
+                // 货币卡允许叠（count≥1）；其它卡仍是单实例（count=1）。
+                if (entry == null || entry.count < 1 || entry.instanceId <= 0 || entry.instanceId > state.lastInstanceId
+                    || entry.value <= 0 || entry.durability < 0
                     || (entry.cardType != (int)CardType.Item && entry.cardType != (int)CardType.Unit)
-                    || entry.source < (int)HandCardSource.Regular || entry.source > (int)HandCardSource.PurchasedFreeDeploy
+                    || (!entry.IsCurrency && entry.count != 1)
+                    || entry.source < (int)HandCardSource.Regular || entry.source > (int)HandCardSource.Produced
                     || byId.ContainsKey(entry.instanceId)) return false;
                 var card = entry.Clone();
                 byId.Add(card.instanceId, card);

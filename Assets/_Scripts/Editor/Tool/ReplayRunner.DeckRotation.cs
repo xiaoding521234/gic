@@ -72,6 +72,37 @@ namespace GIC.Editor
             single.Append(UnitName.Amber, 1, 0, HandCardSource.InitialInfinite);
             Expect(single.Play(single.Dealt[0], false) && single.Dealt[0].AsCardId() == amber,
                 "等在牌尾的指针先读续接的新卡，再绕到牌头");
+
+            // 用户口径示例：ABCDE → 当前组 AB，操作后轮换到下一组 CD（按组成组轮换，不逐张滚动）。
+            var groups = new BattleCardBelt();
+            groups.Append(UnitName.Amber, 1, 0, HandCardSource.InitialInfinite);
+            groups.Append(UnitName.Kaeya, 1, 0, HandCardSource.InitialInfinite);
+            groups.Append(ItemName.Apple, 1, 0, HandCardSource.Regular);
+            groups.Append(ItemName.Egg, 1, 0, HandCardSource.Regular);
+            groups.Append(ItemName.Wheat, 1, 0, HandCardSource.Regular);
+            groups.DealIfEmpty();
+            var firstGroup = groups.Dealt.ToArray();
+            Expect(firstGroup.Select(c => c.AsCardId()).SequenceEqual(new CardId[] { amber, UnitName.Kaeya }),
+                "首发必须是完整的一组 AB");
+            Expect(groups.Play(firstGroup[0], consume: true)
+                && groups.Dealt.Select(c => c.AsCardId()).SequenceEqual(new CardId[] { ItemName.Apple, ItemName.Egg }),
+                "操作后必须整组轮换到 CD，而不是逐张推进");
+
+            // 摩拉/体力等无功能物品卡也进入牌库，按「叠卡」显示真实数量，可被炼金逐张过牌。
+            var currency = new BattleCardBelt();
+            currency.Append(ItemName.Mora, 100, 0, HandCardSource.Regular);
+            currency.Append(ItemName.Stamina, 60, 0, HandCardSource.Regular);
+            Expect(currency.Cards.Count == 2 && currency.Cards[0].count == 100
+                && currency.Cards[1].count == 60,
+                "货币卡必须以叠卡入牌库（摩拉 100/体力 60），不能复制成上百个卡位");
+            currency.DealIfEmpty();
+            var currencyExport = JsonUtility.FromJson<BattleDeckState>(JsonUtility.ToJson(currency.Capture()));
+            Expect(BattleCardBelt.TryRestore(currencyExport, out var currencyRestore)
+                && currencyRestore.Dealt.Count == 2 && currencyRestore.Cards[0].count == 100,
+                "货币叠卡的数量必须能进入并恢复牌库快照");
+            Expect(currencyRestore.Alchemize(currencyRestore.Dealt[0], 0, BattleSimState.AlchemyCooldownTicks)
+                && currencyRestore.Cards[0].count == 99 && currencyRestore.Group == 2,
+                "炼金一次只烧 1 张（100→99）并轮换本组，不能整叠蒸发");
         }
 
         private static void CheckSavedCardOrder()
@@ -171,8 +202,8 @@ namespace GIC.Editor
         {
             const string player = AmberTickFixture.P1;
             using var f = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat);
-            f.Sim.GainCard(player, UnitName.Kaeya, 1, source: HandCardSource.InitialInfinite);
-            f.Sim.GainCard(player, UnitName.Amber, 1, source: HandCardSource.InitialInfinite);
+            f.Sim.GainDeckCard(player, UnitName.Kaeya, 1, source: HandCardSource.InitialInfinite);
+            f.Sim.GainDeckCard(player, UnitName.Amber, 1, source: HandCardSource.InitialInfinite);
             f.Sim.DealEmptyHands();
             var belt = f.Sim.DeckFor(player);
             var dealt = belt.Dealt.ToArray();
@@ -184,17 +215,19 @@ namespace GIC.Editor
             Expect(due > 1 && belt.Cards.Count == 2, "有周期的建筑不能在初始化时送卡");
             f.Sim.CurrentTick = due;
             production.AdvanceTick();
-            Expect(belt.Cards.Count == 2 && f.Sim.GetMora(player) == 0 && restaurant.NextProductionTick > due,
-                "摩拉不足跳过本批，不得产出、欠费或积库存");
-            f.Sim.ApplyMoraDelta(player, 200);
-            f.Sim.CurrentTick = restaurant.NextProductionTick;
-            var commands = production.AdvanceTick();
-            var gains = commands.Where(c => c.type == BattleCommandType.ItemGain && c.targetUnitId == player).ToArray();
-            int charged = commands.Where(c => c.type == BattleCommandType.StatChange && c.targetUnitId == player).Sum(c => c.value);
-            Expect(gains.Length > 0 && charged < 0 && belt.Cards.Count == 2 + gains.Length
-                && f.Sim.GetMora(player) == 200 + charged && belt.Dealt.SequenceEqual(dealt)
-                && f.Sim.GetResourceState(player).buildingStocks.Count == 0,
-                "建筑须实际扣费并追加到库尾，不可改发牌或创建库存");
+            Expect(belt.Cards.Count > 2 && belt.Cards.Skip(2).All(c => c.IsProduced)
+                && f.Sim.GetMora(player) == 0,
+                "产卡入库不扣摩拉，来源必须是 Produced（打出才付费）");
+            int produced = belt.Cards.Count;
+            f.Sim.CurrentTick += 10 * BattleMetrics.TicksPerSecond;
+            production.AdvanceTick();
+            Expect(belt.Cards.Count == produced,
+                "每种产卡在库上限=完工建筑数，无摩拉门槛也不能无限灌库");
+            var apple = belt.Cards.First(c => c.IsProduced && c.AsItemName() == ItemName.Apple);
+            Expect(BattleSimState.ProducedDueCost(apple) == CardIdPurchaseExtensions.MoraValueOfStar(1)
+                && BattleSimState.ProducedDueCost(new HandCard(new CardId(ItemName.Apple), 1)) == 0,
+                "生产卡打出价=星级摩拉价值；普通物品卡仍免费打出");
+            Expect(belt.Dealt.SequenceEqual(dealt), "产卡必须追加到库尾，不得替换当前发牌组");
         }
     }
 }

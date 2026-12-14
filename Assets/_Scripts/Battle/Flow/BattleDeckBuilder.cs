@@ -8,7 +8,8 @@ namespace GIC.Battle
 
     public static class BattleDeckBuilder
     {
-        /// <summary>AI 的有序初始卡组；前两组交替给出角色与建筑选择。</summary>
+        /// <summary>AI 的有序初始卡组；前两组交替给出角色与建筑选择。
+        /// 摩拉/体力也作为真实卡进入牌库（无功能、可炼金过牌）——它们是牌而不是资源池。</summary>
         public static List<HandCard> BuildAIDefaultDeck() => new List<HandCard>
         {
             new HandCard(new CardId(UnitName.Amber), 1, HandCardSource.InitialInfinite),
@@ -18,6 +19,8 @@ namespace GIC.Battle
             new HandCard(new CardId(UnitName.Barbara), 1, HandCardSource.InitialInfinite),
             new HandCard(new CardId(UnitName.KnightsOfFavonius), 1),
             new HandCard(new CardId(UnitName.FavoniusCathedral), 1),
+            new HandCard(new CardId(ItemName.Stamina), 1),
+            new HandCard(new CardId(ItemName.Mora), 1),
         };
 
         /// <summary>沿存档顺序投影卡组；物品仍按备战数携带。</summary>
@@ -55,7 +58,14 @@ namespace GIC.Battle
                     }
                     else if (id.cardType == CardType.Item)
                     {
-                        int count = Mathf.Min(entry.count, items?.GetItemData(id.AsItemName())?.maxPrepareCount ?? 0);
+                        // 货币卡（摩拉/体力）在牌库里是一张「带数量的叠卡」：数量=牌库条目数量
+                        // （初始档 100/100），不做备战数裁剪——用户明确按卡组数量看待。
+                        // 其它物品仍按备数量带，每张卡独立打/炼。
+                        var itemData = items?.GetItemData(id.AsItemName());
+                        bool currency = id.AsItemName() == ItemName.Mora || id.AsItemName() == ItemName.Stamina;
+                        int count = currency
+                            ? Mathf.Min(entry.count, itemData?.maxStack ?? entry.count)
+                            : Mathf.Min(entry.count, itemData?.maxPrepareCount ?? 0);
                         if (count > 0) result.Add(new HandCard(id, count));
                     }
                 }

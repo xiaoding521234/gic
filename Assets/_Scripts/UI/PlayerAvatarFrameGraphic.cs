@@ -5,6 +5,7 @@ using GIC.Data;
 namespace GIC.UI
 {
     /// <summary>圆形玩家头像框；环带与星芒为原生 uGUI 网格，无贴图或额外着色器。</summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public sealed class PlayerAvatarFrameGraphic : MaskableGraphic
     {
         [SerializeField] private string frameId = "traveler";

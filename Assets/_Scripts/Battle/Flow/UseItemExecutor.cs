@@ -84,6 +84,19 @@ namespace GIC.Battle
                 return false;
             }
 
+            // 建筑产卡（Produced）打出才付费：按星级摩拉价值在结算时扣（普通物品卡恒 0）。
+            int due = BattleSimState.ProducedDueCost(selected);
+            if (due > 0)
+            {
+                if (sim.GetMora(action.playerId) < due)
+                {
+                    GICLog.Info($"[UseItem] {action.playerId} 使用生产卡 {itemName} 摩拉不足" +
+                                $"（{sim.GetMora(action.playerId)}/{due}），使用落空");
+                    return false;
+                }
+                effects.Add(new MoraSpendEffect(action.playerId, due));
+            }
+
             // 消耗 1 张（指定物品模式 ItemConsumeEffect——Consumed 明细→ItemConsume 命令客户端镜像扣）
             effects.Add(new ItemConsumeEffect(action.playerId, itemName, 1)
             {

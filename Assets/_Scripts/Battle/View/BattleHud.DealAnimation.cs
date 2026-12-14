@@ -137,7 +137,8 @@ namespace GIC.Battle
             card.anchoredPosition = new Vector2(0, -120);
             var cinders = DeckArt(DeckRect(actor, "Cinders", DealCenter, Vector2.zero, new Vector2(335, 330)),
                 BattleDeckArt.Style.Combustion, DealGold);
-            var tint = card.gameObject.AddComponent<CanvasGroup>();
+            var tint = card.GetComponent<CanvasGroup>();
+            if (tint == null) tint = card.gameObject.AddComponent<CanvasGroup>();
             Vector3 end = furnace + new Vector3(0, 92, 0);
             UiSfx.Play(UiSfxKind.Pickup, 0.40f);
             for (float elapsed = 0; elapsed < 0.34f; elapsed += Time.unscaledDeltaTime)

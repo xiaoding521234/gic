@@ -185,13 +185,16 @@ namespace GIC.Data
         public int alchemyReadyTick;
     }
 
-    /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。</summary>
+    /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。
+    /// Produced=建筑生产入库卡：产卡时不付费，打出（部署/用物品/装备）时按购买价扣摩拉；
+    /// 炼金照常可用。PurchasedFreeDeploy 仍是「已付费/赠送」的免费部署卡。</summary>
     public enum HandCardSource
     {
         Unspecified = 0,
         Regular = 1,
         InitialInfinite = 2,
         PurchasedFreeDeploy = 3,
+        Produced = 4,
     }
 
     /// <summary>
@@ -236,6 +239,9 @@ namespace GIC.Data
         public HandCardSource Source => (HandCardSource)source;
         public bool IsInitialInfinite => Source == HandCardSource.InitialInfinite;
         public bool HasFreeDeploy => Source == HandCardSource.PurchasedFreeDeploy;
+
+        /// <summary>建筑生产入库卡：打出时按购买价付费（炼金不付费）。</summary>
+        public bool IsProduced => Source == HandCardSource.Produced;
 
         /// <summary>复制完整条目身份，避免快照或 Replay header 丢失来源。</summary>
         public HandCard Clone() => new HandCard(AsCardId(), count, Source)

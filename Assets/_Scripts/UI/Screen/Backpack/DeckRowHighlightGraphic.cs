@@ -11,6 +11,7 @@ namespace GIC.UI
     /// 项目先例 CardLightBandEffect 同样绕开 Image 用自绘 Graphic（作者注释「不依赖 Sprite」）——本类同模式。
     /// 颜色（color 属性=顶点色）承载金色 tint，shader=UI/DeckRowHighlight（填充/退去过渡）。
     /// </summary>
+    [RequireComponent(typeof(CanvasRenderer))]
     public class DeckRowHighlightGraphic : Graphic
     {
         protected override void OnPopulateMesh(VertexHelper vh)

@@ -1858,7 +1858,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84007
-    m_Localized: "Drag to reorder \u00b7 Dealt cards stay \u00b7 Buildings pay to add cards"
+    m_Localized: "Read-only deck \u00b7 Pairs rotate together \u00b7 Produced cards are paid when played"
     m_Metadata:
       m_Items: []
   - m_Id: 84008
@@ -1866,7 +1866,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84009
-    m_Localized: "Dealt now"
+    m_Localized: "This pair"
     m_Metadata:
       m_Items: []
   - m_Id: 84010
@@ -1874,7 +1874,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84011
-    m_Localized: "Next"
+    m_Localized: "Next pair"
     m_Metadata:
       m_Items: []
   references:

@@ -636,6 +636,34 @@ namespace GIC.Battle
         // ==================== 获得卡片 / 失去卡片（2026-09-25 拍板：手牌构建唯一入口，获得/失去对称） ====================
 
         /// <summary>
+        /// 以「牌」为单位把卡片放进循环牌库（卡组装配/建筑生产/赠送共用）。与 GainCard 的差异：
+        /// 货币卡（摩拉/体力）也作为真实卡实例入库，而不是折算进资源池——这样它们会参与两两发牌、
+        /// 可被炼金台烧掉过牌；资源池仍只由 ApplyMoraDelta/ApplyStaminaDelta 维护。
+        /// 非循环牌库对局（旧回放/夹具）回落 GainCard。
+        /// </summary>
+        public void GainDeckCard(string playerId, CardId cardId, int count, int durability = -1,
+            HandCardSource source = HandCardSource.Regular)
+        {
+            if (!DeckRotationEnabled)
+            {
+                GainCard(playerId, cardId, count, durability, source);
+                return;
+            }
+            if (string.IsNullOrEmpty(playerId) || cardId.value <= 0 || count <= 0) return;
+            if (source == HandCardSource.Unspecified) source = HandCardSource.Regular;
+            int entryDurability = durability;
+            if (durability < 0 && cardId.cardType == CardType.Item)
+            {
+                entryDurability = 0;
+                var itemData = Wargame.Instance?.Context?.Get<ItemConfig>()?.GetItemData(cardId.AsItemName());
+                if (itemData != null
+                    && (itemData.subType == ItemSubType.Weapon || itemData.subType == ItemSubType.Accessory))
+                    entryDurability = itemData.GetInt(nameof(SkillParamKey.Durability), 0);
+            }
+            DeckFor(playerId)?.Append(cardId, count, Math.Max(0, entryDurability), source);
+        }
+
+        /// <summary>
         /// 获得卡片（公用方法，用户拍板原语义：「如果手牌已经有该卡，则加数量，如果没有，
         /// 则加上这个卡」）。手牌构建/开局初始量/货币获得的统一入口——普通卡（角色/物品）数量=条目
         /// 真源；货币物品牌（摩拉/体力）数量走资源池（池即牌堆张数）。装配期调用（快照前）无需产
@@ -1842,11 +1870,13 @@ namespace GIC.Battle
                 var hand = GetHand(kv.Key);
                 if (hand != null)
                 {
-                    // 货币条目 count=资源池镜像（真源=池）；普通条目 count=局内真源
+                    // 货币条目 count=资源池镜像（真源=池）；普通条目 count=局内真源。
+                    // 循环牌库里货币卡是真实单卡（count=1），不能再拿资源池覆盖——否则快照/表现层
+                    // 会把牌面数量画成摩拉余额。
                     foreach (var entry in hand)
                     {
                         var copy = entry.Clone(); // 来源、装备耐久与数量必须一起进入快照和 Replay header。
-                        if (copy.IsCurrency)
+                        if (!DeckRotationEnabled && copy.IsCurrency)
                             copy.count = copy.AsItemName() == ItemName.Mora ? res.mora : res.stamina;
                         snapshotRes.handCards.Add(copy);
                     }

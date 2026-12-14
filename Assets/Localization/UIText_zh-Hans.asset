@@ -1846,7 +1846,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84007
-    m_Localized: "\u62d6\u52a8\u5361\u7247\u8c03\u6574\u987a\u5e8f \u00b7 \u672c\u7ec4\u4e0d\u53d8 \u00b7 \u5efa\u7b51\u4ea7\u5361\u81ea\u52a8\u4ed8\u8d39\u5165\u5e93"
+    m_Localized: "\u53ea\u8bfb\u724c\u5e93 \u00b7 \u6bcf\u4e24\u5f20\u4e00\u7ec4 \u00b7 \u5efa\u7b51\u4ea7\u5361\u5165\u5e93\u540e\uff0c\u6253\u51fa\u65f6\u4ed8\u8d39"
     m_Metadata:
       m_Items: []
   - m_Id: 84008
@@ -1854,7 +1854,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84009
-    m_Localized: "\u672c\u7ec4\u5df2\u53d1"
+    m_Localized: "\u672c\u7ec4"
     m_Metadata:
       m_Items: []
   - m_Id: 84010
@@ -1862,7 +1862,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 84011
-    m_Localized: "\u4e0b\u4e00\u5f20"
+    m_Localized: "\u4e0b\u4e00\u7ec4"
     m_Metadata:
       m_Items: []
   references:

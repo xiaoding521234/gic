@@ -5,7 +5,11 @@ using GIC.Framework;
 
 namespace GIC.Battle
 {
-    /// <summary>完工建筑以原定品种和节拍自动付费制卡，不存在库存或升级。</summary>
+    /// <summary>
+    /// 完工建筑按原定品种和节拍制卡：卡直接进入牌库，**产卡不扣摩拉**，打出时才按购买价付费，
+    /// 也可以被炼金台烧掉过牌（HandCardSource.Produced 单源）。不存在库存或升级。
+    /// 在库上限=每座完工建筑每种卡各 1 张未打出的产卡，防止无摩拉门槛后牌库被产卡灌满。
+    /// </summary>
     internal sealed class BuildingProductionSystem
     {
         private readonly BattleSimState _sim;
@@ -25,13 +29,14 @@ namespace GIC.Battle
                 if (config == null || data.unitType != UnitType.Building) continue;
                 var owner = unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
                 if (_sim.DeckFor(owner) == null || _sim.IsPlayerEliminated(owner)) continue;
+                var building = data.unitName;
 
                 int interval = Math.Max(0, config.restockIntervalSeconds) * BattleMetrics.TicksPerSecond;
                 bool first = unit.NextProductionTick == 0;
                 unit.NextProductionTick = interval > 0 ? _sim.CurrentTick + interval : -1;
                 if (first && config.completionGiftCards != null)
                     foreach (var card in config.completionGiftCards)
-                        Produce(owner, pair.Key, card, ref commands);
+                        GrantGift(owner, building, card, ref commands);
 
                 // 有周期的产线完工后开始计时；无周期的只在完工时尝试一批。
                 if ((first && interval > 0) || config.stockCards == null || config.stockCards.Count == 0) continue;
@@ -40,38 +45,61 @@ namespace GIC.Battle
                 {
                     var eligible = new List<CardId>();
                     foreach (var output in config.stockCards)
-                        if (output != null && TryPrice(output.card, out int cost) && cost <= _sim.GetMora(owner))
+                        if (output != null && TryOutput(output.card) && !AtPendingCap(owner, building, output.card))
                             eligible.Add(output.card);
                     if (eligible.Count > 0)
-                        Produce(owner, pair.Key, eligible[_sim.NextRandomIndex(eligible.Count)], ref commands);
+                        Produce(owner, building, eligible[_sim.NextRandomIndex(eligible.Count)], ref commands);
                 }
                 else
                     foreach (var output in config.stockCards)
-                        if (output != null) Produce(owner, pair.Key, output.card, ref commands);
+                        if (output != null) Produce(owner, building, output.card, ref commands);
             }
             return commands;
         }
 
-        private static bool TryPrice(CardId card, out int cost)
+        /// <summary>产线品种校验：只要求 CardId 有配置/可解析价格；货币卡也是合法卡（无功能，靠炼金过牌）。</summary>
+        private static bool TryOutput(CardId card)
         {
             var context = Wargame.Instance?.Context;
-            if (!card.TryGetPurchaseCost(context?.Get<UnitConfig>(), context?.Get<ItemConfig>(), out cost) || cost <= 0)
-                return false;
-            return card.cardType == CardType.Unit || (card.AsItemName() != ItemName.Mora && card.AsItemName() != ItemName.Stamina);
+            return card.value > 0
+                && card.TryGetPurchaseCost(context?.Get<UnitConfig>(), context?.Get<ItemConfig>(), out _);
         }
 
-        private void Produce(string owner, string building, CardId card, ref List<BattleCommand> commands)
+        /// <summary>该玩家该建筑每种产卡的在库上限：每座完工建筑各 1 张未打出产卡。</summary>
+        private bool AtPendingCap(string owner, UnitName building, CardId card)
         {
-            if (!TryPrice(card, out int cost) || !_sim.TrySpendMora(owner, cost)) return;
-            // 单位卡已在制卡时支付全价，打出不重复收费。
+            var belt = _sim.DeckFor(owner);
+            if (belt == null) return true;
+            int cap = Math.Max(1, BuildingCommerceSystem.CompletedCount(_sim, owner, building));
+            return belt.CountProduced(card) >= cap;
+        }
+
+        /// <summary>完工赠送卡（旗帜送餐馆/炼金工坊等）：一次性免费卡，保留 PurchasedFreeDeploy 语义。</summary>
+        private void GrantGift(string owner, UnitName building, CardId card, ref List<BattleCommand> commands)
+        {
+            if (card.value <= 0) return;
             const HandCardSource source = HandCardSource.PurchasedFreeDeploy;
-            _sim.GainCard(owner, card, 1, source: source);
+            _sim.GainDeckCard(owner, card, 1, source: source);
             commands ??= new List<BattleCommand>();
-            var gain = card.cardType == CardType.Unit ? BattleCommand.CardGain(owner, -1, commands.Count, card.value, 1, source)
+            var gain = card.cardType == CardType.Unit
+                ? BattleCommand.CardGain(owner, -1, commands.Count, card.value, 1, source)
                 : BattleCommand.ItemGain(owner, -1, commands.Count, card.value, 1, source: source);
-            gain.buildingSourceId = building;
+            gain.buildingSourceId = building.ToString();
             commands.Add(gain);
-            commands.Add(BattleCommand.StatChange(owner, -1, commands.Count, BattleCommand.StatKindMora, -cost));
+        }
+
+        /// <summary>产卡入库：只写牌库（Produced 来源），不扣摩拉——付费推迟到实际打出。</summary>
+        private void Produce(string owner, UnitName building, CardId card, ref List<BattleCommand> commands)
+        {
+            if (!TryOutput(card) || AtPendingCap(owner, building, card)) return;
+            const HandCardSource source = HandCardSource.Produced;
+            _sim.GainDeckCard(owner, card, 1, source: source);
+            commands ??= new List<BattleCommand>();
+            var gain = card.cardType == CardType.Unit
+                ? BattleCommand.CardGain(owner, -1, commands.Count, card.value, 1, source)
+                : BattleCommand.ItemGain(owner, -1, commands.Count, card.value, 1, source: source);
+            gain.buildingSourceId = building.ToString();
+            commands.Add(gain);
         }
     }
 }

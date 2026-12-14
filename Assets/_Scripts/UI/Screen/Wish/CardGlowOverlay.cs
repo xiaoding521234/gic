@@ -10,6 +10,7 @@ namespace GIC.UI
     /// 用 SetGlow 控制颜色和亮度，Destroy GameObject 即可清理。
     /// </summary>
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(CanvasRenderer))]
     [RequireComponent(typeof(RectTransform))]
     public class CardGlowOverlay : Graphic
     {

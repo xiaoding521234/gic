@@ -25,11 +25,10 @@ namespace GIC.Battle
         private TextCombiner _alchemyPrompt;
         private CanvasGroup _deckOverlayAlpha;
         private ScrollRect _deckScroll;
-        private readonly Dictionary<RectTransform, int> _deckStripIds = new Dictionary<RectTransform, int>();
         private int _deckStripRevision = -1, _lastAlchemySecond = -1, _lastDeckCount = -1;
         private int _shownDeal, _cardRequestSequence, _pendingCardRequest, _cardReplyDeadline, _burnedInstance, _playedInstance;
         private HandCardSlot _pendingCardSlot;
-        private bool _alchemyMode, _deckStripDragging;
+        private bool _alchemyMode;
         private HudClose _deckClose, _alchemyClose;
         private string _shownAlchemyPrompt;
         private float _deckOpenElapsed;
@@ -318,7 +317,7 @@ namespace GIC.Battle
                 _deckOverlayAlpha.alpha = t;
                 _deckPanel.localScale = Vector3.one * Mathf.Max(0.1f, fit) * Mathf.Lerp(0.96f, 1f, t);
                 _deckPanel.anchoredPosition = new Vector2(0, -24 * (1f - t));
-                if (!_deckStripDragging && _deckStripRevision != belt.Revision) RefreshDeckBackpack(belt, false);
+                if (_deckStripRevision != belt.Revision) RefreshDeckBackpack(belt, false);
             }
         }
 
@@ -344,7 +343,6 @@ namespace GIC.Battle
         {
             if (!DeckBackpackOpen) return;
             _deckBackdrop.gameObject.SetActive(false);
-            _deckStripDragging = false;
             _inputManager?.UnregisterClosable(_deckClose);
             UiSfx.Play(UiSfxKind.PanelClose, 0.36f);
         }
@@ -378,7 +376,8 @@ namespace GIC.Battle
             _deckScroll.horizontal = true;
             _deckScroll.vertical = false;
             _deckScroll.movementType = ScrollRect.MovementType.Clamped;
-            _deckScroll.scrollSensitivity = 55f;
+            // 只读牌库：停用 ScrollRect 的拖拽/滚轮逐张滑动，仅由 ‹ › 按组翻页。
+            _deckScroll.enabled = false;
             _deckCursor = DeckText(_deckPanel, "Index", new Vector2(0, -207), new Vector2(270, 34), 25);
             _deckCursor.color = DealGold;
             DeckLabel(_deckPanel, "Next", "Battle_DeckNext", new Vector2(-348, -207), new Vector2(185, 26), 20);
@@ -396,10 +395,14 @@ namespace GIC.Battle
 
         private void ScrollDeck(int step)
         {
+            if (_deckStrip == null || _deckViewport == null) return;
             float range = _deckStrip.rect.width - _deckViewport.rect.width;
             if (range <= 0f) return;
-            _deckScroll.StopMovement();
-            _deckScroll.horizontalNormalizedPosition = Mathf.Clamp01(_deckScroll.horizontalNormalizedPosition + step * 816f / range);
+            // 按组翻页：每次移动一整组（GroupSize 张），不逐张滚动。
+            const float stride = 165f;
+            float delta = step * BattleCardBelt.GroupSize * stride;
+            float x = Mathf.Clamp(_deckStrip.anchoredPosition.x - delta, -range, 0f);
+            _deckStrip.anchoredPosition = new Vector2(x, 0f);
         }
 
         private void RefreshDeckBackpack(BattleCardBelt belt, bool focusHand)
@@ -407,13 +410,15 @@ namespace GIC.Battle
             _deckStripRevision = belt.Revision;
             float preserveX = _deckStrip.anchoredPosition.x;
             foreach (Transform child in _deckStrip) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
-            _deckStripIds.Clear();
             const float stride = 165f;
             int count = belt.Cards.Count;
             float width = Mathf.Max(_deckViewport.rect.width, count * stride + 26f);
             _deckStrip.sizeDelta = new Vector2(width, 288f);
             int next = count > 0 ? belt.NextIndex % count : -1;
-            _deckCursor.text = count > 0 ? $"#{next + 1}  /  {count}" : "—";
+            int nextGroupStart = belt.NextGroupStart(count);
+            int groupCount = count > 0 ? (count + BattleCardBelt.GroupSize - 1) / BattleCardBelt.GroupSize : 0;
+            _deckCursor.text = count > 0
+                ? $"#{nextGroupStart / BattleCardBelt.GroupSize + 1}  /  {groupCount}" : "—";
             if (count == 0)
             {
                 var empty = DeckLabel(_deckStrip, "Empty", "Battle_DeckEmpty", Vector2.zero, new Vector2(800, 70), 28);
@@ -426,33 +431,40 @@ namespace GIC.Battle
                 var entry = belt.Cards[i];
                 int instance = entry.instanceId;
                 bool dealt = belt.FindDealt(instance, belt.Group) != null;
+                bool nextInGroup = count > 0 && (i - nextGroupStart + count) % count < BattleCardBelt.GroupSize;
                 if (dealt && activeFirst < 0) activeFirst = i;
+                // 组间分隔：每两张一组，牌库面板按组阅读/翻页。
+                if (i > 0 && i % BattleCardBelt.GroupSize == 0)
+                {
+                    var split = DeckRect(_deckStrip, $"GroupSplit_{i}", new Vector2(0, 0.5f),
+                        new Vector2(left + i * stride - stride * 0.5f + 8f, 0), new Vector2(3f, 232f));
+                    var splitImage = split.gameObject.AddComponent<Image>();
+                    splitImage.color = new Color(DealJade.r, DealJade.g, DealJade.b, 0.22f);
+                    splitImage.raycastTarget = false;
+                }
                 var slot = DeckRect(_deckStrip, $"DeckCard_{instance}", new Vector2(0, 0.5f),
                     new Vector2(left + (i + 0.5f) * stride, 0), new Vector2(153f, 272));
                 DeckArt(slot, BattleDeckArt.Style.Plate, dealt ? DealJade : DealGold, true);
-                _deckStripIds.Add(slot, instance);
-                var card = BuildDeckCardArt(slot, entry.AsCardId(), entry.HasFreeDeploy, 0.78f);
+                var card = BuildDeckCardArt(slot, entry.AsCardId(), entry.HasFreeDeploy, 0.78f, entry.count);
                 if (card != null) card.anchoredPosition = new Vector2(0, 4f);
-                DeckText(slot, "Order", new Vector2(0, 116), new Vector2(132, 28), 21).text = $"{i + 1:00}";
+                // 组序号按「组.位」显示，避免把组内第二张误读成下一发。
+                DeckText(slot, "Order", new Vector2(0, 116), new Vector2(132, 28), 21).text =
+                    $"{i / BattleCardBelt.GroupSize + 1}.{i % BattleCardBelt.GroupSize + 1}";
                 if (entry.durability > 0)
                     DeckText(slot, "Durability", new Vector2(-48, -76), new Vector2(38, 22), 17).text = entry.durability.ToString();
-                if (dealt || i == next)
+                if (dealt || nextInGroup)
                     DeckLabel(slot, "Status", dealt ? "Battle_DeckDealt" : "Battle_DeckNextTag",
                         new Vector2(0, -111), new Vector2(140, 27), 18);
-                if (card == null) continue;
-                slot.gameObject.AddComponent<DeckCardReorderDrag>().Bind(_deckStrip, card, target =>
-                {
-                    if (!DeckBackpackOpen || CombatInputBlocked || !_deckStripIds.TryGetValue(target, out int targetId)) return;
-                    SubmitDeckRequest(new ActionData { playerId = _myPlayerId, actionType = ActionType.ReorderDeck,
-                        cardInstanceId = instance, reorderTargetCardId = targetId });
-                }, dragging => _deckStripDragging = dragging);
+                // 牌库面板只读：不挂 DeckCardReorderDrag，不允许在战斗中改牌序。
             }
             _deckScroll.StopMovement();
-            float scroll = focusHand ? (activeFirst > 1 ? left + (activeFirst - 1) * stride : 0f) : -preserveX;
+            int groupStart = activeFirst >= 0 ? activeFirst - activeFirst % BattleCardBelt.GroupSize
+                : next >= 0 ? next - next % BattleCardBelt.GroupSize : 0;
+            float scroll = focusHand ? groupStart * stride : -preserveX;
             _deckStrip.anchoredPosition = new Vector2(-Mathf.Clamp(scroll, 0f, width - _deckViewport.rect.width), 0);
         }
 
-        private RectTransform BuildDeckCardArt(RectTransform parent, CardId id, bool prepaid, float scale)
+        private RectTransform BuildDeckCardArt(RectTransform parent, CardId id, bool prepaid, float scale, int count = 1)
         {
             _handCardPrefab ??= Resources.Load<GameObject>("Prefabs/Backpack/Card");
             if (_handCardPrefab == null) return null;
@@ -465,8 +477,8 @@ namespace GIC.Battle
             foreach (var graphic in go.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             var card = go.GetComponent<Card>();
             var save = new SaveCardData();
-            if (id.cardType == CardType.Unit) save.SaveUnit(id.AsUnitName(), 1);
-            else save.SaveItem(id.AsItemName(), 1);
+            if (id.cardType == CardType.Unit) save.SaveUnit(id.AsUnitName(), count);
+            else save.SaveItem(id.AsItemName(), count);
             card.SetViewType(ViewType.OnlyDisplay);
             card.Init(save, null);
             if (prepaid && card.部署费数字 != null) card.部署费数字.text = "0";
