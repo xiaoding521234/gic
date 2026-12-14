@@ -130,6 +130,12 @@ namespace GIC.Data
             /// <summary>建筑从入场到完工的秒数。Unspecified=按 1~5 星回落 3/8/12/20/30 秒。</summary>
             public int 建造时间秒 = Unspecified;
 
+            [Header("建筑部署锚点")]
+            [Min(0), Tooltip("仅建筑生效：本单位作为部署锚点时，允许部署建筑的半径（厘米）。")]
+            public int deployAnchorBuildingRadiusCm = 200;
+            [Min(0), Tooltip("仅建筑生效：本单位作为部署锚点时，允许部署角色的半径（厘米）。")]
+            public int deployAnchorCharacterRadiusCm = 100;
+
             [Header("武器")]
             public WeaponType weaponType = WeaponType.Claymore;
 
@@ -197,7 +203,7 @@ namespace GIC.Data
             [UnityEngine.Serialization.FormerlySerializedAs("迷雾视野")]
             public int 探索视野 = Unspecified;
 
-            [Tooltip("100% 在 3 秒内破雾；未指定时眷属 50%、其余 100%。同队覆盖只取最高效率。")]
+            [Tooltip("100% 在 8 秒内破雾；未指定时眷属 50%、其余 100%。同队覆盖只取最高效率。")]
             public int 破雾效率 = Unspecified;
 
             [Header("标签")]

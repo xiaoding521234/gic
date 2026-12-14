@@ -210,7 +210,9 @@ namespace GIC.Battle
         public const int NaturalResourceCadenceFormat = 22;
         // 确定性规则变化时递增；开发回归只重演当前版录制。
         public const int DeckRotationFormat = 25;
-        public const int CurrentFormat = DeckRotationFormat;
+        public const int RotationProductionFormat = 26;
+        public const int ProducedCardPurchaseFormat = 27;
+        public const int CurrentFormat = ProducedCardPurchaseFormat;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;

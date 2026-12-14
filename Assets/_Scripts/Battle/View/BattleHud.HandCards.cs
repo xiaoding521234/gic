@@ -770,7 +770,7 @@ namespace GIC.Battle
             ConstellationMax,  // 3★+ 同名在场且已满命
             ConstellationUnavailable,
             Mora,              // 摩拉不足（部署价/升命价）
-            UnsupportedItem,   // 货币、素材等只能查看或作为资源消耗
+            UnsupportedItem,   // 货币、素材等无效果且非装备的物品；单击时快速炼金
         }
 
         /// <summary>拖动提示、手牌暗态与松手预检共用；最终合法性仍由战斗结算校验。</summary>
@@ -780,7 +780,7 @@ namespace GIC.Battle
             {
                 var item = _itemConfig?.GetItemData((ItemName)slot.unitValue);
                 if (!IsHandEquipment(item) && item?.HasEffects != true) return HandPlayBlockReason.UnsupportedItem;
-                // 建筑产卡（Produced）打出才付费：物品/装备按星级摩拉价值预检。
+                // 建筑产卡（Produced）是待购卡：单击先购买，物品/装备按星级摩拉价值预检。
                 if (slot.source == (int)HandCardSource.Produced)
                 {
                     int due = new CardId(CardType.Item, slot.unitValue).PurchaseCostOf(_unitConfig, _itemConfig);

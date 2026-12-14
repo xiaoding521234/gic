@@ -234,7 +234,7 @@ namespace GIC.Battle
                 }
                 else if (slot?.rt != null) FlyHandCardToSlot(slot);
             }
-            else if (applied && slot != null)
+            else if (applied && action.actionType != ActionType.PurchaseProducedCard && slot != null)
             {
                 _playedInstance = slot.instanceId;
                 if (_playedHandCard == slot) _playedHandCard = null;

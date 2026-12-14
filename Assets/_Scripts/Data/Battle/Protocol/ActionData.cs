@@ -59,6 +59,9 @@ namespace GIC.Data
 
         [InspectorName("移动牌库卡片")]
         ReorderDeck = 16,
+
+        [InspectorName("购买建筑产卡")]
+        PurchaseProducedCard = 17,
     }
 
     /// <summary>

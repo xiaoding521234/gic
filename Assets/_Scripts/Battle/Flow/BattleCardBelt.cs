@@ -18,8 +18,8 @@ namespace GIC.Battle
         internal IReadOnlyList<HandCard> Cards => _cards;
         internal IReadOnlyList<HandCard> Dealt => _dealt;
         // 技能自动消耗未发的物品，不会替玩家改变当前二选一。
-        // 货币卡（摩拉/体力）走资源池门槛，建筑产卡（Produced）必须在实际打出时才付费，
-        // 两者都不进入技能材料池——否则可绕过牌库轮换/打出收费。
+        // 货币卡（摩拉/体力）走资源池门槛，建筑产卡（Produced）仍是待购买卡，
+        // 两者都不进入技能材料池——否则可绕过牌库轮换/购买流程。
         internal IReadOnlyList<HandCard> Materials
         {
             get
@@ -38,6 +38,15 @@ namespace GIC.Battle
         internal int Revision { get; private set; }
         internal int AlchemyReadyTick { get; private set; }
 
+        /// <summary>牌库与当前手牌中同种卡的总数，不限来源。</summary>
+        internal int Count(CardId id)
+        {
+            int count = 0;
+            foreach (var card in _cards)
+                if (card.AsCardId() == id) count += card.count;
+            return count;
+        }
+
         /// <summary>牌库中尚未打出的建筑产卡数（含已发到本组的两张——它们在打出或炼金前仍占位）。</summary>
         internal int CountProduced(CardId id)
         {
@@ -51,9 +60,9 @@ namespace GIC.Battle
         internal int NextGroupStart(int cardCount)
             => cardCount <= 0 ? 0 : NextIndex % cardCount;
 
-        internal void Append(CardId id, int count, int durability, HandCardSource source)
+        internal HandCard Append(CardId id, int count, int durability, HandCardSource source)
         {
-            if (count <= 0) return;
+            if (count <= 0) return null;
             if (id.cardType == CardType.Item
                 && (id.AsItemName() == ItemName.Mora || id.AsItemName() == ItemName.Stamina))
             {
@@ -65,14 +74,45 @@ namespace GIC.Battle
                         || existing.Source != source || existing.durability != durability) continue;
                     existing.count += count;
                     Revision++;
-                    return;
+                    return existing;
                 }
-                _cards.Add(new HandCard(id, count, source) { durability = durability, instanceId = ++_lastInstanceId });
+                var stacked = new HandCard(id, count, source) { durability = durability, instanceId = ++_lastInstanceId };
+                _cards.Add(stacked);
                 Revision++;
-                return;
+                return stacked;
             }
+            HandCard added = null;
             for (int i = 0; i < count; i++)
-                _cards.Add(new HandCard(id, 1, source) { durability = durability, instanceId = ++_lastInstanceId });
+            {
+                added = new HandCard(id, 1, source) { durability = durability, instanceId = ++_lastInstanceId };
+                _cards.Add(added);
+            }
+            Revision++;
+            return added;
+        }
+
+        /// <summary>把本批产卡插到当前轮换窗口，并按原组号重发两张；原当前组依次顺延。</summary>
+        internal void InsertPriority(IReadOnlyList<HandCard> priority)
+        {
+            if (priority == null || priority.Count == 0) return;
+            int insertIndex = _dealt.Count > 0 ? _cards.IndexOf(_dealt[0]) : 0;
+            if (insertIndex < 0) insertIndex = NextGroupStart(_cards.Count);
+            var moved = new List<HandCard>(priority.Count);
+            foreach (var card in priority)
+            {
+                if (card == null || moved.Contains(card)) continue;
+                int index = _cards.IndexOf(card);
+                if (index < 0) continue;
+                _cards.RemoveAt(index);
+                if (index < insertIndex) insertIndex--;
+                moved.Add(card);
+            }
+            if (moved.Count == 0) return;
+            _dealt.Clear();
+            insertIndex = Math.Max(0, Math.Min(insertIndex, _cards.Count));
+            _cards.InsertRange(insertIndex, moved);
+            NextIndex = insertIndex;
+            FillDealt();
             Revision++;
         }
 
@@ -86,12 +126,17 @@ namespace GIC.Battle
             _dealt.Clear();
             Group++;
             Revision++;
+            FillDealt();
+            // 到尾时保留尾后游标；如果轮换前获得新牌，先读新增的尾牌，再回到开头。
+        }
+
+        private void FillDealt()
+        {
             for (int i = 0; i < Math.Min(GroupSize, _cards.Count); i++)
             {
                 if (NextIndex == _cards.Count) NextIndex = 0;
                 _dealt.Add(_cards[NextIndex++]);
             }
-            // 到尾时保留尾后游标；如果轮换前获得新牌，先读新增的尾牌，再回到开头。
         }
 
         internal HandCard FindDealt(int instanceId, int group)
@@ -116,6 +161,15 @@ namespace GIC.Battle
                 else RemoveAt(_cards.IndexOf(card));
             }
             Deal();
+            return true;
+        }
+
+        /// <summary>把待购买产卡转为已购卡；只改来源，不换组、不移动牌库游标。</summary>
+        internal bool MarkPurchased(HandCard card)
+        {
+            if (card == null || !_cards.Contains(card) || !card.IsProduced) return false;
+            card.source = (int)HandCardSource.PurchasedFreeDeploy;
+            Revision++;
             return true;
         }
 

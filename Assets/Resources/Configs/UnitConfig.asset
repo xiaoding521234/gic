@@ -3300,6 +3300,8 @@ MonoBehaviour:
     "\u53EF\u8D2D\u4E70\u5361\u7247": []
   - unitName: 11001
     unitType: 3
+    deployAnchorBuildingRadiusCm: 300
+    deployAnchorCharacterRadiusCm: 200
     factions: f92a0000
     avatar: {fileID: 21300000, guid: 35c4a2c1ac1755498d2d95e6d770e088, type: 3}
     cards:
@@ -3387,6 +3389,9 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 3
       restockIntervalSeconds: 60
+      productionGroupInterval: 20
+      initialProductionGroupInterval: 1
+      productionDeckCap: 1
       restockMode: 0
       completionGiftCards: []
       upgrades:
@@ -3419,6 +3424,8 @@ MonoBehaviour:
       value: 3013
   - unitName: 3013
     unitType: 3
+    deployAnchorBuildingRadiusCm: 200
+    deployAnchorCharacterRadiusCm: 100
     factions: b90b0000
     avatar: {fileID: 21300000, guid: 3eb708c439cb5a4e81c801dedb6373ca, type: 3}
     cards:
@@ -3534,6 +3541,8 @@ MonoBehaviour:
       value: 3016
   - unitName: 3014
     unitType: 3
+    deployAnchorBuildingRadiusCm: 200
+    deployAnchorCharacterRadiusCm: 100
     factions: b90b0000
     avatar: {fileID: 21300000, guid: eddc85b8a2885233a385acfeb5944041, type: 3}
     cards:
@@ -3631,6 +3640,9 @@ MonoBehaviour:
         initialStock: 10
         stockCap: 20
       restockIntervalSeconds: 10
+      productionGroupInterval: 10
+      initialProductionGroupInterval: 0
+      productionDeckCap: 0
       restockMode: 0
       completionGiftCards: []
       upgrades:
@@ -3659,6 +3671,8 @@ MonoBehaviour:
       value: 4003
   - unitName: 3015
     unitType: 3
+    deployAnchorBuildingRadiusCm: 200
+    deployAnchorCharacterRadiusCm: 100
     factions: b90b0000
     avatar: {fileID: 21300000, guid: 17f83cc4f31556644ada3bcf8a4a5e7e, type: 3}
     cards:
@@ -3753,6 +3767,9 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 1
       restockIntervalSeconds: 30
+      productionGroupInterval: 30
+      initialProductionGroupInterval: 0
+      productionDeckCap: 0
       restockMode: 1
       completionGiftCards: []
       upgrades: []
@@ -3765,6 +3782,8 @@ MonoBehaviour:
       value: 3011
   - unitName: 3016
     unitType: 3
+    deployAnchorBuildingRadiusCm: 200
+    deployAnchorCharacterRadiusCm: 100
     factions: b90b0000
     avatar: {fileID: 21300000, guid: 85f1913565c01914389302c7656b6839, type: 3}
     cards:
@@ -3877,6 +3896,8 @@ MonoBehaviour:
       value: 3003
   - unitName: 3018
     unitType: 3
+    deployAnchorBuildingRadiusCm: 200
+    deployAnchorCharacterRadiusCm: 100
     factions: b90b0000
     avatar: {fileID: 21300000, guid: 997d654756a45f7294cfa48b8b65ef91, type: 3}
     cards:
@@ -3968,6 +3989,9 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 1
       restockIntervalSeconds: 30
+      productionGroupInterval: 30
+      initialProductionGroupInterval: 0
+      productionDeckCap: 0
       restockMode: 1
       completionGiftCards: []
       upgrades:

@@ -25,26 +25,29 @@
 - 协议 `ActionType.ReorderDeck` 保留为预留路径（旧回放/编辑器夹具仍可重演），但实时 UI 不再产生该行动。
 - 大厅背包的卡组编辑不在本批范围（待用户确认是否也要只读）。
 
-### 2.3 建筑产卡：入库、打出付费
+### 2.3 建筑产卡：入库、单击购买
 
-- 新来源 `HandCardSource.Produced`：建筑生产入库卡，产卡不扣摩拉，打出时按购买价付费。
+- `HandCardSource.Produced` 表示建筑生产入库的**待购买卡**，产卡本身不扣摩拉。
 - `BuildingProductionSystem`：
-  - `Produce` 只写牌库（`GainDeckCard`，来源 `Produced`），不再 `TrySpendMora`。
-  - 在库上限=`每座完工建筑每种卡各 1 张未打出产卡`（`AtPendingCap`，按 `CompletedCount` 计算），防止无付费门槛后无限灌库。
+  - 周期产卡只按所属玩家的有效手牌组轮换推进，不再读取现实时间；完工赠卡仍在完工时结算。
+  - 协议核心首次 1 次有效轮换产一面西风旗帜，此后每 20 次产一面；其他建筑沿用原周期数值并把单位改为轮换次数。
+  - `Produce` 通过 `GainDeckCard` 以 `Produced` 来源入库，不再 `TrySpendMora`；本批产卡插到当前轮换窗口并立即优先发出，原当前组顺延。
+  - 所有产卡上限只统计 `Produced` 待购卡。默认上限为每座完工建筑每种卡各 1 张，核心同样为 1 张；普通来源和已购卡不占额度，满上限时不产出且暂停轮换计数。
   - 完工赠送卡（旗帜送餐馆/炼金工坊）仍是 `PurchasedFreeDeploy` 免费卡。
   - 产出卡品种允许摩拉/体力（不再排除），与第 4 条一致。
-- 付费出口：
-  - 单位卡：既有部署价（=购买价）扣费路径直接生效。
-  - 物品/装备卡：`BattleSimState.ProducedDueCost`（星级摩拉价值）在 `UseItemExecutor` / `EquipItemExecutor` 校验并追加 `MoraSpendEffect`。
-  - HUD 预检：生产物品卡摩拉不足时按 `HandPlayBlockReason.Mora` 变红/弹提示。
-- 炼金：生产卡与其他卡一致，`TryAlchemize` 只按星级给摩拉，不额外收费。
+- 购买出口：
+  - 单击待购卡提交 `ActionType.PurchaseProducedCard`，`BattleSimState.TryPurchaseProduced` 校验精确卡实例与 `ProducedDueCost` 价格，扣款后通过 `MarkPurchased` 转为 `PurchasedFreeDeploy`。
+  - 购买只改来源，不消费卡牌、不换组、不移动牌库游标；之后的正常部署/使用才按既有规则轮换，已购卡不再收费。
+  - HUD 预检摩拉不足时仍按 `HandPlayBlockReason.Mora` 提示，失败不扣款、不改来源。
+- 炼金：待购卡与其他卡一致，`TryAlchemize` 只按星级给摩拉，不额外收费。
 
 ### 2.4 摩拉/体力卡进牌库
 
 - `GainDeckCard` 是牌库装配单源：货币卡也作为真实卡实例 `Append`，资源池仍由 `ApplyMoraDelta/ApplyStaminaDelta` 维护。
 - 货币卡是**一张带数量的叠卡**（不是 N 个卡位）：数量=牌库条目数量（初始档摩拉 100 / 体力 100，上限 `maxStack`），卡面数量角标显示真实张数；AI 默认卡组各带 1 张。炼金每次从叠里烧 1 张（5 秒冷却）并轮换本组，叠有剩余时留在牌库等下一轮。
+- 无功能物品单击时直接复用 `SubmitAlchemy` 快速炼金：非武器/配件且没有 `effects` 即属于此域，不写货币名称特判；每次只烧 1 张，冷却、奖励、动画和 Host 校验与手动放入炼金台一致。
 - 快照：货币叠卡的数量原样往返（不再被资源池余额覆盖）；`BattleCardBelt.TryRestore` 允许货币叠卡与 `Produced` 来源。
-- 技能材料池：排除货币卡与 `Produced` 卡（货币消耗走资源池；生产卡必须在实际打出时付费，不能被技能免费吃掉）。
+- 技能材料池：排除货币卡与 `Produced` 待购卡（货币消耗走资源池；待购卡不能被技能材料流程绕过购买）。
 
 ## 3. 关键文件
 

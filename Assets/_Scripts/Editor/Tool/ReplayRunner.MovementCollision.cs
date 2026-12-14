@@ -46,6 +46,7 @@ namespace GIC.Editor
             RunCase("脚下融冰与跨步两岸失效均退回原岸", VerifyFineTerrainRetreat);
             RunCase("连续部署在厘米位置结算，失败不扣费", VerifyFineDeployment);
             RunCase("旗帜和总部使用各自的部署占地与碰撞直径", VerifyBuildingFootprintDeployment);
+            RunCase("每座建筑使用独立部署锚半径，角色与建筑均可借非核心锚部署", VerifyDeployAnchorConfiguration);
             RunCase("破雾效率默认/覆写、取最大值、不在视野时续存进度", VerifyFogRates);
             RunCase("未破雾禁止圆体通过和部署，安柏完成后摇杆可通过", VerifyFogTraversal);
             RunCase("同批输入下双端与回放的破雾与移动状态一致", VerifyFogSync);
@@ -66,7 +67,7 @@ namespace GIC.Editor
             var b = book.For(TeamType.B);
             var c = book.For(TeamType.C);
             var cell = new BattleCell(1, 0);
-            for (int tick = 1; tick <= 120; tick++)
+            for (int tick = 1; tick <= 320; tick++)
             {
                 book.BeginTick();
                 a.Offer(cell, 0, 100);
@@ -75,7 +76,7 @@ namespace GIC.Editor
                 b.Offer(cell, 0, 50);
                 c.Offer(cell, 0, 100);
                 book.Advance();
-                Expect(a.IsOpen(1, 0) == (tick >= 30) && b.IsOpen(1, 0) == (tick >= 120) && c.IsOpen(1, 0) == (tick >= 60),
+                Expect(a.IsOpen(1, 0) == (tick >= 80) && b.IsOpen(1, 0) == (tick >= 320) && c.IsOpen(1, 0) == (tick >= 160),
                     $"第 {tick} 拍破雾效率叠加、越队共享或早开格");
             }
             book.BeginTick();
@@ -85,12 +86,12 @@ namespace GIC.Editor
             int prior = a.WorkAt(2);
             book.Advance();
             Expect(prior == 100 && a.WorkAt(2) == prior && a.RateAt(2) == 0, "离开视野后仍在推进或进度被清空");
-            for (int tick = 2; tick <= 119; tick++)
+            for (int tick = 2; tick <= 319; tick++)
             {
                 book.BeginTick();
                 a.Offer(new BattleCell(2, 0), 0, 50);
                 book.Advance();
-                Expect(a.IsOpen(2, 0) == (tick == 119), $"切换到 50% 继续破雾时，第 {tick} 拍状态不正确");
+                Expect(a.IsOpen(2, 0) == (tick == 319), $"切换到 50% 继续破雾时，第 {tick} 拍状态不正确");
             }
             var dense = BattleFog.SurfaceState(0f, 0f);
             var thinning = BattleFog.SurfaceState(0.5f, 0f);
@@ -120,13 +121,13 @@ namespace GIC.Editor
             Expect(DeployUnitExecutor.CheckDeployPoint(sim, AmberTickFixture.P1, deploy, f.Caster.RawData)
                 == BattleTerrainRules.Placement.Unexplored, "部署绕过迷雾门控");
             f.Hold(f.Caster, AmberTickFixture.P1, 1000, 0);
-            f.StepTo(29);
+            f.StepTo(79);
             Expect(sim.GetPosCm(f.Caster).x == bank && !sim.IsFogExplored(TeamType.A, cell), "在破雾前越过了锁定边界");
-            f.StepTo(30);
+            f.StepTo(80);
             Expect(sim.GetPosCm(f.Caster).x == bank && sim.IsFogExplored(TeamType.A, cell)
-                && !sim.IsFogExplored(TeamType.B, cell), "安柏须恰在 30 拍开格，且仅本队开格");
+                && !sim.IsFogExplored(TeamType.B, cell), "安柏须恰在 80 拍开格，且仅本队开格");
             Expect(BattleHeuristics.PathReachable(sim, f.Caster, target.x, target.y), "开格后寻路仍使用旧阻挡图");
-            f.StepTo(31);
+            f.StepTo(81);
             Expect(sim.GetPosCm(f.Caster).x > bank, "破雾后持续摇杆没有恢复移动");
         }
 
@@ -579,6 +580,55 @@ namespace GIC.Editor
                 && confirmed.SequenceEqual(new[] { (1, false), (2, true) })
                 && f.Sim.Units.Values.Any(unit => f.Sim.GetPosCm(unit) == new Vector2Int(x, z)),
                 "合法部署必须保留厘米落点，并对这次请求发出成功结果");
+        }
+
+        private static void VerifyDeployAnchorConfiguration()
+        {
+            const string player = AmberTickFixture.P1;
+            using var f = new AmberTickFixture(fineTerrain: true);
+            var config = Resources.Load<UnitConfig>("Configs/UnitConfig");
+            var core = config.GetUnitData(UnitName.ProtocolCore);
+            Expect(core.deployAnchorBuildingRadiusCm == 300 && core.deployAnchorCharacterRadiusCm == 200
+                && DeployUnitExecutor.DeployRadiusOf(core, true) == 300
+                && DeployUnitExecutor.DeployRadiusOf(core, false) == 200,
+                "协议核心的建筑/角色部署锚半径必须为 300/200cm");
+            foreach (var name in new[] { UnitName.FavoniusBanner, UnitName.GoodHunter,
+                UnitName.KnightsOfFavonius, UnitName.FavoniusCathedral, UnitName.AlchemyWorkshop })
+            {
+                var data = config.GetUnitData(name);
+                Expect(data.deployAnchorBuildingRadiusCm == 200 && data.deployAnchorCharacterRadiusCm == 100,
+                    $"{name} 的建筑/角色部署锚半径必须为 200/100cm");
+            }
+
+            var role = config.GetUnitData(UnitName.Hilichurl);
+            var building = config.GetUnitData(UnitName.FavoniusBanner);
+            var point = new Vector2Int(600, 150);
+            bool Role() => DeployUnitExecutor.IsDeployPointValid(f.Sim, player, point.x, point.y, role);
+            bool Building() => DeployUnitExecutor.IsDeployPointValid(f.Sim, player, point.x, point.y, building);
+            Expect(!Role() && !Building(), "远离核心且没有其它自有建筑锚点时不得部署");
+            f.Spawn(1, UnitName.FavoniusBanner, 500, 50);
+            Expect(!Role() && !Building(), "其他玩家的建筑不得作为部署锚点");
+            var own = f.Spawn(0, UnitName.FavoniusBanner, 500, 150);
+            Expect(Role() && Building(), "角色与建筑都应能借非核心的自有完工建筑部署");
+            var snapshot = f.Sim.TakeSnapshot(0);
+            Expect(DeployUnitExecutor.IsDeployPointValid(f.Sim.Map, snapshot, config, player, point.x, point.y, role)
+                && DeployUnitExecutor.IsDeployPointValid(f.Sim.Map, snapshot, config, player, point.x, point.y, building),
+                "客户端快照预览必须与 Host 使用同一非核心锚点规则");
+            own.IsUnderConstruction = true;
+            Expect(!Role() && !Building(), "施工中建筑不得作为部署锚点");
+            own.IsUnderConstruction = false;
+
+            int original = own.RawData.deployAnchorCharacterRadiusCm;
+            try
+            {
+                own.RawData.deployAnchorCharacterRadiusCm = 50;
+                Expect(!Role() && Building(), "单座建筑的角色半径覆盖须独立生效，建筑半径不受影响");
+            }
+            finally
+            {
+                own.RawData.deployAnchorCharacterRadiusCm = original;
+                own.IsUnderConstruction = false;
+            }
         }
 
         private static void VerifyBuildingFootprintDeployment()

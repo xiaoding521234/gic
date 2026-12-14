@@ -50,7 +50,7 @@ namespace GIC.Battle
         {
             _buildingConstruction.AdvanceTick();
             _buildingCommerce?.AdvanceTick();
-            var commands = _buildingProduction?.AdvanceTick() ?? _buildingCommerce?.DrainCommands();
+            var commands = _buildingProduction?.AdvanceConstructionTick() ?? _buildingCommerce?.DrainCommands();
             if (commands == null || commands.Count == 0) return;
             PushSegment(new Segment
             {
@@ -78,6 +78,7 @@ namespace GIC.Battle
         public bool ResolveSubmittedAction(ActionData action)
         {
             if (action == null) return false;
+            int previousGroup = _sim.DeckFor(action.playerId)?.Group ?? -1;
             if (action.actionType == ActionType.SwitchCharacter)
             {
                 if (!_sim.CharacterSwitch.TrySwitchTo(_sim, action, out var outro, out bool changedCharacter)) return false;
@@ -108,10 +109,26 @@ namespace GIC.Battle
             }
             if (action.actionType == ActionType.ReorderDeck)
                 return _sim.DeckFor(action.playerId)?.Reorder(action.cardInstanceId, action.reorderTargetCardId) == true;
+            if (action.actionType == ActionType.PurchaseProducedCard)
+            {
+                if (!_sim.TryPurchaseProduced(action, out int purchaseCost)) return false;
+                PushSegment(new Segment
+                {
+                    turnNumber = action.turnNumber,
+                    sliceIndex = -1,
+                    startTick = _sim.CurrentTick,
+                    insertedInstantAction = 1,
+                    commands = new List<BattleCommand>
+                    {
+                        BattleCommand.StatChange(action.playerId, -1, 0, BattleCommand.StatKindMora, -purchaseCost),
+                    },
+                });
+                return true;
+            }
             if (action.actionType == ActionType.AlchemizeCard)
             {
                 if (!_sim.TryAlchemize(action, out int reward)) return false;
-                PushSegment(new Segment
+                var segment = new Segment
                 {
                     turnNumber = action.turnNumber,
                     sliceIndex = -1,
@@ -121,7 +138,9 @@ namespace GIC.Battle
                     {
                         BattleCommand.StatChange(action.playerId, -1, 0, BattleCommand.StatKindMora, reward),
                     },
-                });
+                };
+                AppendRotationProduction(action.playerId, previousGroup, segment);
+                PushSegment(segment);
                 return true;
             }
             int slice = _sliceCounter++;
@@ -148,8 +167,26 @@ namespace GIC.Battle
                     return false;
             }
             if (segment == null || segment.commands.Count == 0) return false;
+            AppendRotationProduction(action.playerId, previousGroup, segment);
             PushSegment(segment);
             return true;
+        }
+
+        /// <summary>把本次手牌组轮换触发的产卡并入原行动段，客户端与回放按同一顺序消费。</summary>
+        private void AppendRotationProduction(string playerId, int previousGroup, Segment segment)
+        {
+            var belt = _sim.DeckFor(playerId);
+            if (_buildingProduction == null || belt == null || previousGroup < 0
+                || belt.Group <= previousGroup || segment == null) return;
+            var produced = _buildingProduction.AdvanceGroup(playerId);
+            if (produced == null) return;
+            foreach (var command in produced)
+            {
+                command.tick = segment.startTick;
+                command.sliceIndex = segment.sliceIndex;
+                command.indexInSlice = segment.commands.Count;
+                segment.commands.Add(command);
+            }
         }
 
         private void ResolveDirectMovement(ActionData action)
@@ -223,9 +260,20 @@ namespace GIC.Battle
             }
             if (valid.Count == 0) return;
             int slice = _sliceCounter++;
+            var previousGroups = new Dictionary<string, int>();
+            foreach (var action in valid)
+            {
+                if (previousGroups.ContainsKey(action.playerId)) continue;
+                int group = _sim.DeckFor(action.playerId)?.Group ?? -1;
+                if (group >= 0) previousGroups.Add(action.playerId, group);
+            }
             var segment = ResolveSlice(valid[0].turnNumber, slice, 0, 0, valid);
             if (segment != null && segment.commands.Count > 0)
+            {
+                foreach (var pair in previousGroups)
+                    AppendRotationProduction(pair.Key, pair.Value, segment);
                 PushSegment(segment);
+            }
         }
 
         /// <summary>

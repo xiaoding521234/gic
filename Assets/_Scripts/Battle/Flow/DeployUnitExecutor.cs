@@ -10,41 +10,26 @@ namespace GIC.Battle
     /// 角色共享 CD／建筑核心前置与同时施工上限 → 升命分支（仅 3★+角色）→ 落点合法 → 摩拉够 → 生成单位。
     /// 初始角色卡无限但仍付部署费；购买来源卡部署费为 0；非初始卡在成功新部署或升命后消耗 1 张。
     /// 建筑取消前置星级链与总数量上限，同时施工最多 3 座，部署后由 BuildingConstructionSystem 推进。
-    /// 落点使用自己已完工建筑的锚并集与碰撞判定；核心锚为建筑 300/角色 200 cm，其它建筑各减 100 cm。
+    /// 落点使用自己已完工建筑的锚并集与碰撞判定；各锚点半径读取 UnitData 独立配置。
     /// 直产命令（Summon+StatChange(Mora)），不走 BattleEffect 效应链（资源/召唤不是单位效应）。
     /// </summary>
     public static class DeployUnitExecutor
     {
-        /// <summary>角色部署·核心锚半径（厘米——决策九十五 P3 统一 cm 制：原 2 格→200 直译，
-        /// 蓝图 §10「部署半径欧氏 200」；2026-10-23 锚点拍板后=核心锚专属值，其它建筑锚再减 1 格
-        /// 〔100〕——单源 DeployRadiusOf；格域消费〔AI 环扫/客户端镜像〕÷CellSizeCm 回格）</summary>
-        public const int DeployRadiusFromCore = 200;
-
-        /// <summary>建筑部署·核心锚半径（厘米：角色 200+100=300，决策八十六拍板 #6；同上格域消费
-        /// ÷100——AI 环扫半径=3 格/2 格/1 格不变）</summary>
-        public const int DeployRadiusFromCoreBuilding = 300;
-
-        /// <summary>部署半径单源（**厘米**——2026-10-23 拍板「任何自己的建筑即可为锚；核心 tag 的
-        /// 建筑才是 3 格，其它建筑都是 2 格；部署角色比部署建筑半径减 1」×P3 cm 直译）：锚=Core tag
-        /// 建筑 → 建筑 300/角色 200；锚=其它建筑 → 各减 100（建筑 200/角色 100）。
-        /// Host IsDeployCellValid/IsDeployPointValid（欧氏 cm 域直比）、AI 配额脑/客户端镜像
-        /// （BattleHud.CollectDeployAnchorsFromSnapshot——格环扫 ÷CellSizeCm）三处同读。</summary>
-        public static int DeployRadiusOf(bool anchorIsCore, bool deployIsBuilding)
+        /// <summary>部署半径单源：读取锚点建筑的 UnitData 独立配置（厘米）。
+        /// Host、AI 环扫与客户端预览共用；核心优先只影响搜索顺序，不再决定部署半径。</summary>
+        public static int DeployRadiusOf(UnitConfig.UnitData anchorData, bool deployIsBuilding)
         {
-            return anchorIsCore
-                ? (deployIsBuilding ? DeployRadiusFromCoreBuilding : DeployRadiusFromCore)
-                : (deployIsBuilding ? DeployRadiusFromCoreBuilding - CellMetrics.CellSizeCm
-                                   : DeployRadiusFromCore - CellMetrics.CellSizeCm);
+            if (anchorData == null) return 0;
+            return Math.Max(0, deployIsBuilding
+                ? anchorData.deployAnchorBuildingRadiusCm : anchorData.deployAnchorCharacterRadiusCm);
         }
 
-        /// <summary>部署锚点集合（2026-10-23 拍板）：自己（**不共享队友**——OwnerPlayerID 过滤）
-        /// 存活建筑全集（含协议核心 Core tag）。锚点序=核心优先（安全区先铺），其余按 unitId 升序
-        /// （确定性枚举序铁律）。客户端镜像=BattleHud.CollectDeployAnchorsFromSnapshot（快照同口径）。
-        /// 核心被拆=判负局终，无锚场景仅作防御性空集处理（一切落点不合法）</summary>
-        public static List<(BattleCell cell, bool isCore)> CollectDeployAnchors(BattleSimState sim, string playerId)
+        /// <summary>部署锚点集合：自己（不共享队友）的存活已完工建筑全集。
+        /// 核心优先，其余按 unitId 升序；每项直接携带该建筑的部署半径配置。</summary>
+        public static List<(BattleCell cell, UnitConfig.UnitData data)> CollectDeployAnchors(BattleSimState sim, string playerId)
         {
-            var result = new List<(BattleCell, bool)>();
-            List<(string unitId, BattleCell cell)> others = null;
+            var result = new List<(BattleCell, UnitConfig.UnitData)>();
+            List<(string unitId, BattleCell cell, UnitConfig.UnitData data)> others = null;
             foreach (var kv in sim.SortedUnits())
             {
                 var unit = kv.Value;
@@ -56,16 +41,16 @@ namespace GIC.Battle
                 var cell = sim.GetPosition(kv.Key);
                 if (BattleHeuristics.IsCore(unit))
                 {
-                    result.Add((cell, true)); // 核心锚优先登记（锚半径 3/2）
+                    result.Add((cell, data)); // 核心只决定搜索顺序，不决定部署半径。
                     continue;
                 }
-                if (others == null) others = new List<(string, BattleCell)>();
-                others.Add((kv.Key, cell));
+                if (others == null) others = new List<(string, BattleCell, UnitConfig.UnitData)>();
+                others.Add((kv.Key, cell, data));
             }
             if (others != null)
             {
                 others.Sort((a, b) => string.CompareOrdinal(a.unitId, b.unitId));
-                foreach (var o in others) result.Add((o.cell, false));
+                foreach (var o in others) result.Add((o.cell, o.data));
             }
             return result;
         }
@@ -90,7 +75,7 @@ namespace GIC.Battle
             bool withinAnchor = false;
             foreach (var anchor in CollectDeployAnchors(sim, playerId))
             {
-                long radiusCm = DeployRadiusOf(anchor.isCore, deployIsBuilding);
+                long radiusCm = DeployRadiusOf(anchor.data, deployIsBuilding);
                 long dx = cell.CenterXCm - anchor.cell.CenterXCm;
                 long dz = cell.CenterYCm - anchor.cell.CenterYCm;
                 if (dx * dx + dz * dz <= radiusCm * radiusCm)
@@ -148,7 +133,7 @@ namespace GIC.Battle
             bool withinAnchor = false;
             foreach (var anchor in CollectDeployAnchors(sim, playerId))
             {
-                long radiusCm = DeployRadiusOf(anchor.isCore, deployIsBuilding);
+                long radiusCm = DeployRadiusOf(anchor.data, deployIsBuilding);
                 long dx = xCm - anchor.cell.CenterXCm;
                 long dz = zCm - anchor.cell.CenterYCm;
                 if (dx * dx + dz * dz <= radiusCm * radiusCm)
@@ -203,7 +188,7 @@ namespace GIC.Battle
                 if (!anchor && MovementCollision.IsBuilding(unit) && !BattleSimState.IsDead(unit)
                     && !unit.IsUnderConstruction
                     && unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == playerId)
-                    anchor = WithinDeployRadius(point.x, point.y, center.x, center.y, BattleHeuristics.IsCore(unit), data);
+                    anchor = WithinDeployRadius(point.x, point.y, center.x, center.y, unit.RawData, data);
                 if (!occupied && MovementCollision.IsOnPlane(unit, plane))
                     occupied = MovementCollision.Overlaps(point, center, radius + RTSMovementSystem.RadiusCmOf(unit));
             }
@@ -212,10 +197,11 @@ namespace GIC.Battle
             return BattleTerrainRules.Placement.Allowed;
         }
 
-        internal static bool WithinDeployRadius(int x, int z, int anchorX, int anchorZ, bool isCore, UnitConfig.UnitData data)
+        internal static bool WithinDeployRadius(int x, int z, int anchorX, int anchorZ,
+            UnitConfig.UnitData anchorData, UnitConfig.UnitData data)
         {
             long dx = (long)x - anchorX, dz = (long)z - anchorZ;
-            long radius = DeployRadiusOf(isCore, data?.unitType == UnitType.Building);
+            long radius = DeployRadiusOf(anchorData, data?.unitType == UnitType.Building);
             return Math.Abs(dx) <= radius && Math.Abs(dz) <= radius && dx * dx + dz * dz <= radius * radius;
         }
 
@@ -237,8 +223,7 @@ namespace GIC.Battle
                 if (!hasAnchor && unit.playerId == playerId && unit.isCorpse == 0
                     && !unit.isUnderConstruction && other?.unitType == UnitType.Building)
                 {
-                    bool core = other.tags != null && Array.IndexOf(other.tags, UnitTag.Core) >= 0;
-                    hasAnchor = WithinDeployRadius(x, z, center.x, center.y, core, data);
+                    hasAnchor = WithinDeployRadius(x, z, center.x, center.y, other, data);
                 }
                 if (CollisionPlaneOf(other) == plane && MovementCollision.Overlaps(point, center, radius + RadiusOf(other)))
                     return false;

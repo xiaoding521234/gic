@@ -51,7 +51,7 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 建筑产卡沿用配置里的品种和周期；现役规则不读取库存数量或升级。
+    /// 建筑产卡沿用配置里的品种；现役循环牌库按手牌组轮换计数，旧货仓仍读取秒数与库存。
     /// completionGiftCards 仅标记完工批次的品种，循环牌库同样需要为该批卡支付摩拉。
     /// </summary>
     [Serializable]
@@ -59,6 +59,12 @@ namespace GIC.Data
     {
         public List<BuildingStockCardConfig> stockCards = new List<BuildingStockCardConfig>();
         public int restockIntervalSeconds;
+        /// <summary>现役产卡的常规周期，单位为所属玩家的有效手牌组轮换次数；0=无周期产线。</summary>
+        public int productionGroupInterval;
+        /// <summary>首次产卡所需轮换数；0=沿用常规周期。达到产出上限的轮换不计入。</summary>
+        public int initialProductionGroupInterval;
+        /// <summary>牌库与当前手牌中同种待购 Produced 卡的上限；已购及普通来源不计，0=沿用每座建筑一张的默认上限。</summary>
+        public int productionDeckCap;
         public BuildingRestockMode restockMode;
         public List<CardId> completionGiftCards = new List<CardId>();
         public List<BuildingUpgradeConfig> upgrades = new List<BuildingUpgradeConfig>();

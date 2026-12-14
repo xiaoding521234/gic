@@ -422,7 +422,7 @@ namespace GIC.Battle
 
             // 玩家级行动无行动单位；其执行器根据结算时的状态判定是否成功。
             if (action.actionType == ActionType.DeployUnit || action.actionType == ActionType.UseItem
-                || action.actionType == ActionType.EquipItem)
+                || action.actionType == ActionType.EquipItem || action.actionType == ActionType.PurchaseProducedCard)
                 return true;
             if (action.actionType == ActionType.CancelSkillBuffer) return _sim.SkillBufferEnabled;
             if (action.actionType == ActionType.SwitchCharacter)
@@ -488,6 +488,7 @@ namespace GIC.Battle
         {
             if (action.actionType != ActionType.BuyCard
                 && action.actionType != ActionType.BuildingUpgrade
+                && action.actionType != ActionType.PurchaseProducedCard
                 && action.actionType != ActionType.AlchemizeCard && action.actionType != ActionType.ReorderDeck
                 && action.actionType != ActionType.CancelSkillBuffer
                 && action.actionType != ActionType.SwitchCharacter
@@ -868,7 +869,7 @@ namespace GIC.Battle
                 hash = hash * 31 + unit.ConstructionBaseHp;
                 hash = hash * 31 + unit.ConstructionStep;
                 hash = hash * 31 + (unit.CommercialInitialized ? 1 : 0);
-                if (sim.DeckRotationEnabled) hash = hash * 31 + unit.NextProductionTick;
+                if (sim.DeckRotationEnabled) hash = hash * 31 + unit.ProductionGroupsRemaining;
                 foreach (var upgrade in unit.BuildingUpgradeIds)
                     foreach (char c in upgrade) hash = hash * 31 + c;
                 hash = hash * 31 + stats.Energy;

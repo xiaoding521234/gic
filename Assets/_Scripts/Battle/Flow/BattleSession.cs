@@ -269,7 +269,8 @@ namespace GIC.Battle
                 if (sim.RegisterUnit(core, pl.PlayerId, pl.Team, coreState.position) != coreState.unitId)
                     return false;
                 if (coreState.hasPositionCm) sim.SetPosCm(core, coreState.posX, coreState.posZ);
-                core.NextProductionTick = coreState.nextProductionTick;
+                core.CommercialInitialized = coreState.commercialInitialized;
+                core.ProductionGroupsRemaining = coreState.productionGroupsRemaining;
             }
             return true;
         }

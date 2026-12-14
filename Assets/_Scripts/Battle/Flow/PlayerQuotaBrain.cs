@@ -632,14 +632,13 @@ namespace GIC.Battle
 
         /// <summary>首个合法部署落点（2026-10-23 锚点拍板后多锚环扫）：锚序=CollectDeployAnchors
         /// 单源（核心优先+unitId 升序——安全区先铺的确定性枚举），每锚由近及远环序（1 环→N 环、
-        /// 行优先列序）；锚半径=DeployRadiusOf 同源（P3 cm 制→÷CellSizeCm 回格环扫——建筑 3/2 格、
-        /// 角色 2/1 格不变）</summary>
+        /// 行优先列序）；每座锚点建筑的角色/建筑半径均读取 UnitData 独立配置，再换算为格环。</summary>
         private BattleCell? FindDeployCell(BattleSimState sim, UnitConfig.UnitData deployData)
         {
             bool deployIsBuilding = deployData != null && deployData.unitType == UnitType.Building;
             foreach (var anchor in DeployUnitExecutor.CollectDeployAnchors(sim, _playerId))
             {
-                int radius = DeployUnitExecutor.DeployRadiusOf(anchor.isCore, deployIsBuilding)
+                int radius = DeployUnitExecutor.DeployRadiusOf(anchor.data, deployIsBuilding)
                     / CellMetrics.CellSizeCm; // P3 cm→格桥（格环扫）
                 for (int ring = 1; ring <= radius; ring++)
                 {
@@ -670,7 +669,7 @@ namespace GIC.Battle
                     || anchor.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID != _playerId) continue;
                 var center = sim.GetPosCm(anchor);
                 int size = sim.Map.TerrainSizeCm;
-                int rings = DeployUnitExecutor.DeployRadiusOf(BattleHeuristics.IsCore(anchor), data.unitType == UnitType.Building) / size;
+                int rings = DeployUnitExecutor.DeployRadiusOf(anchor.RawData, data.unitType == UnitType.Building) / size;
                 for (int ring = 1; ring <= rings; ring++)
                 for (int z = -ring; z <= ring; z++)
                 for (int x = -ring; x <= ring; x++)

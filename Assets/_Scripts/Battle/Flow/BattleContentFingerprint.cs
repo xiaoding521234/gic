@@ -97,7 +97,8 @@ namespace GIC.Battle
             internal void Unit(UnitConfig.UnitData u)
             {
                 if (!Present(u != null)) return;
-                Ints((int)u.unitName, (int)u.unitType, u.starLevel, u.deployCost, (int)u.weaponType, (int)u.selfElement);
+                Ints((int)u.unitName, (int)u.unitType, u.starLevel, u.deployCost,
+                    u.deployAnchorBuildingRadiusCm, u.deployAnchorCharacterRadiusCm, (int)u.weaponType, (int)u.selfElement);
                 List(u.factions, f => Int((int)f));
                 List(u.tags, t => Int((int)t));
                 Ints(u.baseHP, u.baseAttack, u.baseDefense, u.baseAttackSpeed, u.baseMoveSpeed,
@@ -119,6 +120,10 @@ namespace GIC.Battle
                     Int(option.aiScore);
                     Skill(option.skill);
                 }));
+                var commercial = u.commercialConfig;
+                if (Present(commercial != null))
+                    Ints(commercial.productionGroupInterval, commercial.initialProductionGroupInterval,
+                        commercial.productionDeckCap);
                 var p = u.行为档案;
                 if (!Present(p != null)) return;
                 Ints(p.偏好交战距离, p.集火权重, p.支援贴近距离, (int)p.目标偏好, (int)p.候选类别);

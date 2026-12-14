@@ -46,14 +46,15 @@ namespace GIC.Battle
         }
 
         internal static bool UsesDealtCard(ActionType type)
-            => type is ActionType.DeployUnit or ActionType.UseItem or ActionType.EquipItem or ActionType.AlchemizeCard;
+            => type is ActionType.DeployUnit or ActionType.UseItem or ActionType.EquipItem
+                or ActionType.AlchemizeCard or ActionType.PurchaseProducedCard;
 
         internal const int AlchemyCooldownTicks = 5 * BattleMetrics.TicksPerSecond;
 
         /// <summary>
-        /// 建筑产卡（Produced）的打出应付价：部署卡=部署价（购买价同源），物品/装备=星级摩拉价值。
+        /// 建筑产卡（Produced）的待购价格：部署卡=部署价（购买价同源），物品/装备=星级摩拉价值。
         /// 非 Produced 来源恒 0（正常物品打出不收费，PurchasedFreeDeploy 已付费）。
-        /// 这是「入库不付费、打出才扣费」的单源；HUD 预检、AI 估值与执行器共用。
+        /// HUD 预检、购买结算与旧打出付费路径共用同一价格单源。
         /// </summary>
         internal static int ProducedDueCost(HandCard card, UnitConfig units = null, ItemConfig items = null)
         {
@@ -62,6 +63,21 @@ namespace GIC.Battle
             units ??= context?.Get<UnitConfig>();
             items ??= context?.Get<ItemConfig>();
             return card.AsCardId().PurchaseCostOf(units, items);
+        }
+
+        /// <summary>购买当前组中的待购产卡：只扣款并改来源，不消费卡牌、不触发手牌组轮换。</summary>
+        internal bool TryPurchaseProduced(ActionData action, out int cost)
+        {
+            cost = 0;
+            if (action == null) return false;
+            var belt = DeckFor(action.playerId);
+            var card = belt?.FindDealt(action.cardInstanceId, action.cardGroup);
+            if (card == null || !card.IsProduced) return false;
+            cost = ProducedDueCost(card);
+            if (cost <= 0 || !TrySpendMora(action.playerId, cost)) return false;
+            if (belt.MarkPurchased(card)) return true;
+            ApplyMoraDelta(action.playerId, cost); // 防御性回滚；正常校验通过后 MarkPurchased 不会失败。
+            return false;
         }
 
         internal static int AlchemyMoraForStars(int stars) => stars switch

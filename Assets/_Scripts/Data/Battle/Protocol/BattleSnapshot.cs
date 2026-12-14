@@ -111,7 +111,8 @@ namespace GIC.Data
 
         /// <summary>完工赠卡与首批货已结算标记。</summary>
         public bool commercialInitialized;
-        public int nextProductionTick;
+        /// <summary>现役产卡剩余的有效手牌组轮换数；0=尚未初始化，-1=无周期产线。</summary>
+        public int productionGroupsRemaining;
 
         /// <summary>该建筑实例已购买的升级 optionId。</summary>
         public List<string> buildingUpgradeIds = new List<string>();
@@ -240,7 +241,7 @@ namespace GIC.Data
         public bool IsInitialInfinite => Source == HandCardSource.InitialInfinite;
         public bool HasFreeDeploy => Source == HandCardSource.PurchasedFreeDeploy;
 
-        /// <summary>建筑生产入库卡：打出时按购买价付费（炼金不付费）。</summary>
+        /// <summary>建筑生产入库的待购买卡：单击购买后转为 PurchasedFreeDeploy，购买过程不换组。</summary>
         public bool IsProduced => Source == HandCardSource.Produced;
 
         /// <summary>复制完整条目身份，避免快照或 Replay header 丢失来源。</summary>

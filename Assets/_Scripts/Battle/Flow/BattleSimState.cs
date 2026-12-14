@@ -641,15 +641,15 @@ namespace GIC.Battle
         /// 可被炼金台烧掉过牌；资源池仍只由 ApplyMoraDelta/ApplyStaminaDelta 维护。
         /// 非循环牌库对局（旧回放/夹具）回落 GainCard。
         /// </summary>
-        public void GainDeckCard(string playerId, CardId cardId, int count, int durability = -1,
+        public HandCard GainDeckCard(string playerId, CardId cardId, int count, int durability = -1,
             HandCardSource source = HandCardSource.Regular)
         {
             if (!DeckRotationEnabled)
             {
                 GainCard(playerId, cardId, count, durability, source);
-                return;
+                return null;
             }
-            if (string.IsNullOrEmpty(playerId) || cardId.value <= 0 || count <= 0) return;
+            if (string.IsNullOrEmpty(playerId) || cardId.value <= 0 || count <= 0) return null;
             if (source == HandCardSource.Unspecified) source = HandCardSource.Regular;
             int entryDurability = durability;
             if (durability < 0 && cardId.cardType == CardType.Item)
@@ -660,7 +660,7 @@ namespace GIC.Battle
                     && (itemData.subType == ItemSubType.Weapon || itemData.subType == ItemSubType.Accessory))
                     entryDurability = itemData.GetInt(nameof(SkillParamKey.Durability), 0);
             }
-            DeckFor(playerId)?.Append(cardId, count, Math.Max(0, entryDurability), source);
+            return DeckFor(playerId)?.Append(cardId, count, Math.Max(0, entryDurability), source);
         }
 
         /// <summary>
@@ -1791,7 +1791,7 @@ namespace GIC.Battle
             state.constructionBaseHp = unit.ConstructionBaseHp;
             state.constructionStep = unit.ConstructionStep;
             state.commercialInitialized = unit.CommercialInitialized;
-            state.nextProductionTick = unit.NextProductionTick;
+            state.productionGroupsRemaining = unit.ProductionGroupsRemaining;
             state.constellationChoices.Clear();
             state.constellationChoices.AddRange(unit.ConstellationChoices);
             state.buildingUpgradeIds.Clear();

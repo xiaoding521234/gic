@@ -146,15 +146,41 @@ namespace GIC.Battle
             else OpenHandCardDetail(slot);
         }
 
-        /// <summary>单击快速打出：新部署自动选核心附近合法点，已有角色自动使用首选命座分支。</summary>
+        /// <summary>单击快速操作：待购产卡先购买且不换组；无功能物品直接炼金；其它卡走快速打出。</summary>
         private void QuickPlayHandCard(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null || CombatInputBlocked || DeckBackpackOpen || !InDealZoneState || _pendingCardRequest != 0) return;
             var block = GetHandPlayBlockReason(slot);
+            if (!slot.isUnit && block == HandPlayBlockReason.UnsupportedItem)
+            {
+                CloseHandCardDetail();
+                var sim = _session?.Sim;
+                if (!SubmitAlchemy(slot) && sim != null && MyDeck is BattleCardBelt belt
+                    && sim.CurrentTick < belt.AlchemyReadyTick)
+                    SetTip("Battle_AlchemyCooling");
+                return;
+            }
+            if (slot.source == (int)HandCardSource.Produced)
+            {
+                var produced = MyDeck?.FindDealt(slot.instanceId, slot.dealGroup);
+                int due = BattleSimState.ProducedDueCost(produced, _unitConfig, _itemConfig);
+                if (due > 0)
+                {
+                    if (MyMora < due)
+                    {
+                        ShowBattleToast(HandPlayBlockToastKey(HandPlayBlockReason.Mora));
+                        return;
+                    }
+                    CloseHandCardDetail();
+                    if (!SubmitDealtCardAction(new ActionData { playerId = _myPlayerId,
+                        actionType = ActionType.PurchaseProducedCard }, slot))
+                        ShowBattleToast("Battle_DeckActionRejected");
+                    return;
+                }
+            }
             if (block != HandPlayBlockReason.None)
             {
-                if (block == HandPlayBlockReason.UnsupportedItem) SetTip("Battle_TipItemCardPending");
-                else ShowBattleToast(HandPlayBlockToastKey(block));
+                ShowBattleToast(HandPlayBlockToastKey(block));
                 return;
             }
             if (!slot.isUnit)
@@ -231,8 +257,8 @@ namespace GIC.Battle
             bool deployBuilding = data.unitType == UnitType.Building;
             foreach (var anchor in anchors)
             {
-                int radius = DeployUnitExecutor.DeployRadiusOf(anchor.unitName == nameof(UnitName.ProtocolCore),
-                    deployBuilding);
+                Enum.TryParse<UnitName>(anchor.unitName, out var anchorName);
+                int radius = DeployUnitExecutor.DeployRadiusOf(_unitConfig.GetUnitData(anchorName), deployBuilding);
                 for (int r = 0; r <= radius; r += 25)
                 {
                     int segments = r == 0 ? 1 : 24;

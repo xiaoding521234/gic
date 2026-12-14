@@ -6,7 +6,7 @@ namespace GIC.Battle
     /// <summary>按队伍共享的整拍探索账本。半途失去视野时保留进度，但不继续推进。</summary>
     internal sealed class BattleFogExploration
     {
-        internal const int RequiredWork = 3 * BattleMetrics.TicksPerSecond * 100;
+        internal const int RequiredWork = 8 * BattleMetrics.TicksPerSecond * 100;
         private readonly TeamGrid[] _teams = new TeamGrid[(int)TeamType.Independent + 1];
         private readonly int _width, _height;
 
