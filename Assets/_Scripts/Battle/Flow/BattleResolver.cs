@@ -128,7 +128,7 @@ namespace GIC.Battle
             if (action.actionType == ActionType.AlchemizeCard)
             {
                 if (!_sim.TryAlchemize(action, out int reward)) return false;
-                var segment = new Segment
+                var alchemySegment = new Segment
                 {
                     turnNumber = action.turnNumber,
                     sliceIndex = -1,
@@ -139,8 +139,8 @@ namespace GIC.Battle
                         BattleCommand.StatChange(action.playerId, -1, 0, BattleCommand.StatKindMora, reward),
                     },
                 };
-                AppendRotationProduction(action.playerId, previousGroup, segment);
-                PushSegment(segment);
+                AppendRotationProduction(action.playerId, previousGroup, alchemySegment);
+                PushSegment(alchemySegment);
                 return true;
             }
             int slice = _sliceCounter++;
