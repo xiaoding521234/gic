@@ -1,0 +1,149 @@
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_760dfeb484d4c8::t_2589c485944336 783
+  s_760dfeb484d4c8::t_68fce2411f8407 773
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_760dfeb484d4c8::t_63d96490d878f1 1794
+  s_760dfeb484d4c8::t_e443aeee08f280 644,650,652,663
+Assets/_Scripts/Battle/Flow/BattleResolver.cs
+  s_760dfeb484d4c8::t_0c97543c647c49 170,175-189
+  s_760dfeb484d4c8::t_11f36633a36686 131,141-143
+  s_760dfeb484d4c8::t_e3a274d275e91b 263-269,272-274,276
+  s_760dfeb484d4c8::t_c2e3cdffde6da2 112-127
+  s_760dfeb484d4c8::t_6d1b95f58eaa3f 53
+  s_760dfeb484d4c8::t_d595dd5614266f 81
+  s_760dfeb484d4c8::t_4e2868914a0adb 190-191
+docs/active/44-迷雾系统技术设计.md
+  s_760dfeb484d4c8::t_9dac9b465db1c1 16
+  s_760dfeb484d4c8::t_952abcd06c1530 12
+Assets/_Scripts/Battle/Unit/Unit.cs
+  s_760dfeb484d4c8::t_996e18ebea1c28 78-79
+Assets/_Scripts/Data/Battle/Protocol/BattleSnapshot.cs
+  s_760dfeb484d4c8::t_56c1da09b0baac 244
+  s_760dfeb484d4c8::t_fd837afc54fb6d 114-115
+docs/design-docs/active/2026-12-08-card-building-overhaul.md
+  s_760dfeb484d4c8::t_95144d4d9827a2 51
+Assets/_Scripts/Data/Battle/Unit/BuildingCommercialConfig.cs
+  s_760dfeb484d4c8::t_8542fc57bc384e 66
+  s_760dfeb484d4c8::t_1ec8835790212c 54
+  s_760dfeb484d4c8::t_d7827cf060a1db 62-65,67
+docs/17-代码架构指南.md
+  s_760dfeb484d4c8::t_e476c45553b65a 257
+Assets/_Scripts/Battle/View/BattleHud.Deck.cs
+  s_760dfeb484d4c8::t_883b124aa0a651 237
+Assets/_Scripts/Battle/Flow/BattleSimState.Deck.cs
+  s_760dfeb484d4c8::t_a66aa9e891f557 49-50
+  s_760dfeb484d4c8::t_065b225c1787d1 68-82
+  s_760dfeb484d4c8::t_49018901c4e9ce 55,57
+Assets/_Scripts/Battle/View/BattleHud.HandCardPresentation.cs
+  s_760dfeb484d4c8::t_7d0a7042bf6129 154-162,183
+  s_760dfeb484d4c8::t_29adf35c8e340e 149
+  s_760dfeb484d4c8::t_30074a26773aa3 163-180
+  s_760dfeb484d4c8::t_26e29b548fe92e 260-261
+Assets/_Scripts/Data/Battle/Unit/UnitConfig.cs
+  s_760dfeb484d4c8::t_c3d3c6f8ba3981 206
+  s_760dfeb484d4c8::t_5d8d1a0baa1fe2 133-138
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_760dfeb484d4c8::t_4ae472702b860c 213
+  s_760dfeb484d4c8::t_e26cdbb456278b 214-215
+Assets/_Scripts/Battle/Flow/BattleCardBelt.cs
+  s_760dfeb484d4c8::t_3043e3d043a32e 63,65,77,79-80,82,84,86-115
+  s_760dfeb484d4c8::t_9a712d627ec1f2 129-134
+  s_760dfeb484d4c8::t_8c064708272ed1 167-175
+  s_760dfeb484d4c8::t_79707d3dda6358 41-49
+  s_760dfeb484d4c8::t_a4522fc71856de 21-22
+Assets/_Scripts/Editor/Tool/ReplayRunner.DeckRotation.cs
+  s_760dfeb484d4c8::t_63bb2fb22707d9 188,190-203
+  s_760dfeb484d4c8::t_e679815dcffdf7 28
+  s_760dfeb484d4c8::t_31e5e6e0951d83 189
+  s_760dfeb484d4c8::t_d260922c64a1a7 256,274-276,279-294,296
+  s_760dfeb484d4c8::t_830e236c3a2fd8 342
+  s_760dfeb484d4c8::t_acb0301c605c70 313-316
+  s_760dfeb484d4c8::t_60446f958a4b10 210
+  s_760dfeb484d4c8::t_c9d2832735061e 211-212
+  s_760dfeb484d4c8::t_cdf9cb6468010e 249-255,257-273,277-278,295,297-301,312,317-339
+  s_760dfeb484d4c8::t_b47e9369834963 92-122
+  s_760dfeb484d4c8::t_1975ee77119cd8 168
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_760dfeb484d4c8::t_ddcb871571c858 872
+  s_760dfeb484d4c8::t_3e3122b912c29e 491
+  s_760dfeb484d4c8::t_9ebecf3074bbf6 425
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_760dfeb484d4c8::t_2cb1163048e278 49
+  s_760dfeb484d4c8::t_f54edc8991f136 89,94
+  s_760dfeb484d4c8::t_e9ca7b4747f022 585-633
+  s_760dfeb484d4c8::t_39940814c59a99 124,126,128,130
+  s_760dfeb484d4c8::t_80b85485b3cc7d 70,79
+Assets/_Scripts/Battle/Flow/BattleFogExploration.cs
+  s_760dfeb484d4c8::t_c86263b9c3fbbc 9
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_760dfeb484d4c8::t_9a37caf5cb5516 641
+  s_760dfeb484d4c8::t_46619fd80f6baf 635
+  s_760dfeb484d4c8::t_4763b5ff96d820 672
+Assets/Resources/Configs/UnitConfig.asset
+  s_760dfeb484d4c8::t_8071c7e0cac5d9 3785-3786
+  s_760dfeb484d4c8::t_c0767b913a2d16 3899-3900
+  s_760dfeb484d4c8::t_106858e5f4871e 3392-3394
+  s_760dfeb484d4c8::t_c913ad709f312c 3643-3645
+  s_760dfeb484d4c8::t_c3aa8588b2f7e8 3427-3428
+  s_760dfeb484d4c8::t_bc623997759e70 3303-3304
+  s_760dfeb484d4c8::t_b21fc40ed4f9f2 3674-3675
+  s_760dfeb484d4c8::t_46d64512309ad6 3770-3772,3992-3994
+  s_760dfeb484d4c8::t_b149f2fdeeb946 3544-3545
+docs/design-docs/active/2026-12-13-deck-hand-refinement.md
+  s_760dfeb484d4c8::t_60651dba8af2ed 48
+  s_760dfeb484d4c8::t_44f4f3aeb29e54 28,30,35,38-42
+  s_760dfeb484d4c8::t_3334606ebc9f70 50
+  s_760dfeb484d4c8::t_b8c81fb0bd1acb 32-34
+docs/02-胜负条件.md
+  s_760dfeb484d4c8::t_f284698a588333 20
+docs/10-经济闭环.md
+  s_760dfeb484d4c8::t_c291fc5621bf0c 30
+Assets/_Scripts/Battle/Flow/DeployUnitExecutor.cs
+  s_760dfeb484d4c8::t_afa9993ced91e3 200-201,204
+  s_760dfeb484d4c8::t_608c5ba6a4ca55 31-32,44,47-48,53
+  s_760dfeb484d4c8::t_0e372022b06363 226
+  s_760dfeb484d4c8::t_cd93ee60976170 13
+  s_760dfeb484d4c8::t_425e43b5be0ae2 18-20,22-24,27-29
+  s_760dfeb484d4c8::t_6d596b20d5b23e 78,136
+  s_760dfeb484d4c8::t_106f31048d552a 191
+Assets/_Scripts/Data/Battle/Protocol/ActionData.cs
+  s_760dfeb484d4c8::t_92d8857a88c18d 62-64
+Assets/_Scripts/Battle/Flow/BuildingProductionSystem.cs
+  s_760dfeb484d4c8::t_76185ccc5dd5b1 156-157,164
+  s_760dfeb484d4c8::t_75cf3a3ea3403d 127
+  s_760dfeb484d4c8::t_47bd2519021ed3 131
+  s_760dfeb484d4c8::t_6d1c77c9bb6fdd 10
+  s_760dfeb484d4c8::t_a4263a068e2078 39-49
+  s_760dfeb484d4c8::t_d5fd36a1822de3 126
+  s_760dfeb484d4c8::t_85bdab6b566c5b 19
+  s_760dfeb484d4c8::t_bb8a0b62969f21 150
+  s_760dfeb484d4c8::t_2bd8091b79ebd2 9,11,20,27,33-36,38,50-52,54-80,82-83,86,90,92,94,98-116
+  s_760dfeb484d4c8::t_05f243b67d08c2 87
+  s_760dfeb484d4c8::t_1f40f1ebb0ccd9 91
+  s_760dfeb484d4c8::t_797b309e794201 151-152,154
+  s_760dfeb484d4c8::t_29cb3d151e1756 117
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_760dfeb484d4c8::t_f247b225aafb6e 273
+  s_760dfeb484d4c8::t_f0ff6541de8220 272
+Assets/_Scripts/Battle/Flow/BattleContentFingerprint.cs
+  s_760dfeb484d4c8::t_d5fc06ce70fa0d 123-126
+  s_760dfeb484d4c8::t_b89685d0fc68fe 100-101
+docs/units/蒙德/西风旗帜.md
+  s_760dfeb484d4c8::t_f7ee271a4273b7 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a23c7d410f87810c9302e88d0b252e3ff8a8066",
+  "prompts": {},
+  "sessions": {
+    "s_760dfeb484d4c8": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "8769cc82-cf9d-49c5-8d3d-071072846f87",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
