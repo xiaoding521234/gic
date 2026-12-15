@@ -26,8 +26,10 @@ namespace GIC.Battle
             if (units?.unitDataList == null || items?.itemDataList == null || ai == null || elements == null) return null;
             var catalog = buffs.ToArray();
             if (catalog.Length == 0) return null;
-            return Digest("GIC/battle-content/2", w =>
+            return Digest("GIC/battle-content/4", w =>
             {
+                w.Ints(BattleCardBelt.InitialAlchemyCharges, BattleCardBelt.MaxAlchemyCharges,
+                    BattleSimState.AlchemyChargeIntervalTicks, 2); // 2=共享产线+随机两种规则版本
                 // 目录按 ID 定序；技能槽、命座选项、原子和其他有语义的列表保留资产顺序。
                 w.List(units.unitDataList.OrderBy(u => (int?)u?.unitName).ToArray(), w.Unit);
                 w.List(items.itemDataList.OrderBy(i => (int?)i?.itemID).ToArray(), w.Item);
@@ -122,8 +124,12 @@ namespace GIC.Battle
                 }));
                 var commercial = u.commercialConfig;
                 if (Present(commercial != null))
+                {
                     Ints(commercial.productionGroupInterval, commercial.initialProductionGroupInterval,
-                        commercial.productionDeckCap);
+                        commercial.productionDeckCap, (int)commercial.restockMode);
+                    List(commercial.stockCards, card => Ints((int)card.card.cardType, card.card.value));
+                    List(commercial.completionGiftCards, card => Ints((int)card.cardType, card.value));
+                }
                 var p = u.行为档案;
                 if (!Present(p != null)) return;
                 Ints(p.偏好交战距离, p.集火权重, p.支援贴近距离, (int)p.目标偏好, (int)p.候选类别);

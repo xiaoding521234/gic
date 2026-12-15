@@ -76,6 +76,7 @@ namespace GIC.Battle
         [NonSerialized] public bool CommercialInitialized;
 
         // 现役产卡剩余的有效手牌组轮换数；0=尚未初始化，-1=无周期产线。
+        // 共享产线的实例镜像；权威倒计时在 PlayerResourceState.buildingProductions。
         [NonSerialized] public int ProductionGroupsRemaining;
 
         /// <summary>当前建筑实例已购买的升级 optionId；按配置中的互斥组校验。</summary>

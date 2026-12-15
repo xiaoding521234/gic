@@ -61,7 +61,7 @@ namespace GIC.Editor
             data.破雾效率 = 150;
             Expect(data.GetEffectiveFogEfficiency() == 150, "显式配置须覆盖眷属默认效率");
             var config = Resources.Load<UnitConfig>("Configs/UnitConfig");
-            Expect(config?.GetUnitData(UnitName.Amber)?.GetEffectiveFogEfficiency() == 200, "安柏资产未设为 200%");
+            Expect(config?.GetUnitData(UnitName.Amber)?.GetEffectiveFogEfficiency() == 120, "安柏资产未设为 120%");
             var book = new BattleFogExploration(3, 1);
             var a = book.For(TeamType.A);
             var b = book.For(TeamType.B);
@@ -121,13 +121,13 @@ namespace GIC.Editor
             Expect(DeployUnitExecutor.CheckDeployPoint(sim, AmberTickFixture.P1, deploy, f.Caster.RawData)
                 == BattleTerrainRules.Placement.Unexplored, "部署绕过迷雾门控");
             f.Hold(f.Caster, AmberTickFixture.P1, 1000, 0);
-            f.StepTo(79);
+            f.StepTo(133);
             Expect(sim.GetPosCm(f.Caster).x == bank && !sim.IsFogExplored(TeamType.A, cell), "在破雾前越过了锁定边界");
-            f.StepTo(80);
+            f.StepTo(134);
             Expect(sim.GetPosCm(f.Caster).x == bank && sim.IsFogExplored(TeamType.A, cell)
-                && !sim.IsFogExplored(TeamType.B, cell), "安柏须恰在 80 拍开格，且仅本队开格");
+                && !sim.IsFogExplored(TeamType.B, cell), "安柏 120% 效率须恰在 134 拍开格，且仅本队开格");
             Expect(BattleHeuristics.PathReachable(sim, f.Caster, target.x, target.y), "开格后寻路仍使用旧阻挡图");
-            f.StepTo(81);
+            f.StepTo(135);
             Expect(sim.GetPosCm(f.Caster).x > bank, "破雾后持续摇杆没有恢复移动");
         }
 

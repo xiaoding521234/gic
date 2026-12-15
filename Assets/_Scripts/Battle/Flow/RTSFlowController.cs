@@ -170,6 +170,7 @@ namespace GIC.Battle
         private void AdvanceSimulationTick(InputBatchMessage batch)
         {
             if (_localBattleOver != null) return; // 本地已判出胜负，只继续消费权威拍，等待 Host 终局。
+            _sim.AdvanceAlchemy(CurrentTick); // 输入前补足本拍炼金次数，联机与回放同点推进。
             if (batch != null)
             {
                 if (IsHost && !IsReplay) BattleRecorder.CaptureInputBatch(batch);
@@ -869,7 +870,6 @@ namespace GIC.Battle
                 hash = hash * 31 + unit.ConstructionBaseHp;
                 hash = hash * 31 + unit.ConstructionStep;
                 hash = hash * 31 + (unit.CommercialInitialized ? 1 : 0);
-                if (sim.DeckRotationEnabled) hash = hash * 31 + unit.ProductionGroupsRemaining;
                 foreach (var upgrade in unit.BuildingUpgradeIds)
                     foreach (char c in upgrade) hash = hash * 31 + c;
                 hash = hash * 31 + stats.Energy;
@@ -933,6 +933,15 @@ namespace GIC.Battle
                 hash = hash * 31 + sim.GetCharacterCardReadyTick(pid);
                 if (sim.DeckRotationEnabled)
                 {
+                    var production = sim.GetResourceState(pid);
+                    if (production?.buildingProductions != null)
+                        foreach (var line in production.buildingProductions)
+                        {
+                            if (line == null) continue;
+                            foreach (char c in line.buildingUnitName) hash = hash * 31 + c;
+                            hash = hash * 31 + line.productionGroupsRemaining;
+                            hash = hash * 31 + (line.initialIntervalClaimed ? 1 : 0);
+                        }
                     if (sim.DeckFor(pid) is BattleCardBelt belt) hash = belt.AddToHash(hash);
                     continue;
                 }

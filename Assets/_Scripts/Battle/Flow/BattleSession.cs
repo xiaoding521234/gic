@@ -271,6 +271,8 @@ namespace GIC.Battle
                 if (coreState.hasPositionCm) sim.SetPosCm(core, coreState.posX, coreState.posZ);
                 core.CommercialInitialized = coreState.commercialInitialized;
                 core.ProductionGroupsRemaining = coreState.productionGroupsRemaining;
+                if (res.buildingProductionStateVersion <= 0)
+                    sim.MigrateLegacyBuildingProduction(pl.PlayerId, msg.initialSnapshot.units);
             }
             return true;
         }

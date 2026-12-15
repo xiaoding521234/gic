@@ -6,9 +6,9 @@ using GIC.Framework;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 完工赠卡仍在完工时结算；周期产卡只按所属玩家的有效手牌组轮换推进。
+    /// 同种建筑共享轮换倒计时，到点后每座完工建筑独立随机产出。
     /// 产卡不扣摩拉，待购 Produced 卡单击购买后转为 PurchasedFreeDeploy（购买不换组）。
-    /// 所有品种均达到上限时整栋建筑暂停计数；产卡插到当前轮换窗口并立即优先发出。
+    /// 所有品种均达到上限时该类型暂停计数；新待购槽插到当前轮换窗口并优先发出。
     /// </summary>
     internal sealed class BuildingProductionSystem
     {
@@ -16,7 +16,7 @@ namespace GIC.Battle
 
         internal BuildingProductionSystem(BattleSimState sim) => _sim = sim;
 
-        /// <summary>逐拍只推进完工初始化、一次性赠卡与无周期产线首批卡，不再按现实时间周期产卡。</summary>
+        /// <summary>完工时初始化共享产线；旗帜赠卡仍按每个建筑实例分别执行。</summary>
         internal List<BattleCommand> AdvanceConstructionTick()
         {
             List<BattleCommand> commands = null;
@@ -31,33 +31,44 @@ namespace GIC.Battle
                 var owner = unit.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
                 if (_sim.DeckFor(owner) == null || _sim.IsPlayerEliminated(owner)) continue;
                 unit.CommercialInitialized = true;
-                unit.ProductionGroupsRemaining = config.productionGroupInterval > 0
-                    && config.stockCards != null && config.stockCards.Count > 0 ? InitialInterval(config) : -1;
+                bool periodic = config.productionGroupInterval > 0
+                    && config.stockCards != null && config.stockCards.Count > 0;
+                if (periodic)
+                {
+                    var line = _sim.EnsureBuildingProductionLine(owner, data.unitName);
+                    if (line != null)
+                    {
+                        if (!line.initialIntervalClaimed)
+                        {
+                            line.productionGroupsRemaining = InitialInterval(config);
+                            line.initialIntervalClaimed = true;
+                        }
+                        unit.ProductionGroupsRemaining = line.productionGroupsRemaining;
+                    }
+                }
+                else unit.ProductionGroupsRemaining = -1;
                 if (config.completionGiftCards != null)
                     foreach (var card in config.completionGiftCards)
                         GrantGift(owner, data.unitName, card, ref commands);
-                // 无周期产线原本就在完工时尝试一批，不属于现实时间周期，保留该一次性行为。
-                if (config.productionGroupInterval <= 0 && config.stockCards != null && config.stockCards.Count > 0)
+                // 无周期产线保留每座完工时的一次性产出；现有教堂已改为十次轮换周期。
+                if (!periodic && config.stockCards != null && config.stockCards.Count > 0)
                 {
                     var eligible = EligibleOutputs(owner, data.unitName, config);
-                    if (config.restockMode == BuildingRestockMode.RandomOneEligible && eligible.Count > 0)
-                        Produce(owner, data.unitName, config,
-                            eligible[_sim.NextRandomIndex(eligible.Count)], ref commands);
-                    else
-                        foreach (var card in eligible)
-                            Produce(owner, data.unitName, config, card, ref commands);
+                    List<HandCard> ignored = null;
+                    ProduceOutputs(owner, data.unitName, config, eligible, ref commands, ref ignored);
                 }
             }
             return commands;
         }
 
-        /// <summary>所属玩家完成一次手牌组轮换后推进产线；满上限的轮换不递减计数。</summary>
+        /// <summary>同种建筑共享一次倒数；到点后每座独立抽取，重复建筑只增加上限与产出份数。</summary>
         internal List<BattleCommand> AdvanceGroup(string owner)
         {
             List<BattleCommand> commands = null;
             List<HandCard> producedCards = null;
             var belt = _sim.DeckFor(owner);
             if (belt == null || _sim.IsPlayerEliminated(owner)) return null;
+            var groups = new SortedDictionary<UnitName, List<Unit>>();
             foreach (var pair in _sim.SortedUnits())
             {
                 var unit = pair.Value;
@@ -66,33 +77,80 @@ namespace GIC.Battle
                 if (identity == null || identity.OwnerPlayerID != owner) continue;
                 var data = unit.RawData;
                 var config = data?.commercialConfig;
-                int interval = Math.Max(0, config?.productionGroupInterval ?? 0);
-                if (data?.unitType != UnitType.Building || interval <= 0
-                    || config.stockCards == null || config.stockCards.Count == 0)
+                if (data?.unitType != UnitType.Building || config == null || config.productionGroupInterval <= 0
+                    || config.stockCards == null || config.stockCards.Count == 0) continue;
+                if (!groups.TryGetValue(data.unitName, out var units))
+                    groups.Add(data.unitName, units = new List<Unit>());
+                units.Add(unit);
+            }
+
+            foreach (var pair in groups)
+            {
+                var building = pair.Key;
+                var units = pair.Value;
+                var config = units[0].RawData.commercialConfig;
+                int interval = Math.Max(1, config.productionGroupInterval);
+                var line = _sim.EnsureBuildingProductionLine(owner, building);
+                if (line == null) continue;
+                if (!line.initialIntervalClaimed)
                 {
-                    if (data?.unitType == UnitType.Building) unit.ProductionGroupsRemaining = -1;
+                    line.productionGroupsRemaining = InitialInterval(config);
+                    line.initialIntervalClaimed = true;
+                }
+                if (line.productionGroupsRemaining < 0) continue;
+                if (line.productionGroupsRemaining == 0) line.productionGroupsRemaining = interval;
+                MirrorRemaining(units, line.productionGroupsRemaining);
+                if (EligibleOutputs(owner, building, config).Count == 0) continue;
+
+                line.productionGroupsRemaining--;
+                if (line.productionGroupsRemaining > 0)
+                {
+                    MirrorRemaining(units, line.productionGroupsRemaining);
                     continue;
                 }
-                if (unit.ProductionGroupsRemaining == 0) unit.ProductionGroupsRemaining = InitialInterval(config);
-                if (unit.ProductionGroupsRemaining < 0) continue;
-                var building = data.unitName;
-                var eligible = EligibleOutputs(owner, building, config);
-                if (eligible.Count == 0) continue; // 达到上限：不产出，也不消耗本次轮换计数。
-
-                unit.ProductionGroupsRemaining--;
-                if (unit.ProductionGroupsRemaining > 0) continue;
-                if (config.restockMode == BuildingRestockMode.RandomOneEligible)
+                foreach (var unit in units)
                 {
-                    var selected = eligible[_sim.NextRandomIndex(eligible.Count)];
-                    AddProduced(Produce(owner, building, config, selected, ref commands), ref producedCards);
+                    var eligible = EligibleOutputs(owner, building, config);
+                    if (eligible.Count > 0)
+                        ProduceOutputs(owner, building, config, eligible, ref commands, ref producedCards);
                 }
-                else
-                    foreach (var card in eligible)
-                        AddProduced(Produce(owner, building, config, card, ref commands), ref producedCards);
-                unit.ProductionGroupsRemaining = interval;
+                line.productionGroupsRemaining = interval;
+                MirrorRemaining(units, line.productionGroupsRemaining);
             }
             if (producedCards != null && producedCards.Count > 0) belt.InsertPriority(producedCards);
             return commands;
+        }
+
+        private static void MirrorRemaining(IReadOnlyList<Unit> units, int remaining)
+        {
+            foreach (var unit in units) unit.ProductionGroupsRemaining = remaining;
+        }
+
+        /// <summary>按配置产出；随机两种无放回，候选不足两种时全部产出且不消耗 RNG。</summary>
+        private void ProduceOutputs(string owner, UnitName building, BuildingCommercialConfig config,
+            IReadOnlyList<CardId> eligible, ref List<BattleCommand> commands, ref List<HandCard> producedCards)
+        {
+            if (eligible == null || eligible.Count == 0) return;
+            if (config.restockMode == BuildingRestockMode.RandomOneEligible)
+            {
+                var selected = eligible[_sim.NextRandomIndex(eligible.Count)];
+                AddProduced(Produce(owner, building, config, selected, ref commands), ref producedCards);
+                return;
+            }
+            if (config.restockMode == BuildingRestockMode.RandomTwoEligible && eligible.Count > 2)
+            {
+                var pool = new List<CardId>(eligible);
+                for (int i = 0; i < 2; i++)
+                {
+                    int index = _sim.NextRandomIndex(pool.Count);
+                    var selected = pool[index];
+                    pool.RemoveAt(index);
+                    AddProduced(Produce(owner, building, config, selected, ref commands), ref producedCards);
+                }
+                return;
+            }
+            foreach (var card in eligible)
+                AddProduced(Produce(owner, building, config, card, ref commands), ref producedCards);
         }
 
         private static int InitialInterval(BuildingCommercialConfig config)
@@ -128,8 +186,8 @@ namespace GIC.Battle
         {
             var belt = _sim.DeckFor(owner);
             if (belt == null) return true;
-            if (config.productionDeckCap > 0) return belt.CountProduced(card) >= config.productionDeckCap;
-            int cap = Math.Max(1, BuildingCommerceSystem.CompletedCount(_sim, owner, building));
+            int cap = Math.Max(1, BuildingCommerceSystem.CompletedCount(_sim, owner, building))
+                * Math.Max(1, config.productionDeckCap);
             return belt.CountProduced(card) >= cap;
         }
 
@@ -153,7 +211,7 @@ namespace GIC.Battle
         {
             if (!TryOutput(card) || AtPendingCap(owner, building, config, card)) return null;
             const HandCardSource source = HandCardSource.Produced;
-            var produced = _sim.GainDeckCard(owner, card, 1, source: source);
+            var produced = _sim.GainDeckCard(owner, card, 1, -1, source, out bool createdEntry);
             if (produced == null) return null;
             commands ??= new List<BattleCommand>();
             var gain = card.cardType == CardType.Unit
@@ -161,7 +219,8 @@ namespace GIC.Battle
                 : BattleCommand.ItemGain(owner, -1, commands.Count, card.value, 1, source: source);
             gain.buildingSourceId = building.ToString();
             commands.Add(gain);
-            return produced;
+            // 数量并入旧待购堆时保留原槽位置；只有新槽才参与本批插队。
+            return createdEntry ? produced : null;
         }
     }
 }

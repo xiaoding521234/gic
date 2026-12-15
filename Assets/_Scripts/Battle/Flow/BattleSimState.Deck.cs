@@ -14,6 +14,42 @@ namespace GIC.Battle
         internal BattleCardBelt DeckFor(string playerId)
             => playerId != null && _deckBelts.TryGetValue(playerId, out var belt) ? belt : null;
 
+        internal List<BuildingProductionState> BuildingProductionLinesFor(string playerId)
+            => playerId != null && _resources.TryGetValue(playerId, out var res) ? res.buildingProductions : null;
+
+        internal BuildingProductionState EnsureBuildingProductionLine(string playerId, UnitName building)
+        {
+            var lines = BuildingProductionLinesFor(playerId);
+            if (lines == null) return null;
+            foreach (var line in lines)
+                if (line != null && line.buildingUnitName == building.ToString()) return line;
+            var created = new BuildingProductionState { buildingUnitName = building.ToString() };
+            lines.Add(created);
+            lines.Sort((a, b) => string.CompareOrdinal(a?.buildingUnitName, b?.buildingUnitName));
+            if (_resources.TryGetValue(playerId, out var res)) res.buildingProductionStateVersion = 1;
+            return created;
+        }
+
+        /// <summary>旧快照只保留实例倒计时；按类型取最小正值，后续重建不得重领首次周期。</summary>
+        internal void MigrateLegacyBuildingProduction(string playerId, IEnumerable<UnitState> units)
+        {
+            if (!_resources.TryGetValue(playerId, out var res) || res.buildingProductionStateVersion > 0) return;
+            res.buildingProductions.Clear();
+            if (units != null)
+                foreach (var unit in units)
+                {
+                    if (unit == null || unit.playerId != playerId || !unit.commercialInitialized
+                        || unit.productionGroupsRemaining <= 0
+                        || !Enum.TryParse<UnitName>(unit.unitName, out var building)) continue;
+                    var line = EnsureBuildingProductionLine(playerId, building);
+                    if (line.productionGroupsRemaining <= 0
+                        || unit.productionGroupsRemaining < line.productionGroupsRemaining)
+                        line.productionGroupsRemaining = unit.productionGroupsRemaining;
+                    line.initialIntervalClaimed = true;
+                }
+            res.buildingProductionStateVersion = 1;
+        }
+
         internal IReadOnlyList<HandCard> GetMaterialCards(string playerId)
             => DeckRotationEnabled ? DeckFor(playerId)?.Materials : GetHand(playerId);
 
@@ -28,10 +64,23 @@ namespace GIC.Battle
             if (snapshot == null || !_resources.TryGetValue(snapshot.playerId, out var res)
                 || snapshot.mora < 0 || snapshot.stamina < 0 || snapshot.characterCardReadyTick < 0
                 || !BattleCardBelt.TryRestore(snapshot.deck, out var belt)) return false;
+            var productions = new List<BuildingProductionState>();
+            var seenBuildings = new HashSet<string>(StringComparer.Ordinal);
+            if (snapshot.buildingProductions != null)
+                foreach (var entry in snapshot.buildingProductions)
+                {
+                    if (entry == null || string.IsNullOrEmpty(entry.buildingUnitName)
+                        || !Enum.TryParse<UnitName>(entry.buildingUnitName, out _)
+                        || !seenBuildings.Add(entry.buildingUnitName)) return false;
+                    productions.Add(entry.Clone());
+                }
+            productions.Sort((a, b) => string.CompareOrdinal(a.buildingUnitName, b.buildingUnitName));
             _deckBelts[snapshot.playerId] = belt;
             res.mora = snapshot.mora;
             res.stamina = snapshot.stamina;
             res.characterCardReadyTick = snapshot.characterCardReadyTick;
+            res.buildingProductionStateVersion = snapshot.buildingProductionStateVersion;
+            res.buildingProductions = productions;
             return true;
         }
 
@@ -49,7 +98,14 @@ namespace GIC.Battle
             => type is ActionType.DeployUnit or ActionType.UseItem or ActionType.EquipItem
                 or ActionType.AlchemizeCard or ActionType.PurchaseProducedCard;
 
-        internal const int AlchemyCooldownTicks = 5 * BattleMetrics.TicksPerSecond;
+        internal const int AlchemyChargeIntervalTicks = 6 * BattleMetrics.TicksPerSecond;
+
+        /// <summary>在输入结算前推进所有玩家的炼金充能；重复调用保持幂等。</summary>
+        internal void AdvanceAlchemy(int tick)
+        {
+            if (!DeckRotationEnabled) return;
+            foreach (string playerId in PlayerIds) DeckFor(playerId)?.AdvanceAlchemy(tick);
+        }
 
         /// <summary>
         /// 建筑产卡（Produced）的待购价格：部署卡=部署价（购买价同源），物品/装备=星级摩拉价值。
@@ -93,11 +149,12 @@ namespace GIC.Battle
         {
             reward = 0;
             var belt = DeckFor(action.playerId);
+            belt?.AdvanceAlchemy(CurrentTick);
             var card = belt?.FindDealt(action.cardInstanceId, action.cardGroup);
-            if (card == null || CurrentTick < belt.AlchemyReadyTick) return false;
+            if (card == null || belt.AlchemyCharges <= 0) return false;
             var context = Wargame.Instance?.Context;
             reward = AlchemyMoraFor(card.AsCardId(), context?.Get<UnitConfig>(), context?.Get<ItemConfig>());
-            if (reward <= 0 || !belt.Alchemize(card, CurrentTick, AlchemyCooldownTicks)) return false;
+            if (reward <= 0 || !belt.Alchemize(card, CurrentTick)) return false;
             ApplyMoraDelta(action.playerId, reward);
             return true;
         }

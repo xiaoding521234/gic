@@ -259,6 +259,13 @@ namespace GIC.Framework
             foreach (var card in saveManager.CurrentSave.ownedCards)
                 owned[card.id] = card;
 
+            bool IsCore(CardId id)
+            {
+                if (id.cardType != CardType.Unit) return false;
+                var data = unitConfig?.GetUnitData(id.AsUnitName());
+                return data != null && System.Array.IndexOf(data.tags ?? System.Array.Empty<UnitTag>(), UnitTag.Core) >= 0;
+            }
+
             int missing = 0;
             saveManager.Modify(s =>
             {
@@ -269,7 +276,7 @@ namespace GIC.Framework
                 var order = new List<CardId>();
                 foreach (var id in cards)
                 {
-                    if (owned.TryGetValue(id, out var data))
+                    if (owned.TryGetValue(id, out var data) && data.count > 0 && !IsCore(id))
                     {
                         data.AddToDeck(deckId);
                         if (!order.Contains(id)) order.Add(id);

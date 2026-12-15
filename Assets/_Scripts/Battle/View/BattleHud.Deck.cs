@@ -25,14 +25,13 @@ namespace GIC.Battle
         private TextCombiner _alchemyPrompt;
         private CanvasGroup _deckOverlayAlpha;
         private ScrollRect _deckScroll;
-        private int _deckStripRevision = -1, _lastAlchemySecond = -1, _lastDeckCount = -1;
+        private int _deckStripRevision = -1, _lastAlchemySecond = -1, _lastAlchemyCharges = -1, _lastDeckCount = -1;
         private int _shownDeal, _cardRequestSequence, _pendingCardRequest, _cardReplyDeadline, _burnedInstance, _playedInstance;
         private HandCardSlot _pendingCardSlot;
         private bool _alchemyMode;
         private HudClose _deckClose, _alchemyClose;
         private string _shownAlchemyPrompt;
         private float _deckOpenElapsed;
-        private bool _dealWasReady;
 
         private sealed class HudClose : IClosable
         {
@@ -44,7 +43,7 @@ namespace GIC.Battle
         private BattleCardBelt MyDeck => _session?.Sim?.DeckFor(_myPlayerId);
         private bool InDealZoneState => _state == HudState.Idle || _state == HudState.UnitSelected;
         private bool CanAlchemize => MyDeck is BattleCardBelt belt && belt.Dealt.Count > 0
-            && _session.Sim.CurrentTick >= belt.AlchemyReadyTick && _pendingCardRequest == 0;
+            && belt.AlchemyCharges > 0 && _pendingCardRequest == 0;
         private bool DeckBackpackOpen => _deckBackdrop != null && _deckBackdrop.gameObject.activeSelf;
 
         private void BuildDeckHud()
@@ -260,32 +259,38 @@ namespace GIC.Battle
             if (CombatInputBlocked || !InDealZoneState || DeckBackpackOpen) SetAlchemyMode(false);
             _alchemyButton.interactable = ready && !CombatInputBlocked && InDealZoneState && !DeckBackpackOpen;
             _deckButton.interactable = !CombatInputBlocked && InDealZoneState;
-            int ticks = Mathf.Max(0, belt.AlchemyReadyTick - tick);
+            int ticks = belt.AlchemyCharges < BattleCardBelt.MaxAlchemyCharges && belt.NextAlchemyChargeTick > 0
+                ? Mathf.Max(0, belt.NextAlchemyChargeTick - tick) : 0;
             int seconds = Mathf.CeilToInt(ticks / (float)BattleMetrics.TicksPerSecond);
-            if (seconds != _lastAlchemySecond)
+            if (seconds != _lastAlchemySecond || belt.AlchemyCharges != _lastAlchemyCharges)
             {
+                bool restored = _lastAlchemyCharges == 0 && belt.AlchemyCharges > 0;
                 _lastAlchemySecond = seconds;
-                _alchemySeconds.text = seconds > 0 ? seconds.ToString() : string.Empty;
+                _lastAlchemyCharges = belt.AlchemyCharges;
+                _alchemySeconds.text = belt.AlchemyCharges + "/" + BattleCardBelt.MaxAlchemyCharges;
+                if (belt.AlchemyCharges < BattleCardBelt.MaxAlchemyCharges)
+                    _alchemySeconds.text += "\n" + seconds + "s";
+                if (restored && !_alchemyMode) UiSfx.Play(UiSfxKind.ClickDing, 0.24f);
             }
             var drag = _handDrag;
             bool hot = drag != null && drag.lifted && OverAlchemy(drag.pointer, drag.camera);
             float pulse = 0.66f + Mathf.Sin(Time.unscaledTime * 6f) * 0.18f;
-            _alchemySeal.Pose(ticks / (float)BattleSimState.AlchemyCooldownTicks,
+            _alchemySeal.Pose(ticks / (float)BattleSimState.AlchemyChargeIntervalTicks,
                 hot && ready ? 1f : _alchemyMode ? pulse : ready ? 0.42f : 0f);
-            if (!_dealWasReady && ready && belt.AlchemyReadyTick > 0 && _lastAlchemySecond == 0 && _alchemyMode == false
-                && tick == belt.AlchemyReadyTick) UiSfx.Play(UiSfxKind.ClickDing, 0.24f);
-            _dealWasReady = ready;
-            string prompt = ticks > 0 ? "Battle_AlchemyCooling" : _alchemyMode ? "Battle_AlchemyChoose" : "Battle_AlchemyDrop";
+            string prompt = belt.AlchemyCharges <= 0 ? "Battle_AlchemyCooling"
+                : _alchemyMode ? "Battle_AlchemyChoose" : "Battle_AlchemyDrop";
             if (prompt != _shownAlchemyPrompt)
             {
                 _shownAlchemyPrompt = prompt;
                 _alchemyPrompt.SetSingleEntry(new LocalizedString("UIText", prompt));
             }
-            if (_lastDeckCount != belt.Cards.Count)
+            int deckCount = 0;
+            foreach (var card in belt.Cards) deckCount += card.count;
+            if (_lastDeckCount != deckCount)
             {
-                if (_lastDeckCount >= 0 && belt.Cards.Count > _lastDeckCount && _deckButton.isActiveAndEnabled)
-                    PlayDeckArrival(belt.Cards.Count - _lastDeckCount);
-                _lastDeckCount = belt.Cards.Count;
+                if (_lastDeckCount >= 0 && deckCount > _lastDeckCount && _deckButton.isActiveAndEnabled)
+                    PlayDeckArrival(deckCount - _lastDeckCount);
+                _lastDeckCount = deckCount;
                 _deckCount.text = "×" + _lastDeckCount;
             }
 
@@ -445,7 +450,7 @@ namespace GIC.Battle
                 var slot = DeckRect(_deckStrip, $"DeckCard_{instance}", new Vector2(0, 0.5f),
                     new Vector2(left + (i + 0.5f) * stride, 0), new Vector2(153f, 272));
                 DeckArt(slot, BattleDeckArt.Style.Plate, dealt ? DealJade : DealGold, true);
-                var card = BuildDeckCardArt(slot, entry.AsCardId(), entry.HasFreeDeploy, 0.78f, entry.count);
+                var card = BuildDeckCardArt(slot, entry, 0.78f);
                 if (card != null) card.anchoredPosition = new Vector2(0, 4f);
                 // 组序号按「组.位」显示，避免把组内第二张误读成下一发。
                 DeckText(slot, "Order", new Vector2(0, 116), new Vector2(132, 28), 21).text =
@@ -464,10 +469,10 @@ namespace GIC.Battle
             _deckStrip.anchoredPosition = new Vector2(-Mathf.Clamp(scroll, 0f, width - _deckViewport.rect.width), 0);
         }
 
-        private RectTransform BuildDeckCardArt(RectTransform parent, CardId id, bool prepaid, float scale, int count = 1)
+        private RectTransform BuildDeckCardArt(RectTransform parent, HandCard entry, float scale)
         {
             _handCardPrefab ??= Resources.Load<GameObject>("Prefabs/Backpack/Card");
-            if (_handCardPrefab == null) return null;
+            if (_handCardPrefab == null || entry == null) return null;
             var go = Instantiate(_handCardPrefab, parent, false);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = DealCenter;
@@ -477,13 +482,18 @@ namespace GIC.Battle
             foreach (var graphic in go.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             var card = go.GetComponent<Card>();
             var save = new SaveCardData();
-            if (id.cardType == CardType.Unit) save.SaveUnit(id.AsUnitName(), count);
-            else save.SaveItem(id.AsItemName(), count);
+            var id = entry.AsCardId();
+            if (id.cardType == CardType.Unit) save.SaveUnit(id.AsUnitName(), entry.count);
+            else save.SaveItem(id.AsItemName(), entry.count);
             card.SetViewType(ViewType.OnlyDisplay);
             card.Init(save, null);
-            if (prepaid && card.部署费数字 != null) card.部署费数字.text = "0";
+            ApplyHandCostBadge(card, entry);
             return rt;
         }
+
+        private RectTransform BuildDeckCardArt(RectTransform parent, CardId id, bool prepaid, float scale, int count = 1)
+            => BuildDeckCardArt(parent, new HandCard(id, count,
+                prepaid ? HandCardSource.PurchasedFreeDeploy : HandCardSource.Regular), scale);
 
         private static float EaseOut(float t) => 1f - Mathf.Pow(1f - Mathf.Clamp01(t), 3f);
     }

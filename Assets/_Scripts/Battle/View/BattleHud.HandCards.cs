@@ -188,11 +188,16 @@ namespace GIC.Battle
             var result = new List<HandCard>(entries.Count);
             if (_handDisplayOrder.Count > 0)
             {
+                var cached = new HashSet<string>(_handDisplayOrder);
+                foreach (var entry in entries)
+                    if (!cached.Contains(HandEntryKey(entry)))
+                        // 新实例必须服从权威位置：拆堆购买紧跟原槽，产卡插队也不能被显示缓存推到末尾。
+                        return new List<HandCard>(entries);
                 var byKey = new Dictionary<string, HandCard>();
                 foreach (var e in entries)
                 {
                     var k = HandEntryKey(e);
-                    if (!byKey.ContainsKey(k)) byKey[k] = e; // 同键条目协议上不存在，防御去重
+                    if (!byKey.ContainsKey(k)) byKey[k] = e;
                 }
                 foreach (var key in _handDisplayOrder)
                     if (byKey.TryGetValue(key, out var e))
@@ -200,7 +205,7 @@ namespace GIC.Battle
                         result.Add(e);
                         byKey.Remove(key);
                     }
-                foreach (var e in byKey.Values) result.Add(e); // 剩余=新获得条目，协议序殿后
+                foreach (var e in byKey.Values) result.Add(e);
                 return result;
             }
             result.AddRange(entries);

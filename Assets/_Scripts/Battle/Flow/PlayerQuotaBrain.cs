@@ -542,7 +542,7 @@ namespace GIC.Battle
                 _dealObservedTick = sim.CurrentTick;
             }
             if (sim.CurrentTick - _dealObservedTick < 3 * BattleMetrics.TicksPerSecond
-                || sim.CurrentTick < belt.AlchemyReadyTick || sim.IsCharacterCardCoolingDown(_playerId)) return null;
+                || belt.AlchemyCharges <= 0 || sim.IsCharacterCardCoolingDown(_playerId)) return null;
 
             var context = Wargame.Instance?.Context;
             var units = context?.Get<UnitConfig>();

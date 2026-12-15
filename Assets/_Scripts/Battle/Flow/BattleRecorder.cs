@@ -212,7 +212,9 @@ namespace GIC.Battle
         public const int DeckRotationFormat = 25;
         public const int RotationProductionFormat = 26;
         public const int ProducedCardPurchaseFormat = 27;
-        public const int CurrentFormat = ProducedCardPurchaseFormat;
+        public const int ItemStackingAlchemyChargesFormat = 28;
+        public const int SharedBuildingProductionFormat = 29;
+        public const int CurrentFormat = SharedBuildingProductionFormat;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;

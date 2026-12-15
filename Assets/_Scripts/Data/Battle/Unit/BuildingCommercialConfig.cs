@@ -3,11 +3,12 @@ using System.Collections.Generic;
 
 namespace GIC.Data
 {
-    /// <summary>货仓周期补货方式。AllEligible=所有未满商品各补一张；RandomOneEligible=从未满商品中随机补一张。</summary>
+    /// <summary>产卡抽取方式。随机两种无放回，候选不足两种时全部产出且不消耗 RNG。</summary>
     public enum BuildingRestockMode
     {
         AllEligible = 0,
         RandomOneEligible = 1,
+        RandomTwoEligible = 2,
     }
 
     /// <summary>建筑升级效果类型。执行层按类型读取统一的数值、半径和时间字段。</summary>
@@ -51,8 +52,8 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 建筑产卡沿用配置里的品种；现役循环牌库按手牌组轮换计数，旧货仓仍读取秒数与库存。
-    /// completionGiftCards 仅标记完工批次的品种，循环牌库同样需要为该批卡支付摩拉。
+    /// 建筑产卡沿用配置里的品种；同种建筑共享轮换倒计时，每座到点独立抽取。
+    /// completionGiftCards 按每个完工实例发放，来源为 PurchasedFreeDeploy，不需要再次购买。
     /// </summary>
     [Serializable]
     public class BuildingCommercialConfig

@@ -643,7 +643,13 @@ namespace GIC.Battle
         /// </summary>
         public HandCard GainDeckCard(string playerId, CardId cardId, int count, int durability = -1,
             HandCardSource source = HandCardSource.Regular)
+            => GainDeckCard(playerId, cardId, count, durability, source, out _);
+
+        /// <summary>获得卡牌并报告是否创建新槽；物品并入旧堆时返回目标槽且 createdEntry=false。</summary>
+        public HandCard GainDeckCard(string playerId, CardId cardId, int count, int durability,
+            HandCardSource source, out bool createdEntry)
         {
+            createdEntry = false;
             if (!DeckRotationEnabled)
             {
                 GainCard(playerId, cardId, count, durability, source);
@@ -660,7 +666,9 @@ namespace GIC.Battle
                     && (itemData.subType == ItemSubType.Weapon || itemData.subType == ItemSubType.Accessory))
                     entryDurability = itemData.GetInt(nameof(SkillParamKey.Durability), 0);
             }
-            return DeckFor(playerId)?.Append(cardId, count, Math.Max(0, entryDurability), source);
+            var belt = DeckFor(playerId);
+            if (belt == null) return null;
+            return belt.Append(cardId, count, Math.Max(0, entryDurability), source, out createdEntry);
         }
 
         /// <summary>
@@ -1858,7 +1866,13 @@ namespace GIC.Battle
                     handCardCount = res.handCardCount,
                     deckCardCount = res.deckCardCount,
                     characterCardReadyTick = res.characterCardReadyTick,
+                    buildingProductionStateVersion = 1,
                 };
+                if (res.buildingProductions != null)
+                    foreach (var line in res.buildingProductions)
+                        snapshotRes.buildingProductions.Add(line.Clone());
+                snapshotRes.buildingProductions.Sort((a, b) =>
+                    string.CompareOrdinal(a.buildingUnitName, b.buildingUnitName));
                 if (DeckRotationEnabled && DeckFor(kv.Key) is BattleCardBelt belt)
                 {
                     if (includeDeck) snapshotRes.deck = belt.Capture();

@@ -480,7 +480,7 @@ MonoBehaviour:
     selfElement: 1
     "\u653B\u51FB\u89C6\u91CE": 800
     "\u63A2\u7D22\u89C6\u91CE": 200
-    "\u7834\u96FE\u6548\u7387": 200
+    "\u7834\u96FE\u6548\u7387": 120
     tags: 72170000a10f0000ba0b0000e9030000ed030000
     skills:
     - {fileID: 11400000, guid: 8eaea0381581b5948b39b95386f6cc6d, type: 2}
@@ -3640,10 +3640,10 @@ MonoBehaviour:
         initialStock: 10
         stockCap: 20
       restockIntervalSeconds: 10
-      productionGroupInterval: 10
+      productionGroupInterval: 5
       initialProductionGroupInterval: 0
       productionDeckCap: 0
-      restockMode: 0
+      restockMode: 2
       completionGiftCards: []
       upgrades:
       - optionId: A
@@ -3767,10 +3767,10 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 1
       restockIntervalSeconds: 30
-      productionGroupInterval: 30
+      productionGroupInterval: 10
       initialProductionGroupInterval: 0
       productionDeckCap: 0
-      restockMode: 1
+      restockMode: 2
       completionGiftCards: []
       upgrades: []
     "\u53EF\u8D2D\u4E70\u5361\u7247":
@@ -3872,7 +3872,10 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 1
       restockIntervalSeconds: 0
-      restockMode: 0
+      productionGroupInterval: 10
+      initialProductionGroupInterval: 0
+      productionDeckCap: 0
+      restockMode: 2
       completionGiftCards: []
       upgrades:
       - optionId: A
@@ -3989,8 +3992,8 @@ MonoBehaviour:
         initialStock: 1
         stockCap: 1
       restockIntervalSeconds: 30
-      productionGroupInterval: 30
-      initialProductionGroupInterval: 0
+      productionGroupInterval: 20
+      initialProductionGroupInterval: 5
       productionDeckCap: 0
       restockMode: 1
       completionGiftCards: []

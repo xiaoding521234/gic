@@ -156,7 +156,7 @@ namespace GIC.Battle
                 CloseHandCardDetail();
                 var sim = _session?.Sim;
                 if (!SubmitAlchemy(slot) && sim != null && MyDeck is BattleCardBelt belt
-                    && sim.CurrentTick < belt.AlchemyReadyTick)
+                    && belt.AlchemyCharges <= 0)
                     SetTip("Battle_AlchemyCooling");
                 return;
             }

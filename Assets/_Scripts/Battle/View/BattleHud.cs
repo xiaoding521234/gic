@@ -214,8 +214,8 @@ namespace GIC.Battle
         private GameObject _handCardPrefab;
 
         private readonly List<HandCard> _shownHand = new List<HandCard>();
-        private readonly Dictionary<(ItemName item, int durability, int source), Card> _handItemCards
-            = new Dictionary<(ItemName, int, int), Card>();
+        private readonly Dictionary<(ItemName item, int durability, int source, int instanceId), Card> _handItemCards
+            = new Dictionary<(ItemName, int, int, int), Card>();
         private int _shownHandCount = -1;
 
         // 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移）：
@@ -733,8 +733,8 @@ namespace GIC.Battle
                 var entry = hand[i];
                 if (entry.IsUnit || _shownHand[i].count == entry.count) continue;
                 _shownHand[i].count = entry.count;
-                if (_handItemCards.TryGetValue((entry.AsItemName(), entry.durability, entry.source), out var card))
-                    RefreshHandItemCount(card, entry.AsItemName(), entry.count);
+                if (_handItemCards.TryGetValue((entry.AsItemName(), entry.durability, entry.source, entry.instanceId), out var card))
+                    RefreshHandItemCount(card, entry);
             }
         }
 
@@ -782,6 +782,7 @@ namespace GIC.Battle
                 }
             }
             int count = orderedEntries.Count;
+            if (_handScroll != null) _handScroll.enabled = count > BattleCardBelt.GroupSize;
 
             if (_handCardPrefab == null)
                 _handCardPrefab = Resources.Load<GameObject>("Prefabs/Backpack/Card");
@@ -870,10 +871,10 @@ namespace GIC.Battle
                     else saveData.SaveItem(cardId.AsItemName(), prepareCount);
                     card.SetViewType(ViewType.OnlyDisplay);
                     card.Init(saveData, null);
-                    if (handEntry.HasFreeDeploy && card.部署费数字 != null) card.部署费数字.text = "0";
+                    ApplyHandCostBadge(card, handEntry);
 
                     if (!isUnit)
-                        _handItemCards[(cardId.AsItemName(), handEntry.durability, handEntry.source)] = card;
+                        _handItemCards[(cardId.AsItemName(), handEntry.durability, handEntry.source, handEntry.instanceId)] = card;
                 }
 
                 // 装备实例耐久角标（决策八十一——手牌语义叠加层，左下；装备卡显示实例耐久
@@ -922,13 +923,33 @@ namespace GIC.Battle
             EnterCardDeployment(data, target, slot);
         }
 
-        private void RefreshHandItemCount(Card card, ItemName item, int count)
+        private void RefreshHandItemCount(Card card, HandCard entry)
         {
-            if (card == null) return;
+            if (card == null || entry == null) return;
             var saveData = new GIC.Framework.SaveCardData();
-            saveData.SaveItem(item, count);
+            saveData.SaveItem(entry.AsItemName(), entry.count);
             card.SetViewType(ViewType.OnlyDisplay);
             card.Init(saveData, null);
+            ApplyHandCostBadge(card, entry);
+        }
+
+        /// <summary>手牌/牌库费用角标：待购卡显示购买价，已购赠送卡和普通物品隐藏。</summary>
+        private void ApplyHandCostBadge(Card card, HandCard entry)
+        {
+            if (card == null || entry == null || card.部署费角标 == null) return;
+            if (entry.IsProduced)
+            {
+                int cost = BattleSimState.ProducedDueCost(entry, _unitConfig, _itemConfig);
+                card.部署费角标.SetActive(cost > 0);
+                if (cost > 0 && card.部署费数字 != null)
+                {
+                    card.部署费数字.text = cost.ToString();
+                    float shrink = cost >= 1000 ? 0.6f : cost >= 100 ? 0.75f : 1f;
+                    card.部署费数字.transform.localScale = new Vector3(shrink, shrink, 1f);
+                }
+                return;
+            }
+            if (entry.HasFreeDeploy || !entry.IsUnit) card.部署费角标.SetActive(false);
         }
 
         // ==================== 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移） ====================

@@ -111,7 +111,7 @@ namespace GIC.Data
 
         /// <summary>完工赠卡与首批货已结算标记。</summary>
         public bool commercialInitialized;
-        /// <summary>现役产卡剩余的有效手牌组轮换数；0=尚未初始化，-1=无周期产线。</summary>
+        /// <summary>旧实例产线字段；新格式仅作共享产线镜像，权威状态在玩家资源 buildingProductions。</summary>
         public int productionGroupsRemaining;
 
         /// <summary>该建筑实例已购买的升级 optionId。</summary>
@@ -166,6 +166,10 @@ namespace GIC.Data
         /// <summary>该玩家按建筑类型共享的货仓。</summary>
         public List<BuildingStockState> buildingStocks = new List<BuildingStockState>();
 
+        /// <summary>共享产线快照版本；0=旧实例倒计时数据，1=按建筑类型共享。</summary>
+        public int buildingProductionStateVersion;
+        public List<BuildingProductionState> buildingProductions = new List<BuildingProductionState>();
+
         /// <summary>手牌条目（卡+持有数量；2026-09-25 拍板：初始手牌=初始卡组按顺序获得+开局送
         /// 200 摩拉+60 体力，编没编货币卡都送。物品/角色条目 count=局内真源；
         /// 货币条目 count=资源池镜像（快照序列化时映射））</summary>
@@ -183,7 +187,12 @@ namespace GIC.Data
         public int nextIndex;
         public int lastInstanceId;
         public int group;
+
+        /// <summary>旧快照冷却拍；新格式仅用于缺省数据迁移。</summary>
         public int alchemyReadyTick;
+        public int alchemyCharges;
+        public int nextAlchemyChargeTick;
+        public int alchemyChargeStateVersion;
     }
 
     /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。
@@ -222,7 +231,8 @@ namespace GIC.Data
         /// <summary>装备实例耐久（Weapon/Accessory 条目=实例身份之一；非装备恒 0）</summary>
         public int durability;
 
-        /// <summary>手牌来源（HandCardSource 枚举值），与 cardType/value/durability 共同构成合并键。
+        /// <summary>手牌来源。物品按 cardType/value/durability 与购买状态合并：
+        /// Regular 与 PurchasedFreeDeploy 均属已拥有，Produced 待购单独成堆；单位永不堆叠。
         /// 旧快照缺省 Unspecified；重建权威手牌时必须归一为 Regular。</summary>
         public int source;
 
@@ -300,6 +310,22 @@ namespace GIC.Data
     /// <summary>
     /// 战场全量快照（每选择阶段头广播一次；断线重连 = 重发快照 + 跳过演算）
     /// </summary>
+    /// <summary>玩家某种建筑的共享产线；销毁实例不会删除该玩家资源条目。</summary>
+    [Serializable]
+    public class BuildingProductionState
+    {
+        public string buildingUnitName;
+        public int productionGroupsRemaining;
+        public bool initialIntervalClaimed;
+
+        public BuildingProductionState Clone() => new BuildingProductionState
+        {
+            buildingUnitName = buildingUnitName,
+            productionGroupsRemaining = productionGroupsRemaining,
+            initialIntervalClaimed = initialIntervalClaimed,
+        };
+    }
+
     [Serializable]
     public class BattleSnapshot
     {
