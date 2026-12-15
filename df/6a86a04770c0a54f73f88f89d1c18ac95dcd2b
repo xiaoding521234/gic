@@ -1,0 +1,191 @@
+Assets/_Scripts/Battle/Flow/BattleSimState.Deck.cs
+  s_760dfeb484d4c8::t_daad53c5afe872 67-77,82-83
+  s_760dfeb484d4c8::t_3a19627a97dfab 17-52
+  s_760dfeb484d4c8::t_d315a74d661ab3 101-108
+  s_760dfeb484d4c8::t_c2f5ec380aa6e6 152,154,157
+docs/units/蒙德/骑士团总部.md
+  s_760dfeb484d4c8::t_4b2020e322f39a 22-24
+  s_760dfeb484d4c8::t_c9dff5c6978775 46
+  s_760dfeb484d4c8::t_8560b59aa3a3fb 37
+  s_760dfeb484d4c8::t_fb262e2055c0c2 18,20,25-29,38,45
+  s_760dfeb484d4c8::t_ba17b19e1dccf6 21
+docs/units/蒙德/安柏.md
+  s_760dfeb484d4c8::t_c8110c241e9df6 24
+  s_760dfeb484d4c8::t_79f2ce74dd20e7 282
+Assets/_Scripts/Battle/View/BattleHud.cs
+  s_760dfeb484d4c8::t_b5337fcb1a40df 926,928,930,933-952
+  s_760dfeb484d4c8::t_674ab72ef75e00 217-218
+  s_760dfeb484d4c8::t_c6390dd1ff1874 874
+  s_760dfeb484d4c8::t_2ad350ea2f512b 736
+  s_760dfeb484d4c8::t_d6b00f613452ca 737
+  s_760dfeb484d4c8::t_c51250d81a0a23 785
+  s_760dfeb484d4c8::t_bbe6946a6fb70c 877
+docs/units/蒙德/炼金工坊.md
+  s_760dfeb484d4c8::t_0920ca10b37f28 3
+  s_760dfeb484d4c8::t_5e35cae64cd056 21,23,28-37,42,44,51,55-56,64
+  s_760dfeb484d4c8::t_e31f07f3690a4f 25-27
+  s_760dfeb484d4c8::t_2b5fa06152db5b 61-63
+docs/10-经济闭环.md
+  s_760dfeb484d4c8::t_90fa3fdfecfcb0 28,30-31,33-40,42
+  s_760dfeb484d4c8::t_68808ce58ec198 41
+  s_760dfeb484d4c8::t_417520eef4cf91 43-50
+Assets/_Scripts/Battle/Flow/RTSFlowController.cs
+  s_760dfeb484d4c8::t_2cb7237ff414f2 173
+  s_760dfeb484d4c8::t_ccbf2bb24b3cee 936-944
+Assets/_Scripts/Editor/Tool/ReplayRunner.DeckRotation.cs
+  s_760dfeb484d4c8::t_77516e72e91fcc 243,369,650-658,660-664,666,678-679,693,699-700,707-708,724
+  s_760dfeb484d4c8::t_41f4a940e28a93 34-35,37
+  s_760dfeb484d4c8::t_3ac9c8ac568eb8 534-538
+  s_760dfeb484d4c8::t_83787d32adb811 659,665,667-677,680-692,694-698,701-706
+  s_760dfeb484d4c8::t_c9ce99a684d995 25-27
+  s_760dfeb484d4c8::t_1b4f4380ea1a4a 451-460,472-474,484,486,489-501,505-524,526-533,539-564,566-573,575-649,709-712,714-723
+  s_760dfeb484d4c8::t_09ed12764b3b9b 184-185
+  s_760dfeb484d4c8::t_27d2af37a7af22 237-242
+  s_760dfeb484d4c8::t_b0c58903df64f4 525
+  s_760dfeb484d4c8::t_17e2fa4182a4dc 152-183,186-203,205,208-236
+  s_760dfeb484d4c8::t_e4f6901832d288 147
+  s_760dfeb484d4c8::t_1bc763da7b243a 59-61,63-69,72-74
+  s_760dfeb484d4c8::t_703b7d70f6fa42 565
+  s_760dfeb484d4c8::t_0a54d91c68f397 294
+  s_760dfeb484d4c8::t_e6f6f76ac2baa0 333-368
+  s_760dfeb484d4c8::t_568d5214a2fa73 204,206-207
+  s_760dfeb484d4c8::t_7db1da4b3b3142 382-385,390,392-395
+  s_760dfeb484d4c8::t_22a69bdea7131c 36
+  s_760dfeb484d4c8::t_0164ecb96ecc2d 316-318
+  s_760dfeb484d4c8::t_d3859f7d3e4c9f 574
+  s_760dfeb484d4c8::t_a4a7eaf8b9e300 713
+  s_760dfeb484d4c8::t_1bb9a8ad096402 30
+  s_760dfeb484d4c8::t_d4033daf95814f 244
+  s_760dfeb484d4c8::t_cdd9e041ebf718 370
+Assets/_Scripts/Framework/Collection/CardManager.cs
+  s_760dfeb484d4c8::t_27b10762f8b0d5 262-268
+  s_760dfeb484d4c8::t_a1aeead6ca1fa7 279
+Assets/_Scripts/Battle/Flow/BattleContentFingerprint.cs
+  s_760dfeb484d4c8::t_54afb926b604d5 31
+  s_760dfeb484d4c8::t_10412d0343064c 29,32
+  s_760dfeb484d4c8::t_d7065ebee0d092 127,129-132
+Assets/_Scripts/Battle/View/BattleHud.HandCardPresentation.cs
+  s_760dfeb484d4c8::t_a9981ce12f34b2 159
+docs/active/44-迷雾系统技术设计.md
+  s_760dfeb484d4c8::t_cb3d57add5ae2a 12
+Assets/_Scripts/Battle/Flow/BattleRecorder.cs
+  s_760dfeb484d4c8::t_574f6286d8a85d 216-217
+  s_760dfeb484d4c8::t_17afb4e2dce6ae 215
+Assets/_Scripts/Battle/Flow/BattleCardBelt.cs
+  s_760dfeb484d4c8::t_7ef8f70d1e871e 68-71,73-75,77,80,85-87,89,91,98,103-106
+  s_760dfeb484d4c8::t_62b02b094eb8c7 59
+  s_760dfeb484d4c8::t_6d1126cec45501 54
+  s_760dfeb484d4c8::t_48941625f5db3e 321-323,334-341,343,347,351-352
+  s_760dfeb484d4c8::t_f9c0208406622a 170,269-270,274,276-281,284-291
+  s_760dfeb484d4c8::t_90c058466f6eb6 36-38,42-43
+  s_760dfeb484d4c8::t_715f1866170a9a 375-376,383
+  s_760dfeb484d4c8::t_5ac3f62d6db4b1 186-187,198-201,204-224,229-230,232-263
+  s_760dfeb484d4c8::t_7e50a673c3b761 141,157-169
+  s_760dfeb484d4c8::t_0e4469e3c89a2b 107
+  s_760dfeb484d4c8::t_5ba4d6382a1a37 171-172
+Assets/_Scripts/Data/Battle/Protocol/BattleSnapshot.cs
+  s_760dfeb484d4c8::t_3ad47fd8f945ea 313-328
+  s_760dfeb484d4c8::t_bd895cb99fcbc4 190-191,193-195
+  s_760dfeb484d4c8::t_1cb63af95ccf3f 114
+  s_760dfeb484d4c8::t_0abdeb914b611e 234-235
+  s_760dfeb484d4c8::t_408f7c5d25707a 169-172
+Assets/_Scripts/Battle/Unit/Unit.cs
+  s_760dfeb484d4c8::t_73ff963e962341 79
+Assets/_Scripts/Editor/Tool/ReplayRunner.MovementCollision.cs
+  s_760dfeb484d4c8::t_c4abcb4d05e643 64
+  s_760dfeb484d4c8::t_29f490af30a421 124,126,128,130
+docs/units/蒙德/西风旗帜.md
+  s_760dfeb484d4c8::t_6ddf97ec302070 18
+  s_760dfeb484d4c8::t_a8bd39889be571 14,22,24,37-45,52-53
+Assets/_Scripts/Battle/View/BattleHud.Deck.cs
+  s_760dfeb484d4c8::t_6f8c70296f903c 494-496
+  s_760dfeb484d4c8::t_517bd127ea048d 46
+  s_760dfeb484d4c8::t_d2b07c67d64f2a 262-263,265,267,269-273,278,280-281
+  s_760dfeb484d4c8::t_ed11d1470c2221 453
+  s_760dfeb484d4c8::t_f61f94d264dfa6 28
+  s_760dfeb484d4c8::t_5073d6391abe7d 287-289,291-293
+  s_760dfeb484d4c8::t_fef1ae4af42c8c 472,475,485-487,490
+  s_1756362bd41e77::t_a8788ce4caca84 497
+docs/17-代码架构指南.md
+  s_760dfeb484d4c8::t_ad1d073b560c08 269
+  s_760dfeb484d4c8::t_ecab34890fa52d 271-280
+  s_760dfeb484d4c8::t_e435bfb03bc55a 260-268,270
+docs/design-docs/active/2026-12-15-building-production-random-lines.md
+  s_760dfeb484d4c8::t_af3c5b1462ae5c 177-186
+  s_760dfeb484d4c8::t_fa0d83512adda8 3
+Assets/_Scripts/Battle/View/BattleHud.HandCards.cs
+  s_760dfeb484d4c8::t_cec32a76d5a520 191-195,200,208
+Assets/_Scripts/Battle/Flow/BattleSimState.cs
+  s_760dfeb484d4c8::t_0204636aef2a06 1869,1871-1875
+  s_760dfeb484d4c8::t_b6930b018a2c3f 646-650,652,669-671
+Assets/_Scripts/Battle/Flow/BuildingProductionSystem.cs
+  s_760dfeb484d4c8::t_bea1e241dc93a3 9,11
+  s_760dfeb484d4c8::t_8e8e16f5c8c137 80
+  s_760dfeb484d4c8::t_f7bfb87179a4b0 189-190
+  s_760dfeb484d4c8::t_f0938f77eca980 214,222-223
+  s_760dfeb484d4c8::t_d338fd6463bdb5 19,34-49,53-54,57-58,64,71,81-95,97-98,100-103,105-106,108-115,117-118,124-154
+  s_760dfeb484d4c8::t_dafc852fdd4413 155
+docs/units/蒙德/西风大教堂.md
+  s_760dfeb484d4c8::t_ebe0d98b10f5f0 18,25-28,32,34,44,50
+  s_760dfeb484d4c8::t_9111f182d4b4cf 43
+  s_760dfeb484d4c8::t_6ebdb2d5e8d1b6 51
+  s_760dfeb484d4c8::t_d3db5265feeb40 20-24
+docs/units/_模板与字段说明.md
+  s_760dfeb484d4c8::t_c5fc183715bb95 29
+Assets/_Scripts/Battle/Flow/BattleDeckBuilder.cs
+  s_760dfeb484d4c8::t_a9b5ac720593f5 60,63
+  s_760dfeb484d4c8::t_fed25f7bf0d771 29,38
+  s_760dfeb484d4c8::t_b2f23f6262f8b1 11-13
+  s_760dfeb484d4c8::t_e15cba775b1536 69
+  s_760dfeb484d4c8::t_9ee6e9c5132a8d 61-62
+Assets/_Scripts/Data/Battle/Unit/BuildingCommercialConfig.cs
+  s_760dfeb484d4c8::t_a1790b982ca221 55-56
+  s_760dfeb484d4c8::t_3a8eadc037915f 6,11
+docs/design-docs/active/2026-12-15-item-stacking-alchemy-charges.md
+  s_760dfeb484d4c8::t_f168dfd099f1e5 146
+  s_760dfeb484d4c8::t_06ee21f8d18410 271-278
+  s_760dfeb484d4c8::t_a28d8ff33cc748 3
+Assets/_Scripts/Battle/Flow/PlayerQuotaBrain.cs
+  s_760dfeb484d4c8::t_28a5bfa62f93f0 545
+docs/units/蒙德/猎鹿人餐馆.md
+  s_760dfeb484d4c8::t_b8be5eaa548b5c 17,19,24-28,34,36,45-46,52
+  s_760dfeb484d4c8::t_422fb054236d7e 53
+  s_760dfeb484d4c8::t_0ef2acd743ff43 21-23
+  s_760dfeb484d4c8::t_b27818a9f334c0 20
+Assets/_Scripts/Battle/Flow/BattleSession.cs
+  s_760dfeb484d4c8::t_82e09204fa0ea8 274-275
+docs/design-docs/active/2026-12-13-deck-hand-refinement.md
+  s_760dfeb484d4c8::t_84aeefa41bc791 33
+  s_760dfeb484d4c8::t_3675d3047a7fb3 71,74
+  s_760dfeb484d4c8::t_81206428820457 39-42,45,48-52
+Assets/Resources/Configs/UnitConfig.asset
+  s_760dfeb484d4c8::t_92fafc3cbcc697 3643,3646
+  s_760dfeb484d4c8::t_352aab321f4467 3875-3878
+  s_760dfeb484d4c8::t_80cbec7b0a71c4 3770,3773
+  s_760dfeb484d4c8::t_af80027a49b942 3995-3996
+  s_760dfeb484d4c8::t_06ba8b524e7acb 483
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "df6a86a04770c0a54f73f88f89d1c18ac95dcd2b",
+  "prompts": {},
+  "sessions": {
+    "s_1756362bd41e77": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "cde0c5e5-bd71-42eb-be7d-6f188017486c",
+        "model": "codefuse_official_channel/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    },
+    "s_760dfeb484d4c8": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "8769cc82-cf9d-49c5-8d3d-071072846f87",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
