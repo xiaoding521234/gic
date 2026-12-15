@@ -1,0 +1,20 @@
+docs/design-docs/active/2026-12-15-building-production-random-lines.md
+  s_760dfeb484d4c8::t_babe2c39989808 1-2,5-176
+  s_760dfeb484d4c8::t_dfe6ea4e582aa2 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3b5d7786d1db8688e07378a35cf74e9a6339f9a2",
+  "prompts": {},
+  "sessions": {
+    "s_760dfeb484d4c8": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "8769cc82-cf9d-49c5-8d3d-071072846f87",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
