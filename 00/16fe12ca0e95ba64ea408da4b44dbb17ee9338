@@ -1,0 +1,23 @@
+docs/design-docs/active/2026-12-15-item-stacking-alchemy-charges.md
+  s_760dfeb484d4c8::t_7c0051d74965e4 236-237
+  s_760dfeb484d4c8::t_f5b76cdd978ddc 89-94,96
+  s_760dfeb484d4c8::t_485bc0d35d8d49 110
+  s_760dfeb484d4c8::t_a6d9321b226c4e 3
+  s_760dfeb484d4c8::t_1dfb865fe0bd36 208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0016fe12ca0e95ba64ea408da4b44dbb17ee9338",
+  "prompts": {},
+  "sessions": {
+    "s_760dfeb484d4c8": {
+      "agent_id": {
+        "tool": "codefuse",
+        "id": "8769cc82-cf9d-49c5-8d3d-071072846f87",
+        "model": "codefuse_official_channel/Kimi-K3.1-Pro:glink_domestic"
+      },
+      "human_author": "xiaoding521234 <2205002727@qq.com>"
+    }
+  }
+}
