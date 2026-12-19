@@ -288,6 +288,16 @@ namespace GIC.Framework
             }
 
             save.progress.currentDeck = initialSaveConfig.defaultDeck;
+
+            // 初始卡组发牌顺序（可选）：写入 deckCardOrders，CardDeck.Rebuild 经 ApplyOrder 消费。
+            // 越界/空表跳过；不在本卡组内的条目由 ApplyOrder 自动忽略。
+            foreach (var entry in initialSaveConfig.initialDeckOrders)
+            {
+                if (entry == null || entry.cards == null || entry.cards.Count == 0) continue;
+                var orders = save.progress.deckCardOrders;
+                if (entry.deckId < 0 || entry.deckId >= orders.Count) continue;
+                orders[entry.deckId].cards = new List<CardId>(entry.cards);
+            }
         }
 
         private void DeleteSaveCopiesForTesting()

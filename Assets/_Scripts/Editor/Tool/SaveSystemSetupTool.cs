@@ -61,6 +61,12 @@ namespace GIC.Tool
             cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.Mizuki,     decks = new List<int> { 3 } });
             cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.Gorou,       decks = new List<int> { 3 } });
             cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.Kirara,      decks = new List<int> { 3 } });
+            // 非核心建筑各赠送 1 张（协议核心带 Core tag、不可入卡组，不列入）
+            cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.FavoniusBanner, decks = new List<int> { 0 } });
+            cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.GoodHunter });
+            cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.KnightsOfFavonius, decks = new List<int> { 0 } });
+            cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.FavoniusCathedral });
+            cfg.initialUnits.Add(new InitialSaveConfig.UnitEntry { unit = UnitName.AlchemyWorkshop, decks = new List<int> { 0 } });
 
             // ── 初始物品/货币 ──
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Mora,            count = 100, decks = new List<int> { 0 } }); // 蒙德新手卡组（卡组1）构筑：安柏/凯亚/芭芭拉/体力/摩拉
@@ -76,6 +82,21 @@ namespace GIC.Tool
             // ── 默认卡组与初始卡组名（2026-10-04：卡组1=蒙德新手卡组，初始选中也用它）──
             cfg.defaultDeck = 0;
             cfg.initialDeckNames.Add(new InitialSaveConfig.DeckNameEntry { deckId = 0, name = "蒙德新手卡组" });
+            cfg.initialDeckOrders.Add(new InitialSaveConfig.DeckOrderEntry
+            {
+                deckId = 0,
+                cards = new List<CardId>
+                {
+                    new CardId(UnitName.Amber),
+                    new CardId(ItemName.Mora),
+                    new CardId(UnitName.Kaeya),
+                    new CardId(ItemName.Stamina),
+                    new CardId(UnitName.Barbara),
+                    new CardId(UnitName.FavoniusBanner),
+                    new CardId(UnitName.AlchemyWorkshop),
+                    new CardId(UnitName.KnightsOfFavonius),
+                },
+            });
 
             AssetDatabase.CreateAsset(cfg, AssetPath);
             AssetDatabase.SaveAssets();

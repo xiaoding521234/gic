@@ -52,6 +52,21 @@ MonoBehaviour:
   - unit: 5003
     count: 1
     decks: 03000000
+  - unit: 3013
+    count: 1
+    decks: 00000000
+  - unit: 3014
+    count: 1
+    decks: 
+  - unit: 3015
+    count: 1
+    decks: 00000000
+  - unit: 3016
+    count: 1
+    decks: 
+  - unit: 3018
+    count: 1
+    decks: 00000000
   initialItems:
   - item: 1001
     count: 100
@@ -139,3 +154,22 @@ MonoBehaviour:
   initialDeckNames:
   - deckId: 0
     name: "\u8499\u5FB7\u65B0\u624B\u5361\u7EC4"
+  initialDeckOrders:
+  - deckId: 0
+    cards:
+    - cardType: 1
+      value: 3001
+    - cardType: 0
+      value: 1001
+    - cardType: 1
+      value: 3002
+    - cardType: 0
+      value: 1003
+    - cardType: 1
+      value: 3003
+    - cardType: 1
+      value: 3013
+    - cardType: 1
+      value: 3018
+    - cardType: 1
+      value: 3015

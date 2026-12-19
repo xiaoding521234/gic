@@ -67,5 +67,17 @@ namespace GIC.Data
         [Tooltip("新档卡组自定义名（deckId 直接寻址，无条目顺序依赖；未列出的卡组保持未命名，UI 显示本地化默认「卡组N」）。超长在建档时按 CardManager.MaxDeckNameLength 截断。")]
         [InspectorName("卡组命名条目")]
         public List<DeckNameEntry> initialDeckNames = new List<DeckNameEntry>();
+
+        [Serializable]
+        public class DeckOrderEntry
+        {
+            public int deckId = 0;
+            public List<CardId> cards = new List<CardId>();
+        }
+
+        [Header("初始卡组发牌顺序")]
+        [Tooltip("新档卡组内部发牌顺序（写入 SaveProgress.deckCardOrders，CardDeck.ApplyOrder 消费）；未列出的卡组沿用默认排序。")]
+        [InspectorName("卡组顺序条目")]
+        public List<DeckOrderEntry> initialDeckOrders = new List<DeckOrderEntry>();
     }
 }
