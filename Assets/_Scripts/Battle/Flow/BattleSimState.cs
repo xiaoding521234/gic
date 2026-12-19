@@ -1873,6 +1873,10 @@ namespace GIC.Battle
                         snapshotRes.buildingProductions.Add(line.Clone());
                 snapshotRes.buildingProductions.Sort((a, b) =>
                     string.CompareOrdinal(a.buildingUnitName, b.buildingUnitName));
+                snapshotRes.producedHandStateVersion = 1;
+                if (res.producedHand != null)
+                    foreach (var entry in res.producedHand)
+                        if (entry != null) snapshotRes.producedHand.Add(entry.Clone());
                 if (DeckRotationEnabled && DeckFor(kv.Key) is BattleCardBelt belt)
                 {
                     if (includeDeck) snapshotRes.deck = belt.Capture();

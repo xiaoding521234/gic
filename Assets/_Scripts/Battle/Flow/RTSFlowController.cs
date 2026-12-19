@@ -418,6 +418,9 @@ namespace GIC.Battle
                 return !_sim.DeckRotationEnabled;
             if (action.actionType == ActionType.ReorderDeck)
                 return _sim.DeckRotationEnabled && action.cardInstanceId > 0 && action.reorderTargetCardId > 0;
+            if (action.actionType == ActionType.PurchaseProducedCard && _sim.DeckRotationEnabled)
+                return action.buyCardValue > 0
+                    && (action.buyCardType == (int)CardType.Item || action.buyCardType == (int)CardType.Unit);
             if (BattleSimState.UsesDealtCard(action.actionType) && _sim.DeckRotationEnabled)
                 return action.cardInstanceId > 0 && action.cardGroup > 0;
 
@@ -634,7 +637,8 @@ namespace GIC.Battle
             }
             bool applied = _resolver.ResolveSubmittedAction(action);
             if (!IsReplay && action.cardRequestId != 0
-                && (BattleSimState.UsesDealtCard(action.actionType) || action.actionType == ActionType.ReorderDeck))
+                && (BattleSimState.UsesDealtCard(action.actionType) || action.actionType == ActionType.ReorderDeck
+                    || action.actionType == ActionType.PurchaseProducedCard))
                 OnDeckActionResolved?.Invoke(action, applied);
             if (!IsReplay && action.actionType == ActionType.DeployUnit && action.deployRequestId != 0)
                 OnPointDeploymentResolved?.Invoke(action, applied);
@@ -941,6 +945,15 @@ namespace GIC.Battle
                             foreach (char c in line.buildingUnitName) hash = hash * 31 + c;
                             hash = hash * 31 + line.productionGroupsRemaining;
                             hash = hash * 31 + (line.initialIntervalClaimed ? 1 : 0);
+                        }
+                    if (production?.producedHand != null)
+                        foreach (var entry in production.producedHand)
+                        {
+                            if (entry == null) continue;
+                            hash = hash * 31 + entry.cardType;
+                            hash = hash * 31 + entry.cardValue;
+                            hash = hash * 31 + entry.count;
+                            hash = hash * 31 + entry.durability;
                         }
                     if (sim.DeckFor(pid) is BattleCardBelt belt) hash = belt.AddToHash(hash);
                     continue;

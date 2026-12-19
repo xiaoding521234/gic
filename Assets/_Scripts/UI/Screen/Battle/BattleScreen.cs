@@ -577,12 +577,13 @@ namespace GIC.UI
         /// </summary>
 
         /// <summary>
-        /// 关闭快捷键先取消键盘技能瞄准；无瞄准时仍进入退出确认。
+        /// 关闭快捷键先取消键盘技能瞄准；右键落在手牌卡上=快速炼金（2026-12-20）；否则进入退出确认。
         /// 弹窗挂 IClosable 位于栈顶：弹窗期间再按 ESC/右键 = 取消弹窗。
         /// </summary>
         public override void Close()
         {
             if (_hud != null && _hud.CancelKeyboardSkillPress()) return;
+            if (_hud != null && _hud.TryQuickAlchemyFromRightClick()) return;
             ShowExitDialog();
         }
 

@@ -14,6 +14,76 @@ namespace GIC.Battle
         internal BattleCardBelt DeckFor(string playerId)
             => playerId != null && _deckBelts.TryGetValue(playerId, out var belt) ? belt : null;
 
+        /// <summary>手牌区展示的建筑产卡种数上限；超出部分顺延到下次有效轮换。</summary>
+        internal const int ProducedHandShowLimit = 2;
+
+        internal List<ProducedHandCardState> ProducedHandFor(string playerId)
+            => playerId != null && _resources.TryGetValue(playerId, out var res) ? res.producedHand : null;
+
+        internal static CardId ProducedHandCardId(ProducedHandCardState entry)
+            => entry == null ? default : new CardId((CardType)entry.cardType, entry.cardValue);
+
+        /// <summary>手牌区产卡队列中该卡种的待购总数（展示 + 顺延）。</summary>
+        internal int CountProducedHand(string playerId, CardId card)
+        {
+            var list = ProducedHandFor(playerId);
+            if (list == null) return 0;
+            int count = 0;
+            foreach (var entry in list)
+                if (entry != null && entry.cardType == (int)card.cardType && entry.cardValue == card.value)
+                    count += entry.count;
+            return count;
+        }
+
+        /// <summary>写入手牌区产卡队列：同卡种（类型/值/耐久）合并数量，否则追加到队尾等待展示。</summary>
+        internal ProducedHandCardState AddProducedHandCard(string playerId, CardId card, int count, int durability = 0)
+        {
+            if (string.IsNullOrEmpty(playerId) || card.value <= 0 || count <= 0) return null;
+            if (!_resources.TryGetValue(playerId, out var res)) return null;
+            res.producedHand ??= new List<ProducedHandCardState>();
+            foreach (var entry in res.producedHand)
+            {
+                if (entry == null || entry.cardType != (int)card.cardType || entry.cardValue != card.value
+                    || entry.durability != durability) continue;
+                entry.count += count;
+                return entry;
+            }
+            var created = new ProducedHandCardState
+            {
+                cardType = (int)card.cardType,
+                cardValue = card.value,
+                count = count,
+                durability = Math.Max(0, durability),
+            };
+            res.producedHand.Add(created);
+            return created;
+        }
+
+        /// <summary>有效轮换时过期本轮展示的产卡（队首最多 ProducedHandShowLimit 种）；顺延项前移成为新展示。</summary>
+        internal void ExpireShownProducedHand(string playerId)
+        {
+            var list = ProducedHandFor(playerId);
+            if (list == null || list.Count == 0) return;
+            list.RemoveRange(0, Math.Min(ProducedHandShowLimit, list.Count));
+        }
+
+        /// <summary>按卡种查找手牌区产卡条目；index &lt; ProducedHandShowLimit 才是当前展示项。</summary>
+        internal ProducedHandCardState FindProducedHandCard(string playerId, CardId card, out int index)
+        {
+            index = -1;
+            var list = ProducedHandFor(playerId);
+            if (list == null) return null;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var entry = list[i];
+                if (entry == null || entry.count <= 0 || entry.cardType != (int)card.cardType
+                    || entry.cardValue != card.value) continue;
+                index = i;
+                return entry;
+            }
+            return null;
+        }
+
         internal List<BuildingProductionState> BuildingProductionLinesFor(string playerId)
             => playerId != null && _resources.TryGetValue(playerId, out var res) ? res.buildingProductions : null;
 
@@ -75,12 +145,22 @@ namespace GIC.Battle
                     productions.Add(entry.Clone());
                 }
             productions.Sort((a, b) => string.CompareOrdinal(a.buildingUnitName, b.buildingUnitName));
+            var producedHand = new List<ProducedHandCardState>();
+            if (snapshot.producedHand != null)
+                foreach (var entry in snapshot.producedHand)
+                {
+                    if (entry == null || entry.count <= 0 || entry.cardValue <= 0 || entry.durability < 0
+                        || (entry.cardType != (int)CardType.Item && entry.cardType != (int)CardType.Unit)) return false;
+                    producedHand.Add(entry.Clone());
+                }
             _deckBelts[snapshot.playerId] = belt;
             res.mora = snapshot.mora;
             res.stamina = snapshot.stamina;
             res.characterCardReadyTick = snapshot.characterCardReadyTick;
             res.buildingProductionStateVersion = snapshot.buildingProductionStateVersion;
             res.buildingProductions = productions;
+            res.producedHandStateVersion = snapshot.producedHandStateVersion;
+            res.producedHand = producedHand;
             return true;
         }
 
@@ -96,9 +176,9 @@ namespace GIC.Battle
 
         internal static bool UsesDealtCard(ActionType type)
             => type is ActionType.DeployUnit or ActionType.UseItem or ActionType.EquipItem
-                or ActionType.AlchemizeCard or ActionType.PurchaseProducedCard;
+                or ActionType.AlchemizeCard;
 
-        internal const int AlchemyChargeIntervalTicks = 6 * BattleMetrics.TicksPerSecond;
+        internal const int AlchemyChargeIntervalTicks = 10 * BattleMetrics.TicksPerSecond;
 
         /// <summary>在输入结算前推进所有玩家的炼金充能；重复调用保持幂等。</summary>
         internal void AdvanceAlchemy(int tick)
@@ -121,19 +201,41 @@ namespace GIC.Battle
             return card.AsCardId().PurchaseCostOf(units, items);
         }
 
-        /// <summary>购买当前组中的待购产卡：只扣款并改来源，不消费卡牌、不触发手牌组轮换。</summary>
+        /// <summary>购买手牌区展示中的待购产卡：只扣款并把已购卡插到标准手牌末尾，不换组、不推进产线。</summary>
         internal bool TryPurchaseProduced(ActionData action, out int cost)
         {
             cost = 0;
             if (action == null) return false;
             var belt = DeckFor(action.playerId);
-            var card = belt?.FindDealt(action.cardInstanceId, action.cardGroup);
-            if (card == null || !card.IsProduced) return false;
-            cost = ProducedDueCost(card);
+            var list = ProducedHandFor(action.playerId);
+            if (belt == null || list == null || list.Count == 0) return false;
+            var cardId = new CardId((CardType)action.buyCardType, action.buyCardValue);
+            int index = -1;
+            for (int i = 0; i < list.Count; i++)
+            {
+                var entry = list[i];
+                if (entry != null && entry.count > 0 && entry.cardType == (int)cardId.cardType
+                    && entry.cardValue == cardId.value)
+                {
+                    index = i;
+                    break;
+                }
+            }
+            // 只有当前展示的前两种可以购买；顺延队列中的卡尚未出现。
+            if (index < 0 || index >= ProducedHandShowLimit) return false;
+            var shown = list[index];
+            var context = Wargame.Instance?.Context;
+            cost = cardId.PurchaseCostOf(context?.Get<UnitConfig>(), context?.Get<ItemConfig>());
             if (cost <= 0 || !TrySpendMora(action.playerId, cost)) return false;
-            if (belt.MarkPurchased(card)) return true;
-            ApplyMoraDelta(action.playerId, cost); // 防御性回滚；正常校验通过后 MarkPurchased 不会失败。
-            return false;
+            var purchased = belt.AppendPurchasedToDealt(cardId, shown.durability);
+            if (purchased == null)
+            {
+                ApplyMoraDelta(action.playerId, cost);
+                return false;
+            }
+            // 买空的展示槽保留到下次有效轮换统一过期；顺延项不得提前补位。
+            shown.count = Math.Max(0, shown.count - 1);
+            return true;
         }
 
         internal static int AlchemyMoraForStars(int stars) => stars switch

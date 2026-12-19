@@ -232,6 +232,7 @@ namespace GIC.Battle
             ExitAiming();
             DeselectUnit(); // → Idle（编辑前清瞄准/选中）
             CancelHandCardDrag(); // 手牌拖拽中断收口（决策五十四：编辑期全件强制可见，拖中卡须归位）
+            CancelShopCardDrag(immediate: true);
             ClosePopup();
             CloseHandCardDetail(); // 手牌卡详情随编辑态收口（统计面板随卡详情联动收——全屏遮罩让位编辑 UI）
             // 编辑期倒计时冻结不再直写：_layoutEditing 已入 BrowseUiOpen 聚合源，Update 每帧保持

@@ -112,6 +112,12 @@ namespace GIC.Battle
             if (action.actionType == ActionType.PurchaseProducedCard)
             {
                 if (!_sim.TryPurchaseProduced(action, out int purchaseCost)) return false;
+                var purchasedCard = new CardId((CardType)action.buyCardType, action.buyCardValue);
+                var gain = purchasedCard.cardType == CardType.Unit
+                    ? BattleCommand.CardGain(action.playerId, -1, 1, purchasedCard.value, 1,
+                        HandCardSource.PurchasedFreeDeploy)
+                    : BattleCommand.ItemGain(action.playerId, -1, 1, purchasedCard.value, 1,
+                        source: HandCardSource.PurchasedFreeDeploy);
                 PushSegment(new Segment
                 {
                     turnNumber = action.turnNumber,
@@ -121,6 +127,7 @@ namespace GIC.Battle
                     commands = new List<BattleCommand>
                     {
                         BattleCommand.StatChange(action.playerId, -1, 0, BattleCommand.StatKindMora, -purchaseCost),
+                        gain,
                     },
                 });
                 return true;

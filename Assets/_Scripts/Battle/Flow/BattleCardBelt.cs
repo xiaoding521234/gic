@@ -100,6 +100,26 @@ namespace GIC.Battle
             return added;
         }
 
+        /// <summary>
+        /// 购买手牌区产卡：新建已购实例并插入当前标准手牌末尾（扩展手牌），不轮换、不推进产线；
+        /// 下一轮换恢复两张。牌库游标保持不重复发到这张新卡。
+        /// </summary>
+        internal HandCard AppendPurchasedToDealt(CardId id, int durability = 0)
+        {
+            if (id.value <= 0) return null;
+            var card = new HandCard(id, 1, HandCardSource.PurchasedFreeDeploy)
+            {
+                durability = Math.Max(0, durability),
+                instanceId = ++_lastInstanceId,
+            };
+            int insertIndex = _cards.Count;
+            _cards.Add(card);
+            _dealt.Add(card);
+            if (insertIndex <= NextIndex) NextIndex++;
+            Revision++;
+            return card;
+        }
+
         /// <summary>物品同 ID、同耐久且购买状态相同才堆叠；普通与已购都属于已拥有。</summary>
         private static bool SameStack(HandCard a, HandCard b)
             => a != null && b != null && !a.IsUnit && !b.IsUnit && a.AsCardId() == b.AsCardId()

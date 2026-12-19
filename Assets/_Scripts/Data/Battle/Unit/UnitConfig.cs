@@ -317,18 +317,19 @@ namespace GIC.Data
 
             public int GetHPByStarLevel()
             {
-                // 2026-09-26 拍板：1★=100、2★=150（低星更脆）；3~5★ 维持原值
-                return starLevel switch { 1 => 100, 2 => 150, 3 => 200, 4 => 300, 5 => 600, _ => 200 };
+                // 2026-12-20 拍板：1★=100、2★=150；3★/4★=300、5★=800
+                return starLevel switch { 1 => 100, 2 => 150, 3 => 300, 4 => 300, 5 => 800, _ => 300 };
             }
 
             public int GetAttackByWeaponType()
             {
+                // 2026-12-20 拍板：所有武器默认攻击力统一为 50（原按武器分档 60/50/40 退役）
                 return weaponType switch
                 {
-                    WeaponType.Claymore => 60, WeaponType.Sword => 40,
-                    WeaponType.Polearm => 40, WeaponType.Gauntlet => 40,
-                    WeaponType.Catalyst => 60, WeaponType.Bow => 50,
-                    WeaponType.Gun => 50, _ => 40
+                    WeaponType.Claymore => 50, WeaponType.Sword => 50,
+                    WeaponType.Polearm => 50, WeaponType.Gauntlet => 50,
+                    WeaponType.Catalyst => 50, WeaponType.Bow => 50,
+                    WeaponType.Gun => 50, _ => 50
                 };
             }
 

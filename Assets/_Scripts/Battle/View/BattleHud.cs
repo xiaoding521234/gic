@@ -591,6 +591,7 @@ namespace GIC.Battle
         private void LateUpdate()
         {
             UpdateHandCardDrag(); // 在 EventSystem 采样后更新拖拽姿态与光泽
+            UpdateShopCardDrag(); // 商店卡拖拽（影子跟随/出牌区与手牌区判定）
             UpdateKeyboardSkillInput();
             RefreshConfirmedHud();
             UpdateHandCardPresentation();
@@ -674,7 +675,11 @@ namespace GIC.Battle
                 var resource = sim.GetResourceState(_myPlayerId);
                 bool moraChanged = _shownMora != (resource?.mora ?? 0);
                 RefreshMyResourceChips(resource);
-                RefreshHand(sim.GetHand(_myPlayerId));
+                bool rotated = RefreshHand(sim.GetHand(_myPlayerId));
+                RefreshProducedHand(rotated);
+                RefreshHandPreview(rotated);
+                RefreshShopPreview(rotated);
+                TryConsumePendingShopPlay(); // 拖到出牌区：购买回执重建出手牌后自动抬起并打出
 
                 bool rosterChanged = _hudRosterRevision != player.UnitRosterRevision;
                 bool cooling = sim.IsCharacterCardCoolingDown(_myPlayerId);
@@ -698,7 +703,7 @@ namespace GIC.Battle
             }
         }
 
-        private void RefreshHand(IReadOnlyList<HandCard> hand)
+        private bool RefreshHand(IReadOnlyList<HandCard> hand)
         {
             int count = hand?.Count ?? 0;
             if (_shownHandCount != count)
@@ -708,7 +713,9 @@ namespace GIC.Battle
                 _handTextCombiner?.AddEntry(new LocalizedString("UIText", "Battle_DealZone"));
                 _handTextCombiner?.AddStaticEntry(" ×" + count);
             }
-            if (_handContent == null) return;
+            var pendingPurchase = _pendingPurchaseFlight;
+            _pendingPurchaseFlight = null;
+            if (_handContent == null) return false;
             int deal = _session?.Sim?.DeckFor(_myPlayerId)?.Group ?? 0;
             bool rotated = _shownDeal != deal;
             bool rebuild = rotated || _shownHand.Count != count;
@@ -726,7 +733,7 @@ namespace GIC.Battle
                 if (rotated) _handDisplayOrder.Clear();
                 _shownHand.Clear();
                 if (hand != null) foreach (var entry in hand) _shownHand.Add(entry.Clone());
-                RebuildHandCards(hand ?? Array.Empty<HandCard>(), rotated);
+                RebuildHandCards(hand ?? Array.Empty<HandCard>(), rotated, pendingPurchase);
             }
             for (int i = 0; i < count; i++)
             {
@@ -736,6 +743,7 @@ namespace GIC.Battle
                 if (_handItemCards.TryGetValue((entry.AsItemName(), entry.durability, entry.source, entry.instanceId), out var card))
                     RefreshHandItemCount(card, entry);
             }
+            return rotated && rebuild;
         }
 
         // PhaseKey 已退役（2026-11-04 决策九十五 P4：回合中枢/阶段徽章随回合数显示退役）
@@ -747,9 +755,19 @@ namespace GIC.Battle
         /// 每选择阶段头随快照重建（Card 淡入被 OnlyDisplay 跳过，无闪烁）。
         /// 2026-09-23 审查 R1：滚动壳（HandCards→HandScroll→HandViewport→HandContent 四层）上移
         /// BattleHud.prefab 的 hand 槽内——本方法只建卡条目；壳寻址=ResolveMiscWidgets，缺失已 Warn</summary>
-        private void RebuildHandCards(IReadOnlyList<HandCard> hand, bool rotated)
+        private void RebuildHandCards(IReadOnlyList<HandCard> hand, bool rotated, PendingPurchaseFlight pendingPurchase)
         {
             if (_handContent == null) return; // 壳未寻到（prefab 缺 HandCards），手牌不显示
+
+            int oldCount = _handCardSlots.Count;
+            var oldPositions = new Dictionary<string, Vector3>();
+            for (int i = 0; i < _handCardSlots.Count; i++)
+            {
+                var s = _handCardSlots[i];
+                if (s.rt != null && s.rt.parent == _handContent) oldPositions[s.key] = s.rt.position;
+            }
+            Dictionary<string, PreviewFlight> previewFlights = rotated
+                ? CapturePreviewFlights(_handPreviewCards, _handContent) : null;
 
             SettleHandCardsOnRebuild(); // 拖拽/飞行/打出态收口（决策五十四：重建将销毁全部 wrapper）
 
@@ -782,7 +800,8 @@ namespace GIC.Battle
                 }
             }
             int count = orderedEntries.Count;
-            if (_handScroll != null) _handScroll.enabled = count > BattleCardBelt.GroupSize;
+            // 手牌不滚动：槽宽=行宽，由 HandCluster 的布局组向左展开（禁止重新启用 ScrollRect，否则它会重置 HandContent 位置）。
+            if (_handScroll != null) _handScroll.enabled = false;
 
             if (_handCardPrefab == null)
                 _handCardPrefab = Resources.Load<GameObject>("Prefabs/Backpack/Card");
@@ -800,6 +819,9 @@ namespace GIC.Battle
             // "1 张卡也能滑动"；宽于视口=正常滚动），卡排相对 content 中心对称排；
             // 高=手牌窗口高+底裕（2026-10-19 窗口顶加高防裁角标，行顶距=手牌行顶距单源）
             _handContent.sizeDelta = new Vector2(rowWidth + 120f, 手牌窗口高 + 手牌内容底裕量);
+            _handContent.anchoredPosition = Vector2.zero; // 手牌行在槽内居中（槽宽=行宽，右缘由布局组锚定在炼金台左侧）
+            if (_handCardsRect != null) _handCardsRect.sizeDelta = new Vector2(rowWidth, 手牌窗口高);
+            RebuildBottomLayout(); // 先让布局组把新槽位摆好，后续飞入动画再按最终内容中心换算起点
             int builtIndex = 0; // 实铺序（无配置条目跳过不留洞——拖拽槽位公式同源，决策五十四）
             for (int i = 0; i < count; i++)
             {
@@ -910,7 +932,16 @@ namespace GIC.Battle
                     handEntry.durability, handEntry.source, handEntry.instanceId);
                 builtIndex++;
             }
-            if (rotated) AnimateIncomingDeal();
+            if (rotated)
+            {
+                AnimateIncomingDeal(previewFlights);
+            }
+            else
+            {
+                AnimateHandRekey(oldPositions, pendingPurchase, count);
+            }
+            if (oldCount == 0) ApplyBottomLayoutNow();
+            else RebuildBottomLayout();
             WriteBackHandDisplayOrder(); // 显示序缓存=本次实铺序（剪除已不存在的键；拖拽重排经此跨重建保持）
             RefreshHandCardPlayStates(); // 打出条件变暗初刷（后续随资源链/快照刷新，2026-10-23）
         }
@@ -966,13 +997,9 @@ namespace GIC.Battle
             if (_handCardsRect == null || _canvas == null) return;
             if (!手牌自动下沉)
             {
-                // 功能暂停（2026-10-04 拍板「暂时移除」）：手牌恒升起态——归零一次暂停前写入的
-                // 下沉偏移/进度（编辑器热切换守卫；恒等式随之成立，开关恢复 true 从升起位平滑沉下）
-                if (_handCardsRect.anchoredPosition != Vector2.zero)
-                {
-                    _handCardsRect.anchoredPosition = Vector2.zero;
-                    _handSinkCanvas = 0f;
-                }
+                // 功能暂停（2026-10-04 拍板「暂时移除」）：手牌恒升起态。
+                // 注意：HandCards 位置现由 HandCluster 布局组驱动，此处不得写 anchoredPosition（会与布局组打架）。
+                _handSinkCanvas = 0f;
                 return;
             }
             var canvasRt = (RectTransform)_canvas.transform;

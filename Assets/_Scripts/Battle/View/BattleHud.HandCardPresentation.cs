@@ -244,6 +244,41 @@ namespace GIC.Battle
             if (!SubmitDealtCardAction(action, slot)) ShowBattleToast("Battle_DeployUnavailable");
         }
 
+        /// <summary>
+        /// 右键点击手牌卡快速炼金（2026-12-20）：右键默认绑定 CloseUI（会走 BattleScreen.Close 开退出确认），
+        /// 由 BattleScreen.Close 先询问本方法；指针落在手牌卡上时消费右键并直接提交炼金，不再弹退出确认。
+        /// </summary>
+        internal bool TryQuickAlchemyFromRightClick()
+        {
+            if (!Input.GetMouseButtonDown(1)) return false;
+            if (_canvas == null || _handCardSlots.Count == 0) return false;
+            if (!InDealZoneState || DeckBackpackOpen || CombatInputBlocked || _layoutEditing) return false;
+            if (_handDrag != null || _shopDrag != null) return false;
+            Vector2 screen = Input.mousePosition;
+            HandCardSlot hit = null;
+            for (int i = _handCardSlots.Count - 1; i >= 0; i--)
+            {
+                var s = _handCardSlots[i];
+                if (s?.rt == null || !s.rt.gameObject.activeInHierarchy) continue;
+                if (!RectTransformUtility.RectangleContainsScreenPoint(s.rt, screen, null)) continue;
+                hit = s;
+                break;
+            }
+            if (hit == null) return false;
+            if (hit.longPress != null && hit.longPress.ConsumeLongPress()) return true;
+            if (_pendingCardRequest != 0) return true; // 请求在途：吞掉右键，不开退出确认
+            if (HandCardDetailOpen) CloseHandCardDetail();
+            if (PopupOpen) ClosePopup();
+            if (!SubmitAlchemy(hit))
+            {
+                if (MyDeck is BattleCardBelt belt && belt.AlchemyCharges <= 0)
+                    SetTip("Battle_AlchemyCooling");
+                else
+                    ShowBattleToast("Battle_DeckActionRejected");
+            }
+            return true;
+        }
+
         private bool FindQuickDeployPoint(UnitConfig.UnitData data, out Vector2Int point)
         {
             point = default;

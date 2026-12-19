@@ -63,14 +63,14 @@ namespace GIC.Editor
                 && belt.Materials.Count == 0, "技能材料不能改动本组手牌");
             Expect(belt.Alchemize(first, 15) && !belt.Cards.Contains(first) && belt.AlchemyCharges == 4,
                 "炼金必须销毁精确卡实例并扣除一次次数");
-            belt.AdvanceAlchemy(119);
-            Expect(belt.AlchemyCharges == 4, "六秒充能未到最后一拍前不得提前恢复");
-            belt.AdvanceAlchemy(120);
-            Expect(belt.AlchemyCharges == 5, "第 120 拍必须恢复一次炼金");
+            belt.AdvanceAlchemy(199);
+            Expect(belt.AlchemyCharges == 4, "十秒充能未到最后一拍前不得提前恢复");
+            belt.AdvanceAlchemy(200);
+            Expect(belt.AlchemyCharges == 5, "第 200 拍必须恢复一次炼金");
             var export = JsonUtility.FromJson<BattleDeckState>(JsonUtility.ToJson(belt.Capture()));
             Expect(BattleCardBelt.TryRestore(export, out var restore) && restore.AddToHash(13) == belt.AddToHash(13),
                 "快照往返必须保留牌序、下一发位置、实例、堆叠数量与炼金充能");
-            Expect(restore.Alchemize(restore.Dealt[0], 121) && restore.AlchemyCharges == 4,
+            Expect(restore.Alchemize(restore.Dealt[0], 201) && restore.AlchemyCharges == 4,
                 "仍有次数时不存在旧五秒冷却，可以连续炼金并轮换");
             Expect(Enumerable.Range(1, 5).Select(BattleSimState.AlchemyMoraForStars)
                 .SequenceEqual(new[] { 1, 2, 10, 20, 30 }), "炼金回收金额与星级表不符");
@@ -191,27 +191,27 @@ namespace GIC.Editor
             belt.Append(ItemName.Mora, 100, 0, HandCardSource.Regular);
             belt.Append(ItemName.Stamina, 100, 0, HandCardSource.Regular);
             belt.DealIfEmpty();
-            Expect(belt.AlchemyCharges == 5 && belt.NextAlchemyChargeTick == 120,
-                "炼金初始必须为五次，首次充能为第 120 拍");
-            belt.AdvanceAlchemy(119);
-            Expect(belt.AlchemyCharges == 5, "第 119 拍不得恢复炼金次数");
-            belt.AdvanceAlchemy(120);
-            Expect(belt.AlchemyCharges == 6, "第 120 拍必须恢复炼金次数");
-            belt.AdvanceAlchemy(600);
+            Expect(belt.AlchemyCharges == 5 && belt.NextAlchemyChargeTick == 200,
+                "炼金初始必须为五次，首次充能为第 200 拍");
+            belt.AdvanceAlchemy(199);
+            Expect(belt.AlchemyCharges == 5, "第 199 拍不得恢复炼金次数");
+            belt.AdvanceAlchemy(200);
+            Expect(belt.AlchemyCharges == 6, "第 200 拍必须恢复炼金次数");
+            belt.AdvanceAlchemy(1000);
             Expect(belt.AlchemyCharges == 10 && belt.NextAlchemyChargeTick == 0,
                 "炼金次数必须封顶十次，满池不保留待充能拍");
             for (int i = 0; i < 10; i++)
                 Expect(belt.Alchemize(belt.Dealt[0], 600 + i * 10), $"第 {i + 1} 次连续炼金应成功");
-            Expect(belt.AlchemyCharges == 0 && belt.NextAlchemyChargeTick == 720,
-                "满池首次消耗开始六秒计时，后续不同拍消耗不得重置充能");
-            Expect(!belt.Alchemize(belt.Dealt[0], 699), "零次时不得继续炼金");
-            belt.AdvanceAlchemy(719);
+            Expect(belt.AlchemyCharges == 0 && belt.NextAlchemyChargeTick == 800,
+                "满池首次消耗开始十秒计时，后续不同拍消耗不得重置充能");
+            Expect(!belt.Alchemize(belt.Dealt[0], 799), "零次时不得继续炼金");
+            belt.AdvanceAlchemy(799);
             Expect(belt.AlchemyCharges == 0, "耗尽后的充能不得提前到达");
-            belt.AdvanceAlchemy(720);
-            Expect(belt.AlchemyCharges == 1, "耗尽后第 120 拍应恢复一次");
+            belt.AdvanceAlchemy(800);
+            Expect(belt.AlchemyCharges == 1, "耗尽后第 200 拍应恢复一次");
             var export = JsonUtility.FromJson<BattleDeckState>(JsonUtility.ToJson(belt.Capture()));
             Expect(BattleCardBelt.TryRestore(export, out var restore)
-                && restore.AlchemyCharges == 1 && restore.NextAlchemyChargeTick == 840
+                && restore.AlchemyCharges == 1 && restore.NextAlchemyChargeTick == 1000
                 && restore.AddToHash(23) == belt.AddToHash(23), "零次以上的合法充能态必须可快照恢复且哈希一致");
         }
 
@@ -291,29 +291,30 @@ namespace GIC.Editor
             Expect(host.Flow.OnSubmitAction(use) && host.Flow.OnSubmitAction(burn), "同批测试输入未排入");
             Advance(host.Flow.CurrentTick + BattleMetrics.InputDelayTicks + 1);
             var flag = new CardId(UnitName.FavoniusBanner);
-            Expect(belt.Group == startGroup + 1 && belt.Cards.Count == 3 && belt.AlchemyCharges == 5
-                && belt.CountProduced(flag) == 1 && belt.Cards.All(c => c.instanceId != wine),
-                "首次轮换须产一面旗帜；同组晚到的炼金必须失效");
-            var producedFlag = belt.Cards.First(card => card.IsProduced && card.AsCardId() == flag);
-            int purchaseGroup = belt.Group, purchaseNextIndex = belt.NextIndex;
-            int purchaseCost = BattleSimState.ProducedDueCost(producedFlag);
+            Expect(belt.Group == startGroup + 1 && belt.Cards.Count == 2 && belt.AlchemyCharges == 5
+                && host.Sim.CountProducedHand(player, flag) == 1
+                && belt.Cards.All(c => !c.IsProduced) && belt.Cards.All(c => c.instanceId != wine),
+                "首次轮换须产一面旗帜进入手牌区商店区（不进牌库）；同组晚到的炼金必须失效");
+            var producedFlag = host.Sim.ProducedHandFor(player).First();
+            int purchaseGroup = belt.Group;
+            int purchaseCost = BattleSimState.ProducedDueCost(new HandCard(flag, 1, HandCardSource.Produced));
             int moraBeforePurchase = host.Sim.GetMora(player);
             var purchase = new ActionData { actionType = ActionType.PurchaseProducedCard, playerId = player,
-                cardInstanceId = producedFlag.instanceId, cardGroup = purchaseGroup };
+                buyCardType = producedFlag.cardType, buyCardValue = producedFlag.cardValue };
             Expect(host.Flow.OnSubmitAction(purchase), "待购卡购买未排入");
             Advance(host.Flow.CurrentTick + BattleMetrics.InputDelayTicks + 1);
-            Expect(producedFlag.HasFreeDeploy && belt.CountProduced(flag) == 0
-                && belt.Group == purchaseGroup && belt.NextIndex == purchaseNextIndex
-                && belt.Dealt.Contains(producedFlag) && host.Sim.GetMora(player) == moraBeforePurchase - purchaseCost,
-                "联机购买须扣款并转为已购卡，且不得换组或移动牌库游标");
+            Expect(host.Sim.CountProducedHand(player, flag) == 0 && belt.Group == purchaseGroup
+                && belt.Dealt.Count == 3 && belt.Dealt[2].AsCardId() == flag && belt.Dealt[2].HasFreeDeploy
+                && host.Sim.GetMora(player) == moraBeforePurchase - purchaseCost,
+                "联机购买须扣款并把已购卡插到标准手牌末尾，且不得换组");
             int rewardMora = host.Sim.GetMora(player);
             int liveApple = belt.Dealt.Single(c => c.AsItemName() == ItemName.Apple).instanceId;
             burn.cardGroup = belt.Group;
             burn.cardInstanceId = liveApple;
             Expect(host.Flow.OnSubmitAction(burn), "纯炼金未排入");
             Advance(host.Flow.CurrentTick + BattleMetrics.InputDelayTicks + 1);
-            Expect(belt.Cards.Count == 3 && belt.Group == startGroup + 2 && host.Sim.GetMora(player) == rewardMora + 1
-                && belt.CountProduced(flag) == 0 && belt.AlchemyCharges == 4
+            Expect(belt.Group == startGroup + 2 && host.Sim.GetMora(player) == rewardMora + 1
+                && host.Sim.CountProducedHand(player, flag) == 0 && belt.AlchemyCharges == 4
                 && belt.NextAlchemyChargeTick > host.Flow.CurrentTick,
                 "已购旗帜不占待购上限；堆叠物品炼金只减一个、换组、入账并扣一次次数");
 
@@ -338,19 +339,19 @@ namespace GIC.Editor
             using var replay = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat, networked: true, host: false, replay: true);
             foreach (var side in new[] { host, client, replay })
             {
-                side.Sim.GainDeckCard(player, ItemName.Apple, 3, source: HandCardSource.Produced);
+                side.Sim.AddProducedHandCard(player, ItemName.Apple, 3);
                 side.Sim.GainDeckCard(player, UnitName.Amber, 1, source: HandCardSource.InitialInfinite);
+                side.Sim.GainDeckCard(player, UnitName.Kaeya, 1, source: HandCardSource.InitialInfinite);
                 side.Sim.DealEmptyHands();
                 side.Sim.ApplyMoraDelta(player, 100);
             }
             var belt = host.Sim.DeckFor(player);
-            var pending = belt.Dealt[0];
-            int group = belt.Group, nextIndex = belt.NextIndex;
+            int group = belt.Group;
             int mora = host.Sim.GetMora(player);
-            int cost = BattleSimState.ProducedDueCost(pending);
+            int cost = BattleSimState.ProducedDueCost(new HandCard(new CardId(ItemName.Apple), 1, HandCardSource.Produced));
             var purchase = new ActionData { playerId = player, actionType = ActionType.PurchaseProducedCard,
-                cardInstanceId = pending.instanceId, cardGroup = group };
-            Expect(host.Flow.OnSubmitAction(purchase), "待购堆购买输入未排入联机批");
+                buyCardType = (int)CardType.Item, buyCardValue = (int)ItemName.Apple };
+            Expect(host.Flow.OnSubmitAction(purchase), "商店区拆堆购买输入未排入联机批");
             int until = host.Flow.CurrentTick + BattleMetrics.InputDelayTicks + 1;
             while (host.Flow.CurrentTick < until)
             {
@@ -360,12 +361,14 @@ namespace GIC.Editor
                 Expect(replay.Flow.StepReplay(copy) && SameState(host.Sim, client.Sim) && SameState(host.Sim, replay.Sim),
                     $"拆堆购买在第 {tick} 拍出现 Host/客户端/回放分叉");
             }
-            Expect(pending.count == 2 && pending.IsProduced && belt.Group == group
-                && belt.NextIndex == nextIndex + 1 && belt.Dealt.Count == 3 && belt.Dealt[0] == pending
-                && belt.Dealt[1].HasFreeDeploy && belt.Dealt[1].count == 1
-                && belt.CountProduced(ItemName.Apple) == 2 && host.Sim.GetMora(player) == mora - cost
+            var produced = host.Sim.ProducedHandFor(player);
+            Expect(produced.Count == 1 && produced[0].count == 2 && belt.Group == group
+                && belt.Dealt.Count == 3 && belt.Dealt[2].HasFreeDeploy
+                && belt.Dealt[2].AsCardId() == (CardId)ItemName.Apple && belt.Dealt[2].count == 1
+                && host.Sim.CountProducedHand(player, ItemName.Apple) == 2
+                && host.Sim.GetMora(player) == mora - cost
                 && client.Sim.DeckFor(player).Dealt.Count == 3 && replay.Sim.DeckFor(player).Dealt.Count == 3,
-                "拆堆购买须保留两个待购、在原槽后插入一个已购，且不轮换并保持三端一致");
+                "商店区拆堆购买须保留两个待购、把已购一个插到标准手牌末尾，且不轮换并保持三端一致");
         }
 
         private static void CheckEquipAction()
@@ -402,7 +405,6 @@ namespace GIC.Editor
             var flag = new CardId(UnitName.FavoniusBanner);
             f.Sim.GainDeckCard(player, UnitName.Kaeya, 1, source: HandCardSource.InitialInfinite);
             f.Sim.GainDeckCard(player, UnitName.Amber, 1, source: HandCardSource.InitialInfinite);
-            f.Sim.GainDeckCard(player, flag, 1, source: HandCardSource.Regular);
             f.Sim.DealEmptyHands();
             var belt = f.Sim.DeckFor(player);
             var core = f.Sim.SortedUnits().Select(pair => pair.Value).First(unit =>
@@ -419,32 +421,37 @@ namespace GIC.Editor
             }
 
             Rotate();
-            var produced = belt.Cards.First(card => card.IsProduced && card.AsCardId() == flag);
-            Expect(belt.Count(flag) == 2 && belt.CountProduced(flag) == 1
-                && core.ProductionGroupsRemaining == 20 && belt.Dealt.Contains(produced),
-                "普通来源不占待购上限，首次轮换须产旗并插队到当前组");
+            var shown = f.Sim.ProducedHandFor(player);
+            Expect(shown.Count == 1 && shown[0].cardValue == flag.value && shown[0].count == 1
+                && belt.Cards.All(card => !card.IsProduced) && core.ProductionGroupsRemaining == 20,
+                "首次有效轮换须产旗进入手牌区商店区（不进牌库），并重置二十次周期");
             Rotate();
-            Expect(belt.CountProduced(flag) == 1 && core.ProductionGroupsRemaining == 20,
-                "待购旗帜仍在牌库时，后续轮换不得消耗二十次计数");
-            while (!belt.Dealt.Contains(produced)) Rotate();
+            Expect(f.Sim.CountProducedHand(player, flag) == 0 && core.ProductionGroupsRemaining == 19,
+                "展示过的产卡下次有效轮换必须消失，未到周期不得再产");
+            for (int i = 0; i < 18; i++) Rotate();
+            Expect(core.ProductionGroupsRemaining == 1 && f.Sim.CountProducedHand(player, flag) == 0,
+                "核心第二十次有效轮换前不得提前产卡");
+            Rotate();
+            Expect(f.Sim.CountProducedHand(player, flag) == 1 && core.ProductionGroupsRemaining == 20,
+                "核心第二十次有效轮换须再次产旗并重置周期");
 
-            int group = belt.Group, nextIndex = belt.NextIndex;
-            f.Sim.ApplyMoraDelta(player, 1000);
+            int group = belt.Group;
             int mora = f.Sim.GetMora(player);
-            int expectedCost = BattleSimState.ProducedDueCost(produced);
+            f.Sim.ApplyMoraDelta(player, 1000);
+            int expectedCost = BattleSimState.ProducedDueCost(new HandCard(flag, 1, HandCardSource.Produced));
             var purchase = new ActionData { playerId = player, actionType = ActionType.PurchaseProducedCard,
-                cardInstanceId = produced.instanceId, cardGroup = belt.Group };
+                buyCardType = (int)CardType.Unit, buyCardValue = flag.value };
             Expect(f.Sim.TryPurchaseProduced(purchase, out int cost) && cost == expectedCost
-                && f.Sim.GetMora(player) == mora - expectedCost && produced.HasFreeDeploy
-                && BattleSimState.ProducedDueCost(produced) == 0 && belt.CountProduced(flag) == 0
-                && belt.Group == group && belt.NextIndex == nextIndex && belt.Dealt.Contains(produced)
+                && f.Sim.GetMora(player) == mora + 1000 - expectedCost
+                && f.Sim.CountProducedHand(player, flag) == 0 && belt.Group == group
+                && belt.Dealt.Count == 3 && belt.Dealt[2].AsCardId() == flag && belt.Dealt[2].HasFreeDeploy
                 && core.ProductionGroupsRemaining == 20,
-                "购买只扣款并转为已购卡，不得换组、移动游标或消耗卡牌");
+                "购买只扣款并把已购卡插到标准手牌末尾，不得换组、消费卡牌或消耗产线周期");
             for (int i = 0; i < 19; i++) Rotate();
-            Expect(belt.CountProduced(flag) == 0 && core.ProductionGroupsRemaining == 1,
+            Expect(f.Sim.CountProducedHand(player, flag) == 0 && core.ProductionGroupsRemaining == 1,
                 "已购卡不占产卡上限，核心第二十次有效轮换前不得提前产卡");
             Rotate();
-            Expect(belt.CountProduced(flag) == 1 && core.ProductionGroupsRemaining == 20,
+            Expect(f.Sim.CountProducedHand(player, flag) == 1 && core.ProductionGroupsRemaining == 20,
                 "核心第二十次有效轮换须产卡并重置周期");
         }
 
@@ -470,11 +477,12 @@ namespace GIC.Editor
             var production = new BuildingProductionSystem(f.Sim);
             production.AdvanceConstructionTick();
             DisableCoreProduction(f.Sim, player);
-            Expect(restaurant.ProductionGroupsRemaining == 5 && belt.Cards.All(card => !card.IsProduced),
+            Expect(restaurant.ProductionGroupsRemaining == 5 && f.Sim.ProducedHandFor(player).Count == 0
+                && belt.Cards.All(card => !card.IsProduced),
                 "餐馆周期应为五次轮换，完工不得立即产卡");
             f.Sim.CurrentTick += 10000;
             production.AdvanceConstructionTick();
-            Expect(belt.Cards.All(card => !card.IsProduced), "现实时间流逝不得触发周期产卡");
+            Expect(f.Sim.ProducedHandFor(player).Count == 0, "现实时间流逝不得触发周期产卡");
 
             void Rotate()
             {
@@ -482,23 +490,19 @@ namespace GIC.Editor
                 production.AdvanceGroup(player);
             }
             for (int i = 0; i < 4; i++) Rotate();
-            Expect(restaurant.ProductionGroupsRemaining == 1 && belt.Cards.All(card => !card.IsProduced),
+            Expect(restaurant.ProductionGroupsRemaining == 1 && f.Sim.ProducedHandFor(player).Count == 0,
                 "餐馆不得提前于第五次有效轮换产卡");
             Rotate();
-            var producedCards = belt.Cards.Where(card => card.IsProduced).ToArray();
-            Expect(producedCards.Length == 2 && producedCards.Select(card => card.AsCardId()).Distinct().Count() == 2
-                && restaurant.ProductionGroupsRemaining == 5 && belt.Dealt.All(card => card.IsProduced)
-                && f.Sim.GetMora(player) == 0,
-                "第五次轮换须随机两种各产一个并插队，入库不扣摩拉且来源为 Produced");
-            for (int i = 0; i < 5; i++) Rotate();
-            producedCards = belt.Cards.Where(card => card.IsProduced).ToArray();
-            Expect(producedCards.Length == 4 && producedCards.Sum(card => card.count) == 4
-                && producedCards.Select(card => card.AsCardId()).Distinct().Count() == 4,
-                "满额品种必须退出随机，下一次应产出剩余两种食材");
-            for (int i = 0; i < 5; i++) Rotate();
-            Expect(belt.Cards.Where(card => card.IsProduced).Sum(card => card.count) == 4
-                && restaurant.ProductionGroupsRemaining == 5, "全部品种满上限时不得增加待购数量或消耗轮换计数");
-            Expect(BattleSimState.ProducedDueCost(producedCards[0]) == CardIdPurchaseExtensions.MoraValueOfStar(1)
+            var producedCards = f.Sim.ProducedHandFor(player).ToArray();
+            Expect(producedCards.Length == 2 && producedCards.Select(entry => entry.cardValue).Distinct().Count() == 2
+                && producedCards.All(entry => entry.count == 1) && restaurant.ProductionGroupsRemaining == 5
+                && belt.Cards.All(card => !card.IsProduced) && f.Sim.GetMora(player) == 0,
+                "第五次轮换须随机两种各产一个进入手牌区商店区，不进牌库、不扣摩拉");
+            Rotate();
+            Expect(f.Sim.ProducedHandFor(player).Count == 0 && restaurant.ProductionGroupsRemaining == 4,
+                "展示过的产卡下次轮换必须消失");
+            Expect(BattleSimState.ProducedDueCost(new HandCard(new CardId(ItemName.Apple), 1, HandCardSource.Produced))
+                == CardIdPurchaseExtensions.MoraValueOfStar(1)
                 && BattleSimState.ProducedDueCost(new HandCard(new CardId(ItemName.Apple), 1)) == 0,
                 "待购卡价格=星级摩拉价值；普通物品卡仍免费打出");
         }
@@ -529,16 +533,16 @@ namespace GIC.Editor
                     && second.ProductionGroupsRemaining == 3, "第二座餐馆不得重置共享倒计时");
                 for (int i = 0; i < 3; i++) Rotate();
                 var food = first.RawData.commercialConfig.stockCards.Select(output => output.card).ToArray();
-                Expect(food.Sum(id => belt.CountProduced(id)) == 4 && line.productionGroupsRemaining == 5,
-                    "两座餐馆须各自随机两种，合计四个物品，共享倒计时只倒数一次");
-                for (int cycle = 0; cycle < 8 && food.Sum(id => belt.CountProduced(id)) < 8; cycle++)
-                    for (int i = 0; i < 5; i++) Rotate();
-                Expect(food.Sum(id => belt.CountProduced(id)) == 8
-                    && food.All(id => belt.CountProduced(id) <= 2),
-                    "随机可跨建筑或周期重复，但任何品种不得超过双倍上限，且最终必须填满八份额度");
-                for (int i = 0; i < 5; i++) Rotate();
-                Expect(food.Sum(id => belt.CountProduced(id)) == 8 && line.productionGroupsRemaining == 5,
-                    "全部达到双倍上限后必须暂停产出和共享计数");
+                var produced = f.Sim.ProducedHandFor(player).ToArray();
+                int producedTotal = produced.Sum(entry => entry.count);
+                Expect(producedTotal == 3 && line.productionGroupsRemaining == 5
+                    && produced.All(entry => entry.count <= 2),
+                    "两座餐馆到点：第 1 座随机两种各 1、第 2 座只随机一种 ×1，合计三张且不超双倍上限");
+                int shownTotal = produced.Take(BattleSimState.ProducedHandShowLimit).Sum(entry => entry.count);
+                Rotate();
+                Expect(f.Sim.ProducedHandFor(player).Sum(entry => entry.count) == producedTotal - shownTotal
+                    && line.productionGroupsRemaining == 4,
+                    "下次轮换展示过的产卡消失，只保留顺延队列");
             }
 
             using (var f = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat))
@@ -566,30 +570,32 @@ namespace GIC.Editor
                 production.AdvanceConstructionTick();
                 Expect(line.productionGroupsRemaining == 3 && line.initialIntervalClaimed,
                     "拆后重建不得重置倒计时或重领首次五次福利");
-                for (int i = 0; i < 2; i++) Rotate();
-                int before = belt.CountProduced(UnitName.FavoniusCathedral)
-                    + belt.CountProduced(UnitName.KnightsOfFavonius);
+                for (int i = 0; i < 3; i++) Rotate();
+                int before = f.Sim.CountProducedHand(player, UnitName.FavoniusCathedral)
+                    + f.Sim.CountProducedHand(player, UnitName.KnightsOfFavonius);
                 Expect(before == 1 && line.productionGroupsRemaining == 20,
-                    "首次五次到点须产一张，之后重置为二十次");
+                    "首次五次到点须产一张进入商店区，之后重置为二十次");
                 f.Spawn(0, UnitName.AlchemyWorkshop, 550, 150);
                 production.AdvanceConstructionTick();
                 for (int i = 0; i < 19; i++) Rotate();
                 Expect(line.productionGroupsRemaining == 1
-                    && belt.CountProduced(UnitName.FavoniusCathedral)
-                    + belt.CountProduced(UnitName.KnightsOfFavonius) == before,
-                    "重复炼金不得刷新二十次常规周期，且不得提前产出");
+                    && f.Sim.CountProducedHand(player, UnitName.FavoniusCathedral)
+                    + f.Sim.CountProducedHand(player, UnitName.KnightsOfFavonius) == 0,
+                    "重复炼金不得刷新二十次常规周期，展示过的产卡轮换即消失，且不得提前产出");
                 Rotate();
-                Expect(belt.CountProduced(UnitName.FavoniusCathedral)
-                    + belt.CountProduced(UnitName.KnightsOfFavonius) == before + 2
+                Expect(f.Sim.CountProducedHand(player, UnitName.FavoniusCathedral)
+                    + f.Sim.CountProducedHand(player, UnitName.KnightsOfFavonius) == 2
                     && line.productionGroupsRemaining == 20,
-                    "两座炼金须各自随机一种，合计多产两张并共享周期");
+                    "两座炼金须各自随机一种，合计两张并共享周期");
                 var resource = f.Sim.TakeSnapshot(0).resources.First(r => r.playerId == player);
                 var copy = JsonUtility.FromJson<PlayerResourceState>(JsonUtility.ToJson(resource));
-                Expect(f.Sim.RestoreDeckResources(copy), "共享产线快照必须可恢复");
+                Expect(copy.producedHand.Count > 0 && f.Sim.RestoreDeckResources(copy), "商店区与共享产线快照必须可恢复");
                 var restored = f.Sim.BuildingProductionLinesFor(player)
                     .Single(lineState => lineState.buildingUnitName == nameof(UnitName.AlchemyWorkshop));
                 Expect(restored.productionGroupsRemaining == 20 && restored.initialIntervalClaimed
-                    && resource.buildingProductionStateVersion == 1, "快照必须保留共享倒计时与首次周期标记");
+                    && resource.buildingProductionStateVersion == 1 && resource.producedHandStateVersion == 1
+                    && f.Sim.ProducedHandFor(player).Count == copy.producedHand.Count,
+                    "快照必须保留共享倒计时、首次周期标记与手牌区产卡队列");
             }
         }
 
@@ -615,11 +621,11 @@ namespace GIC.Editor
                 Expect(headquarters.ProductionGroupsRemaining == 1 && belt.Cards.All(card => !card.IsProduced),
                     "总部不得提前于第十次轮换产卡");
                 Rotate();
-                var produced = belt.Cards.Where(card => card.IsProduced).Select(card => card.AsUnitName()).ToArray();
+                var produced = f.Sim.ProducedHandFor(player).Select(entry => (UnitName)entry.cardValue).ToArray();
                 Expect(produced.Length == 2 && produced.Distinct().Count() == 2
                     && produced.All(name => name == UnitName.Amber || name == UnitName.Kaeya || name == UnitName.Jean)
                     && headquarters.ProductionGroupsRemaining == 10,
-                    "总部每十次必须无放回随机两名角色各一张");
+                    "总部每十次必须无放回随机两名角色各一张进入手牌区商店区");
             }
 
             using (var f = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat))
@@ -641,9 +647,9 @@ namespace GIC.Editor
                     production.AdvanceGroup(player);
                 }
                 for (int i = 0; i < 10; i++) Rotate();
-                Expect(belt.CountProduced(UnitName.Barbara) == 1 && cathedral.ProductionGroupsRemaining == 10
-                    && f.Sim.RngState == rng,
-                    "教堂候选仅芭芭拉时必须第十次产一张，且不消耗随机数");
+                Expect(f.Sim.CountProducedHand(player, UnitName.Barbara) == 1
+                    && cathedral.ProductionGroupsRemaining == 10 && f.Sim.RngState == rng,
+                    "教堂候选仅芭芭拉时必须第十次产一张进入商店区，且不消耗随机数");
             }
         }
 
@@ -662,7 +668,7 @@ namespace GIC.Editor
                 side.Spawn(0, UnitName.KnightsOfFavonius, 350, 150);
                 new BuildingProductionSystem(side.Sim).AdvanceConstructionTick();
                 DisableCoreProduction(side.Sim, player);
-                side.Sim.AdvanceAlchemy(600); // 十次真实炼金输入形成十次有效轮换。
+                side.Sim.AdvanceAlchemy(1200); // 充满十次（10 秒/次），供十次真实炼金输入形成十次有效轮换。
             }
             var opening = host.Sim.TakeSnapshot(0);
             foreach (var side in new[] { client, replay })
@@ -698,12 +704,12 @@ namespace GIC.Editor
                         && SameState(host.Sim, replay.Sim), $"随机两种在第 {turn} 次轮换的第 {tick} 拍分叉");
                 }
             }
-            var produced = host.Sim.DeckFor(player).Cards.Where(card => card.IsProduced
-                && (card.AsUnitName() == UnitName.Amber || card.AsUnitName() == UnitName.Kaeya
-                    || card.AsUnitName() == UnitName.Jean)).ToArray();
-            Expect(produced.Sum(card => card.count) == 4
-                && produced.All(card => host.Sim.DeckFor(player).CountProduced(card.AsCardId()) <= 2),
-                "两座总部经真实输入批应各随机两种，合计四张且不得超过双倍上限");
+            var produced = host.Sim.ProducedHandFor(player).Where(entry =>
+                entry.cardValue == (int)UnitName.Amber || entry.cardValue == (int)UnitName.Kaeya
+                || entry.cardValue == (int)UnitName.Jean).ToArray();
+            Expect(produced.Sum(entry => entry.count) == 3
+                && produced.All(entry => entry.count <= 2),
+                "两座总部经真实输入批：第 1 座随机两种各 1、第 2 座只随机一种 ×1，合计三张且不得超过双倍上限");
         }
 
         private static void CheckBannerCompletionGifts()

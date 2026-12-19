@@ -21,7 +21,7 @@ namespace GIC.Battle
         private RectTransform _alchemyTarget, _deckBackdrop, _deckPanel, _deckStrip, _deckViewport, _dealFx;
         private Button _alchemyButton, _deckButton;
         private BattleDeckArt _alchemySeal;
-        private TMP_Text _deckCount, _alchemySeconds, _deckCursor;
+        private TMP_Text _deckCount, _alchemySeconds;
         private TextCombiner _alchemyPrompt;
         private CanvasGroup _deckOverlayAlpha;
         private ScrollRect _deckScroll;
@@ -49,8 +49,14 @@ namespace GIC.Battle
         private void BuildDeckHud()
         {
             if (_handZone == null || _deckButton != null) return;
-            if (_handCardsRect != null) _handCardsRect.sizeDelta = new Vector2(630f, 手牌窗口高);
-            if (_handScroll != null) _handScroll.enabled = false; // 两张发牌居中，不参与滚动壳的边界修正。
+            // 手牌不滚动：关闭视口裁剪（否则飞入/左扩的卡会被 HandViewport 裁切），ScrollRect 全程停用。
+            if (_handCardsRect != null)
+            {
+                var viewport = _handCardsRect.Find("HandScroll/HandViewport");
+                var mask = viewport != null ? viewport.GetComponent<RectMask2D>() : null;
+                if (mask != null) mask.enabled = false;
+            }
+            if (_handScroll != null) _handScroll.enabled = false;
             if (_handTextCombiner != null)
             {
                 var label = (RectTransform)_handTextCombiner.transform;
@@ -62,8 +68,10 @@ namespace GIC.Battle
             var rail = DeckRect(_handZone, "DealRail", DealCenter, new Vector2(0, -57), new Vector2(330, 30));
             DeckArt(rail, BattleDeckArt.Style.Rail, DealGold);
             rail.SetAsFirstSibling();
+            _dealRail = rail;
 
-            _alchemyTarget = DeckRect(_handZone, "AlchemyTable", DealCenter, new Vector2(-249, 4), new Vector2(158, 139));
+            // 炼金台/牌库：位置由 CenterPlates 的 HorizontalLayoutGroup 居中排布（BottomLayout 分件）。
+            _alchemyTarget = DeckRect(_handZone, "AlchemyTable", DealCenter, Vector2.zero, new Vector2(SidePlateWidth, SidePlateHeight));
             var alchemyFrame = DeckArt(_alchemyTarget, BattleDeckArt.Style.Plate, DealGold, true);
             _alchemyButton = DeckButton(_alchemyTarget, alchemyFrame, ToggleAlchemy);
             _alchemySeal = DeckArt(DeckRect(_alchemyTarget, "Crucible", DealCenter, new Vector2(0, 27), new Vector2(69, 69)),
@@ -73,7 +81,7 @@ namespace GIC.Battle
             _alchemySeconds = DeckText(_alchemyTarget, "Cooldown", new Vector2(0, 27), new Vector2(70, 50), 27);
             _alchemySeconds.color = DealIvory;
 
-            var bag = DeckRect(_handZone, "BattleBackpack", DealCenter, new Vector2(249, 4), new Vector2(158, 139));
+            var bag = DeckRect(_handZone, "BattleBackpack", DealCenter, Vector2.zero, new Vector2(SidePlateWidth, SidePlateHeight));
             _deckButton = DeckButton(bag, DeckArt(bag, BattleDeckArt.Style.Plate, DealJade, true), ToggleDeckBackpack);
             var icon = DeckRect(bag, "BackpackIcon", DealCenter, new Vector2(0, 25), new Vector2(70, 70));
             var sprite = Resources.Load<Sprite>("UI/Buttons/backpack_button");
@@ -91,6 +99,8 @@ namespace GIC.Battle
 
             _deckClose = new HudClose(CloseDeckBackpack);
             _alchemyClose = new HudClose(() => SetAlchemyMode(false));
+            BuildProducedHandZone();
+            BuildBottomLayout();
         }
 
         private static RectTransform DeckRect(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size)
@@ -157,6 +167,7 @@ namespace GIC.Battle
         {
             if (CombatInputBlocked || !InDealZoneState || DeckBackpackOpen || !CanAlchemize) return;
             CancelHandCardDrag();
+            CancelShopCardDrag(immediate: true);
             CloseHandCardDetail();
             ClosePopup();
             SetAlchemyMode(!_alchemyMode);
@@ -238,6 +249,23 @@ namespace GIC.Battle
                 _playedInstance = slot.instanceId;
                 if (_playedHandCard == slot) _playedHandCard = null;
             }
+            if (action.actionType == ActionType.PurchaseProducedCard)
+            {
+                var pending = _pendingShopPlay;
+                bool match = pending != null && pending.isUnit == (action.buyCardType == (int)CardType.Unit)
+                    && pending.value == action.buyCardValue;
+                if (applied && match)
+                {
+                    pending.ready = true;
+                    _pendingPurchaseFlight = null;
+                    TryConsumePendingShopPlay();
+                }
+                else
+                {
+                    if (!applied) _pendingPurchaseFlight = null;
+                    if (pending != null && (!applied || !match)) _pendingShopPlay = null;
+                }
+            }
             if (applied && action.actionType == ActionType.ReorderDeck) UiSfx.Play(UiSfxKind.ClickSoft, 0.36f);
             if (!applied && action.deployRequestId == 0 && action.actionType != ActionType.ReorderDeck)
                 ShowBattleToast("Battle_DeckActionRejected");
@@ -245,6 +273,7 @@ namespace GIC.Battle
 
         private void UpdateDeckHud()
         {
+            UpdateBottomLayout();
             if (_alchemyButton == null || MyDeck is not BattleCardBelt belt) return;
             int tick = _session.Sim.CurrentTick;
             if (_pendingCardRequest != 0 && tick >= _cardReplyDeadline)
@@ -331,6 +360,7 @@ namespace GIC.Battle
             if (DeckBackpackOpen) { CloseDeckBackpack(); return; }
             if (CombatInputBlocked || !InDealZoneState || MyDeck == null) return;
             CancelHandCardDrag();
+            CancelShopCardDrag(immediate: true);
             SetAlchemyMode(false);
             CloseHandCardDetail();
             ClosePopup();
@@ -369,10 +399,11 @@ namespace GIC.Battle
             DeckArt(DeckRect(_deckPanel, "Divider", DealCenter, new Vector2(0, 119), new Vector2(1045, 14)),
                 BattleDeckArt.Style.Rail, DealJade);
 
-            _deckViewport = DeckRect(_deckPanel, "SequentialCards", DealCenter, new Vector2(0, -37), new Vector2(1020, 294));
+            _deckViewport = DeckRect(_deckPanel, "SequentialCards", DealCenter, new Vector2(0, -44), new Vector2(1020, 300));
             _deckViewport.gameObject.AddComponent<RectMask2D>();
             var scrollHit = _deckViewport.gameObject.AddComponent<Image>();
             scrollHit.color = new Color(0.018f, 0.04f, 0.045f, 0.28f);
+            scrollHit.raycastTarget = true;
             _deckScroll = _deckViewport.gameObject.AddComponent<ScrollRect>();
             _deckStrip = DeckRect(_deckViewport, "Cards", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(1020, 288));
             _deckStrip.pivot = new Vector2(0f, 0.5f);
@@ -380,15 +411,46 @@ namespace GIC.Battle
             _deckScroll.content = _deckStrip;
             _deckScroll.horizontal = true;
             _deckScroll.vertical = false;
-            _deckScroll.movementType = ScrollRect.MovementType.Clamped;
-            // 只读牌库：停用 ScrollRect 的拖拽/滚轮逐张滑动，仅由 ‹ › 按组翻页。
-            _deckScroll.enabled = false;
-            _deckCursor = DeckText(_deckPanel, "Index", new Vector2(0, -207), new Vector2(270, 34), 25);
-            _deckCursor.color = DealGold;
-            DeckLabel(_deckPanel, "Next", "Battle_DeckNext", new Vector2(-348, -207), new Vector2(185, 26), 20);
-            BuildDeckArrow(_deckPanel, "PreviousCards", "‹", new Vector2(324, -206), () => ScrollDeck(-1));
-            BuildDeckArrow(_deckPanel, "MoreCards", "›", new Vector2(401, -206), () => ScrollDeck(1));
+            _deckScroll.movementType = ScrollRect.MovementType.Elastic;
+            _deckScroll.elasticity = 0.1f;
+            _deckScroll.inertia = true;
+            _deckScroll.decelerationRate = 0.135f;
+            _deckScroll.scrollSensitivity = 30f;
+            _deckScroll.horizontalScrollbar = BuildDeckScrollbar(_deckPanel);
+            _deckScroll.horizontalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            _deckScroll.horizontalScrollbarSpacing = 0f;
             _deckBackdrop.gameObject.SetActive(false);
+        }
+
+        /// <summary>牌库面板底部横向滚动条（参考背包界面 ScrollView 滚动条）。</summary>
+        private Scrollbar BuildDeckScrollbar(RectTransform panel)
+        {
+            var root = DeckRect(panel, "DeckScrollbar", DealCenter, new Vector2(0, -214), new Vector2(1020, 12));
+            var bg = root.gameObject.AddComponent<Image>();
+            bg.color = new Color(0.02f, 0.05f, 0.06f, 0.55f);
+            bg.raycastTarget = true;
+            var sliding = new GameObject("SlidingArea", typeof(RectTransform)).GetComponent<RectTransform>();
+            sliding.SetParent(root, false);
+            sliding.anchorMin = Vector2.zero;
+            sliding.anchorMax = Vector2.one;
+            sliding.offsetMin = Vector2.zero;
+            sliding.offsetMax = Vector2.zero;
+            var handle = new GameObject("Handle", typeof(RectTransform)).GetComponent<RectTransform>();
+            handle.SetParent(sliding, false);
+            handle.anchorMin = new Vector2(0f, 0f);
+            handle.anchorMax = new Vector2(0f, 1f);
+            handle.offsetMin = Vector2.zero;
+            handle.offsetMax = Vector2.zero;
+            var handleImage = handle.gameObject.AddComponent<Image>();
+            handleImage.color = new Color(DealJade.r, DealJade.g, DealJade.b, 0.85f);
+            handleImage.raycastTarget = true;
+            var sb = root.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = handle;
+            sb.targetGraphic = handleImage;
+            sb.direction = Scrollbar.Direction.LeftToRight;
+            sb.transition = Selectable.Transition.ColorTint;
+            sb.navigation = new Navigation { mode = Navigation.Mode.None };
+            return sb;
         }
 
         private static void BuildDeckArrow(RectTransform parent, string name, string glyph, Vector2 pos, Action click)
@@ -396,18 +458,6 @@ namespace GIC.Battle
             var root = DeckRect(parent, name, DealCenter, pos, new Vector2(62, 50));
             DeckButton(root, DeckArt(root, BattleDeckArt.Style.Plate, DealJade, true), click);
             DeckText(root, "Glyph", Vector2.zero, new Vector2(52, 48), 32).text = glyph;
-        }
-
-        private void ScrollDeck(int step)
-        {
-            if (_deckStrip == null || _deckViewport == null) return;
-            float range = _deckStrip.rect.width - _deckViewport.rect.width;
-            if (range <= 0f) return;
-            // 按组翻页：每次移动一整组（GroupSize 张），不逐张滚动。
-            const float stride = 165f;
-            float delta = step * BattleCardBelt.GroupSize * stride;
-            float x = Mathf.Clamp(_deckStrip.anchoredPosition.x - delta, -range, 0f);
-            _deckStrip.anchoredPosition = new Vector2(x, 0f);
         }
 
         private void RefreshDeckBackpack(BattleCardBelt belt, bool focusHand)
@@ -421,9 +471,6 @@ namespace GIC.Battle
             _deckStrip.sizeDelta = new Vector2(width, 288f);
             int next = count > 0 ? belt.NextIndex % count : -1;
             int nextGroupStart = belt.NextGroupStart(count);
-            int groupCount = count > 0 ? (count + BattleCardBelt.GroupSize - 1) / BattleCardBelt.GroupSize : 0;
-            _deckCursor.text = count > 0
-                ? $"#{nextGroupStart / BattleCardBelt.GroupSize + 1}  /  {groupCount}" : "—";
             if (count == 0)
             {
                 var empty = DeckLabel(_deckStrip, "Empty", "Battle_DeckEmpty", Vector2.zero, new Vector2(800, 70), 28);
@@ -438,15 +485,6 @@ namespace GIC.Battle
                 bool dealt = belt.FindDealt(instance, belt.Group) != null;
                 bool nextInGroup = count > 0 && (i - nextGroupStart + count) % count < BattleCardBelt.GroupSize;
                 if (dealt && activeFirst < 0) activeFirst = i;
-                // 组间分隔：每两张一组，牌库面板按组阅读/翻页。
-                if (i > 0 && i % BattleCardBelt.GroupSize == 0)
-                {
-                    var split = DeckRect(_deckStrip, $"GroupSplit_{i}", new Vector2(0, 0.5f),
-                        new Vector2(left + i * stride - stride * 0.5f + 8f, 0), new Vector2(3f, 232f));
-                    var splitImage = split.gameObject.AddComponent<Image>();
-                    splitImage.color = new Color(DealJade.r, DealJade.g, DealJade.b, 0.22f);
-                    splitImage.raycastTarget = false;
-                }
                 var slot = DeckRect(_deckStrip, $"DeckCard_{instance}", new Vector2(0, 0.5f),
                     new Vector2(left + (i + 0.5f) * stride, 0), new Vector2(153f, 272));
                 DeckArt(slot, BattleDeckArt.Style.Plate, dealt ? DealJade : DealGold, true);
@@ -465,8 +503,10 @@ namespace GIC.Battle
             _deckScroll.StopMovement();
             int groupStart = activeFirst >= 0 ? activeFirst - activeFirst % BattleCardBelt.GroupSize
                 : next >= 0 ? next - next % BattleCardBelt.GroupSize : 0;
-            float scroll = focusHand ? groupStart * stride : -preserveX;
-            _deckStrip.anchoredPosition = new Vector2(-Mathf.Clamp(scroll, 0f, width - _deckViewport.rect.width), 0);
+            float range = Mathf.Max(0f, width - _deckViewport.rect.width);
+            float scroll = focusHand ? groupStart * stride - 20f : -preserveX;
+            scroll = Mathf.Clamp(scroll, 0f, range);
+            _deckStrip.anchoredPosition = new Vector2(-scroll, 0f);
         }
 
         private RectTransform BuildDeckCardArt(RectTransform parent, HandCard entry, float scale)

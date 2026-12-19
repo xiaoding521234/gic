@@ -214,7 +214,8 @@ namespace GIC.Battle
         public const int ProducedCardPurchaseFormat = 27;
         public const int ItemStackingAlchemyChargesFormat = 28;
         public const int SharedBuildingProductionFormat = 29;
-        public const int CurrentFormat = SharedBuildingProductionFormat;
+        public const int ProducedHandZoneFormat = 30;
+        public const int CurrentFormat = ProducedHandZoneFormat;
         public int formatVersion;
         public string rulesFingerprint;
         public string mapFingerprint;

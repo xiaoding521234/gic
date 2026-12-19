@@ -170,6 +170,13 @@ namespace GIC.Data
         public int buildingProductionStateVersion;
         public List<BuildingProductionState> buildingProductions = new List<BuildingProductionState>();
 
+        /// <summary>手牌区建筑产卡队列（Produced 待购）：有序列表，前 2 项展示在手牌区右侧商店区，
+        /// 其余顺延到下次轮换；展示过的在下次有效轮换时消失。旧快照缺省为空列表。</summary>
+        public List<ProducedHandCardState> producedHand = new List<ProducedHandCardState>();
+
+        /// <summary>手牌区产卡状态版本；0=旧快照（无商店区）。</summary>
+        public int producedHandStateVersion;
+
         /// <summary>手牌条目（卡+持有数量；2026-09-25 拍板：初始手牌=初始卡组按顺序获得+开局送
         /// 200 摩拉+60 体力，编没编货币卡都送。物品/角色条目 count=局内真源；
         /// 货币条目 count=资源池镜像（快照序列化时映射））</summary>
@@ -269,6 +276,24 @@ namespace GIC.Data
         /// <summary>货币物品牌（摩拉/体力——数量走资源池的牌堆）</summary>
         public bool IsCurrency => (CardType)cardType == CardType.Item
             && (value == (int)ItemName.Mora || value == (int)ItemName.Stamina);
+    }
+
+    /// <summary>手牌区建筑产卡条目（Produced 待购）：同种卡合并数量，列表序即展示/顺延顺序。</summary>
+    [Serializable]
+    public class ProducedHandCardState
+    {
+        public int cardType;
+        public int cardValue;
+        public int count;
+        public int durability;
+
+        public ProducedHandCardState Clone() => new ProducedHandCardState
+        {
+            cardType = cardType,
+            cardValue = cardValue,
+            count = count,
+            durability = durability,
+        };
     }
 
     /// <summary>共享货仓中的单种商品。</summary>

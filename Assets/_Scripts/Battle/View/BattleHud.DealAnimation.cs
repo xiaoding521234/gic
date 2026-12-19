@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using GIC.Data;
 using GIC.UI;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace GIC.Battle
 
         private void RetireHandCards(bool rotated)
         {
+            int order = 0;
             foreach (var slot in _handCardSlots)
             {
                 if (slot.rt == null) continue;
@@ -36,29 +38,40 @@ namespace GIC.Battle
                 }
                 slot.hover?.Suspend();
                 slot.rt.SetParent(DealEffectsLayer(), true);
-                StartCoroutine(RetireDealtCard(slot, slot.instanceId == _playedInstance));
+                bool played = slot.instanceId == _playedInstance;
+                StartCoroutine(RetireFloatingCardToBottomCenter(slot.rt, slot.group, played ? 0f : order++ * 0.022f));
             }
             _burnedInstance = 0;
             _playedInstance = 0;
         }
 
-        private IEnumerator RetireDealtCard(HandCardSlot slot, bool played)
+        /// <summary>轮换退场：卡从原位飞向画布底部中间并缩小淡出（手牌与商店共用）。</summary>
+        private IEnumerator RetireFloatingCardToBottomCenter(RectTransform rt, CanvasGroup group, float delay)
         {
-            Vector3 from = slot.rt.localPosition;
-            Vector3 scale = slot.rt.localScale;
-            float alpha = slot.group.alpha;
-            for (float time = 0; time < 0.20f && slot.rt != null; time += Time.unscaledDeltaTime)
+            if (rt == null) yield break;
+            if (group == null) group = rt.GetComponent<CanvasGroup>();
+            if (group == null) group = rt.gameObject.AddComponent<CanvasGroup>();
+            var layer = DealEffectsLayer();
+            Vector3 from = rt.localPosition;
+            Vector3 fromScale = rt.localScale;
+            float alpha = group.alpha;
+            Vector3 to = new Vector3(0f, -layer.rect.height * 0.5f - 40f, from.z);
+            if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
+            const float dur = 0.30f;
+            for (float time = 0f; time < dur && rt != null; time += Time.unscaledDeltaTime)
             {
-                float t = time / 0.20f;
-                slot.rt.localPosition = from + (played ? new Vector3(0, 58, 0) : new Vector3(88, -23, 0)) * t * t;
-                slot.rt.localScale = scale * Mathf.Lerp(1f, played ? 1.10f : 0.88f, t);
-                slot.rt.localRotation = Quaternion.Euler(0, 0, played ? 0f : -8f * t);
-                slot.group.alpha = alpha * (1f - t);
-                if (played && slot.readyFlash != null)
-                    slot.readyFlash.color = new Color(1f, 0.88f, 0.45f, t * 0.75f);
+                float t = Mathf.Clamp01(time / dur);
+                float ease = Mathf.SmoothStep(0f, 1f, t);
+                rt.localPosition = new Vector3(
+                    Mathf.Lerp(from.x, to.x, ease),
+                    Mathf.Lerp(from.y, to.y, t * t),
+                    from.z);
+                rt.localScale = fromScale * Mathf.Lerp(1f, 0.42f, ease);
+                rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 9f, ease));
+                group.alpha = alpha * (1f - Mathf.Clamp01((t - 0.32f) / 0.68f));
                 yield return null;
             }
-            if (slot.rt != null) Destroy(slot.rt.gameObject);
+            if (rt != null) Destroy(rt.gameObject);
         }
 
         private void PlayDeckArrival(int gained)
@@ -81,36 +94,95 @@ namespace GIC.Battle
             if (label != null) Destroy(label.gameObject);
         }
 
-        private void AnimateIncomingDeal()
+        /// <summary>轮换入场：预告卡飞入手牌槽；无对应预告（开局/新获得）则从底部中间飞入。</summary>
+        private void AnimateIncomingDeal(Dictionary<string, PreviewFlight> previewFlights)
         {
             if (!isActiveAndEnabled || _handCardSlots.Count == 0) return;
-            for (int i = 0; i < _handCardSlots.Count; i++)
-                StartCoroutine(DealCardIn(_handCardSlots[i], i * 0.068f));
+            int count = _handCardSlots.Count;
+            for (int i = 0; i < count; i++)
+            {
+                var slot = _handCardSlots[i];
+                if (previewFlights != null && previewFlights.TryGetValue(slot.key, out var flight))
+                    StartCoroutine(FlyHandCardInFromWorld(slot, i, count, flight.worldCenter, flight.localScale,
+                        i * 0.028f, false));
+                else
+                    StartCoroutine(FlyHandCardInFromWorld(slot, i, count, CanvasBottomCenterWorld(), 0.5f,
+                        i * 0.05f, true));
+            }
             UiSfx.Play(UiSfxKind.PageSwitch, 0.30f);
         }
 
-        private IEnumerator DealCardIn(HandCardSlot slot, float delay)
+        /// <summary>手牌入场飞行（购买获得/轮换预告飞入/开局从底部中间飞入共用）。</summary>
+        private IEnumerator FlyHandCardInFromWorld(HandCardSlot slot, int index, int count, Vector3 startWorldCenter,
+            float startLocalScale, float delay, bool fadeIn)
         {
-            Vector2 target = slot.rt.anchoredPosition;
+            var rt = slot?.rt;
+            if (rt == null || _handContent == null) yield break;
             slot.dealing = true;
             slot.group.blocksRaycasts = false;
-            slot.group.alpha = 0;
+            slot.group.alpha = fadeIn ? 0f : 1f;
+            float toScale = Mathf.Max(0.01f, slot.baseScale.x);
+            float fromScale = Mathf.Clamp(startLocalScale, 0.05f, toScale);
+            Vector2 targetAP = new Vector2(HandSlotX(index, count), -手牌行顶距);
+            Vector3 local = _handContent.InverseTransformPoint(startWorldCenter);
+            Vector2 startCenter = new Vector2(local.x, local.y);
+            Vector2 targetCenter = targetAP + new Vector2(0f, -HandCardNativeHeight * 0.5f * toScale);
+            rt.localRotation = Quaternion.identity;
+            rt.localScale = new Vector3(fromScale, fromScale, 1f);
+            rt.anchoredPosition = startCenter + new Vector2(0f, HandCardNativeHeight * 0.5f * fromScale);
             if (delay > 0f) yield return new WaitForSecondsRealtime(delay);
-            for (float time = 0; time < 0.28f; time += Time.unscaledDeltaTime)
+            const float dur = 0.34f;
+            for (float t = 0f; t < dur; t += Time.unscaledDeltaTime)
             {
-                if (slot.rt == null || slot.rt.parent != _handContent) yield break;
-                float t = EaseOut(time / 0.28f);
-                slot.rt.anchoredPosition = target + new Vector2(-86f, -33f) * (1f - t);
-                slot.rt.localScale = slot.baseScale * Mathf.Lerp(0.92f, 1f, t);
-                slot.group.alpha = t;
+                if (rt == null || rt.parent != _handContent) yield break;
+                float e = EaseOut(Mathf.Clamp01(t / dur));
+                float s = Mathf.Lerp(fromScale, toScale, e);
+                Vector2 center = Vector2.Lerp(startCenter, targetCenter, e);
+                center.y += Mathf.Sin(e * Mathf.PI) * 12f;
+                rt.localScale = new Vector3(s, s, 1f);
+                rt.anchoredPosition = center + new Vector2(0f, HandCardNativeHeight * 0.5f * s);
+                if (fadeIn) slot.group.alpha = e;
                 yield return null;
             }
-            if (slot.rt == null || slot.rt.parent != _handContent) yield break;
-            slot.rt.anchoredPosition = target;
-            slot.rt.localScale = slot.baseScale;
+            if (rt == null || rt.parent != _handContent) yield break;
+            rt.anchoredPosition = targetAP;
+            rt.localScale = slot.baseScale;
+            slot.group.alpha = 1f;
             slot.group.blocksRaycasts = true;
             slot.dealing = false;
             RefreshHandCardPlayStates();
+        }
+
+        /// <summary>非轮换重建（购买扩充/获得卡）：已有手牌从旧位置平滑让位到新槽位，新卡从来源飞入。</summary>
+        private void AnimateHandRekey(Dictionary<string, Vector3> oldWorldPositions, PendingPurchaseFlight pendingPurchase, int count)
+        {
+            bool anyMoved = false;
+            for (int i = 0; i < _handCardSlots.Count; i++)
+            {
+                var slot = _handCardSlots[i];
+                if (slot.rt == null) continue;
+                Vector2 target = new Vector2(HandSlotX(i, count), -手牌行顶距);
+                if (oldWorldPositions != null && oldWorldPositions.TryGetValue(slot.key, out var oldWorld))
+                {
+                    // 手牌槽宽变化会移动内容中心：按世界位置换算回新内容局部坐标，保证卡从原屏幕位置平滑让位。
+                    Vector3 local = _handContent.InverseTransformPoint(oldWorld);
+                    slot.rt.anchoredPosition = new Vector2(local.x, local.y);
+                    if (((Vector2)slot.rt.anchoredPosition - target).sqrMagnitude > 0.01f) anyMoved = true;
+                    continue;
+                }
+                if (pendingPurchase != null && pendingPurchase.isUnit == slot.isUnit
+                    && pendingPurchase.value == slot.unitValue)
+                {
+                    StartCoroutine(FlyHandCardInFromWorld(slot, i, count, pendingPurchase.worldCenter,
+                        pendingPurchase.localScale, 0f, false));
+                }
+                else
+                {
+                    StartCoroutine(FlyHandCardInFromWorld(slot, i, count, CanvasBottomCenterWorld(),
+                        0.5f, 0f, true));
+                }
+            }
+            if (anyMoved) _handSlotsNeedSettle = true;
         }
 
         private void PlayAlchemyAnimation(HandCardSlot slot)

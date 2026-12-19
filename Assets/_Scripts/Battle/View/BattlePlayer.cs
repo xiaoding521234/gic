@@ -1392,10 +1392,8 @@ namespace GIC.Battle
                                 actorUnitId: command.actorUnitId)));
                         break;
 
+                    // 升命不弹轻提示弹窗（2026-12-20 用户拍板：提升命座时不要有轻提示弹窗）。
                     case BattleCommandType.UpgradeConstellation:
-                        if (PopupManager.Instance != null)
-                            PopupManager.Instance.ShowToast(
-                                new LocalizedString(TableName.PopupText.ToString(), "Battle_ConstellationUp"));
                         break;
 
                     case BattleCommandType.Death:

@@ -26,10 +26,10 @@ namespace GIC.Battle
             if (units?.unitDataList == null || items?.itemDataList == null || ai == null || elements == null) return null;
             var catalog = buffs.ToArray();
             if (catalog.Length == 0) return null;
-            return Digest("GIC/battle-content/4", w =>
+            return Digest("GIC/battle-content/5", w =>
             {
                 w.Ints(BattleCardBelt.InitialAlchemyCharges, BattleCardBelt.MaxAlchemyCharges,
-                    BattleSimState.AlchemyChargeIntervalTicks, 2); // 2=共享产线+随机两种规则版本
+                    BattleSimState.AlchemyChargeIntervalTicks, 3); // 3=产卡手牌区+第2座起单抽规则版本
                 // 目录按 ID 定序；技能槽、命座选项、原子和其他有语义的列表保留资产顺序。
                 w.List(units.unitDataList.OrderBy(u => (int?)u?.unitName).ToArray(), w.Unit);
                 w.List(items.itemDataList.OrderBy(i => (int?)i?.itemID).ToArray(), w.Item);

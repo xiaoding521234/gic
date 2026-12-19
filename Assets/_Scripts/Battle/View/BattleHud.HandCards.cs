@@ -161,7 +161,8 @@ namespace GIC.Battle
         private const float 手牌窗口高 = 300f;
         private const float 手牌内容底裕量 = 10f;
 
-        /// <summary>手牌槽位公式：卡排相对 HandContent 中心对称（i=显示位序）</summary>
+        /// <summary>手牌槽位公式（槽内居中排列：槽宽=行宽，槽右缘由 HandCluster 布局组锚定在炼金台左侧，
+        /// 新卡插最右时槽宽+1 步、整槽向左扩展，已有手牌左移一步、新卡落在最右）</summary>
         private static float HandSlotX(int i, int count) => (i - (count - 1) * 0.5f) * (手牌卡宽 + 手牌卡间距);
 
         /// <summary>条目键（与手牌签名同形：cardType:value——**装备类物品追加 :耐久**（决策八十一：
@@ -442,13 +443,18 @@ namespace GIC.Battle
         {
             if (_handPlayBoundary == null) return;
             var st = _handDrag;
-            bool dragging = st != null && st.lifted && !_alchemyMode && !OverAlchemy(st.pointer, st.camera);
-            float target = dragging ? (st.inPlayZone ? 出牌区命中不透明度 : 出牌区不透明度) : 0f;
+            var shop = _shopDrag;
+            bool handDragging = st != null && st.lifted && !_alchemyMode && !OverAlchemy(st.pointer, st.camera);
+            bool shopDragging = shop != null && shop.lifted && !_alchemyMode && !OverAlchemy(shop.pointer, shop.camera);
+            bool dragging = handDragging || shopDragging;
+            bool inPlayZone = handDragging ? st.inPlayZone : shopDragging && shop.inPlayZone;
+            var block = handDragging ? st.block : shopDragging ? shop.block : HandPlayBlockReason.None;
+            float target = dragging ? (inPlayZone ? 出牌区命中不透明度 : 出牌区不透明度) : 0f;
             float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 28f);
             if (dragging)
             {
-                Color tint = st.block != HandPlayBlockReason.None && st.inPlayZone ? 出牌区拦截色
-                    : st.inPlayZone ? Palette.暖金 : Palette.文字米白;
+                Color tint = block != HandPlayBlockReason.None && inPlayZone ? 出牌区拦截色
+                    : inPlayZone ? Palette.暖金 : Palette.文字米白;
                 _handBoundaryTint = _handPlayZoneAlpha < 0.005f ? tint : Color.Lerp(_handBoundaryTint, tint, blend);
             }
             _handPlayZoneAlpha = Mathf.Lerp(_handPlayZoneAlpha, target, blend);
@@ -468,7 +474,7 @@ namespace GIC.Battle
         {
             if (e.button != PointerEventData.InputButton.Left || CombatInputBlocked || DeckBackpackOpen
                 || _pendingCardRequest != 0 || _canvas == null) return;
-            if (_handDrag != null)
+            if (_handDrag != null || _shopDrag != null)
             {
                 e.eligibleForClick = false;
                 return; // 一次只能拖一张。
@@ -512,8 +518,8 @@ namespace GIC.Battle
                     LiftHandCard(st, e);
                     return;
                 }
-                // 横移占优且越阈值=手牌滑动意图——整段手势转交 ScrollRect（原滚动行为零回归）
-                if (Mathf.Abs(d.x) >= threshold && Mathf.Abs(d.x) > Mathf.Abs(d.y))
+                // 横移占优且越阈值=手牌滑动意图——整段手势转交 ScrollRect（手牌不滚动时禁用此路径）
+                if (_handScroll != null && _handScroll.enabled && Mathf.Abs(d.x) >= threshold && Mathf.Abs(d.x) > Mathf.Abs(d.y))
                 {
                     st.forwardedToScroll = true;
                     e.eligibleForClick = false;
@@ -650,7 +656,7 @@ namespace GIC.Battle
         /// <summary>拖拽中指针接近手牌视口左右缘自动滚动（把远处槽位拖进来；DeckSwitchPanel 同款）</summary>
         private void AutoScrollHandWhileDrag(Vector2 screenPos, float dt)
         {
-            if (_handScroll == null || _handScroll.viewport == null || _handContent == null) return;
+            if (_handScroll == null || !_handScroll.enabled || _handScroll.viewport == null || _handContent == null) return;
             var vp = _handScroll.viewport;
             float range = _handContent.rect.width - vp.rect.width;
             if (range < 0.01f || !RectTransformUtility.ScreenPointToLocalPointInRectangle(vp, screenPos, null, out var local))
@@ -732,7 +738,7 @@ namespace GIC.Battle
                 _handSlotsNeedSettle = true;
             }
             if (_handSlotsNeedSettle) ApplyHandYield(st, insertIndex);
-            UpdateHandPlayZoneAlpha();
+            if (_shopDrag == null) UpdateHandPlayZoneAlpha();
             UpdateHandInsertMarker(insertIndex);
         }
 
@@ -746,7 +752,7 @@ namespace GIC.Battle
             for (int j = 0; j < count; j++)
             {
                 var s = _handCardSlots[j];
-                if (s.rt == null || s.rt.parent != _handContent) continue;
+                if (s.rt == null || s.rt.parent != _handContent || s.dealing) continue;
                 int slotIdx = j;
                 if (insertIndex >= 0)
                 {
