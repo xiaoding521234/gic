@@ -54,6 +54,10 @@ namespace GIC.Data
         [InspectorName("绑定位置")]
         public PositionName position = PositionName.StarfellLake;
 
+        [Header("战斗音乐")]
+        [Tooltip("当前地图对应的战斗音乐池（激斗值达到阈值时从环境曲淡切至此，脱战宽限超时后淡切回环境曲）；留空=该地图无战斗音乐，保持环境曲")]
+        public AudioClipRandom battleAudios = new AudioClipRandom();
+
         [Header("尺寸")]
         public int width = 20;
         public int height = 20;

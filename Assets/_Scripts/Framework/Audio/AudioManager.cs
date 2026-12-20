@@ -34,9 +34,9 @@ namespace GIC.Framework
         private float reducedMusicVolumeScale = 0.5f;
 
         [Header("时段切换淡变")]
-        [Tooltip("昼夜时段跨界切换音乐：旧曲淡出时长（秒）；大厅位置曲与战斗曲链共用")]
+        [Tooltip("音乐淡切：旧曲淡出时长（秒）；大厅位置曲、昼夜跨界与战斗曲（探索↔战斗、战斗曲互切）共用")]
         [SerializeField, Min(0f)] private float 时段切换淡出时长 = 1f;
-        [Tooltip("昼夜时段跨界切换音乐：新曲淡入时长（秒）；大厅位置曲与战斗曲链共用")]
+        [Tooltip("音乐淡切：新曲淡入时长（秒）；大厅位置曲、昼夜跨界与战斗曲（探索↔战斗、战斗曲互切）共用")]
         [SerializeField, Min(0f)] private float 时段切换淡入时长 = 1f;
 
         /// <summary>昼夜时段跨界切换：旧曲淡出时长（秒）——SwitchMusicWithFade 消费</summary>

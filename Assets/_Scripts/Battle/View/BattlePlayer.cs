@@ -155,6 +155,52 @@ namespace GIC.Battle
         /// <summary>客户端派生相位变化（BattleSession 相位门面转发，HUD 订阅单源）</summary>
         public event Action<BattlePhase, int> ClientPhaseChanged;
 
+        /// <summary>伤害命令事件（激斗值/战斗音乐消费；纯表现层，不进模拟/回放）：
+        /// 参数=施伤单位、受击单位。段播放到 Damage 命令时触发。</summary>
+        public event Action<string, string> DamageResolved;
+
+        /// <summary>角色倒下命令事件（激斗值/战斗音乐消费；纯表现层，不进模拟/回放）：
+        /// 参数=倒下单位。仅真实阵亡（非消散/淘汰移除）的 Death 命令触发（3 星及以上角色留尸口径）。</summary>
+        public event Action<string> UnitFell;
+
+        /// <summary>激斗值单位画像：主世界单位返回所属队伍与存活态（尸体仍可查队伍供交战判定）；
+        /// 存活时 heat=协议核心 10 / 3~5★ 3 / 1~2★ 1。灵魂、非主世界或身份缺失返回 false。</summary>
+        public bool TryGetUnitCombatHeatProfile(string unitId, out int heat, out TeamType team, out bool alive)
+        {
+            heat = 0;
+            team = TeamType.A;
+            alive = false;
+            if (string.IsNullOrEmpty(unitId)) return false;
+            if (!_views.TryGetValue(unitId, out var view) || view == null) return false;
+            if (view.IsSoulView || view.DimensionView != BattleDimension.MainWorld) return false;
+            team = view.OwnerTeam;
+            alive = !view.IsCorpse;
+            if (!alive) return true;
+            if (!_unitNames.TryGetValue(unitId, out var unitName) || _unitConfig == null
+                || !_unitConfig.TryGetUnitData(unitName, out var data)) return false;
+            heat = IsProtocolCore(data) ? BattleCombatHeat.CoreCombatHeat : (data.starLevel >= 3 ? 3 : 1);
+            return true;
+        }
+
+        /// <summary>倒下角色画像（激斗值：3 星及以上角色倒下 +10/5 秒判定）：
+        /// 不要求存活（倒下瞬间视图可能已标尸体），灵魂/非主世界/身份缺失返回 false。</summary>
+        public bool TryGetUnitFallHeatInfo(string unitId, out bool isHighStarCharacter, out TeamType team)
+        {
+            isHighStarCharacter = false;
+            team = TeamType.A;
+            if (string.IsNullOrEmpty(unitId)) return false;
+            if (!_views.TryGetValue(unitId, out var view) || view == null) return false;
+            if (view.IsSoulView || view.DimensionView != BattleDimension.MainWorld) return false;
+            if (!_unitNames.TryGetValue(unitId, out var unitName) || _unitConfig == null
+                || !_unitConfig.TryGetUnitData(unitName, out var data)) return false;
+            team = view.OwnerTeam;
+            isHighStarCharacter = data.unitType == UnitType.Character && data.starLevel >= 3;
+            return true;
+        }
+
+        private static bool IsProtocolCore(UnitConfig.UnitData data)
+            => data?.tags != null && Array.IndexOf(data.tags, UnitTag.Core) >= 0;
+
         /// <summary>客户端本地选择倒数归零（host 仍权威超时兜底；双端重复提交由 host 忽略）</summary>
         // 残留审计清理（docs/active/49 A4）：选择倒计时已随回合机退役，旧
         // ClientSelectTimerExpired 事件与本地倒数递减链一并删除（selectLimitSeconds 恒 0）。
@@ -1327,6 +1373,7 @@ namespace GIC.Battle
                 switch (command.type)
                 {
                     case BattleCommandType.Damage:
+                        DamageResolved?.Invoke(command.actorUnitId, command.targetUnitId);
                         if (_views.TryGetValue(command.targetUnitId, out var target))
                         {
                             // 战斗语音：受击按伤害量分轻/重（纯表现，阈值 Inspector 可调）
@@ -1397,6 +1444,7 @@ namespace GIC.Battle
                         break;
 
                     case BattleCommandType.Death:
+                        if (command.metadata == 0) UnitFell?.Invoke(command.actorUnitId);
                         if (_views.TryGetValue(command.actorUnitId, out var dying))
                         {
                             _voiceDirector?.Request(command.actorUnitId, BattleVoiceKind.Death);

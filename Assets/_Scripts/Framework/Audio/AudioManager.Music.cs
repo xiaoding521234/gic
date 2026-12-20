@@ -80,17 +80,19 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 淡出当前曲目后起播新曲目（昼夜时段跨界立即切换用）：当前曲按 fadeOutTime 淡出，
+        /// 淡出当前曲目后起播新曲目（时段跨界/战斗音乐切换用）：当前曲按 fadeOutTime 淡出，
         /// 完毕后新曲按 track.fadeInTime 淡入（单音乐源顺序淡变，无交叉重叠）。
         /// 无在播曲目（间隔冷却中/静默）时跳过淡出直接起播（等价 PlayMusic）。
-        /// 优先级/同曲跳过语义与 PlayMusic 一致。
+        /// 优先级/同曲跳过语义与 PlayMusic 一致；ignorePriority=true 时允许降级切换
+        /// （战斗曲→探索曲的淡出回落），仍保留其余流程。
         /// </summary>
-        public void SwitchMusicWithFade(MusicTrack track, float fadeOutTime)
+        /// <param name="ignorePriority">true=忽略 MusicType 优先级守卫</param>
+        public void SwitchMusicWithFade(MusicTrack track, float fadeOutTime, bool ignorePriority = false)
         {
             if (track.clip == null || musicSource == null) return;
 
-            // 优先级：如果新音乐优先级低于当前音乐，丢弃
-            if (track.musicType < currentMusicType)
+            // 优先级：如果新音乐优先级低于当前音乐，丢弃（显式降级切换除外）
+            if (!ignorePriority && track.musicType < currentMusicType)
             {
                 GICLog.Info($"音乐被丢弃：{track.clip.name}（优先级{track.musicType} < 当前{currentMusicType}）");
                 return;
@@ -231,6 +233,19 @@ namespace GIC.Framework
         {
             return musicSource != null ? musicSource.clip : null;
         }
+
+        /// <summary>
+        /// 当前在播音乐的剩余时长（秒）；无在播/已暂停/无曲目时返回 -1。
+        /// 供调用方做「曲终前淡切」计时（如战斗曲互切平滑过渡）。
+        /// </summary>
+        public float GetMusicRemainingSeconds()
+        {
+            if (musicSource == null || musicSource.clip == null || !musicSource.isPlaying) return -1f;
+            return Mathf.Max(0f, musicSource.clip.length - musicSource.time);
+        }
+
+        /// <summary>音乐是否处于淡变过程中（淡入/淡出协程活跃，含淡出→起播衔接期）</summary>
+        public bool IsMusicFading => musicFadeCoroutine != null;
 
         /// <summary>
         /// 设置音乐音调

@@ -91,6 +91,10 @@ namespace GIC.Framework
             public void Handle(OnGameTimeChangedEvent evt)
             {
                 if (_manager._currentMusicPeriod == evt.NewPeriod) return;
+                // 战斗中由 BattleScreen 按战斗独立时钟自行管理环境曲/战斗曲（探索曲同为 Relaxed，
+                // 不能再靠优先级吞掉大厅位置曲；广播仍放行给其它订阅方）
+                if (GameScene.Instance != null
+                    && GameScene.Instance.CurrentRootSceneName == SceneType.BattleScreen.SceneName) return;
                 // 时段跨界立即换曲：淡出当前曲+淡入新池曲（自然跨界轮询与 set_game_time 两来源共用）
                 _manager.PlayCurrentPositionMusic(fadeSwitch: true);
             }
@@ -133,8 +137,8 @@ namespace GIC.Framework
         // 昼夜自然跨界轮询：真实时钟跨过 DayStartHour/DayEndHour 时没有任何事件可依
         // （OnGameTimeChangedEvent 只在显式 set_game_time 时广播）——低频轮询时段，跨界即按
         // set_game_time 同语义广播事件：位置曲链淡切新池曲（GameTimeChangedHandler）、大厅背景
-        // 刷新昼夜表现（MainHallScreen 订阅方）。用无日志版推导防轮询刷屏。战斗中广播无害：
-        // 位置曲 Relaxed 被 Battle 优先级丢弃（仅一条日志），战斗链跨界由 BattleScreen 自行处理。
+        // 刷新昼夜表现（MainHallScreen 订阅方）。用无日志版推导防轮询刷屏。战斗中广播照发，
+        // 但 GameTimeChangedHandler 门控跳过位置曲（战斗地图音乐由 BattleScreen 自行处理）。
         private float _periodPollTimer;
         private const float PeriodPollIntervalSeconds = 2f;
 

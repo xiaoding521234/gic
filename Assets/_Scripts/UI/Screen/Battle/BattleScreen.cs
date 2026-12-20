@@ -56,6 +56,7 @@ namespace GIC.UI
         {
             if (_isLanClient && !isClosing && !Mirror.NetworkClient.isConnected)
                 CloseDisconnectedBattle();
+            UpdateCombatMusic();
         }
 
         /// <summary>
@@ -441,30 +442,46 @@ namespace GIC.UI
                 : BattleDeckBuilder.BuildCurrentDeck(_saveManager, _cardManager);
         }
 
-        // ==================== 战斗地图音乐（轮换链，参考大厅位置曲模式） ====================
+        // ==================== 战斗地图音乐（环境曲 ↔ 战斗曲，激斗值驱动） ====================
 
-        // 轮换间隔取大厅位置曲同款节奏（PositionManager.MUSIC_INTERVAL=10s；战斗侧独立常量，
-        // 不与大厅耦合， "播完轮换参考当前大厅背景音乐"）
+        // 探索曲轮换间隔取大厅位置曲同款节奏（PositionManager.MUSIC_INTERVAL=10s；战斗侧独立常量，
+        // 不与大厅耦合）
         private const float BattleMusicIntervalSeconds = 10f;
 
-        // 链路生死标志：轮换链的 onComplete 闭包与协程都跑在 AudioManager 上，退出战斗后须防续播
+        // 音乐系统生死标志：轮换链的 onComplete 闭包与协程都跑在 AudioManager 上，退出战斗后须防续播
         private bool _battleMusicActive;
         private Action<BattlePhase, int> _onPhaseChangedForMusic;
 
-        // 当前在播/待播战斗曲的选池时段（跨界判定用：与 BattleTimePeriod 不符且在播→立即淡切，
-        // ）。间隔冷却中不插手——下一次选曲自然换池（≤10s）
-        private TimePeriod? _currentTrackPeriod;
+        // 当前在播/待播探索曲的选池时段（跨界判定用：与 BattleTimePeriod 不符且在播→立即淡切）。
+        // 间隔冷却中不插手——下一次选曲自然换池（≤10s）
+        private TimePeriod? _currentExploreTrackPeriod;
+
+        // 是否已切到当前地图的战斗曲（激斗值达到阈值进入，脱战宽限超时或退出时回落探索曲）
+        private bool _inBattleMusic;
+        private BattleMapConfig _battleMapConfig;
+        private BattleCombatHeat _combatHeat;
+        private bool _battleMusicUnavailableWarned;
 
         /// <summary>
-        /// 启动战斗地图音乐轮换链：按 BattleMapConfig.position → PositionConfig 昼夜曲池取曲，
-        /// 选池用**战斗独立时钟时段**（RTSFlowController.BattleTimePeriod，全局 TimeUtility 仅
-        /// 未就绪兜底）。链式 PlayMusicWithInterval：播完 → 间隔 10s → 按当前战斗时段重选池 →
-        /// 随机下一首（时段随战斗独立时钟推进自然切换，不打断在播曲目）。另订阅相位变化事件做
-        /// 自愈重试：链因池空静默死亡时，新秒拍相位事件且真静默则重新起链。曲池为空仅警告不阻断。
+        /// 启动战场音乐系统：平时按 BattleMapConfig.position → PositionConfig 昼夜曲池播环境曲
+        /// （MusicType.Relaxed，选池用战斗独立时钟 RTSFlowController.BattleTimePeriod）；
+        /// 激斗值达到阈值后过渡到当前地图的战斗曲（BattleMapConfig.battleAudios，MusicType.Battle）。
+        /// 另订阅相位变化事件做自愈重试：链因池空静默死亡时，新秒拍相位事件且真静默则重新起链。
+        /// 曲池为空仅警告不阻断。
         /// </summary>
         private void StartBattleMusic(BattleMapConfig mapConfig)
         {
             _battleMusicActive = true;
+            _battleMapConfig = mapConfig;
+            _inBattleMusic = false;
+            _battleMusicUnavailableWarned = false;
+            var localTeam = _session != null ? _session.GetTeamOf(_session.LocalPlayerId) : TeamType.A;
+            _combatHeat = new BattleCombatHeat((int)localTeam, ProbeCombatHeatUnit);
+            if (_player != null)
+            {
+                _player.DamageResolved += OnDamageResolved;
+                _player.UnitFell += OnUnitFell;
+            }
             if (_flow != null)
             {
                 _onPhaseChangedForMusic = (phase, _) =>
@@ -472,30 +489,164 @@ namespace GIC.UI
                     if (!_battleMusicActive || phase != BattlePhase.Selecting) return;
                     var audio = AudioManager.Instance;
                     if (audio == null) return;
-                    // 时段跨界立即淡切：独立时钟每秒 +1 分钟（RTSFlowController 战斗时钟），
+
+                    if (_inBattleMusic)
+                    {
+                        // 战斗曲不随时段切换；链意外静默时重起战斗曲
+                        if (!audio.IsMusicPlaying() && audio.GetCurrentMusicClip() == null) TryPlayBattleTrack();
+                        return;
+                    }
+
+                    // 探索曲时段跨界立即淡切：独立时钟每秒 +1 分钟（RTSFlowController 战斗时钟），
                     // 跨界瞬间=秒拍相位事件——在播曲目若还是旧时段选的，淡出换新池曲（冷却中未在播则留给
                     // 下一次选曲自然换池）
                     var battlePeriod = _flow.BattleTimePeriod;
-                    if (audio.IsMusicPlaying() &&
-                        _currentTrackPeriod.HasValue && _currentTrackPeriod.Value != battlePeriod)
+                    if (audio.IsMusicPlaying() && _currentExploreTrackPeriod.HasValue
+                        && _currentExploreTrackPeriod.Value != battlePeriod)
                     {
-                        GICLog.Info($"[BattleScreen] 战斗时段跨界: {_currentTrackPeriod} → {battlePeriod}，淡切战斗曲");
-                        PlayNextBattleTrack(mapConfig, periodSwitch: true);
+                        GICLog.Info($"[BattleScreen] 战斗时段跨界: {_currentExploreTrackPeriod} → {battlePeriod}，淡切探索曲");
+                        PlayNextExploreTrack(periodSwitch: true);
                         return;
                     }
                     // 真静默才重试：在播/间隔冷却中（clip 仍挂 source）链是活的，不插手
                     if (audio.IsMusicPlaying() || audio.GetCurrentMusicClip() != null) return;
-                    PlayNextBattleTrack(mapConfig);
+                    PlayNextExploreTrack();
                 };
                 _flow.OnPhaseChanged += _onPhaseChangedForMusic;
             }
-            PlayNextBattleTrack(mapConfig);
+            PlayNextExploreTrack();
         }
 
+        /// <summary>激斗值探针：读取单位队伍/存活态与贡献（协议核心 10，3~5★ 3，1~2★ 1）。</summary>
+        private bool ProbeCombatHeatUnit(string unitId, out int heat, out int team, out bool alive)
+        {
+            heat = 0;
+            team = 0;
+            alive = false;
+            if (_player == null
+                || !_player.TryGetUnitCombatHeatProfile(unitId, out heat, out var ownerTeam, out alive))
+                return false;
+            team = (int)ownerTeam;
+            return true;
+        }
+
+        /// <summary>伤害命令事件：把施伤/受击单位送入激斗值追踪（只计己方与交战方，同队/第三方由追踪器过滤）。</summary>
+        private void OnDamageResolved(string attackerUnitId, string targetUnitId)
+        {
+            if (!_battleMusicActive || _combatHeat == null) return;
+            _combatHeat.NotifyDamage(attackerUnitId, targetUnitId, Time.unscaledTime);
+        }
+
+        /// <summary>倒下命令事件：3 星及以上角色倒下 → 激斗值 +10 持续 5 秒（己方/交战方才生效）。</summary>
+        private void OnUnitFell(string unitId)
+        {
+            if (!_battleMusicActive || _combatHeat == null || _player == null) return;
+            if (!_player.TryGetUnitFallHeatInfo(unitId, out bool isHighStarCharacter, out var team)) return;
+            _combatHeat.NotifyCharacterFell(unitId, (int)team, isHighStarCharacter, Time.unscaledTime);
+        }
+
+        /// <summary>每帧推进激斗值并处理环境曲 ↔ 战斗曲的状态切换。</summary>
+        private void UpdateCombatMusic()
+        {
+            if (!_battleMusicActive || _combatHeat == null) return;
+            _combatHeat.Update(Time.unscaledTime);
+            bool wantBattle = _combatHeat.InBattleMusic;
+            if (wantBattle)
+            {
+                if (_inBattleMusic)
+                {
+                    // 已在战斗音乐态：监测曲终前淡切下一首（战斗曲互切平滑过渡）
+                    FadeToNextBattleTrackNearEnd();
+                    return;
+                }
+                if (_battleMusicUnavailableWarned) return;
+                var audio = AudioManager.Instance;
+                if (audio != null && TryPlayBattleTrack(audio.PeriodSwitchFadeOutSeconds))
+                {
+                    _inBattleMusic = true;
+                    return;
+                }
+                _battleMusicUnavailableWarned = true;
+                GICLog.Warn($"[BattleScreen] 战斗地图 {_battleMapConfig?.mapName} 未配置战斗音乐（battleAudios），保持环境曲");
+            }
+            else if (_inBattleMusic)
+            {
+                _inBattleMusic = false;
+                ResumeExploreMusic();
+            }
+        }
+
+        /// <summary>
+        /// 战斗曲曲终前平滑过渡：当前曲剩余时长 ≤ 淡出时长时，提前发起 SwitchMusicWithFade
+        /// 淡出当前曲并淡入池中下一首（避免曲终硬切/静默断点）。
+        /// 仅曲池 ≥2 首且未在淡变中时触发；单曲池无曲可换，由曲终 onComplete 续播兜底。
+        /// </summary>
+        private void FadeToNextBattleTrackNearEnd()
+        {
+            var audio = AudioManager.Instance;
+            if (audio == null || audio.IsMusicFading) return;
+            var pool = _battleMapConfig?.battleAudios;
+            if (pool == null || pool.Count <= 1) return;
+            float fadeOut = audio.PeriodSwitchFadeOutSeconds;
+            if (fadeOut <= 0f) return;
+            float remaining = audio.GetMusicRemainingSeconds();
+            if (remaining < 0f || remaining > fadeOut) return;
+            TryPlayBattleTrack(fadeOut);
+        }
+
+        /// <summary>
+        /// 播放/接续战斗曲：从当前地图的 battleAudios 池随机取下一首（池内不连续重复）。
+        /// fadeOutTime≥0=淡出当前曲后淡入新曲（进入战斗态/曲终前平滑过渡/曲终兜底续播）；
+        /// &lt;0=直接起播（曲链此前静默时的自愈重起）。
+        /// </summary>
+        private bool TryPlayBattleTrack(float fadeOutTime = -1f)
+        {
+            var audio = AudioManager.Instance;
+            if (audio == null || _battleMapConfig == null) return false;
+            var clip = _battleMapConfig.battleAudios?.GetRandomClip();
+            if (clip == null) return false;
+
+            var onComplete = new Action(() =>
+            {
+                if (!_battleMusicActive || !_inBattleMusic) return;
+                // 曲终兜底续播（正常已由曲终前淡切接管；帧卡顿错过淡切窗口时至少带淡入起播）
+                var current = AudioManager.Instance;
+                TryPlayBattleTrack(current != null ? current.PeriodSwitchFadeOutSeconds : 0f);
+            });
+
+            if (fadeOutTime >= 0f)
+            {
+                audio.SwitchMusicWithFade(
+                    new AudioManager.MusicTrack(clip, MusicType.Battle,
+                        intervalAfter: 0f, loop: false,
+                        fadeInTime: audio.PeriodSwitchFadeInSeconds,
+                        onComplete: onComplete),
+                    fadeOutTime);
+            }
+            else
+            {
+                audio.PlayMusicWithInterval(
+                    clip, MusicType.Battle,
+                    intervalAfter: 0f,
+                    loop: false,
+                    fadeInTime: audio.PeriodSwitchFadeInSeconds,
+                    onComplete: onComplete);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 播放下一首探索（环境）曲：按 BattleMapConfig.position → PositionConfig 昼夜曲池取曲，
+        /// 选池用**战斗独立时钟时段**（RTSFlowController.BattleTimePeriod，全局 TimeUtility 仅
+        /// 未就绪兜底）。链式 PlayMusicWithInterval：播完 → 间隔 10s → 按当前战斗时段重选池 →
+        /// 随机下一首（时段随战斗独立时钟推进自然切换，不打断在播曲目）。
+        /// </summary>
         /// <param name="periodSwitch">true=昼夜跨界立即淡切（旧曲淡出→新池曲淡入）；
         /// 默认 false=常规选曲（硬切起播，链式轮换语义不变）</param>
-        private void PlayNextBattleTrack(BattleMapConfig mapConfig, bool periodSwitch = false)
+        private void PlayNextExploreTrack(bool periodSwitch = false)
         {
+            var mapConfig = _battleMapConfig;
+            if (mapConfig == null) return;
             var positionData = _positionManager?.GetPositionData(mapConfig.position);
             if (positionData == null)
             {
@@ -512,18 +663,19 @@ namespace GIC.UI
                 return;
             }
 
-            _currentTrackPeriod = period;
+            _currentExploreTrackPeriod = period;
             var onComplete = new Action(() =>
             {
-                if (!_battleMusicActive) return; // 退出已停链：续播
-                PlayNextBattleTrack(mapConfig);
+                if (!_battleMusicActive || _inBattleMusic) return; // 退出已停链/已进战斗曲：不续播探索曲
+                PlayNextExploreTrack();
             });
 
+            var audio = AudioManager.Instance;
+            if (audio == null) return;
             if (periodSwitch)
             {
-                var audio = AudioManager.Instance;
                 audio.SwitchMusicWithFade(
-                    new AudioManager.MusicTrack(clip, MusicType.Battle,
+                    new AudioManager.MusicTrack(clip, MusicType.Relaxed,
                         intervalAfter: BattleMusicIntervalSeconds, loop: false,
                         fadeInTime: audio.PeriodSwitchFadeInSeconds,
                         onComplete: onComplete),
@@ -531,8 +683,8 @@ namespace GIC.UI
             }
             else
             {
-                AudioManager.Instance.PlayMusicWithInterval(
-                    clip, MusicType.Battle,
+                audio.PlayMusicWithInterval(
+                    clip, MusicType.Relaxed,
                     intervalAfter: BattleMusicIntervalSeconds,
                     loop: false,
                     onComplete: onComplete);
@@ -540,7 +692,41 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 停止轮换链（退出战斗全路径 + OnDestroy 兜底）。
+        /// 脱战宽限期满：从战斗曲淡切回当前位置/时段的探索曲，并接续探索轮换链。
+        /// 战斗曲(Battle) → 探索曲(Relaxed) 是降级切换，显式 ignorePriority 走同一淡出→起播流程。
+        /// </summary>
+        private void ResumeExploreMusic()
+        {
+            var audio = AudioManager.Instance;
+            if (audio == null) return;
+            var mapConfig = _battleMapConfig;
+            var positionData = mapConfig != null ? _positionManager?.GetPositionData(mapConfig.position) : null;
+            var period = _flow != null ? _flow.BattleTimePeriod : TimeUtility.GetCurrentTimePeriod();
+            var clip = (period == TimePeriod.Daytime ? positionData?.dayAudios : positionData?.nightAudios)
+                ?.GetRandomClip();
+            if (clip == null)
+            {
+                audio.StopMusic(audio.PeriodSwitchFadeOutSeconds);
+                return;
+            }
+
+            _currentExploreTrackPeriod = period;
+            var onComplete = new Action(() =>
+            {
+                if (!_battleMusicActive || _inBattleMusic) return;
+                PlayNextExploreTrack();
+            });
+            audio.SwitchMusicWithFade(
+                new AudioManager.MusicTrack(clip, MusicType.Relaxed,
+                    intervalAfter: BattleMusicIntervalSeconds, loop: false,
+                    fadeInTime: audio.PeriodSwitchFadeInSeconds,
+                    onComplete: onComplete),
+                audio.PeriodSwitchFadeOutSeconds,
+                ignorePriority: true);
+        }
+
+        /// <summary>
+        /// 停止音乐系统（退出战斗全路径 + OnDestroy 兜底）。
         /// 硬切不淡出：战斗退出无加载页遮盖；且 FadeOutMusicCoroutine 不可重入——若淡出中途
         /// 新曲起播（回大厅复活链 fadeIn=0），残留淡出协程会在结束时 Stop+清 clip 误杀新曲。
         /// 回大厅后位置曲由 PositionManager 的 MainHall 激活钩子复活。
@@ -548,7 +734,17 @@ namespace GIC.UI
         private void StopBattleMusic()
         {
             _battleMusicActive = false;
-            _currentTrackPeriod = null;
+            _inBattleMusic = false;
+            _currentExploreTrackPeriod = null;
+            _battleMapConfig = null;
+            _battleMusicUnavailableWarned = false;
+            _combatHeat?.Reset();
+            _combatHeat = null;
+            if (_player != null)
+            {
+                _player.DamageResolved -= OnDamageResolved;
+                _player.UnitFell -= OnUnitFell;
+            }
             if (_flow != null && _onPhaseChangedForMusic != null)
             {
                 _flow.OnPhaseChanged -= _onPhaseChangedForMusic;
