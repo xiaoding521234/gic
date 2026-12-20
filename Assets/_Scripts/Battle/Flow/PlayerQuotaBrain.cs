@@ -28,19 +28,15 @@ namespace GIC.Battle
     /// 决策时不足的候选不生成（上交也会落空浪费配额，先攒体力）。
     /// 确定性：unitId 升序/skillIndex 升序/十字向枚举序遍历，严格大于替换（同分先到先得）。
     /// </summary>
-    public class PlayerQuotaBrain : MonoBehaviour
+    public partial class PlayerQuotaBrain : MonoBehaviour
     {
         private BattleSession _session;
+        private BattleSimState _sim;
         private string _playerId;
         private int _lastSubmittedSecond = -1;
-        /// <summary>上次尝试购买的逻辑秒（P6 残留审计 C6，docs/active/49）：恢复「每回合（=1 秒）
-        /// 至多一次购买」的 1:1 语义——决策节拍本身是 0.5 秒。</summary>
-        private int _lastDealGroup, _dealObservedTick;
 
         /// <summary>AI 玩家队伍（2026-09-25 三轮审查 C2：敌我/我军判定=TeamType 口径；操控权归属=playerId 保留）</summary>
-        private TeamType MyTeam => _session != null && _session.Sim != null
-            ? _session.Sim.GetTeamOf(_playerId)
-            : TeamType.A;
+        private TeamType MyTeam => _sim != null ? _sim.GetTeamOf(_playerId) : TeamType.A;
 
         /// <summary>AI 提交延迟（秒）——P5 三脑同频（蓝图 §6「决策频率=每 0.5 秒」）：延迟=节拍长；
         /// 旧 0.8s 回合制「让回合切换肉眼可辨」语义随回合机退役（即时制无回合切换可辨）</summary>
@@ -96,8 +92,17 @@ namespace GIC.Battle
         public void Bind(BattleSession session, string playerId)
         {
             _session = session;
+            _sim = session?.Sim;
             _playerId = playerId;
-            session.Flow.OnPhaseChanged += OnPhaseChanged;
+            if (session?.Flow != null) session.Flow.OnPhaseChanged += OnPhaseChanged;
+        }
+
+        /// <summary>编辑器域离线驱动（无 Play/无协程）：只绑定模拟与玩家，由调用方逐拍调 Decide 并提交。</summary>
+        internal void BindOffline(BattleSimState sim, string playerId)
+        {
+            _session = null;
+            _sim = sim;
+            _playerId = playerId;
         }
 
         private void OnDestroy()
@@ -136,11 +141,9 @@ namespace GIC.Battle
             if (action != null
                 && !(action.actionType == ActionType.Pass && string.IsNullOrEmpty(action.unitId)))
             {
-                if (_session.Sim.SwitchOutroEnabled && action.actionType != ActionType.Pass
-                    && CharacterSwitchSystem.CanSwitchTo(_session.Sim, _playerId, action.unitId)
-                    && _session.Sim.CharacterSwitch.ActiveFor(_playerId) != action.unitId)
-                    _session.SubmitAction(new ActionData { playerId = _playerId, actionType = ActionType.SwitchCharacter,
-                        targetUnitId = action.unitId });
+                // 2026-12-20 AI 翻新：自动切换与延奏节流收口到 PrepareAutoSwitch（离线观察同源）。
+                var autoSwitch = PrepareAutoSwitch(_session.Sim, action);
+                if (autoSwitch != null) _session.SubmitAction(autoSwitch);
                 _session.SubmitAction(action);
             }
             _lastSubmittedSecond = now;
@@ -157,9 +160,9 @@ namespace GIC.Battle
         /// 部署优先于号令/操魔神——先铺场后指挥（三伙伴上场后本分支自然空手，归位常规评分流）。
         /// AI-1 批（docs/active/42 §11）：直接操控伙伴（对齐真人减免口径）+升命+延奏传输档入池。
         /// </summary>
-        private ActionData Decide(int turn)
+        internal ActionData Decide(int turn)
         {
-            var sim = _session.Sim;
+            var sim = _sim;
 
             // 决策快照（纯读，与选择阶段广播同源状态）——预判/目标评估的唯一状态源；
             // 战略层与评分流共用（战略层逐拍更新=Decide 头部，docs/active/42 §5 报告链〔原「每回合」措辞〕：
@@ -173,11 +176,22 @@ namespace GIC.Battle
                 $" 比值={strat.PowerRatio:F2} 乘子[军{strat.armyMul:F2}/契{strat.contractMul:F2}/升{strat.upgradeMul:F2}]" +
                 $" 意图=[{string.Join("，", strat.Intents)}]");
 
-            // ⓪ 部署：手牌角色卡+核心半径内有合法落点+摩拉够 → 出战（DeployUnitExecutor 校验链同源；
+            // ⓪ 商店区购买（2026-12-20 AI 翻新：建筑产卡商店区）——购买不换组、不算有效轮换，
+            //    但展示过的产卡会在下一次有效轮换过期；有值得买且买得起的卡时优先于会换组的行动。
+            var purchase = TryPurchaseFromShop(sim, turn);
+            if (purchase != null) return purchase;
+
+            // ⓪b 部署：手牌角色卡+核心半径内有合法落点+摩拉够 → 出战（DeployUnitExecutor 校验链同源；
             //    同名单位在场〔含尸体〕=该卡暂不出战——规避升命语义烧配额〔docs/05 §5.4 尸体仅升命〕；
             //    三伙伴全上场后本分支自然空手，归位号令/操魔神评分流）
             var deploy = TryBuildDeploy(sim, turn);
             if (deploy != null) return BindDealtCard(sim, deploy);
+
+            // ⓪c 手牌物品：饮用（食物/饮品）/ 装备（武器/配件）
+            var useItem = TryUseHandItem(sim, turn);
+            if (useItem != null) return useItem;
+            var equipItem = TryEquipHandItem(sim, turn);
+            if (equipItem != null) return equipItem;
 
             var tracker = new CompanionBrain.CandidateTracker();
 
@@ -232,12 +246,23 @@ namespace GIC.Battle
             //    眷属技能表本无势力技能条目=天然只有伙伴/魔神当施法者）；对伙伴施法者=本拍号令
             //    （CompanionBrain 跳过其自主决策），对魔神施法者=直接操控。
             //    E-1：威胁图传号令估值（治疗救命档消费 DoomedAllies，docs/archive/33 §2.3）
-            foreach (var entry in CollectFactionCasters(sim))
-                EvaluateEnsoSkills(sim, entry.Value, turn, tracker, threat, 契约桶 * strat.contractMul);
+            //    2026-12-20 AI 翻新：SwitchOutroEnabled 下延奏改由「切换角色」触发（退场者→切入者），
+            //    旧 ActionType.Skill 的 Enso 槽位不再是可施放槽（Host 会拒绝）；有切换模式走新评估。
+            if (sim.SwitchOutroEnabled)
+                EvaluateCharacterSwitches(sim, turn, tracker, threat, 契约桶 * strat.contractMul);
+            else
+                foreach (var entry in CollectFactionCasters(sim))
+                    EvaluateEnsoSkills(sim, entry.Value, turn, tracker, threat, 契约桶 * strat.contractMul);
 
             // ③ 升命候选（AI-1 批）：手牌角色卡同名存活在场+命座未满+摩拉够 → DeployUnit 同名路径
             //    升命（执行器既有链复用；deployCell 升命分支不消费）。评分入池与号令/操控竞争
             EvaluateUpgrades(sim, turn, tracker, 升命桶 * strat.upgradeMul);
+
+            // ③b 主动炼金候选（2026-12-20 AI 翻新）：货币卡/无功能物品等废卡——过牌并推进建筑产线。
+            //    只有废卡才主动进池；非废卡仅在下方无候选 + 手牌组停滞阈值后兜底。
+            var proactiveAlchemy = TryAlchemize(sim, turn, fallbackOnly: false, logSelection: false,
+                out int alchemyScore);
+            if (proactiveAlchemy != null) tracker.Offer(alchemyScore, proactiveAlchemy);
 
             // 学徒失误注入轮转法（§9.2——确定性次优而非随机 roll：评分榜取第 (turn mod N)+1 名，
             // 有「人味错误」但同种子可复现，零 roll 铁律不破）
@@ -279,7 +304,11 @@ namespace GIC.Battle
                         ? $" 技能{chosen.skillIndex} 单位={chosen.unitId} 目标={chosen.targetUnitId}"
                         : chosen.actionType == ActionType.DeployUnit
                             ? $" 出战/升命={(UnitName)chosen.deployUnitName}@{chosen.deployCell}"
-                            : "") +
+                            : chosen.actionType == ActionType.AlchemizeCard
+                                ? $" 炼金组{chosen.cardGroup}#{chosen.cardInstanceId}"
+                                : chosen.actionType == ActionType.SwitchCharacter
+                                    ? $" 切入={chosen.targetUnitId}"
+                                    : "") +
                     $" 分={chosenScore}");
             }
             else
@@ -287,10 +316,12 @@ namespace GIC.Battle
                 GICLog.Info($"[配额脑] {_playerId} T{turn} 配额=空过放权");
             }
 
+            if (chosen?.actionType == ActionType.SwitchCharacter) _lastSwitchOutroTick = sim.CurrentTick;
             if (chosen?.actionType == ActionType.DeployUnit) return BindDealtCard(sim, chosen);
-            if (!tracker.All.Any(entry => entry.action.actionType == ActionType.DeployUnit))
+            if (chosen == null)
             {
-                var salvage = TryAlchemizeStalledGroup(sim);
+                // 无其他候选兜底（2026-12-20 AI 翻新）：任何可烧卡都行——防止手牌卡死（共享 CD/满命）
+                var salvage = TryAlchemize(sim, turn, fallbackOnly: true, logSelection: true, out _);
                 if (salvage != null) return salvage;
             }
             return chosen ?? Pass(turn);
@@ -375,13 +406,17 @@ namespace GIC.Battle
                 unitCards.Add((card.value, source, data));
             }
 
+            // 角色部署预留（2026-12-20 AI 翻新）：手牌里有能出战的角色卡时，建筑/购买不得花掉
+            // 该角色的部署预算（防止把 200 摩拉开局花光→角色迟迟上不了场被压制）。
+            int roleReserve = DeployableRoleReserve(sim);
+
             // 三桶分拣（桶内排序见各桶注释）
             var firstLowStarBuildings = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
             var characters = new List<(int unitName, HandCardSource source, UnitConfig.UnitData data)>();
             var otherBuildings = new List<(int unitName, HandCardSource source, bool sameNameAlive, UnitConfig.UnitData data)>();
             foreach (var card in unitCards)
             {
-                int cost = card.source == HandCardSource.PurchasedFreeDeploy ? 0 : card.data.GetEffectiveDeployCost();
+                int cost = UnitCardCost(card.source, card.data);
                 if (sim.GetMora(_playerId) < cost) continue;
                 if (card.data.unitType != UnitType.Building)
                 {
@@ -431,7 +466,8 @@ namespace GIC.Battle
                 => stance switch
                 {
                     AIStrategist.AIStance.Develop =>
-                        kind == BuildingEffectKind.MoraIncome || kind == BuildingEffectKind.EnergyAura ? 0 : 1,
+                        kind == BuildingEffectKind.MoraIncome || kind == BuildingEffectKind.EnergyAura
+                            || kind == BuildingEffectKind.StaminaIncome ? 0 : 1,
                     AIStrategist.AIStance.Defend =>
                         kind == BuildingEffectKind.HealWounded ? 0 : 1,
                     AIStrategist.AIStance.Push or AIStrategist.AIStance.Endgame =>
@@ -455,6 +491,7 @@ namespace GIC.Battle
                     case DeployBucket.Flag:
                         foreach (var candidate in firstLowStarBuildings)
                         {
+                            if (sim.GetMora(_playerId) - UnitCardCost(candidate.source, candidate.data) < roleReserve) continue;
                             var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.source, candidate.data);
                             if (action != null) return action;
                         }
@@ -471,6 +508,7 @@ namespace GIC.Battle
                     case DeployBucket.OtherBuildings:
                         foreach (var candidate in otherBuildings)
                         {
+                            if (sim.GetMora(_playerId) - UnitCardCost(candidate.source, candidate.data) < roleReserve) continue;
                             var action = TryDeployBuildingCard(sim, turn, candidate.unitName, candidate.source, candidate.data);
                             if (action != null) return action;
                         }
@@ -532,37 +570,8 @@ namespace GIC.Battle
             return action;
         }
 
-        private ActionData TryAlchemizeStalledGroup(BattleSimState sim)
-        {
-            var belt = sim.DeckFor(_playerId);
-            if (belt == null || belt.Dealt.Count == 0) return null;
-            if (_lastDealGroup != belt.Group)
-            {
-                _lastDealGroup = belt.Group;
-                _dealObservedTick = sim.CurrentTick;
-            }
-            if (sim.CurrentTick - _dealObservedTick < 3 * BattleMetrics.TicksPerSecond
-                || belt.AlchemyCharges <= 0 || sim.IsCharacterCardCoolingDown(_playerId)) return null;
-
-            var context = Wargame.Instance?.Context;
-            var units = context?.Get<UnitConfig>();
-            var items = context?.Get<ItemConfig>();
-            HandCard selected = null;
-            int bestScore = int.MaxValue;
-            foreach (var card in belt.Dealt)
-            {
-                // 只为推进轮换牺牲初始永久卡，不把最后一组永久战力烧空。
-                if (card.IsInitialInfinite && belt.Dealt.Count == belt.Cards.Count) continue;
-                int reward = BattleSimState.AlchemyMoraFor(card.AsCardId(), units, items);
-                if (reward == 0) continue;
-                int score = reward + (card.IsInitialInfinite ? 100 : 0);
-                if (score >= bestScore) continue;
-                bestScore = score;
-                selected = card;
-            }
-            return selected == null ? null : new ActionData { playerId = _playerId,
-                actionType = ActionType.AlchemizeCard, cardInstanceId = selected.instanceId, cardGroup = belt.Group };
-        }
+        // 旧「3 秒停滞 + 无角色 CD 才炼金」兜底已由 DeckActions 的 TryAlchemize 取代
+        // （2026-12-20 AI 翻新：主动废卡过牌 + 无候选兜底；不再用角色卡 CD 阻塞炼金）。
 
         // ==================== 升命候选（AI-1 批，2026-10-12 docs/active/42 §11） ====================
 
@@ -848,9 +857,15 @@ namespace GIC.Battle
                                 value += AITuningConfig.Instance.延奏满层续航分;
                             break;
                         }
-                        // 未持有/未满层：全额（叠层+叠时高收益——用户拍板保留）
+                        // 未持有：全额（叠层+叠时高收益——用户拍板保留）。
+                        // 2026-12-20 AI 翻新：已持有但未满层的续层价值折减（切换延奏下避免低价值续层
+                        // 每拍刷切换/压过发展行动；折扣率 AITuning.延奏续层折减百分比）。
                         int buffValue = atom.paramKey != SkillParamKey.None ? data.GetInt(atom.paramKey, 0) : atom.value;
-                        value += buffValue + EnsoBuffActionScore;
+                        int buffScore = buffValue + EnsoBuffActionScore;
+                        if (existing != null)
+                            buffScore = Mathf.RoundToInt(buffScore
+                                * (100 - AITuningConfig.Instance.延奏续层折减百分比) / 100f);
+                        value += buffScore;
                         break;
                     }
 

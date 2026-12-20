@@ -2759,3 +2759,15 @@ for (int i = 0; i < _sortBuffer.Count; i++)
 **坑 B：建筑立牌尺寸=一个数。**静态立牌路径 `displayHeight = 0.55 × 额外缩放 ÷ 立牌主体占比`、显示宽 = 显示高 × 画布宽高比。因此「建筑显示多高」只由 `额外缩放` 决定：`额外缩放 = 目标高格数 ÷ 0.55`（1 格=1.8182，0.7 格=1.2727；两栋建筑同值即同高，与画幅宽高比无关）。前提是图片已按 `alpha>2` 裁到内容框（`立牌主体占比=1`）——**画布底边就是地面接触线，底部留透明留白会让楼浮空**。2.5D 俯视感补偿另用 `立牌前移`（朝相机方向，与协议核心同值 0.25 格）；圆盘与受击判定恒留格心。
 
 **坑 C：多栋建筑「统一色调」光写色值区间不够。**同一段色彩脚本喂两次，第二栋仍会比第一栋偏亮偏黄（实测明度差 9%、石墙 #D2D0C9 vs #BFBFB8）。有效做法=**把第一栋装成后的实测值写死进第二栋 prompt**（石材中位色 + 色相 + 饱和度 + 明度四个数），第二栋一次即对齐（#D5C8B1 34°/0.18/0.84 vs #DBCAB1 35°/0.18/0.86）。验收用像素统计（S<0.12、alpha>0.5 的像素中位色/明度分位），不用肉眼比对。另：建筑立牌要的是**暖调白天**脚本，照抄角色立牌那套中性命冷光会得到「阴天」观感（用户 2026-11-10 报障「太冷色了，没有白天的感觉」）。完整配方=gic-paperdoll skill「建筑立牌」节。
+
+## §199 AI 玩家翻新（2026-12-20）：SwitchOutro 下旧 Enso 号令整段失效 / 离线观察必须对齐 1 决策/秒 / 炼金不可无条件烧永久卡
+
+**坑 A：`SwitchOutroEnabled` 下旧 Enso 号令整段失效。**`PlayerQuotaBrain.EvaluateEnsoSkills` 开头有 `if (sim.SwitchOutroEnabled || !SkillExecutor.CanUseSkills(caster)) return;`——12 月角色切换系统把 Enso 改为「切换角色时退场者对切入者施放」（`ActionType.SwitchCharacter` → `CharacterSwitchSystem.TrySwitchTo` 生成 outro），且 `SkillExecutor.IsActiveSlot` 在 `SwitchOutroEnabled` 下不再把 Enso 视为可施放槽（直接交 `ActionType.Skill` 会被 `ValidateSubmittedAction` 拒绝）。AI 必须改走 `SwitchCharacter` 候选（`EvaluateCharacterSwitches`）；新路径还需要玩家级/同角色节流（防两角色互切每 2 秒无限刷延奏）、最低分门槛（25）、已持有 buff 续层折减（50%）以及 `PrepareAutoSwitch`（操控伙伴前自动切入的延奏触发）同源节流。
+
+**坑 B：离线观察必须对齐真实协程的 1 决策/秒。**真实 `SubmitActionRoutine` 有 `now == _lastSubmittedSecond` 去重（`OnPhaseChanged` 每 0.5 秒触发、0.4s 延迟后同一逻辑秒只决策一次）。离线 harness 若每 0.5 秒调一次 `Decide` 等于 2 倍速（观察到的行动频率、经济节奏全部与真实不符）。正确姿势：每 tick 20 的窗口内只调用一次（如 `tick % 20 == 10` + `lastDecidedSecond` 去重）。
+
+**坑 C：炼金的「无候选兜底」不能一缺摩拉就烧非废卡。**旧兜底只选星级最低/奖励最低的卡且对初始无限角色仅加 100 权重（仍可能烧掉永久角色）。新规则：货币卡/无功能物品即时烧；`InitialInfinite` 角色卡只有「同名存活且已满命（永不再用）」才可烧（尸体挡路保留给复苏）；建筑/普通角色仅在「无其他候选 + 手牌组停滞 ≥8 秒」时才兜底；不再用 `IsCharacterCardCoolingDown` 阻塞炼金（角色共享 CD 期间正是可以用炼金过牌/清废卡的窗口）。
+
+**坑 D：开局摩拉必须给角色留底。**没有预留时 AI 开局 200 摩拉会被「买旗帜 + 铺 3 建筑」花光（10 秒后剩 ~10），角色卡（50 摩拉）要等十几秒才能上场（观察局 P1 被压制的直接原因）。`DeployableRoleReserve`（手牌有可出战角色时，建筑部署与商店购买不得使余额低于其最低部署费）解决。
+
+**工具**：`Assets/_Scripts/Editor/Tool/AiObservationRunner.cs`（编辑器域无 Play 1v1 双 AI 观察：真实 `BattleSimState+RTSFlowController+PlayerQuotaBrain(BindOffline)`，1 决策/秒对齐、`PrepareAutoSwitch` 同源、输出行动统计/被拒诊断/空过秒数/最长空窗/每 10 秒时间线/轨迹；需先 `EnsureEditorConfigs` 注入容器）；`AiDeckActionSelfTest.cs`（7 项牌库经济断言，含商店购买、角色预留、食物使用、炼金烧货币卡、无限卡不烧、SwitchOutro 不产 Enso Skill）。**既有遗留**：`ReplayRunner.SelfTest`（录制自测未实际到账）与 `FrameSyncPipelineSelfTest`（10 项）在 12 月牌库改造后失败——与本批无关，待后续修测试夹具。
