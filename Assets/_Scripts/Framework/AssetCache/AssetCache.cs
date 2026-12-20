@@ -317,7 +317,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 根据类型创建正确的 Addressables 加载 handle。
-        /// 必须用具体的泛型类型调用 LoadAssetAsync&lt;T&gt;，否则对于
+        /// 必须用具体的泛型类型调用 LoadAssetAsync&lt;T&gt，否则对于
         /// Texture2D+Sprite 子资产的图片，LoadAssetAsync&lt;Object&gt; 会返回 Texture2D 而非 Sprite。
         /// </summary>
         private AsyncOperationHandle CreateLoadHandle(string address, Type type)

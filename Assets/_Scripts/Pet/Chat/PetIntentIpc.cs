@@ -5,7 +5,7 @@ using UnityEngine;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙聊天指令跨进程通道（桌面形态 → 主游戏进程，2026-08-30）：persistentDataPath 共享目录下的
+    /// 派蒙聊天指令跨进程通道（桌面形态 → 主游戏进程）：persistentDataPath 共享目录下的
     /// 请求/响应 JSON 文件对（pet_intent_req.json / pet_intent_resp.json）——桌面宠进程是独立进程，
     /// 无主进程引用（docs/19 §8 IPC 正式版未建），文件通道是聊天指令场景的轻量过渡方案：
     /// 单生产者单消费者、250ms 级轮询、小文件 IO，聊天指令低频（人打字速度）完全够用。
@@ -82,7 +82,7 @@ namespace GIC.Pet.Chat
             return Error("主游戏没有在运行，或游戏正忙（开一下游戏再喊派蒙试试）");
         }
 
-        /// <summary>发指令不等响应（fire-and-forget，2026-09-01 桌宠三连击切形态用）：不阻塞主线程
+        /// <summary>发指令不等响应（fire-and-forget，桌宠三连击切形态用）：不阻塞主线程
         /// （同步等待的 Thread.Sleep 在退出路径上会造成可感知卡顿）。主游戏在运行→250ms 内消费执行；
         /// 不在运行→请求 3s 后陈旧丢弃（PollRequest 守卫），无副作用——发送方两种结果下行为一致
         ///（照常退出），无需关心回执。</summary>

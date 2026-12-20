@@ -48,35 +48,33 @@ namespace GIC.Data
             /// <summary>建筑立牌夜间发光贴图，与立牌图完整矩形逐像素对齐。黑色不发光。</summary>
             public Texture2D buildingEmission;
 
-            /// <summary>攻击立牌图（2026-11-09 低成本眷属表现；仅 立牌程序化动作 生效）：攻击瞬间换用的
+            /// <summary>攻击立牌图（低成本眷属表现；仅 立牌程序化动作 生效）：攻击瞬间换用的
             /// 姿态立牌（挥击/突刺定格姿势），突进收回后换回 立牌图。素材与 立牌图 同画幅、同人物占比、
             /// 脚底线对齐（UnitView 换图不改缩放）。null=攻击只做倾身突进不换图</summary>
             public Sprite 攻击立牌图;
 
-            /// <summary>立牌程序化动作（2026-11-09 用户拍板「对于眷属单位，不需要为每个动作制作视频，
-            /// 只要一个待机静态立牌即可……参考许多成本低的小游戏那样」）：无待机视频的静态立牌单位启用
+            /// <summary>立牌程序化动作（对于眷属单位不需要为每个动作制作视频，只要一个待机静态立牌即可）：
+            /// 无待机视频的静态立牌单位启用
             /// 低成本表现——移动=立牌上下跳动（正弦）、攻击=立牌微倾+向前突进再收回（攻击瞬间换
-            /// 攻击立牌图）。false=旧行为（静态立牌不动）。仅对静态立牌路径生效（有视频的单位走视频、
+            /// 攻击立牌图）。false=静态立牌保持不动。仅对静态立牌路径生效（有视频的单位走视频、
             /// 3D 建筑模型路径忽略）</summary>
             public bool 立牌程序化动作;
 
-            /// <summary>立牌循环动画视频（B-S3 视频路线：绿幕 mp4 + VideoPlayer→RT + 运行时 ChromaKey 抠色；
-            /// 显存恒定、与帧数无关；null=静态立牌兜底。序列帧路线（立牌动画帧/立牌动画帧率）已随
-            /// 2026-10-05 拍板「序列帧是以前尝试时遗留下的，全部移除，统一用视频或静态立牌兜底」全库退役。
-            /// 移动循环片同日迁移至 per-skill（决策四十四「尽可能统一」）：配 Move 型技能 SkillData.动作视频
-            /// ——单位级 移动动画视频 字段已删除，本字段只承载待机片</summary>
+            /// <summary>立牌循环动画视频（绿幕 mp4 + VideoPlayer→RT + 运行时 ChromaKey 抠色；
+            /// 显存恒定、与帧数无关；null=静态立牌兜底。统一用视频或静态立牌兜底，不使用序列帧。
+            /// 移动循环片归 Move 型技能 SkillData.动作视频；本字段只承载待机片</summary>
             public VideoClip 立牌动画视频;
 
-            /// <summary>建筑 3D 模型预制体（2026-10-28 骑士团总部接入）：配置后战斗内以真实 3D 模型替代纸片立牌；
+            /// <summary>建筑 3D 模型预制体：配置后战斗内以真实 3D 模型替代纸片立牌；
             /// null=沿用立牌图/头像/视频路径。底座、血条、命中拾取、冻结着色、消散与维度隐藏仍由 UnitView 统一处理</summary>
             public GameObject 建筑模型;
 
             /// <summary>建筑模型显示宽度（格；按模型原始包围盒 X 尺寸等比缩放，1=一格宽）</summary>
             public float 建筑模型宽度 = 1f;
 
-            /// <summary>专属弹射物（2026-10-05 拍板「每位伙伴角色单独定制弹射物，通用染色箭矢保留给眷属」）：
+            /// <summary>专属弹射物（每位伙伴角色单独定制弹射物，通用染色箭矢保留给眷属）：
             /// 本单位一切投射物表现（命中箭/消散箭/箭雨落箭三路）改用此 Sprite、不做元素染色（美术即最终色）；
-            /// null=回落通用 ArrowBolt+箭矢色板元素染色（眷属/未定制单位路径，零回归）。
+            /// null=回落通用 ArrowBolt+箭矢色板元素染色（眷属/未定制单位路径）。
             /// 素材约定：长轴横向（箭头朝右）、导入规格对齐 ArrowBolt（PPU 100/中心 pivot/maxSize 512）</summary>
             public Sprite 专属弹射物;
 
@@ -84,15 +82,15 @@ namespace GIC.Data
             /// 圆形弹射物（水球等）按观感另调）</summary>
             public float 专属弹射物缩放 = 1f;
 
-            /// <summary>专属弹射物自转速度（度/秒；2026-11-09 用户拍板「芭芭拉的水弹能一直绕中心旋转」）：
+            /// <summary>专属弹射物自转速度（度/秒；如芭芭拉的水弹绕中心旋转）：
             /// 0=不自转（默认，与既有直线弹射物一致）；正值逆时针、负值顺时针，飞行全程绕 sprite 中心
             /// 在屏幕平面内持续旋转、不随飞行方向对齐（水球类无朝向语义）。仅对已配 专属弹射物 的单位生效，
-            /// 通用染色箭矢/专属直线弹射物维持按飞行方向对齐的旧行为</summary>
+            /// 通用染色箭矢/专属直线弹射物维持按飞行方向对齐</summary>
             public float 专属弹射物旋转速度 = 0f;
 
-            /// <summary>立牌离地高度（格，1 格=1 世界单位；2026-09-27 拍板新增）：纸片人整体上浮——
+            /// <summary>立牌离地高度（格，1 格=1 世界单位）：纸片人整体上浮——
             /// 飞行/悬浮单位调高（安柏=0.5）；**默认 0.05=AI 生成立牌底部渐隐行的陷地观感补偿基线**
-            /// （2026-09-27 全员拍板统一 0.05，真实贴地需显式设 0）。底座圆盘不随浮空（受击圆柱
+            /// （全员统一 0.05，真实贴地需显式设 0）。底座圆盘不随浮空（受击圆柱
             /// 可视化=视觉即判定，判定恒在地面格）；血条/名字/Buff 行挂倾斜组随浮空同步抬高</summary>
             public float 离地高度 = 0.05f;
 
@@ -100,15 +98,15 @@ namespace GIC.Data
             /// 角色以凯亚 185cm = 1 为基准；建筑按底座与立面比例调整，只改外观，不改变判定直径。</summary>
             public float 额外缩放 = 1f;
 
-            /// <summary>立牌主体占比（2026-11-09 新增；0 或 1=按画布高直接铺满，旧行为）：待机立牌动画
+            /// <summary>立牌主体占比（0 或 1=按画布高直接铺满）：待机立牌动画
             /// 里**人物主体像素高 ÷ 片高**。视频路径的 quad 高 = AvatarHeight×额外缩放 ÷ 本值，
             /// 底边仍贴地——把「画布里的空白留白」折算掉，使各角色主体真的同高（安柏待机片留白多
             /// 0.759、凯亚/芭芭拉 0.973，不折算她就白白矮 21%）。头顶条锚点恒用 0.55×额外缩放=真实身高，
-            /// 所以本值只影响画面、不影响血条高度。**2026-11-09 起静态立牌图同口径生效**（静态路径画布高
+            /// 所以本值只影响画面、不影响血条高度。**静态立牌图同口径生效**（静态路径画布高
             /// 也按本值折算，唯 3D 建筑模型路径忽略——模型高由 prefab 包围盒定）。</summary>
             public float 立牌主体占比 = 1f;
 
-            /// <summary>立牌前移（格，2026-10-14 拍板新增）：立牌体在格内向屏幕前方（朝相机）平移、
+            /// <summary>立牌前移（格）：立牌体在格内向屏幕前方（朝相机）平移、
             /// 底座圆盘与受击判定恒留格心不动（视觉即判定纪律不破）。俯视视角立牌（协议核心）的
             /// 画面重心偏向画布上部，若仍以格心摆放、玩家俯角观察时塔体视觉偏上（偏格深处）——
             /// 正值把立牌体拉近相机补偿回格心观感。0=不移动（普通角色立牌默认）</summary>
@@ -120,7 +118,7 @@ namespace GIC.Data
             [Range(1, 5)]
             public int starLevel = 3;
             /// <summary>出战摩拉。Unspecified=按星级默认表回落（默认表按单位类型分档，见 GetDeployCost）——
-            /// 建筑自 2026-10-23 起默认表自含，无需逐座显式配置</summary>
+            /// 建筑默认表自含，无需逐座显式配置</summary>
             public int deployCost = Unspecified;
 
             /// <summary>角色卡打出后，该玩家全部角色手牌共享的冷却秒数。Unspecified=按眷属/伙伴/魔神星级回落；
@@ -163,8 +161,8 @@ namespace GIC.Data
             public bool blockAllies = true;
             public bool blockEnemies = true;
             public bool blockedByEnemies = true;
-            /// <summary>与友方互不阻挡（2026-09-26 拍板「只要这个单位 互不阻挡 字段为 true，无论是他穿
-            /// 其它友军，还是友军穿他，都不阻挡」——双向豁免单字段：本单位不阻挡友方进入其格 +
+            /// <summary>与友方互不阻挡（只要这个单位 互不阻挡 字段为 true，无论是他穿
+            /// 其它友军，还是友军穿他，都不阻挡——双向豁免单字段：本单位不阻挡友方进入其格 +
             /// 本单位移动/部署也不被友方阻挡。配置驱动单源：RTSMovementSystem/DeployUnitExecutor/
             /// 两客户端预览四处同读，改配置即全链路响应）</summary>
             public bool 与友方互不阻挡 = false;
@@ -175,8 +173,8 @@ namespace GIC.Data
             [Min(0f), Tooltip("单位：格。占地、阻挡、受击和底座圆盘共用此直径；0 使用默认值。")]
             public float 受击圆柱直径 = 0f;
 
-            [Header("重量（弹性碰撞的质量，2026-11-08）")]
-            /// <summary>重量（质量，≥1；2026-11-08 拍板「参考皇室战争：巨人比小骷髅更难推动」）：
+            [Header("重量（弹性碰撞的质量）")]
+            /// <summary>重量（质量，≥1；参考皇室战争：巨人比小骷髅更难推动）：
             /// 友军弹性分离按**反质量**分摊位移——重者几乎不动，轻者全额让位
             /// （UnitSeparationSystem）。移动中的单位当 tick 视为不可推（只推静止方）。
             /// 0=未指定，按类型/星级推定（GetEffectiveWeight）。建筑虽为硬墙不参与分离，
@@ -186,17 +184,17 @@ namespace GIC.Data
             [Header("元素")]
             public ElementType selfElement = ElementType.Physical;
 
-            [Header("视野（2026-10-03 拍板拆分：攻击视野=AI 追击感知半径 / 探索视野=破雾半径；2026-10-17 迷雾批改名迷雾视野→探索视野）")]
-            /// <summary>攻击视野（2026-10-03 拍板「眷属总是向协议核心进攻，除非攻击视野内有其它敌人」）：
-            /// 眷属 AI 追击**非核心**敌人的感知半径——**厘米**（决策九十五 P5 视野域 cm 化：1 格=100cm；
+            [Header("视野（攻击视野=AI 追击感知半径 / 探索视野=破雾半径）")]
+            /// <summary>攻击视野（眷属总是向协议核心进攻，除非攻击视野内有其它敌人）：
+            /// 眷属 AI 追击**非核心**敌人的感知半径——**厘米**（1 格=100cm；
             /// 蓝图 §10 直译 5 格→500/安柏 8 格→800）；视野外的敌不关心（皇室战争式）；
             /// 协议核心无视野门槛恒为目标，非核心敌还须严格近于核心（同距核心优先）。
             /// Unspecified=回落 500。攻击档自身射程即感知边界（射程≤视野对现役单位恒成立）。
             /// 未来 Buff 要改它时再入 StatType（预留勿提前造）。</summary>
             public int 攻击视野 = Unspecified;
 
-            /// <summary>探索视野（原「迷雾视野」，2026-10-17 迷雾批改名）：可自动破除迷雾的范围
-            /// ——**厘米**（决策九十五 P5 视野域 cm 化：回落 1 格→100、安柏/协议核心 2 格→200 已迁资产）
+            /// <summary>探索视野：可自动破除迷雾的范围
+            /// ——**厘米**（回落 1 格→100、安柏/协议核心 2 格→200 已迁资产）
             /// ——迷雾系统（docs/active/44）按 UnitStats.VisionRange 终值计算探查半径。
             /// StatType.VisionRange 基值管线（安柏 1命「视野提升」休眠数据位挂此管线，C1Vision 参数已迁 cm）。
             /// 序列化兼容：FormerlySerializedAs 保旧资产「迷雾视野」字段值零迁移。</summary>
@@ -209,7 +207,7 @@ namespace GIC.Data
             [Header("标签")]
             public UnitTag[] tags;
 
-            [Header("技能（2026-09-23 独立化：SkillConfig 资产引用列表；顺序=skillIndex 语义勿重排；通用技能共享资产）")]
+            [Header("技能（SkillConfig 资产引用列表；顺序=skillIndex 语义勿重排；通用技能共享资产）")]
             public List<SkillConfig> skills = new List<SkillConfig>();
 
             [Header("分支命座（按 0~3 命排列；每级 1~3 张，0 命可留空）")]
@@ -252,20 +250,20 @@ namespace GIC.Data
             [Header("语音")]
             public UnitVoiceData voices;
 
-            [Header("伙伴行为档案（操控分层 D 批次，docs/32 §6.1——评分骨架权重；null=中性档案）")]
+            [Header("伙伴行为档案（docs/32 §6.1——评分骨架权重；null=中性档案）")]
             /// <summary>个体行为档案：一套评分骨架+每单位一份档案——行为差异全在档案，加新伙伴=配档案零代码
             ///（costs/时轮同哲学）。仅伙伴（3-4★）消费；眷属不配（启发式维持=层级特色+算量安全阀）、
             /// 魔神无脑（玩家全手操）不消费。</summary>
             public CompanionProfile 行为档案;
 
-            [Header("建筑效果（2026-10-21 决策八十六，docs/45 §6——建筑无技能无命座，效果=字段直白承载，效果拍（每 2 秒）由 BuildingEffectsSystem 统一结算）")]
-            /// <summary>建筑效果类型：None=无效果；EnergyAura=半径内我方非建筑单位各+元能（含倒下角色，
-            /// 拍板 #8）；MoraIncome=己方玩家+摩拉；PeriodicSummon=部署即召 1 个+每过 summonIntervalSeconds 再召 1 个
-            ///（落点=最近可部署格顺延）；HealWounded=治疗生命值低于效果阈值%的我方存活单位（含建筑，拍板 #9），
-            /// 治疗量=效果数值%×本建筑攻击（末点截断）；**EnergySummon=元能引擎召唤（2026-10-24 决策八十六
-            /// 追记四，骑士团总部）**：初始自带 初始元能，每 2 秒自获 效果数值 元能，**能量不低于
+            [Header("建筑效果（docs/45 §6——建筑无技能无命座，效果=字段直白承载，效果拍（每 2 秒）由 BuildingEffectsSystem 统一结算）")]
+            /// <summary>建筑效果类型：None=无效果；EnergyAura=半径内我方非建筑单位各+元能（含倒下角色）；
+            /// MoraIncome=己方玩家+摩拉；PeriodicSummon=部署即召 1 个+每过 summonIntervalSeconds 再召 1 个
+            ///（落点=最近可部署格顺延）；HealWounded=治疗生命值低于效果阈值%的我方存活单位（含建筑），
+            /// 治疗量=效果数值%×本建筑攻击（末点截断）；**EnergySummon=元能引擎召唤（骑士团总部）**：
+            /// 初始自带 初始元能，每 2 秒自获 效果数值 元能，**能量不低于
             /// 效果阈值 即刻召唤 1 名 召唤单位并消耗 效果阈值**——能量落地同拍判定，外部充能（歌声之环
-            /// tick 等）同样过阈即召不必等效果拍；加元能对有元能上限的建筑生效=拍板 #8 修订版</summary>
+            /// tick 等）同样过阈即召不必等效果拍；加元能对有元能上限的建筑生效</summary>
             public BuildingEffectKind 建筑效果 = BuildingEffectKind.None;
 
             /// <summary>效果半径（切比雪夫，格）——EnergyAura 消费（西风旗帜=3）；0=未配置</summary>
@@ -276,7 +274,7 @@ namespace GIC.Data
             public int 效果数值 = 0;
 
             /// <summary>常规周期效果的触发间隔秒。EnergyAura/MoraIncome/HealWounded/EnergySummon 各自按此值结算；
-            /// 默认 2 仅是该建筑的独立配置，不再由全局效果拍决定。</summary>
+            /// 默认 2 仅是该建筑的独立配置，不受全局效果拍影响。</summary>
             public int effectIntervalSeconds = 2;
 
             /// <summary>周期召唤间隔秒——PeriodicSummon 消费；0=禁用周期召唤，部署即召不受影响。</summary>
@@ -290,14 +288,14 @@ namespace GIC.Data
             /// <summary>召唤单位——PeriodicSummon 消费（骑士团=西风骑士）；EnergySummon 消费（骑士团总部=西风骑士）</summary>
             public UnitName 召唤单位 = UnitName.Amber;
 
-            /// <summary>初始元能（2026-10-24 决策八十六追记四·EnergySummon 消费，骑士团总部=80）：
-            /// 单位登场（部署/召唤注册）时的元能起始值——UnitStats 初始化直读；默认 0=空蓝登场（全员既有语义零变化）</summary>
+            /// <summary>初始元能（EnergySummon 消费，骑士团总部=80）：
+            /// 单位登场（部署/召唤注册）时的元能起始值——UnitStats 初始化直读；默认 0=空蓝登场</summary>
             public int 初始元能 = 0;
 
             /// <summary>可购买卡片（显式列表，docs/45 §1.2——数据驱动显式而非动态过滤，防未来占位建筑
-            /// 误入商店；**新建筑落地批须补录旗帜/核心对应列表行=审查维度 J 对账项**）。玩家点击我方存活建筑
+            /// 误入商店；**新建筑落地须补录旗帜/核心对应列表行=审查维度 J 对账项**）。玩家点击我方存活建筑
             /// 弹购买面板、拖卡入手牌区=购买（角色/建筑卡=部署价一半、物品卡=星级摩拉价值表）；
-            /// 旗帜/协议核心列表不含自己（部署不消耗手牌，拍板 #12/#17）</summary>
+            /// 旗帜/协议核心列表不含自己（部署不消耗手牌）</summary>
             public List<CardId> 可购买卡片 = new List<CardId>();
 
             /// <summary>共享货仓、周期补货、完工赠卡与实例升级配置。</summary>
@@ -308,8 +306,8 @@ namespace GIC.Data
             public int GetDeployCost()
             {
                 if (IsSpecified(deployCost)) return deployCost;
-                // 2026-10-23 拍板：默认表按单位类型分档——建筑走独立星级表（1★=20 为旗帜原显式值入表；
-                // 协议核心 5★=300 与角色表同值零变化），角色/造物维持原表；建筑自此无需逐座配 deployCost
+                // 默认表按单位类型分档——建筑走独立星级表（1★=20；协议核心 5★=300 与角色表同值），
+                // 角色/造物走角色星级表；建筑无需逐座配 deployCost
                 if (unitType == UnitType.Building)
                     return starLevel switch { 1 => 20, 2 => 30, 3 => 60, 4 => 120, 5 => 300, _ => 60 };
                 return starLevel switch { 1 => 10, 2 => 20, 3 => 50, 4 => 100, 5 => 300, _ => 50 };
@@ -317,13 +315,13 @@ namespace GIC.Data
 
             public int GetHPByStarLevel()
             {
-                // 2026-12-20 拍板：1★=100、2★=150；3★/4★=300、5★=800
+                // 1★=100、2★=150；3★/4★=300、5★=800
                 return starLevel switch { 1 => 100, 2 => 150, 3 => 300, 4 => 300, 5 => 800, _ => 300 };
             }
 
             public int GetAttackByWeaponType()
             {
-                // 2026-12-20 拍板：所有武器默认攻击力统一为 50（原按武器分档 60/50/40 退役）
+                // 所有武器默认攻击力统一为 50
                 return weaponType switch
                 {
                     WeaponType.Claymore => 50, WeaponType.Sword => 50,
@@ -335,7 +333,7 @@ namespace GIC.Data
 
             public int GetAttackSpeedByWeaponType()
             {
-                // 决策九十五 P3（蓝图 §4.3「攻速全员 0；武器不影响攻速」）：武器分档攻速退役——
+                // 蓝图 §4.3「攻速全员 0；武器不影响攻速」：
                 // 释放速度=1+攻速/100（恒 1 原速）；未来攻速成长走 baseAttackSpeed 覆写/装备词条接线
                 return 0;
             }
@@ -343,7 +341,7 @@ namespace GIC.Data
             public int GetEffectiveAttack() => IsSpecified(baseAttack) ? baseAttack : GetAttackByWeaponType();
             public int GetEffectiveAttackSpeed() => IsSpecified(baseAttackSpeed) ? baseAttackSpeed : GetAttackSpeedByWeaponType();
             public int GetEffectiveDefense() => IsSpecified(baseDefense) ? baseDefense : 0;
-            // 移速回落 50（2026-11-07 拍板「默认移速改为 50」——原 P3 全员 100 基线作废；安柏显式 60）
+            // 移速回落 50（安柏显式 60）
             public int GetEffectiveMoveSpeed() => IsSpecified(baseMoveSpeed) ? baseMoveSpeed : 50;
             public int GetEffectiveLuck() => IsSpecified(baseLuck) ? baseLuck : 0;
             public int GetEffectiveTenacity() => IsSpecified(baseTenacity) ? baseTenacity : 0;
@@ -364,7 +362,7 @@ namespace GIC.Data
             public int GetEffectiveHarvestEfficiency() => baseHarvestEfficiency > 0 ? baseHarvestEfficiency : 100;
             public int GetEffectiveEnergy() => IsSpecified(baseEnergy) ? baseEnergy : 100;
 
-            /// <summary>有效重量（2026-11-08 弹性碰撞）：0=未指定按类型/星级推定——建筑 20、
+            /// <summary>有效重量：0=未指定按类型/星级推定——建筑 20、
             /// 魔神(5★) 8、4★ 6、3★ 3、1~2★ 1；下限 1（分离按反质量分摊，分母不可为零）。
             /// 单独调某个单位手感=Inspector 填 重量，勿改本推定链。</summary>
             public int GetEffectiveWeight()
@@ -426,7 +424,7 @@ namespace GIC.Data
             public bool IsCreation => unitType == UnitType.Creation;
 
             /// <summary>
-            /// 是否为造物（原 Interactive 已合并到 Creation）
+            /// 是否为造物（与 Creation 同义）
             /// </summary>
             public bool IsInteractive => unitType == UnitType.Creation;
 
@@ -509,13 +507,13 @@ namespace GIC.Data
         }
 
         /// <summary>伙伴个体行为档案（docs/32 §6.1：评分骨架共享维度框架——每维度乘档案权重，
-        /// 差异全在这）。v1 五维=偏好交战距离/技能优先权重/激进度/目标偏好/候选类别；
-        /// 权重 1=中性（=评分制 v2 原口径）。</summary>
+        /// 差异全在这）。五维=偏好交战距离/技能优先权重/激进度/目标偏好/候选类别；
+        /// 权重 1=中性（=评分制基准口径）。</summary>
         [System.Serializable]
         public class CompanionProfile
         {
             [Header("交战距离")]
-            [InspectorName("偏好交战距离（格；0=自动=攻击射程单源〔CR-Move 拍板，皇室战争式「进射程即停」〕；>0=手动覆写微调手感）")]
+            [InspectorName("偏好交战距离（格；0=自动=攻击射程单源〔皇室战争式「进射程即停」〕；>0=手动覆写微调手感）")]
             public int 偏好交战距离 = 0;
 
             [Header("技能优先权重（同分冲突倾向；1=中性）")]
@@ -532,21 +530,21 @@ namespace GIC.Data
             [InspectorName("激进度")]
             public float 激进度 = 1f;
 
-            [Header("集火权重（E-2 协调层：0=游走型不跟随集火；1~10=对已被我方声明攻击的未死目标每档加 3 分——集中优势兵力 vs 分散火力的取舍）")]
+            [Header("集火权重（0=游走型不跟随集火；1~10=对已被我方声明攻击的未死目标每档加 3 分——集中优势兵力 vs 分散火力的取舍）")]
             [InspectorName("集火权重")]
             public int 集火权重 = 0;
 
-            [Header("支援行为（F 批次支援型架构重构，docs/archive/34 §5.4）")]
+            [Header("支援行为")]
             [InspectorName("支援贴近距离（0=自动=技能集最大治疗原子半径——伤员锚驻位语义；>0=手动覆写微调手感）")]
             public int 支援贴近距离 = 0;
 
             [InspectorName("自保权重（0=不自保；1=标准——落点距最近敌 < 危险半径扣 15 分/档，奶妈不站敌人刀口）")]
             public float 自保权重 = 0f;
 
-            [InspectorName("光环贴敌权重（G-1：0=不贴敌；1=标准——持有半径型 tick 光环时落点光环内每敌 +6 分〔光环挂水/挂冰引擎——配合队友反应预期分联动冻结/蒸发〕；血线/威胁预警保险形态下自动归零〔G-2 形态切换〕）")]
+            [InspectorName("光环贴敌权重（0=不贴敌；1=标准——持有半径型 tick 光环时落点光环内每敌 +6 分〔光环挂水/挂冰引擎——配合队友反应预期分联动冻结/蒸发〕；血线/威胁预警保险形态下自动归零）")]
             public float 光环贴敌权重 = 0f;
 
-            [InspectorName("先锋伴随权重（H 批，docs/archive/36：0=不跟随；1=标准——无伤员+前线形态时锚=本方近战先锋〔单手剑/双手剑/长枪/臂铠的最近存活单位〕，站先锋邻位=奶程+光环双覆盖、先锋冲她跟/先锋停她停，优先于光环贴敌的「自己冲敌脸」；伤员/保险形态优先级更高）")]
+            [InspectorName("先锋伴随权重（0=不跟随；1=标准——无伤员+前线形态时锚=本方近战先锋〔单手剑/双手剑/长枪/臂铠的最近存活单位〕，站先锋邻位=奶程+光环双覆盖、先锋冲她跟/先锋停她停，优先于光环贴敌的「自己冲敌脸」；伤员/保险形态优先级更高）")]
             public float 先锋伴随权重 = 0f;
 
             [Header("目标与角色")]

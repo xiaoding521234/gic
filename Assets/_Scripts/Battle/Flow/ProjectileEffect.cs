@@ -5,14 +5,14 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 投射物待判定效应（B5 连续判定体系；决策九十五 P3 蓝图 §4.4 弹道连续化）：技能结算阶段只声明
+    /// 投射物待判定效应（连续判定体系；决策九十五蓝图 §4.4 弹道连续化）：技能结算阶段只声明
     /// "发射"（发射点厘米坐标/千分瞄准向量/伤害参数），实际命中由 ProjectileResolver 在移动展开后按
     /// 时间轴连续判定（接触立牌圆柱之时、读命中时刻的连续插值位置，docs/18 决策二）。
     /// 不进入效应应用阶段——命中后被替换为 Hit 全套产物。
-    /// P3 起：发射点=施法者连续位置（厘米，快照 posX/posZ）；方向=自由角千分向量
-    /// （SkillHitResolver.AimVectorOf 单源——十字=向量子集零回归）；速度/射程=厘米单位
-    /// （默认 800cm/s / 2400cm，蓝图 §10 数值迁移）；FromCell 保留为派生格（旧协议兜底——
-    /// 消散命令的发射格字段给旧客户端播放链）。
+    /// 发射点=施法者连续位置（厘米，快照 posX/posZ）；方向=自由角千分向量
+    /// （SkillHitResolver.AimVectorOf 单源——十字=向量子集）；速度/射程=厘米单位
+    /// （默认 800cm/s / 2400cm，蓝图 §10 数值）；FromCell 保留为派生格（兼容兜底——
+    /// 消散命令的发射格字段供客户端播放链）。
     /// </summary>
     public class ProjectileEffect : BattleEffect
     {
@@ -34,10 +34,10 @@ namespace GIC.Battle
         public int AimX;
         public int AimZ;
 
-        /// <summary>发射点所在格（派生粗粒度——旧协议兜底：消散命令发射格字段）</summary>
+        /// <summary>发射点所在格（派生粗粒度——兼容兜底：消散命令发射格字段）</summary>
         public BattleCell FromCell;
 
-        /// <summary>每发攻击百分比（时轮 B-S1 起逐发独立判定——多段不再合并；无时轮兜底=旧合并值）</summary>
+        /// <summary>每发攻击百分比（时轮逐发独立判定——多段不合并；无时轮兜底=合并值）</summary>
         public int AttackPercent;
 
         /// <summary>发射时刻（秒，相对段起点；**释放速度已除**=时轮 clip.startTime÷releaseRate
@@ -55,11 +55,11 @@ namespace GIC.Battle
         public int RangeCm;
 
         /// <summary>命中伤害范围真圆半径（厘米，SkillParamKey.AoERadius——蓝图 §4.2；0=单体
-        /// 仅接触命中者，取代旧「同格成员聚合」方形域）</summary>
+        /// 仅接触命中者，取代「同格成员聚合」方形域）</summary>
         public int AoeRadiusCm;
 
         /// <summary>箭矢视觉飞行高度（格=世界单位；0=BattleMetrics.ArrowFlightHeight 默认——纯视觉，
-        /// 判定圆柱与世界高度无关；per-skill 时轮 clip.projectileHeight，2026-10-05 对齐动画松弦位）</summary>
+        /// 判定圆柱与世界高度无关；per-skill 时轮 clip.projectileHeight，对齐动画松弦位）</summary>
         public float Height;
 
         public ProjectileEffect(string attackerUnitId, ActionData action, int attackPercent,

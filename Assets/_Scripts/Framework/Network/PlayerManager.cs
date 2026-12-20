@@ -224,7 +224,7 @@ namespace GIC.Framework
             }
         }
 
-        /// <summary>设置 AI 玩家配置（2026-10-12 选择器批）：仅对 IsAI 玩家生效——
+        /// <summary>设置 AI 玩家配置：仅对 IsAI 玩家生效——
         /// 真人行误发恒拒（难度/人格是 AI 玩家专属属性）</summary>
         public void SetAIConfig(string playerID, AIDifficulty difficulty, string persona)
         {
@@ -315,7 +315,7 @@ namespace GIC.Framework
             return info?.Color.ToColor() ?? Color.white;
         }
 
-        /// <summary>已占用颜色集合（AI 玩家自动分配/开局校验用，2026-10-11 联机批）</summary>
+        /// <summary>已占用颜色集合（AI 玩家自动分配/开局校验用）</summary>
         public HashSet<PlayerColor> GetUsedColors()
         {
             var used = new HashSet<PlayerColor>();

@@ -7,12 +7,12 @@ using System.Collections.Generic;
 namespace GIC.Editor.Retarget
 {
     /// <summary>
-    /// 全身部位审计（2026-08-23 固化，v15 定案后）：
+    /// 全身部位审计：
     /// 对全部 _MMD clip 的 14 个部位（锁骨/上臂/前臂/躯干/颈头/D 链腿/足尖 ×LR）做
     /// GI 源 vs 输出的骨段方向误差统计，定位跨部位异常（与 PaimonLegAudit 的腿部深查互补）。
     /// 用法：菜单 Tools/桌宠/全身部位审计。
     ///
-    /// 采样约定（防 GI 符号跳变伪影——2026-08-23 多轮实测）：
+    /// 采样约定（防 GI 符号跳变伪影）：
     /// GI 源四元数存在 q≡-q 符号跳变（Standby R Thigh@1.083s 等），AnimationMode 均匀采样
     /// 跨跳变逐分量插值产出假翻转（171°@1.34s 类），**本工具仅在 GI 曲线的 key 时刻采样**
     ///（key 时刻取值恒精确，与管线 v11 一致）；每个 clip 采样点 = 该 clip 全骨 key 时刻并集

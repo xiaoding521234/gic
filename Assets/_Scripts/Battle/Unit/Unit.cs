@@ -48,7 +48,7 @@ namespace GIC.Battle
 
         /// <summary>操控层级覆盖星（-1=无覆盖读 RawData.starLevel；试招沙盒置 5=魔神档玩家全手操——
         /// 仅改操控分档（TierOf 唯一消费方），数值回落公式仍读原星=数值原味；Unit 为运行时实例
-        /// 零资产污染、随战斗销毁自然回收，无需还原。2026-10-05 时轮编辑器「开一把试招」）</summary>
+        /// 零资产污染、随战斗销毁自然回收，无需还原。供时轮编辑器「开一把试招」使用）</summary>
         [NonSerialized] public int TierOverrideStars = -1;
 
         /// <summary>部署时最近一个已结算的逻辑秒；灵魂用它判定首个衰减秒拍。</summary>
@@ -57,7 +57,7 @@ namespace GIC.Battle
         /// <summary>周期召唤从部署 tick 起计时，以最近一次成功召唤 tick 重置。</summary>
         internal int PeriodicSummonAnchorTick;
 
-        // ==================== 建筑施工（卡牌建筑大改 M2） ====================
+        // ==================== 建筑施工 ====================
 
         /// <summary>是否仍在施工。施工中仍是可受击的正常在场单位，但不产效、不售货、不提供部署锚。</summary>
         [NonSerialized] public bool IsUnderConstruction;
@@ -82,11 +82,11 @@ namespace GIC.Battle
         /// <summary>当前建筑实例已购买的升级 optionId；按配置中的互斥组校验。</summary>
         public readonly List<string> BuildingUpgradeIds = new List<string>();
 
-        // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
+        // ==================== 地脉维度与灵魂（决策九十一） ====================
 
         /// <summary>当前维度（多维度体系：主世界单位恒 MainWorld〔默认零赋值〕；灵魂=LeyLine；
         /// 未来霜月等新维度随相位技能写入 BattleDimension 新枚举值——勿散写 int 硬编码判断）。
-        /// 维度间完全隔离（用户拍板「二者无法影响到对方」）：主世界效果够不到非主维度单位、
+        /// 维度间完全隔离（「二者无法影响到对方」）：主世界效果够不到非主维度单位、
         /// 反之亦然；同维度内交互照常</summary>
         [NonSerialized] public BattleDimension Dimension = BattleDimension.MainWorld;
 
@@ -97,13 +97,13 @@ namespace GIC.Battle
         [NonSerialized] public bool IsSoul;
 
         /// <summary>所链尸体 unitId（灵魂用）：灵魂 HP 扣完→尸体随散；尸体被复苏→灵魂归体消散。
-        /// 系统级「同一实体的两半」联动（用户拍板），非维度间影响</summary>
+        /// 系统级「同一实体的两半」联动，非维度间影响</summary>
         [NonSerialized] public string LinkedCorpseUnitId;
 
         /// <summary>
         /// 单位体积（docs/05 §5.3：角色/造物 = 1，建筑 = 2；格子体积容量 3。
         /// 体积判定在阻挡规则之上，无视阻挡能力也不可绕过）——
-        /// 真源=UnitData.GetVolume() 单出口（2026-09-27 复审收口：原「Building?2:1」在此与部署校验双源）
+        /// 真源=UnitData.GetVolume() 单出口（避免「Building?2:1」在此与部署校验双源）
         /// </summary>
         public int Volume => RawData != null ? RawData.GetVolume() : 1;
 
@@ -114,8 +114,8 @@ namespace GIC.Battle
         }
 
         /// <summary>组件收集（幂等）。Play 域由 Awake 完成；**编辑器域（非 Play）Instantiate prefab
-        /// 不执行 Awake**——回放回归等编辑器域工具经 InitWithData 时兜底收集（Replay harness 批
-        /// 2026-10-20 实证：跳过则 _components 空→UnitStats/UnitIdentity 全缺失→攻速 0/查找失败/技能空转）</summary>
+        /// 不执行 Awake**——回放回归等编辑器域工具经 InitWithData 时兜底收集
+        /// （跳过则 _components 空→UnitStats/UnitIdentity 全缺失→攻速 0/查找失败/技能空转）</summary>
         public void EnsureComponentsCollected()
         {
             if (_components.Count > 0) return; // Play 域 Awake 已收集=幂等跳过
@@ -146,7 +146,7 @@ namespace GIC.Battle
                 var sd = skills[i]?.data;
                 if (sd == null)
                 {
-                    // 空引用槽占位（2026-09-25 三轮审查 S6）：HUD 上交的 skillIndex 用 UnitConfig.skills
+                    // 空引用槽占位：HUD 上交的 skillIndex 用 UnitConfig.skills
                     // 配置序、Host 消费用 unit.Skills 实例序——跳过会让后续技能索引整体前移、两序错位
                     // （点 A 技能放 B 技能且无告警）。占位件与 SkillFactory 的 UnimplementedSkill 哲学同款
                     // （不可施放、零产出），配置序=实例序恒成立；数据错误仍 Warn 暴露，请修 UnitConfig

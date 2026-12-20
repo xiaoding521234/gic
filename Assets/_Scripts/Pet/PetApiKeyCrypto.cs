@@ -7,7 +7,7 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 派蒙对话 API Key 加密存储（2026-08-28，用户拍板"玩家自输自己的 key，存档加密存储"）：
+    /// 派蒙对话 API Key 加密存储（玩家自输自己的 key，存档加密存储）：
     /// AES-128-CBC（System.Security.Cryptography，Unity/Mono/IL2CPP 全可用，零外部依赖）+
     /// **设备指纹DeriveKey**（机器名+用户名+Application.productName+固定盐 → SHA256 截 16 字节）。
     ///
@@ -26,12 +26,11 @@ namespace GIC.Pet
         public const string saveField = "petApiKeyCiphers";
 
 #if UNITY_EDITOR
-        /// <summary>开发用对话 API Key（2026-08-30 拍板；2026-09-07 改本地文件制）：**从本地文件读取，
+        /// <summary>开发用对话 API Key（本地文件制）：**从本地文件读取，
         /// 代码/构建产物/git 仓库零明文**——查找链：项目根 devkey.txt（.gitignore 已排除）→ 环境变量
         /// GIC_DEVKEY → 空（按未设置处理；构建产物恒空 key 不变——玩家自输自己的 key，商业边界不变）。
         /// 用法：把 key 一行写入项目根 devkey.txt（与 Assets 同级）。消费方=PlayerSaveData.InitDefault
-        /// 预填（删档测试后聊天免重输）。历史教训：曾以 const 字面量进库、2026-09-07 已清洗出 git 历史，
-        /// 勿再以任何明文形式提交。</summary>
+        /// 预填（删档测试后聊天免重输）。勿以任何明文形式提交到代码仓库。</summary>
         public static string DevKey
         {
             get

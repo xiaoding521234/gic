@@ -7,11 +7,11 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 对手档案＋事件账本（AI-2 批，docs/active/42 §4/§11）：每敌方玩家一份滚动行为画像
-    /// ＋永久事件标记——**AI-3 外交层（态度账/契约 P签/背叛判定）的地基**；本批=采集侧落地，
+    /// 对手档案＋事件账本（docs/active/42 §4/§11）：每敌方玩家一份滚动行为画像
+    /// ＋永久事件标记——**AI-3 外交层（态度账/契约 P签/背叛判定）的地基**；本类为采集侧，
     /// 消费侧随 AI-3 激活（现行唯一行为改动=威胁图伙伴脑接线，见 CompanionBrain.DecideAll）。
     /// 信息边界红线（§1①）：只读公共信息——①各玩家已提交配额行动（已交选择=非隐私，
-    /// I-B 拍板「阶段三本就感知」同口径，DecideAll 传入）；②命令流（Segment 全量=对全体客户端
+    /// I-B「阶段三本就感知」同口径，DecideAll 传入）；②命令流（Segment 全量=对全体客户端
     /// 广播的公开态）。不读敌方未交选择/手牌/内部决策中间产物。
     /// 确定性：全链纯确定性采集（提交与命令流均按结算序），零随机。
     /// 生命周期：每场模拟独立持有自己的档案与衰减游标。
@@ -19,7 +19,7 @@ namespace GIC.Battle
     public sealed class OpponentProfiler
     {
         /// <summary>习惯计数每秒衰减系数（§4 遗忘策略「指数滑动平均」族——半衰期≈7 秒，
-        /// 与样本环「近 8 秒加倍」同节奏：允许对手变招但需持续证据）——#4 审查批资产化：
+        /// 与样本环「近 8 秒加倍」同节奏：允许对手变招但需持续证据）——资产化：
         /// 真源=AITuningConfig.习惯衰减每秒</summary>
         private static float HabitDecayPerSecond => AITuningConfig.Instance.习惯衰减每秒;
 
@@ -67,7 +67,7 @@ namespace GIC.Battle
                 ContractSweetenerCount *= HabitDecayPerSecond;
             }
 
-            /// <summary>衰减＋剪枝（2026-10-12 观察局实锤返修：Dictionary 枚举中**值写入**同样 bump
+            /// <summary>衰减＋剪枝（Dictionary 枚举中**值写入**同样 bump
             /// 版本号炸枚举器——与决策五十七 CollectAnyItems「物化列表」同族陷阱；键表物化后写值）</summary>
             private static void DecayDictionary<TKey>(Dictionary<TKey, float> map)
             {
@@ -154,7 +154,7 @@ namespace GIC.Battle
         public void ObserveSecondActions(List<ActionData> playerActions, int turnNumber)
         {
             if (playerActions == null || playerActions.Count == 0) return;
-            // 采集侧防御（2026-10-12 观察局实锤返修）：本观察点在 DecideAll 主链上——任何异常都会
+            // 采集侧防御：本观察点在 DecideAll 主链上——任何异常都会
             // 死锁回合流（TryBeginResolve 无兜底）——档案为辅助数据，绝不具备杀死对局的能力
             try
             {
@@ -191,7 +191,7 @@ namespace GIC.Battle
 
         /// <summary>
         /// 段命令流观察（Host 侧、Segment 完整构建后、广播前）：
-        /// Damage→元素习惯/最爱目标/交战距离；旧版仍尝试从 Death 命令回查核心归属。
+        /// Damage→元素习惯/最爱目标/交战距离；CombatRevision 未启用时 Death 命令回查核心归属。
         /// </summary>
         public void ObserveCommands(List<BattleCommand> commands, int turnNumber)
         {
@@ -224,7 +224,7 @@ namespace GIC.Battle
                         case BattleCommandType.Death when !_sim.CombatRevisionEnabled:
                         {
                             // 事件账本：核心摧毁=永久标记不衰减（§4「记仇是可依赖的长期行为」；
-                            // 归因=同段最近攻击者——核心单位（Core tag，2026-10-13 tag 化：
+                            // 归因=同段最近攻击者——核心单位（Core tag：
                             // 协议核心/未来世界树同记账）死亡即记账）
                             var victim = _sim.GetUnit(cmd.targetUnitId);
                             if (victim == null || !BattleHeuristics.IsCore(victim)) break;

@@ -143,7 +143,7 @@ namespace GIC.Framework
             var saveManager = SaveManagerRef;
             if (saveManager?.CurrentSave == null) return;
 
-            // 统一变更入口（2026-09-05 Modify 迁移）：四音量一次变更+自动标脏
+            // 统一变更入口（Modify）：四音量一次变更+自动标脏
             saveManager.Modify(s =>
             {
                 s.settings.masterVolume = masterVolume;

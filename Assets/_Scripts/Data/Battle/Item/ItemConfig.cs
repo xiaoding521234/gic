@@ -52,7 +52,7 @@ namespace GIC.Data
             [Header("自定义参数")]
             [SerializeField] public ItemParam[] customParams;
 
-            [Header("战斗效果（2026-10-16 首个可打出物品批）")]
+            [Header("战斗效果")]
             /// <summary>使用效果原子（可打出物品判定单源：非空=可经 UseItem 行动打出手牌，目标=点选的
             /// 我方存活单位〔饮用者〕；原子=技能效果原子同款，物品侧约定 trigger 恒 OnCast、paramKey 恒
             /// None〔物品数值走 value 直读 Fixed 语义〕、数值与描述文本双源点登记 docs/11）。
@@ -62,12 +62,12 @@ namespace GIC.Data
             /// <summary>是否配有使用效果（=可打出判定单源：货币卡/素材无 effects 恒不可打出）</summary>
             public bool HasEffects => effects != null && effects.Count > 0;
 
-            [Header("装备词条（2026-10-18 装备批：武器=加属性/配件=特殊效果——docs/05 §5.2）")]
+            [Header("装备词条（武器=加属性/配件=特殊效果——docs/05 §5.2）")]
             /// <summary>装备时应用的属性修改（武器词条：铁剑=攻击等；空=无词条纯占位装备）。
             /// 装备时经 UnitEquipment 挂 UnitStats 修改器（BaseFlat 区），配件耐久耗尽卸下时随槽撤除</summary>
             public List<EquipStatEntry> equipStats;
 
-            // 删除 description 字段，改用本地化
+            // 描述文本走本地化表，不在资产中存 description 字段
 
             /// <summary>
             /// 获取整数参数
@@ -111,7 +111,7 @@ namespace GIC.Data
             }
 
             /// <summary>
-            /// 获取物品效果描述的 Entry（用于 TextCombiner；2026-10-16 分表重构批——风味/效果分表，
+            /// 获取物品效果描述的 Entry（用于 TextCombiner；风味/效果分表，
             /// 对齐单位系统「UnitDescription 纯风味/效果在技能描述表」的分表惯例；效果行·\n 分行+
             /// {Key} 占位符渲染由消费方走 SkillDescriptionBuilder.BuildItem）
             /// </summary>
@@ -163,7 +163,7 @@ namespace GIC.Data
         }
 
         /// <summary>
-        /// 装备词条（2026-10-18 装备批）：装备时挂到单位 UnitStats 的属性修改（武器=加攻击力等
+        /// 装备词条：装备时挂到单位 UnitStats 的属性修改（武器=加攻击力等
         /// 战斗属性，docs/05 §5.2「武器槽位固定 1，确保武器选择的策略性」）；配在 ItemData.equipStats
         /// </summary>
         [Serializable]

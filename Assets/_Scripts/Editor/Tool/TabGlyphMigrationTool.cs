@@ -14,7 +14,7 @@ namespace GIC.Tool
     /// 背包页签图标原神式重构迁移工具（幂等，可重复执行）：
     /// 1. InventoryCategoryButton.prefab：SelectIcon 拆为 SelectDisc(公共圆盘)+SelectGlyph(glyph) 两层；
     /// 2. 场景 BackpackScreen 8 个页签按钮：NormalIcon/SelectGlyph 换新白 glyph sprite，SelectDisc 换公共圆盘，设置染色。
-    /// 迁移后旧 16 张两图制 PNG 不再被引用（保留在库中备回滚）。
+    /// 迁移后 16 张两图制 PNG 无任何引用（保留在库中备回滚）。
     /// </summary>
     public static class TabGlyphMigrationTool
     {

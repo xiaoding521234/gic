@@ -80,9 +80,9 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 一次性语音（战斗语音调度器专用，2026-11-10）：走同一 Voice 池与混音通道，
+        /// 一次性语音（战斗语音调度器专用）：走同一 Voice 池与混音通道，
         /// 但不登记 unitVoiceMap、不按单位去重——「什么时候播、播谁」由调度器统一裁决，
-        /// 这里只负责出声（含音高微扰）。**不触碰音乐**（用户拍板：语音不影响音乐）。
+        /// 这里只负责出声（含音高微扰）。**不触碰音乐**（预期行为：语音不影响音乐）。
         /// </summary>
         public void PlayVoiceOneShot(AudioClip clip, float volumeScale = 1f, float pitch = 1f)
         {

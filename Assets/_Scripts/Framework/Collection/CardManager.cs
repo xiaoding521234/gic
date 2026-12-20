@@ -7,11 +7,11 @@ namespace GIC.Framework
     [Component]
     public class CardManager : IWargameManager
     {
-        public const int MaxDeckCount = 30;      // 卡组数量上限（2026-09-05 v2：动态卡组）
+        public const int MaxDeckCount = 30;      // 卡组数量上限（动态卡组）
         public const int MinDeckCount = 1;       // 至少保留一个卡组
         public const int DefaultDeckCount = 7;   // 新档初始卡组数（EnsureDecksValid 空表补齐用）
         public const int MaxDeckSize = 8;
-        public const int MaxDeckNameLength = 10; // 卡组名上限（字符数；2026-09-06 拍板）
+        public const int MaxDeckNameLength = 10; // 卡组名上限（字符数）
 
         private readonly SaveManager saveManager;
         public readonly ItemConfig itemConfig;
@@ -100,7 +100,7 @@ namespace GIC.Framework
                     current[deckId].Invalidate();
         }
 
-        // ==================== 卡组名称 / 排序 / 数量 / 内容操作（2026-09-05 卡组管理面板） ====================
+        // ==================== 卡组名称 / 排序 / 数量 / 内容操作 ====================
 
         /// <summary>卡组自定义名（""=未命名，UI 显示本地化默认"卡组N"）；越界防御回退空串</summary>
         public string GetDeckName(int deckId)
@@ -187,7 +187,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 删除卡组：deckId 必须保持稠密恒等——所有卡牌 inDecks 中移除该 id、大于该 id 的一律减一；
-        /// deckOrder 同步重映射后移除该项；currentDeck 被删时改为显示顺序中的后继卡组（环形回卷到首位）。
+        /// deckOrder 同步重映射后移除该项；currentDeck 被删时切换为显示顺序中的后继卡组（环形回卷到首位）。
         /// 低于最低保留数量返回 false。
         /// </summary>
         public bool RemoveDeck(int deckId)

@@ -80,7 +80,7 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 淡出当前曲目后起播新曲目（昼夜时段跨界立即切换用，2026-09-22）：旧曲按 fadeOutTime 淡出，
+        /// 淡出当前曲目后起播新曲目（昼夜时段跨界立即切换用）：当前曲按 fadeOutTime 淡出，
         /// 完毕后新曲按 track.fadeInTime 淡入（单音乐源顺序淡变，无交叉重叠）。
         /// 无在播曲目（间隔冷却中/静默）时跳过淡出直接起播（等价 PlayMusic）。
         /// 优先级/同曲跳过语义与 PlayMusic 一致。
@@ -260,7 +260,7 @@ namespace GIC.Framework
 
         private Coroutine musicCompletionCoroutine;
 
-        // 播放权世代（2026-09-22 跨界淡切）：StopCurrentMusic 每次递增。FadeOutThenPlayCoroutine
+        // 播放权世代（跨界淡切用）：StopCurrentMusic 每次递增。FadeOutThenPlayCoroutine
         // 淡出结束起播前校验——期间被任何接管（StopMusic 硬停/PlayMusic/Push/Pop）则放弃起播。
         // 必要性：既有 FadeOutMusicCoroutine 结束只 Stop 不播天然安全；跨界协程结束会起播新曲，
         // 不校验则"淡出期间退出战斗 StopMusic(0)"后残留曲会在退出后冒出来（且带活 onComplete 链）。
@@ -284,10 +284,9 @@ namespace GIC.Framework
         private void StartMusicPlayback(MusicTrack track)
         {
             // 残留淡出协程先行终止：新曲起播后它仍会按自己的时长把音量拖到 0 并在结束时
-            // Stop+清 clip，误杀刚起播的新曲（2026-09-14 战斗无声实锤：开局 StopMusic(0.5f)
-            // 淡出未走完时战斗曲已开播——PreWarm 后转场<0.5s 竞态；完成回调协程见 clip 不
-            // 匹配静默退场，轮换链无声死亡）。StartFadeInMusic 已有同款终止，此处补齐非淡入
-            // 路径；音量归位（非淡入态源音量恒 1）
+            // Stop+清 clip，误杀刚起播的新曲（开局 StopMusic(0.5f) 淡出未走完时战斗曲已开播——
+            // PreWarm 后转场<0.5s 竞态；完成回调协程见 clip 不匹配静默退场，轮换链无声死亡）。
+            // StartFadeInMusic 已有同款终止，此处补齐非淡入路径；音量归位（非淡入态源音量恒 1）
             if (musicFadeCoroutine != null)
             {
                 StopCoroutine(musicFadeCoroutine);
@@ -443,7 +442,7 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 跨界淡出→起播（SwitchMusicWithFade 的协程体，2026-09-22）：旧曲淡出到 0 → 起播新曲
+        /// 跨界淡出→起播（SwitchMusicWithFade 的协程体）：当前曲淡出到 0 → 起播新曲
         /// （fadeInTime>0 时经 StartMusicPlayback 自带淡入）。世代校验双保险：淡出途中被接管
         /// （唯一不杀本协程的路径=StopMusic(0) 硬停）→ 立即放弃，音量按「非淡入态源音量恒 1」
         /// 不变量归位，接管方/下一次起播拿到正确音量。

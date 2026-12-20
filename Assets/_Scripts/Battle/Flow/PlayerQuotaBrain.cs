@@ -10,23 +10,22 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// AI 玩家配额脑（B6b 起；D 批次操控分层 docs/32 §6 收窄+2026-09-29 术语迁移改名
-    /// AIDebugBrain→PlayerQuotaBrain：原 v2 评分制的**单位级评估搬迁为伙伴自主脑（CompanionBrain）**，
-    /// 本脑只管玩家 1 配额的用途——①号令（上交势力技能延奏/契约，施法者=己方眷属/伙伴/魔神均可）
-    /// ②操魔神（5 星单位行动=CompanionBrain 共享评分骨架复用为候选打分器）③部署（2026-10-12
-    /// AI 固定卡组批接线：手牌角色卡出战=TryBuildDeploy 部署优先）④**直接操控伙伴（AI-1 批，
-    /// docs/active/42 §11：CompanionBrain 共享骨架对己方 3-4★ 伙伴产候选——严格对齐真人，
-    /// AI 与手操使用相同体力价格）**⑤**升命候选（AI-1 批：同名存活+命座未满+
-    /// 摩拉够→DeployUnit 同名路径升命，评分入池竞争）**⑥无候选=Pass 空过放权自主军团。
-    /// 与真人玩家对等：配额同样可用于号令/魔神/部署/直接操控伙伴。
+    /// AI 玩家配额脑（操控分层 docs/32 §6）：只管玩家 1 配额的用途——
+    /// ①号令（上交势力技能延奏/契约，施法者=己方眷属/伙伴/魔神均可）
+    /// ②操魔神（5 星单位行动=CompanionBrain 共享评分骨架复用为候选打分器）③部署（手牌角色卡出战=
+    /// TryBuildDeploy 部署优先）④**直接操控伙伴（docs/active/42 §11：CompanionBrain 共享骨架对己方
+    /// 3-4★ 伙伴产候选——严格对齐真人，AI 与手操使用相同体力价格）**⑤**升命候选（同名存活+
+    /// 命座未满+摩拉够→DeployUnit 同名路径升命，评分入池竞争）**⑥无候选=Pass 空过放权自主军团。
+    /// 与真人玩家对等：配额同样可用于号令/魔神/部署/直接操控伙伴。牌库经济行动（商店购买/物品/
+    /// 装备/炼金/角色切换延奏）见 PlayerQuotaBrain.DeckActions.cs。
     /// AI 决策由 Host 生成（docs/18 决策一）——直接读 BattleSimState/BattleSnapshot，不走传输通道；
-    /// 每决策节拍延迟提交（原「给玩家看清回合切换」语义已随回合机退役）。
-    /// AI-4 批（docs/active/42 §9）：人格原型乘子（军备桶=操魔神/激进度=操控边际/契约桶=号令/
-    /// 升命桶=投资——PersonaPack 资产零代码换人格）＋难度档（学徒=失误注入轮转法+对手预测器关闭件）。
+    /// 每决策节拍延迟提交。
+    /// 人格原型乘子（docs/active/42 §9）：军备桶=操魔神/激进度=操控边际/契约桶=号令/
+    /// 升命桶=投资——PersonaPack 资产零代码换人格；难度档（学徒=失误注入轮转法+对手预测器关闭件）。
     /// 体力感知：配额行动 costs 门槛镜像（ResourceGate.HasAll 同源——体力按施法者层级换算，
-    /// AI 自主与直接操控同价，isPlayerDirectControl 不再参与计价）；
+    /// AI 自主与直接操控同价）；
     /// 决策时不足的候选不生成（上交也会落空浪费配额，先攒体力）。
-    /// 确定性：unitId 升序/skillIndex 升序/十字向枚举序遍历，严格大于替换（同分先到先得）。
+    /// 确定性：unitId 升序/skillIndex 升序/枚举序遍历，严格大于替换（同分先到先得）。
     /// </summary>
     public partial class PlayerQuotaBrain : MonoBehaviour
     {
@@ -35,14 +34,13 @@ namespace GIC.Battle
         private string _playerId;
         private int _lastSubmittedSecond = -1;
 
-        /// <summary>AI 玩家队伍（2026-09-25 三轮审查 C2：敌我/我军判定=TeamType 口径；操控权归属=playerId 保留）</summary>
+        /// <summary>AI 玩家队伍（敌我/我军判定=TeamType 口径；操控权归属=playerId 保留）</summary>
         private TeamType MyTeam => _sim != null ? _sim.GetTeamOf(_playerId) : TeamType.A;
 
-        /// <summary>AI 提交延迟（秒）——P5 三脑同频（蓝图 §6「决策频率=每 0.5 秒」）：延迟=节拍长；
-        /// 旧 0.8s 回合制「让回合切换肉眼可辨」语义随回合机退役（即时制无回合切换可辨）</summary>
-        private const float SubmitDelaySeconds = 0.4f; // 略短于 0.5s 节拍：保证串行守卫在下一拍前释放（P6 残留审计 A5）
+        /// <summary>AI 提交延迟（秒）——三脑同频（蓝图 §6「决策频率=每 0.5 秒」）：延迟=节拍长</summary>
+        private const float SubmitDelaySeconds = 0.4f; // 略短于 0.5s 节拍：保证串行守卫在下一拍前释放
 
-        // ==================== 评分口径（#4 审查批资产化：数值真源=Resources/Configs/AI/AITuning.asset——
+        // ==================== 评分口径（资产化：数值真源=Resources/Configs/AI/AITuning.asset——
         // 调 AI 平衡=改资产 Inspector 零代码；下列属性=代码侧访问别名，勿散写调用处） ====================
 
         /// <summary>增益 Buff 每原子的行动溢价（叠层/长效增益优于原地空过的粗估）</summary>
@@ -55,20 +53,19 @@ namespace GIC.Battle
         /// （AI-1 批传输档：非蒙德目标元能翻倍但不触发变奏——docs/07-势力机制/蒙德.md）</summary>
         private static int EnsoEnergyTransferScore => AITuningConfig.Instance.延奏传输分;
 
-        /// <summary>升命候选评分（AI-1 批，docs/active/42 §11；2026-10-12 观察局二轮标定）：
+        /// <summary>升命候选评分（docs/active/42 §11）：
         /// 永驻命座被动的投资档——**高于延奏号令增益档（~30-45）与威胁边际档（0-25）**、低于
-        /// 斩杀边际（50~80+）与救命治疗（RescueScore 30+有效治疗≈50-60）；首版 25 在边际修正后
-        /// 仍被延奏常态压制（观察局 T4~T12 实锤升命 30 回合仅中 4），50=「该救命/该斩杀的回合让位、
-        /// 平时投资优先」的拍板位——实际数值随三账本批（AI-5）按摩拉水位重标定</summary>
+        /// 斩杀边际（50~80+）与救命治疗（RescueScore 30+有效治疗≈50-60）；50=「该救命/该斩杀的回合让位、
+        /// 平时投资优先」的档位——实际数值随摩拉水位在资产中调校</summary>
         private static int UpgradeConstellationScore => AITuningConfig.Instance.升命投资分;
 
-        // 救命分已上提共享单源（F-3，docs/archive/34）：CompanionBrain.RescueScore=30——配额脑号令
-        // 与伙伴脑预治疗两处同口径防漂移；本脑消费点直接引用（原 private EnsoRescueScore 退役）
+        // 救命分共享单源：CompanionBrain.RescueScore=30——配额脑号令
+        // 与伙伴脑预治疗两处同口径防漂移；本脑消费点直接引用
 
-        // ==================== AI 玩家配置（AI-4 批，docs/active/42 §9——Inspector/harness 可调） ====================
+        // ==================== AI 玩家配置（docs/active/42 §9——Inspector/harness 可调） ====================
 
         /// <summary>人格原型包（§9.1 八原型资产 Resources/Configs/AI/Persona_*；null=回落默认
-        /// Persona_经济家，资产缺失=中性 1.0——房间 AI 人格选择器=后续 UI 批）</summary>
+        /// Persona_经济家，资产缺失=中性 1.0——房间 AI 人格选择器=后续 UI）</summary>
         public PersonaPack 人格原型;
 
         private PersonaPack _persona;
@@ -141,7 +138,7 @@ namespace GIC.Battle
             if (action != null
                 && !(action.actionType == ActionType.Pass && string.IsNullOrEmpty(action.unitId)))
             {
-                // 2026-12-20 AI 翻新：自动切换与延奏节流收口到 PrepareAutoSwitch（离线观察同源）。
+                // 自动切换与延奏节流收口到 PrepareAutoSwitch（离线观察同源）。
                 var autoSwitch = PrepareAutoSwitch(_session.Sim, action);
                 if (autoSwitch != null) _session.SubmitAction(autoSwitch);
                 _session.SubmitAction(action);
@@ -153,30 +150,29 @@ namespace GIC.Battle
 
         /// <summary>
         /// 配额评分制决策（部署/直接操控伙伴/号令/操魔神/升命/空过）。
-        /// 候选枚举序（确定性）：己方存活单位 unitId 升序 × 技能 skillIndex 升序 × 十字向枚举序 ×
+        /// 候选枚举序（确定性）：己方存活单位 unitId 升序 × 技能 skillIndex 升序 × 方向枚举序 ×
         /// 号令施法者/目标 unitId 升序 × 升命卡 unitName 升序；严格大于替换（同分先到先得）。
         /// Pass=0 分兜底。
-        /// 2026-10-12 部署分支（用户拍板「AI 玩家暂时用 安柏/凯亚/芭芭拉/体力/摩拉 固定卡组并打出手牌」）：
         /// 部署优先于号令/操魔神——先铺场后指挥（三伙伴上场后本分支自然空手，归位常规评分流）。
-        /// AI-1 批（docs/active/42 §11）：直接操控伙伴（对齐真人减免口径）+升命+延奏传输档入池。
+        /// 直接操控伙伴（对齐真人口径）+升命+延奏传输档入池。
         /// </summary>
         internal ActionData Decide(int turn)
         {
             var sim = _sim;
 
             // 决策快照（纯读，与选择阶段广播同源状态）——预判/目标评估的唯一状态源；
-            // 战略层与评分流共用（战略层逐拍更新=Decide 头部，docs/active/42 §5 报告链〔原「每回合」措辞〕：
+            // 战略层与评分流共用（战略层逐拍更新=Decide 头部，docs/active/42 §5 报告链：
             // 部署早退拍也更新，保证下一次决策有连续的战略态势。）
             var snapshot = sim.TakeSnapshot(turn, includeDeck: false);
 
-            // 战略层逐拍更新（AI-5 批，docs/active/42 §5）：报告链→态势机（滞回+驻留）→军团倾向→
+            // 战略层逐拍更新（docs/active/42 §5）：报告链→态势机（滞回+驻留）→军团倾向→
             // 黑板乘子→红线；配额脑消费=乘子合成（人格基线×态势乘子，乘法于消费点）+体力保底门
             var strat = sim.Strategist.UpdateForSecond(snapshot, _playerId, MyTeam, turn);
             GICLog.Info($"[战略层] {_playerId} T{turn} 态势={strat.Stance} 军团={strat.Legion}" +
                 $" 比值={strat.PowerRatio:F2} 乘子[军{strat.armyMul:F2}/契{strat.contractMul:F2}/升{strat.upgradeMul:F2}]" +
                 $" 意图=[{string.Join("，", strat.Intents)}]");
 
-            // ⓪ 商店区购买（2026-12-20 AI 翻新：建筑产卡商店区）——购买不换组、不算有效轮换，
+            // ⓪ 商店区购买（建筑产卡商店区）——购买不换组、不算有效轮换，
             //    但展示过的产卡会在下一次有效轮换过期；有值得买且买得起的卡时优先于会换组的行动。
             var purchase = TryPurchaseFromShop(sim, turn);
             if (purchase != null) return purchase;
@@ -197,10 +193,10 @@ namespace GIC.Battle
 
             // ① 操魔神：己方魔神（5★）单位行动——共享评分骨架（CompanionBrain.ScoreUnitCandidates，
             //    中性档案；实池判定无虚拟预留——配额行动本脑独占，伙伴决策在其后自适应）。
-            //    E-1 对手建模（docs/archive/33 §2）：威胁图传骨架——魔神攻击候选吃反威胁分、移动
+            //    E-1 对手建模：威胁图传骨架——魔神攻击候选吃反威胁分、移动
             //    候选落点吃避险扣分（AI 玩家专属感知；真人玩家对局零影响）。
-            //    AI-4：per-unit tracker＋人格军备桶乘子；学徒=对手预测器关闭件（威胁图不建）。
-            //    AI-5：人格×态势军备乘子合成+体力保底门（§5.3——保自主军团 2 秒拍运转量）
+            //    per-unit tracker＋人格军备桶乘子；学徒=对手预测器关闭件（威胁图不建）。
+            //    人格×态势军备乘子合成+体力保底门（§5.3——保自主军团 2 秒拍运转量）
             var difficulty = sim.GetAiDifficulty(_playerId);
             var threat = AIPlayerConfig.QuotaThreatEnabled(difficulty)
                 ? OpponentThreatModel.BuildCached(sim, snapshot, MyTeam, turn)
@@ -245,20 +241,20 @@ namespace GIC.Battle
             // ② 号令：势力技能（延奏/契约）候选——施法者=己方存活单位（眷属/伙伴/魔神均可，
             //    眷属技能表本无势力技能条目=天然只有伙伴/魔神当施法者）；对伙伴施法者=本拍号令
             //    （CompanionBrain 跳过其自主决策），对魔神施法者=直接操控。
-            //    E-1：威胁图传号令估值（治疗救命档消费 DoomedAllies，docs/archive/33 §2.3）
-            //    2026-12-20 AI 翻新：SwitchOutroEnabled 下延奏改由「切换角色」触发（退场者→切入者），
-            //    旧 ActionType.Skill 的 Enso 槽位不再是可施放槽（Host 会拒绝）；有切换模式走新评估。
+            //    E-1：威胁图传号令估值（治疗救命档消费 DoomedAllies）
+            //    SwitchOutroEnabled 下延奏由「切换角色」触发（退场者→切入者），
+            //    ActionType.Skill 的 Enso 槽位不是可施放槽（Host 会拒绝）；该模式走切换评估。
             if (sim.SwitchOutroEnabled)
                 EvaluateCharacterSwitches(sim, turn, tracker, threat, 契约桶 * strat.contractMul);
             else
                 foreach (var entry in CollectFactionCasters(sim))
                     EvaluateEnsoSkills(sim, entry.Value, turn, tracker, threat, 契约桶 * strat.contractMul);
 
-            // ③ 升命候选（AI-1 批）：手牌角色卡同名存活在场+命座未满+摩拉够 → DeployUnit 同名路径
+            // ③ 升命候选：手牌角色卡同名存活在场+命座未满+摩拉够 → DeployUnit 同名路径
             //    升命（执行器既有链复用；deployCell 升命分支不消费）。评分入池与号令/操控竞争
             EvaluateUpgrades(sim, turn, tracker, 升命桶 * strat.upgradeMul);
 
-            // ③b 主动炼金候选（2026-12-20 AI 翻新）：货币卡/无功能物品等废卡——过牌并推进建筑产线。
+            // ③b 主动炼金候选：货币卡/无功能物品等废卡——过牌并推进建筑产线。
             //    只有废卡才主动进池；非废卡仅在下方无候选 + 手牌组停滞阈值后兜底。
             var proactiveAlchemy = TryAlchemize(sim, turn, fallbackOnly: false, logSelection: false,
                 out int alchemyScore);
@@ -278,7 +274,7 @@ namespace GIC.Battle
                 GICLog.Info($"[配额脑] {_playerId} T{turn} 学徒失误注入：榜 {ranked.Count} 候选取第 {rank} 名" +
                     $"（最优 {tracker.BestScore}→选中 {chosenScore}）");
             }
-            // 劲敌次优注入（凌晨批议题⑥）：榜首与次名分差占比 < AITuning.劲敌次优分差比 → 取次名
+            // 劲敌次优注入（议题⑥）：榜首与次名分差占比 < AITuning.劲敌次优分差比 → 取次名
             //（GameAIPro ch04 hustling「次优选择仅在分差<20% 内启用」——确定性零 roll；分差大仍取
             // 最优=只在接近时犯错的拟人形态；与学徒轮转法互斥〔难度档不同〕）
             else if (AIPlayerConfig.SecondBestInjectionEnabled(difficulty) && tracker.All.Count > 1)
@@ -320,14 +316,14 @@ namespace GIC.Battle
             if (chosen?.actionType == ActionType.DeployUnit) return BindDealtCard(sim, chosen);
             if (chosen == null)
             {
-                // 无其他候选兜底（2026-12-20 AI 翻新）：任何可烧卡都行——防止手牌卡死（共享 CD/满命）
+                // 无其他候选兜底：任何可烧卡都行——防止手牌卡死（共享 CD/满命）
                 var salvage = TryAlchemize(sim, turn, fallbackOnly: true, logSelection: true, out _);
                 if (salvage != null) return salvage;
             }
             return chosen ?? Pass(turn);
         }
 
-        // ==================== 部署分支（2026-10-12 AI 固定卡组批；凌晨批议题④⑦桶序升级） ====================
+        // ==================== 部署分支（议题④⑦桶序） ====================
 
         /// <summary>部署桶（议题④⑦桶序化的分拣单元——桶内容与校验链不动、只动序）</summary>
         private enum DeployBucket
@@ -340,7 +336,7 @@ namespace GIC.Battle
             OtherBuildings = 2,
         }
 
-        /// <summary>per-局开局部署原型（凌晨批议题④，ZK 开局策略原型加权抽选先例）：三桶序变体——
+        /// <summary>per-局开局部署原型（议题④，ZK 开局策略原型加权抽选先例）：三桶序变体——
         /// 0=标准铺（旗→角→建=决策八十八观察线）1=经济先行（旗→建→角=餐馆提前滚雪球）2=速攻
         ///（角→旗→建=先铺战力抢节奏）。抽选=FNV-1a(seed‖playerId) mod 3——**不走 RollChance**
         ///（战斗 RNG 流为暴击专用〔EffectCompiler 唯一消费方〕，决策层消费会破「同 seed+同命令序列
@@ -376,14 +372,14 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 部署候选（确定性，2026-10-23 强化批扩建筑档；凌晨批议题④⑦桶序化）：
+        /// 部署候选（确定性；议题④⑦桶序化）：
         /// 三桶分拣（旗帜首铺/角色/其余建筑）+ **桶序动态决定**——
         /// ①开局窗口内（≤AITuning.开局策略窗口秒数）=per-局开局原型（seed 派生抽选，议题④）；
         /// ②窗口后=态势桶序（议题⑦，petra 优先级预算队列映射）：发育=经济建筑优先（旗→建→角，
         /// 餐馆提前滚雪球）、守势=防御建筑优先（旗→建〔防御置顶〕→角）、压制/终局/相持=战力
         /// 输出优先（旗→角→建=现状序）；桶③内序含态势分档（经济/防御/军团置顶）。
-        /// 落点合法性=DeployUnitExecutor.IsDeployCellValid 单源（**自己存活建筑锚并集**〔2026-10-23
-        /// 拍板：核心锚建筑 3/角色 2、其它建筑锚各减 1〕+地形+碰撞共享原语）；
+        /// 落点合法性=DeployUnitExecutor.IsDeployCellValid 单源（**自己存活建筑锚并集**〔
+        /// 核心锚建筑 3/角色 2、其它建筑锚各减 1〕+地形+碰撞共享原语）；
         /// 摩拉=GetEffectiveDeployCost 同源（不足的候选入桶前已滤——先攒；红线语义维持）。
         /// 每秒拍部署配额一张，逐桶找首个可出战候选。
         /// </summary>
@@ -406,7 +402,7 @@ namespace GIC.Battle
                 unitCards.Add((card.value, source, data));
             }
 
-            // 角色部署预留（2026-12-20 AI 翻新）：手牌里有能出战的角色卡时，建筑/购买不得花掉
+            // 角色部署预留：手牌里有能出战的角色卡时，建筑/购买不得花掉
             // 该角色的部署预算（防止把 200 摩拉开局花光→角色迟迟上不了场被压制）。
             int roleReserve = DeployableRoleReserve(sim);
 
@@ -570,19 +566,18 @@ namespace GIC.Battle
             return action;
         }
 
-        // 旧「3 秒停滞 + 无角色 CD 才炼金」兜底已由 DeckActions 的 TryAlchemize 取代
-        // （2026-12-20 AI 翻新：主动废卡过牌 + 无候选兜底；不再用角色卡 CD 阻塞炼金）。
+        // 炼金兜底统一走 DeckActions 的 TryAlchemize（主动废卡过牌 + 无候选兜底；不用角色卡 CD 阻塞炼金）。
 
-        // ==================== 升命候选（AI-1 批，2026-10-12 docs/active/42 §11） ====================
+        // ==================== 升命候选（docs/active/42 §11） ====================
 
         /// <summary>
         /// 升命候选（确定性）：手牌 3★+ 角色卡 unitName 升序（同卡多张去重）→ 同名**存活**单位在场
         /// 且 ConstellationLevel&lt;MaxConstellation 且摩拉够 → DeployUnit 同名路径升命候选
         /// （评分=UpgradeConstellationScore 入池与号令/操控竞争，非部署式无条件优先）。
         /// 校验口径全镜像 DeployUnitExecutor.TryResolve 升命分支（starLevel≥3/满命/GetEffectiveDeployCost）；
-        /// 尸体不升（复苏前置投资=后续批次；现行「给尸体升命」判定为烧配额维持跳过）；
+        /// 尸体不升（复苏前置投资留待后续；给尸体升命=烧配额，跳过）；
         /// deployCell 升命分支不消费（执行器升命先于落点校验），填核心位保语义。
-        /// upgradeMul（AI-4/5 批）：人格升命桶×态势升命乘子（调用点合成——body 只乘一次防双乘；
+        /// upgradeMul：人格升命桶×态势升命乘子（调用点合成——body 只乘一次防双乘；
         /// 摩拉红线腰斩在战略层 ApplyRedLines 已乘入 strat.upgradeMul）
         /// </summary>
         private void EvaluateUpgrades(BattleSimState sim, int turn, CompanionBrain.CandidateTracker tracker,
@@ -612,14 +607,14 @@ namespace GIC.Battle
             {
                 var existing = DeployUnitExecutor.FindConstellationUpgradeTarget(sim, _playerId, candidate.data);
                 if (existing == null) continue; // 未出战：归 TryBuildDeploy 部署分支（⓪ 优先），此处不辖
-                if (BattleSimState.IsDead(existing)) continue; // 尸体升命=烧配额（复苏前置投资后置批次）
+                if (BattleSimState.IsDead(existing)) continue; // 尸体升命=烧配额（复苏前置投资留待后续）
                 int cost = candidate.source == HandCardSource.PurchasedFreeDeploy
                     ? 0 : candidate.data.GetEffectiveDeployCost();
                 if (sim.GetMora(_playerId) < cost) continue; // 摩拉不足先攒
                 var options = ConstellationRules.NextOptions(existing);
                 var selected = ConstellationRules.PreferredOption(options);
                 if (selected == null || !sim.TryGetUnitId(existing, out var targetId)) continue;
-                // AI-4：人格升命桶乘子（经济家/守城者更爱投资）；AI-5：态势升命乘子（upgradeMul=两乘已合成）
+                // 人格升命桶乘子（经济家/守城者更爱投资）；态势升命乘子（upgradeMul=两乘已合成）
                 int upgradeScore = Mathf.RoundToInt(UpgradeConstellationScore * upgradeMul) + selected.aiScore;
                 GICLog.Info($"[配额脑] {_playerId} T{turn} 升命候选 {(UnitName)candidate.unitName}" +
                     $" C{existing.ConstellationLevel}→C{existing.ConstellationLevel + 1}" +
@@ -639,7 +634,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>首个合法部署落点（2026-10-23 锚点拍板后多锚环扫）：锚序=CollectDeployAnchors
+        /// <summary>首个合法部署落点（多锚环扫）：锚序=CollectDeployAnchors
         /// 单源（核心优先+unitId 升序——安全区先铺的确定性枚举），每锚由近及远环序（1 环→N 环、
         /// 行优先列序）；每座锚点建筑的角色/建筑半径均读取 UnitData 独立配置，再换算为格环。</summary>
         private BattleCell? FindDeployCell(BattleSimState sim, UnitConfig.UnitData deployData)
@@ -692,7 +687,7 @@ namespace GIC.Battle
             return null;
         }
 
-        /// <summary>己方存活魔神（5★，配额脑可操档之一）。建筑排除（协议核心批 2026-09-29）：
+        /// <summary>己方存活魔神（5★，配额脑可操档之一）。建筑排除：
         /// 协议核心是 5★ 勿被当魔神操——建筑不参与任何行动</summary>
         private List<KeyValuePair<string, Unit>> CollectArchons(BattleSimState sim)
         {
@@ -730,7 +725,7 @@ namespace GIC.Battle
         }
 
         /// <summary>己方存活单位全集（号令施法者候选域——含眷属：其技能表无势力技能条目则天然空集）。
-        /// 建筑排除（协议核心批 2026-09-29）：核心无技能条目天然空集，显式排除保单一判据口径</summary>
+        /// 建筑排除：核心无技能条目天然空集，显式排除保单一判据口径</summary>
         private List<KeyValuePair<string, Unit>> CollectFactionCasters(BattleSimState sim)
         {
             var casters = new List<KeyValuePair<string, Unit>>();
@@ -749,11 +744,11 @@ namespace GIC.Battle
         /// <summary>
         /// 号令候选（势力技能=玩家对自主军团的指挥通道，docs/32 §4）：占玩家 1 配额、
         /// 势力技能自身 0 体力（docs/07-00 口径）；目标域=我军存活单位（含自身）unitId 升序——
-        /// 延奏目标域=阵营口径（2026-09-25 三轮审查 C2：2v2 可协奏队友单位）；行动者归属=playerId 保留；
+        /// 延奏目标域=阵营口径（2v2 可协奏队友单位）；行动者归属=playerId 保留；
         /// 估值=治疗缺口+增益未满层+变奏链+协奏元能（OnCast 效果原子逐个粗估，与 EffectCompiler 产出同语义）。
-        /// AI-1 批传输档：非蒙德目标不再滤除（docs/07-势力机制/蒙德.md——+20 元能不触发变奏，
+        /// 传输档：非蒙德目标不滤除（docs/07-势力机制/蒙德.md——+20 元能不触发变奏，
         /// 延奏自身 buff/治疗对任何目标照常生效；当前固定卡组全蒙德=传输档待混搭卡组激活）
-        /// ensoMul（AI-4/5 批）：人格契约桶×态势契约乘子（调用点合成——body 只乘一次防双乘）
+        /// ensoMul：人格契约桶×态势契约乘子（调用点合成——body 只乘一次防双乘）
         /// </summary>
         private void EvaluateEnsoSkills(BattleSimState sim,
             Unit caster, int turn, CompanionBrain.CandidateTracker tracker,
@@ -765,16 +760,16 @@ namespace GIC.Battle
             {
                 var skill = skills[i];
                 var data = skill?.RawData;
-                if (data == null || data.skillType != SkillType.Enso) continue; // 契约 AI 档随其实装批接线（docs/11）
+                if (data == null || data.skillType != SkillType.Enso) continue; // 契约 AI 档随其实装接线（docs/11）
                 if (!skill.CanCast(caster)) continue;
-                if (!ResourceGate.HasAll(sim, caster, _playerId, data.costs, out _)) continue; // 消耗门槛（C-2 costs 单源）
-                // AI 施放节流（P5-D）：延奏无 CD——0.5s 节拍下自我延奏每拍刷分（分恒 38 压一切候选）；
+                if (!ResourceGate.HasAll(sim, caster, _playerId, data.costs, out _)) continue; // 消耗门槛（costs 单源）
+                // AI 施放节流：延奏无 CD——0.5s 节拍下自我延奏每拍刷分（分恒 38 压一切候选）；
                 // 按 AITuning「AI 重施最短间隔 tick」节流后回到战术节拍
                 if (BattleHeuristics.AiCastThrottled(sim, caster, i)) continue;
 
                 // 候选目标：我军存活**角色**（含自身）unitId 升序——延奏目标域=阵营口径
-                // （2026-09-25 三轮审查 C2：2v2 可协奏队友单位）；行动者归属=playerId 保留。
-                // 建筑排除（AI-4 观察局实锤返修）：docs/07 蒙德「我方**角色**」——协议核心是建筑
+                // （2v2 可协奏队友单位）；行动者归属=playerId 保留。
+                // 建筑排除：docs/07 蒙德「我方**角色**」——协议核心是建筑
                 // 非角色，buff/变奏/元能对核心零收益（治疗核心归伙伴治疗技能域），混入候选
                 // 只会污染评分榜（交涉家契约桶 ×1.6 放大后显形——学徒失误注入选中过给核心的延奏）
                 var allies = new List<(string unitId, Unit unit)>();
@@ -793,23 +788,22 @@ namespace GIC.Battle
                     bool mondOrSelf = BattleHeuristics.IsMondstadtOrSelfUnit(caster, ally.unit);
                     int value = EvaluateEnsoTarget(data, caster, ally.unit, ally.unitId, threat, mondOrSelf);
                     if (value <= 0) continue;
-                    // AI-4：人格契约桶乘子（交涉家/指挥官更爱号令）；AI-5：态势契约乘子（ensoMul=两乘已合成）
+                    // 人格契约桶乘子（交涉家/指挥官更爱号令）；态势契约乘子（ensoMul=两乘已合成）
                     tracker.Offer(Mathf.RoundToInt(value * ensoMul), Skill(caster, i, Direction2D.Right, turn, ally.unitId));
                 }
             }
         }
 
         /// <summary>保留给关闭切换延奏的合成夹具：独有效果按原子粗估，协奏收益单列。
-        /// mondOrSelf=蒙德角色或施法者自身（AI-1 批传输档参数）：true→变奏链+元能 +10 档；
+        /// mondOrSelf=蒙德角色或施法者自身（传输档参数）：true→变奏链+元能 +10 档；
         /// false→无变奏、元能 +20 档双倍评分（延奏自身 buff/治疗对任何目标照常生效）。
         /// E-1：threat=威胁图（治疗救命档消费；null=无威胁上下文零加成）
-        /// 死水修复（2026-10-20 决策八十四，用户拍板精确语义）：目标该 buff 已满层时降权——
+        /// 满层降权（决策八十四）：目标该 buff 已满层时降权——
         /// 限时且快到期（剩余≤延奏续航临近到期秒数，断了要重新叠层）=续航分；时长充足或永久=零新收益，
-        /// 且变奏链/元能同步跳过（纯续航不构成行动理由——否则满层延奏恒压放权=自我延奏死水循环，
-        /// 双 AI 观察局 T11 起实锤）；治疗原子照常（缺口判定自带过滤）。
-        /// 未持有/未满层=全额（叠层+叠时高收益，拍板保留）。
-        /// 注：旧满层判定读技能参数 paramKey2——决策五十六 buff 参数迁资产后技能侧恒空、
-        /// 判定失效=死水分恒 32 的根因；现改 BaseBuff.IsAtStackCap（资产单源）。</summary>
+        /// 且变奏链/元能同步跳过（纯续航不构成行动理由——否则满层延奏恒压放权=自我延奏死水循环）；
+        /// 治疗原子照常（缺口判定自带过滤）。
+        /// 未持有/未满层=全额（叠层+叠时高收益）。
+        /// 满层判定走 BaseBuff.IsAtStackCap（资产单源），技能侧参数不承载 buff 参数。</summary>
         private int EvaluateEnsoTarget(SkillConfig.SkillData data, Unit caster, Unit ally,
             string allyUnitId, OpponentThreatModel.ThreatMap threat, bool mondOrSelf)
         {
@@ -827,14 +821,14 @@ namespace GIC.Battle
                 {
                     case SkillEffectKind.Heal:
                     {
-                        // 治疗换算单出口（协议核心批 2026-09-29 收口：EffectCompiler.ResolveHealAmount
+                        // 治疗换算单出口（EffectCompiler.ResolveHealAmount
                         // 同源，含受疗者治疗效率——协议核心 50%=守家续航估值同步减半）；有效治疗=min(治疗量, 缺口)
                         int heal = EffectCompiler.ResolveHealAmount(data, atom.paramKey, atom.value, caster, ally);
                         int missing = Math.Max(0, allyStats.GetStatStruct(StatType.HP).Max - allyStats.HP);
                         int effective = Math.Min(heal, missing);
                         if (effective * 100 < heal * CompanionBrain.HealWorthRatioPercent) break; // 缺口不足半量：不占行动
                         value += effective;
-                        // E-1 救命分（docs/archive/33 §2.3→F-3 上提共享单源 CompanionBrain.RescueScore）：
+                        // 救命分共享单源：CompanionBrain.RescueScore
                         // 伤员在威胁图 DoomedAllies（敌方预测合计承伤 ≥ 当前 hp=将被集火致死）
                         // → 预治疗保命档（斩杀档对偶）
                         if (threat != null && threat.DoomedAllies.Contains(allyUnitId))
@@ -844,8 +838,7 @@ namespace GIC.Battle
 
                     case SkillEffectKind.ApplyBuff:
                     {
-                        // 增益：满层判定走 BaseBuff.IsAtStackCap（BuffConfig 资产单源——决策五十六
-                        // buff 参数迁资产后技能参数侧恒空，旧 paramKey2 判定失效=死水根因）
+                        // 增益：满层判定走 BaseBuff.IsAtStackCap（BuffConfig 资产单源）
                         var existing = ally.Buffs.Find(b => b != null && (atom.buffAsset != null
                             ? b.Config == atom.buffAsset : b.Type == atom.buffType));
                         if (existing != null && !existing.CanImproveOnReapply(caster))
@@ -857,8 +850,8 @@ namespace GIC.Battle
                                 value += AITuningConfig.Instance.延奏满层续航分;
                             break;
                         }
-                        // 未持有：全额（叠层+叠时高收益——用户拍板保留）。
-                        // 2026-12-20 AI 翻新：已持有但未满层的续层价值折减（切换延奏下避免低价值续层
+                        // 未持有：全额（叠层+叠时高收益）。
+                        // 已持有但未满层的续层价值折减（切换延奏下避免低价值续层
                         // 每拍刷切换/压过发展行动；折扣率 AITuning.延奏续层折减百分比）。
                         int buffValue = atom.paramKey != SkillParamKey.None ? data.GetInt(atom.paramKey, 0) : atom.value;
                         int buffScore = buffValue + EnsoBuffActionScore;

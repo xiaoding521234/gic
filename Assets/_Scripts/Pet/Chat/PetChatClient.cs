@@ -22,7 +22,7 @@ namespace GIC.Pet.Chat
     /// 【SSE 规格】delta 三通道（reasoning_content/content/tool_calls 按 index 拼接：name 首块、
     /// arguments 分片累加）；HTTP 错误体（无 data: 前缀）累积 rawBody 供收尾提取 error.message。
     /// 【回调约定——防事故】onXxx 是公共 Action 字段（非 event）：任何一方只摘自己接的处理器
-    /// （持引用 -=），勿整体赋值（=）——会顶掉另一方的处理器（2026-08-29 事故实证）。
+    /// （持引用 -=），勿整体赋值（=）——会顶掉另一方的处理器。
     /// </summary>
     public class PetChatClient : MonoBehaviour
     {
@@ -56,11 +56,11 @@ namespace GIC.Pet.Chat
         // 运行时请求状态（工具循环会串行重入：完成回调里会话层同步发下一轮）
         private UnityWebRequest _activeRequest;
         private bool _watchdogAbort;
-        // AbortActive 主动中止的请求（2026-08-31 修复）：按请求引用静默标记——它的收尾**不触发
-        // 任何回调**。旧实现设 _watchdogAbort=true 想静默，但新请求的 RequestStream 会立刻把它
-        // 重置 false，被中止的旧请求下一帧收尾读到 false 走 ConnectionError 分支照样触发 onError
-        // ——此时回调已被新请求方重接（对话优先），用户对话气泡会闪一条"哎呀…Request aborted"
-        // 假错误。共享布尔按请求隔离后，看门狗路径（要报错）与主动中止路径（静默）彻底分流。
+        // AbortActive 主动中止的请求：按请求引用静默标记——它的收尾**不触发任何回调**。
+        // 不能只用一个共享布尔标志：新请求的 RequestStream 会立刻把它重置，被中止的旧请求下一帧
+        // 收尾读到 false 走 ConnectionError 分支照样触发 onError——此时回调已被新请求方重接
+        // （对话优先），用户对话气泡会闪一条"哎呀…Request aborted"假错误。
+        // 按请求隔离后，看门狗路径（要报错）与主动中止路径（静默）彻底分流。
         private UnityWebRequest _silentlyAborted;
 
         /// <summary>当前供应商（存档值 → 表；非法钳 0）</summary>
@@ -140,7 +140,7 @@ namespace GIC.Pet.Chat
             }
         }
 
-        // ---- 连接/缓存预热（2026-09-01：缓解"首次对话明显慢于后续"） ----
+        // ---- 连接/缓存预热（缓解"首次对话明显慢于后续"） ----
 
         private UnityWebRequest _warmupRequest;
 
@@ -259,7 +259,7 @@ namespace GIC.Pet.Chat
             {
                 if (req == _silentlyAborted)
                 {
-                    // 主动中止的请求静默收尾：不触发 onError/onComplete（2026-08-31 修复）
+                    // 主动中止的请求静默收尾：不触发 onError/onComplete
                     _silentlyAborted = null;
                     return;
                 }
@@ -452,7 +452,7 @@ namespace GIC.Pet.Chat
             private readonly StringBuilder _lineBuf = new StringBuilder();
             // 解码缓冲 ≥ 字节缓冲 + 挂起余量：UTF-8 输出字符数上限=输入字节数（纯 ASCII 1:1，多字节只缩不涨）
             // +Decoder 挂起字节 ≤3——原 4096 容不下单回调最大 16KB 块（流快时多 TCP 段合并成一次回调），
-            // GetChars 直接抛 chars 溢出=整请求崩（curl error 23，2026-08-30 "打开界面后报错"实证）
+            // GetChars 直接抛 chars 溢出=整请求崩（curl error 23，"打开界面后报错"实测）
             private readonly char[] _charBuf = new char[16400];
 
             public SseDownloadHandler() : base(new byte[16384]) // 预分配缓冲：单回调最多搬运 16KB

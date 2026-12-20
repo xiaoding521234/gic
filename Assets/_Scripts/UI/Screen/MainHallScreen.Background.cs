@@ -163,8 +163,8 @@ namespace GIC.UI
         /// <summary>
         /// 按视频原始分辨率创建RenderTexture并绑定到VideoPlayer和材质。
         /// 分辨率变化时（切换不同分辨率的视频）重建RT。
-        /// Splash 期预热 RT 优先认领（2026-10-11 方案 A）：首帧已在 RT 里，开播前 quad 即有画面，
-        /// 盖掉手机端 MediaCodec 首帧解码黑窗；认领失败（预热超时/时段地址已变）回落现建 RT 旧行为。
+        /// Splash 期预热 RT 优先认领（方案 A）：首帧已在 RT 里，开播前 quad 即有画面，
+        /// 盖掉手机端 MediaCodec 首帧解码黑窗；认领失败（预热超时/时段地址已变）回落现建 RT 。
         /// </summary>
         private void EnsureVideoRT(int width, int height, string address)
         {

@@ -26,8 +26,8 @@ namespace GIC.Battle
             card.itemImage.gameObject.SetActive(false);
             card.countImage.gameObject.SetActive(false);
 
-            // 部署费角标（2026-10-19；决策八十六批F 勘正：**新建筑可打出=有角标**——旧「建筑=不可打出
-            // 隐藏」收窄为「不可打出的建筑（Core tag 协议核心——开局在场）隐藏」；物品卡由
+            // 部署费角标（决策八十六：**新建筑可打出=有角标**——
+            // 不可打出的建筑（Core tag 协议核心——开局在场）隐藏；物品卡由
             // ItemCardViewStrategy 自理恒隐藏）
             bool coreBuilding = raw != null && raw.unitType == UnitType.Building && raw.tags != null
                 && System.Array.IndexOf(raw.tags, UnitTag.Core) >= 0;
@@ -37,7 +37,7 @@ namespace GIC.Battle
             {
                 int cost = raw.GetEffectiveDeployCost();
                 card.部署费数字.text = cost.ToString();
-                // 位数自适应（同日追拍「三位数明显超出」）：prefab 基准字号=1~2 位满配（10/50）；
+                // 位数自适应（「三位数明显超出」）：prefab 基准字号=1~2 位满配（10/50）；
                 // 3 位（琴 100/温迪 300）整体缩 0.75、4 位 0.6——走 localScale 而非 fontSize：
                 // 基准恒 1 不脱钩 prefab 字号（Inspector 调基准自动跟随）、描边随缩同步
                 float shrink = cost >= 1000 ? 0.6f : cost >= 100 ? 0.75f : 1f;

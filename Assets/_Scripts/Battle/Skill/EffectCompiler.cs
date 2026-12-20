@@ -8,7 +8,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 效果原子编译器（B-1，docs/29 + docs/18 决策九）：把 SkillData.effects 效果原子声明
+    /// 效果原子编译器（docs/29 + docs/18 决策九）：把 SkillData.effects 效果原子声明
     /// 编译成 BattleEffect——**只做声明展开，应用/合并/对账/命令发射全链零改动**（秒拍片内快照
     /// 结算不需要 EGamePlay 式运行时效果实体，编译期展开即确定性等价）。
     /// 分工三真源：时轮=时间与判定规格（WHERE/WHEN）；参数表=数值（HOW MUCH）；本类消费效果原子=WHAT。
@@ -18,7 +18,7 @@ namespace GIC.Battle
     /// </summary>
     public static class EffectCompiler
     {
-        /// <summary>TriggerSkill 链最大深度（2026-09-25 三轮审查 S2 防环：延奏→变奏正常链深 1~2，
+        /// <summary>TriggerSkill 链最大深度（防环：延奏→变奏正常链深 1~2，
         /// 超限=循环触发配置失误，Warn 截断保 Host 不栈溢出）</summary>
         private const int MaxTriggerChainDepth = 3;
 
@@ -61,8 +61,8 @@ namespace GIC.Battle
                 return effects;
             }
 
-            // 无目标自施放爆发（时轮 aimMode=None 声明，SkillData.IsSelfCast——首个=凯亚凛冽轮舞
-            // buff 型，2026-10-01 拍板「凯亚爆发实际并不是召唤，与歌声之环类似，都是buff」）：
+            // 无目标自施放爆发（时轮 aimMode=None 声明，SkillData.IsSelfCast——如凯亚凛冽轮舞
+            // buff 型，与歌声之环类似，都是 buff）：
             // 无判定轨（不扫线/无投射物——否则 Burst 无 LineBurst clip 会走「无时轮兜底」误产
             // 整线伤害），OnCast 效果直接全产出（targetFilter=Caster=自身施加 Buff）
             if (skillData.IsSelfCast())
@@ -104,12 +104,12 @@ namespace GIC.Battle
             }
         }
 
-        // ==================== 物品效果编译（2026-10-16 首个可打出物品批） ====================
+        // ==================== 物品效果编译 ====================
 
         /// <summary>物品使用效果编译单出口（UseItemExecutor 手动打出 / UseHandItem 原子嵌套饮用共用）：
         /// 目标=饮用者经 ResolveCastTargets 解析（Target/Caster 同指饮用者；AllAllies=将来群体物品
         /// 自然生效）；物品原子约定 trigger=OnCast、数值单源=paramKey 引用 customParams（键名=枚举名
-        /// 同构——描述占位符/参数表显示/效果值三方单源，2026-10-16 描述对齐返修；paramKey=None 时
+        /// 同构——描述占位符/参数表显示/效果值三方单源；paramKey=None 时
         /// value 直读 Fixed 兜底；UseHandItem 原子 Warn 跳过防嵌套饮用递归）；施法者=饮用者（Heal
         /// 基准换算/治疗效率乘区按饮用者口径）。</summary>
         internal static void CompileItemUse(BattleSimState sim, string playerId, Unit drinker,
@@ -130,7 +130,7 @@ namespace GIC.Battle
                                 $"嵌套饮用无语义（防递归），跳过该原子");
                     continue;
                 }
-                // 数值单源预解析（2026-10-16 描述对齐返修）：paramKey≠None → 从 customParams 查值
+                // 数值单源预解析：paramKey≠None → 从 customParams 查值
                 // 重写拷贝原子（paramKey→None+value→解析值——资产原子勿运行时改写故拷贝，CompileAtom
                 // 通用 case 零改动；paramKey=None 原样返回=value 直读 Fixed 兜底）
                 var compiled = ResolveItemAtom(itemData, atom);
@@ -191,7 +191,7 @@ namespace GIC.Battle
         // ==================== 判定轨编译（发射声明/整线段） ====================
 
         /// <summary>判定轨→产出声明：LineProjectile=逐发 ProjectileEffect（ProjectileResolver 求交）；
-        /// LineBurst=逐段整线即时命中（快照口径）；无时轮兜底=旧合并行为（docs/18 决策八"无时轮兜底"延续）</summary>
+        /// LineBurst=逐段整线即时命中（快照口径）；无时轮兜底=合并单段行为（docs/18 决策八「无时轮兜底」）</summary>
         private static void CompileJudgment(BattleSimState sim, ActionData action, BattleSnapshot snapshot,
             UnitState casterState, SkillConfig.SkillData skillData, List<BattleEffect> effects)
         {
@@ -251,8 +251,8 @@ namespace GIC.Battle
                 return;
             }
 
-            // 直线投射物：逐发发射声明（逐发独立判定/附着/反应——决策八"推翻 B4 简化①"）；
-            // projectileHeight=箭矢视觉高度（2026-10-05 对齐动画松弦位，纯视觉随命令透传）
+            // 直线投射物：逐发发射声明（逐发独立判定/附着/反应——决策八）；
+            // projectileHeight=箭矢视觉高度（对齐动画松弦位，纯视觉随命令透传）
             if (clips.Count > 0)
             {
                 foreach (var clip in clips)
@@ -402,8 +402,8 @@ namespace GIC.Battle
                     break;
                 case SkillEffectTargetFilter.AllAllies:
                     // 我方全体存活（元气迸发——群体治疗各按目标自身 maxHp 换算）；
-                    // 我军=TeamType 口径（2026-09-25 三轮审查 C2：2v2 含队友单位）；
-                    // 灵魂排除（决策九十一：地脉维度与主世界互不可及）——已随 MainWorldUnits 收口（②④）
+                    // 我军=TeamType 口径（2v2 含队友单位）；
+                    // 灵魂排除（决策九十一：地脉维度与主世界互不可及）——经 MainWorldUnits 单源过滤
                     foreach (var u in snapshot.MainWorldUnits())
                         if (u.team == casterState.team && u.isCorpse == 0)
                             yield return u;
@@ -441,7 +441,7 @@ namespace GIC.Battle
 
         /// <summary>命中效果编译：OnHit 按目标执行，OnContact 只在首个接触目标上执行。Damage 原子内建元素反应预览链
         /// （易伤/增伤并入乘区+反应命令+冻结 Buff——docs/06）；附着/获能等为其余独立原子。
-        /// hitSeconds=命中时刻（2026-09-25 拍板「命中时才给」：获能/治疗效应携带，客户端到点应用；0=立即）</summary>
+        /// hitSeconds=命中时刻（命中时才给：获能/治疗效应携带，客户端到点应用；0=立即）</summary>
         public static List<BattleEffect> CompileOnHit(BattleSimState sim, ActionData action, BattleSnapshot sliceSnapshot,
             SkillConfig.SkillData skillData, string targetUnitId, int attackPercent, int delivery, BattleCell fromCell,
             float hitPointX, float hitPointY, float launchSeconds, float hitSeconds = 0f, BattleCell? targetCellAtHit = null,
@@ -451,8 +451,8 @@ namespace GIC.Battle
             var casterState = SkillHitResolver.FindUnitState(sliceSnapshot, action.unitId);
             if (casterState == null) return effects;
 
-            // 元素×地形（决策七十六泛化拍板：「一切火元素伤害命中薄冰上的单位→其格融化为水面」——
-            // 投射物直线箭矢命中/箭雨命中单位/将来火技能全经此口；tick 类火伤经 ResolveAuraHits 同判定。
+            // 元素×地形（决策七十六：「一切火元素伤害命中薄冰上的单位→其格融化为水面」——
+            // 投射物直线箭矢命中/箭雨命中单位/火技能全经此口；tick 类火伤经 ResolveAuraHits 同判定。
             // HitSeconds=命中时刻——箭到才融〔WYSIWYG〕）
             if (SkillHitResolver.SkillElementOf(sim.GetUnit(action.unitId), skillData) == ElementType.Pyro)
             {
@@ -474,7 +474,7 @@ namespace GIC.Battle
                     && !(firstContact && atom.trigger == SkillEffectTrigger.OnContact))) continue;
 
                 // 群体语义（水之浅唱治疗）：以施法者为中心 radiusKey 半径内我方存活各编译一次（含施法者）
-                //（P3 欧氏 cm 域：radiusKey 资产迁厘米值〔HealRadius 1 格→100〕直比，全整数零开方）
+                //（欧氏 cm 域：radiusKey 为厘米值〔HealRadius 1 格=100〕直比，全整数零开方）
                 if (atom.targetFilter == SkillEffectTargetFilter.CasterRadiusAllies
                     || atom.targetFilter == SkillEffectTargetFilter.CasterRadiusEnemies)
                 {
@@ -489,9 +489,9 @@ namespace GIC.Battle
                     continue;
                 }
 
-                // 行动者语义（战技获能 B6a，docs/18 决策七）：targetFilter=Caster → 受益者=施法者
+                // 行动者语义（docs/18 决策七）：targetFilter=Caster → 受益者=施法者
                 // （行动者）——命中敌不充能、多次命中只获一次（同片应用层按 目标+类别 去重，BattleResolver）。
-                // 2026-09-25 修复：此前三战技获能原子 targetFilter 误配 Target，+10 元能发给了被命中的敌人
+                // 注意：战技获能原子 targetFilter 须为 Caster，误配 Target 会把 +10 元能发给被命中的敌人
                 if (atom.targetFilter == SkillEffectTargetFilter.Caster)
                 {
                     // 反应命中的来袭元素不附着（决策二十五）——Caster 指向的附着原子同样跳过
@@ -526,18 +526,18 @@ namespace GIC.Battle
             return effects;
         }
 
-        // ==================== 元素伤害统一出口（2026-10-01 拍板「与正常伤害一致，全部统一」=docs/18 决策二十三） ====================
+        // ==================== 元素伤害统一出口（docs/18 决策二十三） ====================
 
         /// <summary>元素伤害统一编译出口：反应预判（附着读片内编译视图，融化=易伤/蒸发=增伤/冻结=控制/
         /// 超导=减防 Buff，docs/06）→ DamagePipeline 全乘区（防御/易伤/增伤；Request=null 纯附着事件跳过伤害）
         /// → 反应事实+冻结 Buff+1:1 消耗（视图即时推进）。**返回=来袭元素已被本出口处置完毕**——调用方
         /// 据此跳过自带附着：①发生反应（双方 1:1 全消耗、等层零残留，决策二十五）②0 层（纯伤害不反应
-        /// 不附着——燃烧 DoT 终点语义，决策七十四修订决策二十三）③剩余层已在本出口内附着（docs/06 §6.3
+        /// 不附着——燃烧 DoT 终点语义，见决策七十四与决策二十三）③剩余层已在本出口内附着（docs/06 §6.3
         /// 「多余的元素仍然附着」）。无反应命中才由调用方附着〔覆盖〕。正常命中（CompileAtom Damage 原子）、
         /// 光环 tick（歌声之环/寒冰之棱）、反应 DoT（燃烧）、纯附着（环附着我方）共用。
         /// **冻结层兜底（决策七十四「冻结 Buff 可作为冰元素参与反应」）**：附着为空且目标冻结时，
         /// 冻结 Buff=第二冰源参与融化（火）/超导（雷）——每秒=1 层、消耗=min(层数, 冻结秒)秒、
-        /// 归零立即解冻；水不与冻结层反应（平衡拍板「唯独冰水不反应，正常附着」）。
+        /// 归零立即解冻；水不与冻结层反应（平衡规则「唯独冰水不反应，正常附着」）。
         /// 级别公式= min(双方层数)（docs/06 §6.3 多层消耗强化反应级别——2层火+2层冰=2级融化）</summary>
         public static bool CompileElementalDamage(BattleSimState sim, string attackerId, string targetUnitId,
             UnitState targetState, ElementType element, DamageRequest request,
@@ -545,11 +545,11 @@ namespace GIC.Battle
             int delivery = 0, BattleCell fromCell = default, float hitPointX = 0f, float hitPointY = 0f,
             int incomingLayers = 1)
         {
-            // 0 层=纯伤害不反应不附着（决策七十四修订决策二十三：燃烧 DoT 回归 0 层终点语义——
+            // 0 层=纯伤害不反应不附着（决策七十四/二十三：燃烧 DoT 为 0 层终点语义——
             // 仍视为火伤吃防御/易伤/增伤/暴击与「造成火伤」类触发器，但不参与反应预判、不附着）
             bool zeroLayer = incomingLayers <= 0;
 
-            // 附着读片内编译视图（2026-10-01 双蒸发修复）：快照只是初值，同段前序命中的反应消耗/
+            // 附着读片内编译视图（防同段双蒸发）：快照只是初值，同段前序命中的反应消耗/
             // 新附着随编译序对后续命中可见（安柏双箭打一层水=第一发蒸发消耗、第二发见空平直）
             var dyed = sim.GetCompileDye(targetUnitId, targetState);
             var dyedLayers = sim.GetCompileDyeLayers(targetUnitId, targetState);
@@ -576,7 +576,7 @@ namespace GIC.Battle
 
             if (request != null)
             {
-                // 暴击判定（2026-10-02 幸运暴击批，docs/18 决策二十七）：幸运=暴击率（20 点=20%、
+                // 暴击判定（docs/18 决策二十七）：幸运=暴击率（20 点=20%、
                 // 负值恒不暴、默认 0=无暴击）——roll 走 sim 种子 RNG 单出口（BattleSimState.RollChance，
                 // 回放/联机确定性）；理智=暴击效果（默认 50=×1.5）经 CritBonus 注入独立乘区。
                 // 本方法=全伤害唯一编译出口（正常命中/光环 tick/DoT 全经此），判定收拢于此=所有伤害
@@ -606,7 +606,7 @@ namespace GIC.Battle
                 }
                 else
                 {
-                    // 反应 1:1 消耗被反应附着（docs/06 §6.3）——段内后续命中/tick 不再见旧附着；
+                    // 反应 1:1 消耗被反应附着（docs/06 §6.3）——段内后续命中/tick 读不到被消耗的附着；
                     // 多层剩余层仍附着（「多余的元素仍然附着」）；等层零残留=Physical（决策二十五）
                     int dyedLeft = dyedLayers - outcome.DyedConsumed;
                     if (dyedLeft > 0) sim.SetCompileDye(targetUnitId, dyed, dyedLeft);
@@ -623,7 +623,7 @@ namespace GIC.Battle
                 {
                     // 反应类 Buff 具名身份（决策五十七+七十六）：超导减防走具名资产（outcome.BuffKey=
                     // Buff_Superconduct，与冰棱减防异资产同族共存）；冻结维持族首资产回落
-                    // HitSeconds=命中时刻——冻结/超导徽章随箭到才挂（WYSIWYG，决策七十六复测返修）
+                    // HitSeconds=命中时刻——冻结/超导徽章随箭到才挂（WYSIWYG）
                     var reactCfg = BuffConfig.OfType((BuffType)outcome.BuffType);
                     effects.Add(new ApplyBuffEffect(attackerId, targetUnitId, outcome.BuffType, outcome.Level,
                         buffKey: outcome.BuffKey ?? reactCfg?.name)
@@ -703,7 +703,7 @@ namespace GIC.Battle
             var targetState = SkillHitResolver.FindUnitState(snapshot, targetUnitId);
             if (targetState == null) return false; // 快照中不存在（瞬发读片初状态）
 
-            // 作用条件（B-3 ② 单点收口——OnCast 指向/OnHit 命中/施法者分支全过此闸）：
+            // 作用条件（单点收口——OnCast 指向/OnHit 命中/施法者分支全过此闸）：
             // 按目标存活态过滤（复苏/增益分支分叉声明）/ tag 条件（TargetHasTag/TargetNotHasTag——
             // 目标 UnitTag 载荷过滤，首个消费方=蒲公英酒「酒鬼角色不减少理智」）；
             // None=无条件（存量原子零行为变化）
@@ -717,7 +717,7 @@ namespace GIC.Battle
                     var element = atom.element != ElementType.Physical ? atom.element : attackerElement;
 
                     // stats 取活态 UnitStats（当前片内无属性突变点=与片前快照恒等；未来若引入片中属性
-                    // 变化——光环/移动触发效果等——须统一改读快照，防快照纪律分叉，2026-09-27 复审注记）
+                    // 变化——光环/移动触发效果等——须统一改读快照，防快照纪律分叉）
                     var request = new DamageRequest
                     {
                         Attacker = attacker,
@@ -731,8 +731,8 @@ namespace GIC.Battle
                     {
                         var casterStats = attacker.GetUnitComponent<UnitStats>();
                         request.AttackPercent = 0;
-                        // float 除法至管线末点单次截断（2026-09-27 复审修复+拍板「舍弃小数」：
-                        // 原 int 截断=双取整点；现中途全 float、DamagePipeline 末点 FloorToInt）
+                        // float 除法至管线末点单次截断（「舍弃小数」：
+                        // 中途全 float、DamagePipeline 末点 FloorToInt，避免中途 int 截断的双取整点）
                         request.FlatDamage = casterStats != null
                             ? casterStats.GetStatStruct(StatType.HP).Max * attackPercent / 100f : 0;
                     }
@@ -740,18 +740,18 @@ namespace GIC.Battle
                     {
                         request.AttackPercent = attackPercent;
                     }
-                    // 统一元素伤害出口（2026-10-01 拍板「全部统一」=docs/18 决策二十三）：正常命中/光环
+                    // 统一元素伤害出口（docs/18 决策二十三）：正常命中/光环
                     // tick/反应 DoT 共用反应预判+全乘区链；返回=来袭已被处置（反应消耗/0层/剩余层附着）
                     // ——CompileOnHit 据此跳过本技能 AttachElement 原子（无反应才附着）
                     return CompileElementalDamage(sim, action.unitId, targetUnitId, targetState, element, request,
                         launchSeconds, hitSeconds, effects, delivery, fromCell, hitPointX, hitPointY,
-                        atom.elementLayers); // 层数（决策七十四铺路：0=纯伤害/1=默认/N=多层强化级别）
+                        atom.elementLayers); // 层数（决策七十四：0=纯伤害/1=默认/N=多层强化级别）
                 }
 
                 case SkillEffectKind.Heal:
                 {
                     // 治疗换算出口（docs/11 裸 int 坑）：编译时按 baseType 换算后传值——Fixed=直读、
-                    // BasedOnMaxHealth=百分比×施法者最大生命（2026-09-30 拍板翻转，GI 语义）、
+                    // BasedOnMaxHealth=百分比×施法者最大生命（GI 语义）、
                     // BasedOnTargetMaxHealth=百分比×目标最大生命、BasedOnAttack=百分比×施法者攻击。
                     // HitSeconds=命中时刻（OnHit 治疗如水之浅唱随投射物落地弹数字；OnCast 治疗恒 0=立即）
                     int amount = ResolveHealAmount(skillData, atom.paramKey, atom.value, attacker, target);
@@ -765,13 +765,12 @@ namespace GIC.Battle
                     int buffValue = atom.paramKey != SkillParamKey.None ? skillData.GetInt(atom.paramKey) : atom.value;
                     int stackLimit = atom.paramKey2 != SkillParamKey.None ? skillData.GetInt(atom.paramKey2) : 0;
                     int duration = atom.paramKey3 != SkillParamKey.None ? skillData.GetInt(atom.paramKey3) : 0;
-                    // SourceSkillId=本技能（2026-10-06 头顶 Buff 图标批：延奏 AttackUp/凯亚加速/凛冽轮舞
+                    // SourceSkillId=本技能（延奏 AttackUp/凯亚加速/凛冽轮舞
                     // 寒冰之棱/闪耀奇迹歌声之环全经此原子——客户端按来源技能图标渲染）；
                     // TriggerSkill 链（延奏→变奏）按实际施加技能的 skillData 编译=来源随链归属正确。
                     // 决策五十七「资产即身份」：buffAsset 引用优先（具名 buff=资产名作 key，同资产叠层/
-                    // 异资产同族共存）；null 回落 buffType（存量配置兼容——工厂按族找首资产）
-                    // HitSeconds=命中时刻（OnCast 施放=0 立即；OnHit 命中类=箭到才挂徽章〔WYSIWYG，
-                    // 决策七十六复测返修〕）
+                    // 异资产同族共存）；null 回落 buffType（配置按族找首资产）
+                    // HitSeconds=命中时刻（OnCast 施放=0 立即；OnHit 命中类=箭到才挂徽章〔WYSIWYG〕）
                     var resolvedBuffType = atom.buffAsset != null ? atom.buffAsset.buffType : atom.buffType;
                     string buffKey = atom.buffAsset != null ? atom.buffAsset.name : null;
                     int sourceSkillId = skillData != null ? (int)skillData.skillID : 0; // 物品原子（skillData=null）来源=0 无技能
@@ -801,7 +800,7 @@ namespace GIC.Battle
                 case SkillEffectKind.EnergyGain:
                 {
                     int delta = atom.paramKey != SkillParamKey.None ? skillData.GetInt(atom.paramKey) : atom.value;
-                    // HitSeconds=命中时刻（战技获能「命中时才给」——客户端元能到点跳变，2026-09-25 拍板；
+                    // HitSeconds=命中时刻（战技获能「命中时才给」——客户端元能到点跳变；
                     // OnCast 协奏元能恒 0=立即）
                     effects.Add(new EnergyEffect(targetUnitId, delta, energyCategory) { HitSeconds = hitSeconds });
                     break;
@@ -809,7 +808,7 @@ namespace GIC.Battle
 
                 case SkillEffectKind.MoraPlunder:
                 {
-                    // 摩拉掠夺（B-3 首个资源类原子，霜袭「每命中一个敌人掠夺其 5 摩拉」）：被掠夺方=
+                    // 摩拉掠夺（资源类原子，霜袭「每命中一个敌人掠夺其 5 摩拉」）：被掠夺方=
                     // 命中敌人的所属玩家、掠夺方=施法者玩家（璃月先例=玩家池转移）；数值引参数表
                     // （paramKey=MoraPlunder）防双源；实际量按被掠夺方池钳出（ApplyEffects）
                     int amount = ConstellationRules.SkillValue(attacker, skillData, atom.paramKey, atom.value);
@@ -827,8 +826,8 @@ namespace GIC.Battle
 
                 case SkillEffectKind.Revive:
                 {
-                    // 复苏（B-3 ②，芭芭拉闪耀奇迹）：paramKey=Heal 键按 baseType 换算（BasedOnMaxHealth=
-                    // 施法者最大生命——2026-09-30 拍板翻转，含受疗者治疗效率单源）；
+                    // 复苏（芭芭拉闪耀奇迹）：paramKey=Heal 键按 baseType 换算（BasedOnMaxHealth=
+                    // 施法者最大生命——含受疗者治疗效率单源）；
                     // condition=TargetIsCorpse 保证目标为尸体，活体目标在条件闸已跳过；
                     // 应用=清尸体态+治疗（ReviveEffect 单效应原子化），命令=Revive
                     int amount = ResolveHealAmount(skillData, atom.paramKey, atom.value, attacker, target);
@@ -843,9 +842,9 @@ namespace GIC.Battle
 
                 case SkillEffectKind.SanityChange:
                 {
-                    // 理智原子（2026-10-16 首个可打出物品批）：paramKey=None 时 value 直读（负=减少）；
+                    // 理智原子：paramKey=None 时 value 直读（负=减少）；
                     // 产出 SanityEffect 单效应（应用层 ApplySanity 钳 -300~300 + StatChange(StatKindSanity)
-                    // 命令链=歌声之环批既有链零新协议）；物品/技能/Buff 通用
+                    // 命令链=歌声之环同款 StatChange 链）；物品/技能/Buff 通用
                     int delta = atom.paramKey != SkillParamKey.None && skillData != null
                         ? skillData.GetInt(atom.paramKey) : atom.value;
                     effects.Add(new SanityEffect(targetUnitId, delta) { HitSeconds = hitSeconds });
@@ -854,7 +853,7 @@ namespace GIC.Battle
 
                 case SkillEffectKind.UseHandItem:
                 {
-                    // 使用手牌物品（2026-10-16 首个可打出物品批）：施放者玩家手牌持有 subType 子类型物品
+                    // 使用手牌物品：施放者玩家手牌持有 subType 子类型物品
                     // 则消耗 1 个并结算其效果（目标=本原子目标=饮用者）；无持有=空产出不阻断其他原子
                     //（「如果持有」条件语义——首个消费方=凯亚变奏冷血之剑「持有饮品会饮用1瓶」）。
                     // 从本片剩余库存锁定实际饮用的实例，再按那张物品编译；同一瓶不能被两个变奏共享。
@@ -879,8 +878,8 @@ namespace GIC.Battle
                 }
 
                 default:
-                    // 2026-09-27 复审修复（对齐 BattleEffectCommandAudit 哲学）：未接编译的原子 kind
-                    // 此前静默 no-op——新 kind 忘接编译器/配置误填=效果无声丢失，Warn 暴露
+                    // 未接编译的原子 kind 不得静默 no-op（对齐 BattleEffectCommandAudit 哲学）——
+                    // 新 kind 忘接编译器/配置误填=效果无声丢失，Warn 暴露
                     GICLog.Warn($"[EffectCompiler] 未接编译的效果原子 kind={atom.kind}（{skillData?.skillID} → target={targetUnitId}）——" +
                                 $"该原子不产出任何效应；新 kind 请在 CompileAtom 接入，误配请修 SkillConfig");
                     break;
@@ -888,10 +887,10 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>效果原子作用条件（B-3 ②，docs/11「IfCorpse 条件原子」）：按目标存活态过滤——
-        /// TargetIsCorpse/TargetIsAlive（复苏与增益分支同技能分叉声明）；tag 条件（2026-10-16 首个可
-        /// 打出物品批）TargetHasTag/TargetNotHasTag=目标 UnitTag 载荷过滤（UnitTag 的首个效果条件
-        /// 消费——此前 tags 运行时唯一逻辑消费=Core 核心判定）；None=无条件。</summary>
+        /// <summary>效果原子作用条件（docs/11「IfCorpse 条件原子」）：按目标存活态过滤——
+        /// TargetIsCorpse/TargetIsAlive（复苏与增益分支同技能分叉声明）；tag 条件
+        /// TargetHasTag/TargetNotHasTag=目标 UnitTag 载荷过滤（UnitTag 的效果条件消费）；
+        /// None=无条件。</summary>
         private static bool PassesCondition(SkillEffectConfig atom, UnitState targetState, Unit target)
         {
             switch (atom.condition)
@@ -915,13 +914,11 @@ namespace GIC.Battle
         }
 
         /// <summary>治疗量换算（docs/20 §5.1 基准纪律）：Fixed=value、BasedOnMaxHealth=百分比×**施法者**
-        /// 最大生命（2026-09-30 用户拍板翻转旧「被治疗者各自」口径——GI 语义：治疗量随施法者成长、
-        /// 与伤害基准 BasedOnMaxHealth=施法者对称）、BasedOnAttack=百分比×施法者攻击；
-        /// paramKey=None 时用 value（Fixed 语义）。
-        /// 末段乘**受疗者治疗效率**（协议核心批 2026-09-29 拍板「治疗效率-50%」——目标侧结算：
-        /// 全单位默认 100=零行为变化；协议核心 50=守家续航减半防不死流；UnitStats.HealEfficiency 经
-        /// Buff 修饰符同生效=GetFinalStat 口径）。internal=三脑治疗估值镜像（CompanionBrain/
-        /// PlayerQuotaBrain）同走此单出口，勿再手抄公式（旧镜像已收口）</summary>
+        /// 最大生命（GI 语义：治疗量随施法者成长、与伤害基准 BasedOnMaxHealth=施法者对称）、
+        /// BasedOnAttack=百分比×施法者攻击；paramKey=None 时用 value（Fixed 语义）。
+        /// 末段乘**受疗者治疗效率**（目标侧结算：全单位默认 100=零行为变化；协议核心 50=守家续航减半
+        /// 防不死流；UnitStats.HealEfficiency 经 Buff 修饰符同生效=GetFinalStat 口径）。
+        /// internal=三脑治疗估值镜像（CompanionBrain/PlayerQuotaBrain）同走此单出口，勿再手抄公式</summary>
         internal static int ResolveHealAmount(SkillConfig.SkillData skillData, SkillParamKey paramKey, int fallbackValue,
             Unit attacker, Unit target)
         {
@@ -946,9 +943,9 @@ namespace GIC.Battle
             switch (baseType)
             {
                 case SkillBaseType.BasedOnMaxHealth:
-                    // float 计算后末点截断（2026-09-27 拍板「最终治疗舍弃小数点」——FloorToInt；
-                    // 消除中途 int 截断的双取整点，最终值与旧 int 截断口径一致：205 血×8%=16.4→16）
-                    // 基准=施法者最大生命（2026-09-30 拍板翻转：原读被治疗者各自）
+                    // float 计算后末点截断（「最终治疗舍弃小数点」——FloorToInt；
+                    // 避免中途 int 截断的双取整点：205 血×8%=16.4→16）
+                    // 基准=施法者最大生命
                     amount = attackerStats != null ? Mathf.FloorToInt(attackerStats.GetStatStruct(StatType.HP).Max * rawValue / 100f) : 0;
                     break;
                 case SkillBaseType.BasedOnTargetMaxHealth:
@@ -967,8 +964,8 @@ namespace GIC.Battle
             return ApplyHealEfficiency(attacker, target, amount);
         }
 
-        /// <summary>治疗效率乘区**单出口**（2026-10-01 拍板「治疗效率应当对所有的回血生效，无论是
-        /// 吸血还是被治疗」+追加拍板「发起治疗者也应当乘上治疗效率，例如+50%治疗效率的芭芭拉治疗
+        /// <summary>治疗效率乘区**单出口**（「治疗效率应当对所有的回血生效，无论是
+        /// 吸血还是被治疗」+「发起治疗者也应当乘上治疗效率，例如+50%治疗效率的芭芭拉治疗
         /// 其它角色；但自己治疗自己时，治疗效率不会乘两次」）：**双侧乘区**——施法者效率×受疗者效率
         /// /100（各自独立百分比，默认 100 恒等原值）；**施法者==受疗者只乘一次**（按该单位效率——
         /// 防 self 双乘：150% 效率奶自己=×150%，非 ×225%）；负效率钳 0、整数地板=末点截断口径。

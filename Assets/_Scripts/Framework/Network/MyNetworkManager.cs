@@ -20,8 +20,8 @@ namespace GIC.Framework
 
         public MyNetworkDiscovery discovery;
         // 传输端口访问统一走 PortTransport 接口（Telepathy TCP / Kcp UDP 均实现该接口）——
-        // 2026-10-13 LAN 批：局域网联机改用 Mirror 内建 Telepathy TCP 传输（Minecraft Java 同款哲学：
-        // TCP 三次握手对状态型中间盒天然友好，根治「服务端回包被手机侧状态拦截」类单向丢包，docs/14 §151）
+        // 局域网联机使用 Mirror 内建 Telepathy TCP 传输（Minecraft Java 同款思路：
+        // TCP 三次握手对状态型中间盒天然友好，避免「服务端回包被手机侧状态拦截」类单向丢包，docs/14 §151）
         private PortTransport _portTransport;
 
         // 自定义事件
@@ -41,13 +41,13 @@ namespace GIC.Framework
             if (PetMode.Enabled) return; // 桌宠进程无 Wargame 上下文，跳过网络初始化（对象随场景切换销毁）
 
 #if UNITY_EDITOR
-            // 2026-10-15 LAN 第十二批（终极根因）：Mirror 构建期 [PostProcessScene] 会把「场景路径哈希」
-            // 打进场景物体 sceneId 高 32 位再烤进包（实测 gic01a APK 内 NEB sceneId=0xB97EAECEC3AF1A49）；
-            // 本机 Tuanjie 编辑器进 Play 不执行该步（探针实锤 live 高位恒 0）——编辑器 host 的 spawn 消息
+            // Mirror 构建期 [PostProcessScene] 会把「场景路径哈希」
+            // 打进场景物体 sceneId 高 32 位再烤进包（如 gic01a APK 内 NEB sceneId=0xEAECEC3AF1A49）；
+            // 本机 Tuanjie 编辑器进 Play 不执行该步（live 高位恒 0）——编辑器 host 的 spawn 消息
             // 携带无哈希 sceneId，构建客户端按「带哈希」键索引 → 永远 Spawn scene object not found →
             // NEB 失活 → 客户端→服务器事件全 NRE（上游同型问题=Mirror issue #2519：编辑器↔独立端互连必炸）。
             // 编辑器侧 Boot 加载时补打同一哈希（同函数同路径输入=确定一致、幂等）；构建内已烤好正确值
-            // 勿动（#if 隔离）。必须在 base.Awake() 之前——DDOL 会把子物体移出 Boot 场景、scene.path 失效。
+            // 勿动（#if 隔离）。必须在 base.Awake 之前——DDOL 会把子物体移出 Boot 场景、scene.path 失效。
             foreach (var ni in FindObjectsOfType<Mirror.NetworkIdentity>(true))
                 if (Mirror.Utils.IsSceneObject(ni))
                 {
@@ -229,10 +229,9 @@ namespace GIC.Framework
         {
             base.OnStartClient();
 
-            // 2026-10-13 修复：StartHost 时本回调在 OnStartServer 之后触发（本地客户端），
+            // StartHost 时本回调在 OnStartServer 之后触发（本地客户端），
             // StartDiscovering 内的 StopDiscovery 会把刚绑定的发现服务端套接字
-            // 关掉（此前全靠 WaitForHostStart 0.5s 后二次 StartBroadcast 复活，链路脆弱：
-            // 手机端实测房间对发现客户端完全不可见）。加入中的客户端也不该扫描——房间列表自己管理发现生命周期。
+            // 关掉（否则房间对发现客户端完全不可见）。加入中的客户端也不该扫描——房间列表自己管理发现生命周期。
             LanDebugFileLog.WriteLine($"[OnStartClient] active={Transport.active?.GetType().Name} addr={networkAddress}:{GetCurrentPort()} isConnected={NetworkClient.isConnected}");
             GICLog.Info("[MyNetworkManager] 客户端启动，正在连接...");
             GICLog.Info($"[MyNetworkManager]   目标地址: {networkAddress}:{GetCurrentPort()}");
@@ -274,17 +273,7 @@ namespace GIC.Framework
             base.OnServerDisconnect(conn);
         }
 
-        // 2026-10-15 LAN 第十四批终案：本 override（就绪即 RebuildObservers 补发）整体移除。
-        // ①占位玩家（第十三批）已让 Mirror 原生 replay 生效：AddPlayerForConnection→SetClientReady
-        //   →SpawnObserversForConnection 以「ObjectSpawnStarted→逐物体 spawn→ObjectSpawnFinished」
-        //   正确时序补发（ObjectSpawnStarted 先行触发客户端 PrepareToSpawnSceneObjects 建字典）。
-        // ②本 override 的 RebuildObservers→AddObserver→ShowForConnection 会**抢先**直发场景物体
-        //   （不带 ObjectSpawnStarted 前置包）——客户端此刻字典未建立→Spawn scene object not found；
-        //   且 AddObserver 已把连接抢注进 observers→原生 replay 循环到该物体时幂等 return 不再重发
-        //   →物体的 spawn 消息只发过一次（死在字典建立前）→NEB 永不激活。两批修复互相踩踏的实证：
-        //   01:22 会话 [SceneCensus] spawnableObjects.Count=0 + NEB 全部过滤条件通过却不在字典。
-
-        /// <summary>占位玩家对象（2026-10-15 LAN 第十三批）：本作无玩家棋子，但 Mirror 的标准生命周期
+        /// <summary>占位玩家对象：本作无玩家棋子，但 Mirror 的标准生命周期
         /// （SetClientReady 的 identity 门 → AddPlayerForConnection → 原生场景物体 replay）全部围绕
         /// 「连接有玩家对象」设计（上游 issue #4083 佐证）——autoCreatePlayer=1 + 空 NetworkPlayer 占位
         /// prefab（无渲染无逻辑不可见）让全链走 Mirror 原生流程，结构性绕开无玩家对象缺口。
@@ -298,11 +287,11 @@ namespace GIC.Framework
 
         public override void OnClientConnect()
         {
-            // 2026-10-15 LAN 第十一批勘正（真根因）：无玩家客户端的就绪上报其实由 base.OnClientConnect
-            // 完成——本作无 onlineScene → clientLoadedScene=false → base 自调 NetworkClient.Ready()。
+            // 无玩家客户端的就绪上报由 base.OnClientConnect
+            // 完成——本作无 onlineScene → clientLoadedScene=false → base 自调 NetworkClient.Ready。
             // 但 Mirror 的 static NetworkClient.ready 跨会话残留不复位（同进程当过 host 后再 join、
-            // 断线重连均不清零——实测都会让 base 跳过上报 → 服务器 isReady 永假 → OnServerReady 补发
-            // 也进不去），故 base 前强制清零；原先 base 之后的显式 Ready() 是重复调用（报 already ready），移除。
+            // 断线重连均不清零——会让 base 跳过上报 → 服务器 isReady 恒假 → OnServerReady 补发
+            // 也进不去），故 base 前强制清零。
             if (!NetworkServer.active && NetworkClient.ready)
                 NetworkClient.ready = false;
 
@@ -356,7 +345,7 @@ namespace GIC.Framework
 
             // 战斗场景自行感知离线并在场景切换结束后返回大厅；网络回调只清连接状态。
             // 只清名册，不退订事件：Handler 常驻订阅（CanHandle 有 NetworkServer.active / Source==Network 守卫），
-            // 若此处调 RoomManager.Cleanup() 会在首次断线后杀掉全部 Handler，同会话重连/再建房时名册不再同步
+            // 若此处调 RoomManager.Cleanup 会在首次断线后杀掉全部 Handler，同会话重连/再建房时名册同步
             _playerManager?.ClearPlayers();
             OnClientDisconnectedEvent?.Invoke();
 

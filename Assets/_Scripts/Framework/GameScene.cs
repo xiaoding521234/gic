@@ -39,7 +39,7 @@ namespace GIC.Framework
 
         #region privateField
 
-        // （2026-09-12 UI 重构 P1：场景历史栈与 GoBack 移交 UIManager，docs/23 §3.5——本类只留场景原语与 root 跟踪）
+        // 场景历史栈与 GoBack 由 UIManager 负责（docs/23 §3.5）——本类只留场景原语与 root 跟踪
 
         // 当前活动的场景类型
         private SceneType currentScene;
@@ -114,7 +114,7 @@ namespace GIC.Framework
             DeltaTime = Time.deltaTime;
             Wargame.Instance?.Update(DeltaTime);
 
-            // 主游戏窗口状态心跳（2026-09-13 快捷消息"启动游戏"：桌宠读它判活+启动后恢复窗口位）
+            // 主游戏窗口状态心跳（快捷消息"启动游戏"：桌宠读它判活+启动后恢复窗口位）
             GameWindowState.HeartbeatFrame();
 
             if (showMemoryUsage)
@@ -133,14 +133,14 @@ namespace GIC.Framework
 
         private void OnApplicationQuit()
         {
-            // 窗口状态终写（2026-09-13：退出瞬间的窗口位=下次启动恢复的"最后一次位置"）
+            // 窗口状态终写：退出瞬间的窗口位=下次启动恢复的"最后一次位置"
             GameWindowState.WriteNow();
 
-            // 存档兜底（2026-09-05 时机优化）：退出前把标脏未落盘的变更立即写盘
+            // 存档兜底：退出前把标脏未落盘的变更立即写盘
             _saveManager?.SaveGameNow();
 
             // 设置开启时退出游戏连带关闭派蒙（设置项 closePetOnExit，默认开；关闭则她独立存活；
-            // 游戏内形态天然随进程销毁，TryKillPet 对无 pid 文件场景为 no-op——2026-08-27 起两形态共用此钩子）
+            // 游戏内形态天然随进程销毁，TryKillPet 对无 pid 文件场景为 no-op——两形态共用此钩子）
             if (!PetMode.Enabled && _saveManager?.CurrentSave?.pet.closePetOnExit == true)
             {
                 PetSingleInstance.TryKillPet();
@@ -149,7 +149,7 @@ namespace GIC.Framework
 
         private void OnApplicationPause(bool pause)
         {
-            // 存档兜底（2026-09-05 时机优化）：切后台即写盘——移动端后台化后进程随时可能被系统回收，
+            // 存档兜底：切后台即写盘——移动端后台化后进程随时可能被系统回收，
             // 延迟窗内的未落盘变更必须在挂起前持久化。桌宠形态本组件已自毁，此钩子不触发。
             if (pause && !PetMode.Enabled)
             {
@@ -174,7 +174,7 @@ namespace GIC.Framework
             // 应用存档中的显示设置（语言/帧率/分辨率）
             SettingsApplier.ApplyFromSave(_saveManager?.CurrentSave);
 
-            // 窗口位置恢复（2026-09-13 快捷消息"启动游戏"）：记录的窗口化矩形摆回原位。
+            // 窗口位置恢复（快捷消息"启动游戏"）：记录的窗口化矩形摆回原位。
             // 延迟一拍等 SetResolution 落地（Awake 期直接 SetWindowPos 可能被分辨率切换覆盖）
             StartCoroutine(RestoreGameWindowDelayed());
         }
@@ -230,14 +230,14 @@ namespace GIC.Framework
             CurrentScene = SceneType.Boot;
             Wargame.Instance?.Start();
 
-            // 派蒙形态分发（docs/19 §6.4，设置"派蒙"栏目）：桌面版=拉起独立进程（原逻辑）；
+            // 派蒙形态分发（docs/19 §6.4，设置"派蒙"栏目）：桌面版=拉起独立进程；
             // 游戏画面内版=PetInGameHost 本进程内创建实例（其内部抑制桌面拉起）。编辑器内 Launch 为 no-op。
-            // 2026-08-28 从 Awake 挪到此处：存档加载在 SaveManager [PostConstruct]（Wargame.Start 内），
-            // Awake 时 CurrentSave.pet.petForm 恒为默认 0（桌面版）——设置"游戏内派蒙"重启仍拉桌面版的根因。
+            // 此处分发而非 Awake：存档加载在 SaveManager [PostConstruct]（Wargame.Start 内），
+            // Awake 时 CurrentSave.pet.petForm 恒为默认 0（桌面版）——否则设置"游戏内派蒙"重启仍会拉桌面版。
             PetInGameHost.StartupDispatch(_saveManager?.CurrentSave?.pet.petForm ?? 0);
             PetProcessLauncher.Launch();
 
-            // 桌宠聊天指令消费宿主（2026-08-30，docs/19 §6.5）：桌面宠进程经 PetIntentIpc 文件通道
+            // 桌宠聊天指令消费宿主（docs/19 §6.5）：桌面宠进程经 PetIntentIpc 文件通道
             // 转发的指令（游戏时间/打开界面）由本 host 轮询执行。主进程常建（无请求时开销可忽略）；
             // 桌宠进程在 EnterPetMode 已早退，不会走到这里。
             GIC.Pet.Chat.PetIntentIpcHost.EnsureExists();
@@ -367,7 +367,7 @@ namespace GIC.Framework
             // 设置为活动场景
             yield return SetActiveSceneAfterLoad(scene);
 
-            // 额外等待一帧，确保新场景的 Start() 已执行（RegisterClosable + InputLock pop 已生效）
+            // 额外等待一帧，确保新场景的 Start 已执行（RegisterClosable + InputLock pop 已生效）
             yield return null;
 
             InputLocks.Pop(this, InputLockReason.SceneTransition);
@@ -395,14 +395,14 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 根场景 Additive 切换（2026-09-13 用户拍板"Additive 卸载拆分"）：
-        /// 新根 Additive 加载（旧根保留——新根 Awake 尖峰不再叠加旧根卸载风暴）→
+        /// 根场景 Additive 切换（Additive 卸载拆分）：
+        /// 新根 Additive 加载（旧根保留——新根 Awake 尖峰不叠加旧根卸载风暴）→
         /// 激活（状态更新+SetActiveScene+面板清栈）→ 旧根 UnloadAsync **分帧卸载**（每帧销毁一批，
-        /// 转场动画不冻结）。与 Single 路径的差异：激活帧只剩新根 Awake，实测卸载风暴占激活帧大头。
+        /// 转场动画不冻结）。与 Single 路径的差异：激活帧只剩新根 Awake，卸载风暴占激活帧大头。
         /// 前提约束：调用期间画面须已被加载页盖住（两根短暂并存会同渲）；
         /// 面板清栈会停掉栈内面板宿主上的协程——调用方不得依赖被清面板上的后续协程（嵌套在本
         /// 协程宿主 GameScene 上的不受影响）。Splash→MainHall、战斗退出回大厅暂保持 Single 路径
-        /// （无加载页盖场，Additive 同渲会穿帮——接 Additive 需先补遮盖方案，后续拍板）。
+        /// （无加载页盖场，Additive 同渲会穿帮——接 Additive 需先补遮盖方案）。
         /// </summary>
         public IEnumerator SwitchRootScene(SceneType newRoot)
         {
@@ -450,7 +450,7 @@ namespace GIC.Framework
                     }
                 }
 
-                yield return null; // 等新根 Start() 后再放锁。
+                yield return null; // 等新根 Start 后再放锁。
             }
             finally { InputLocks.Pop(this, InputLockReason.SceneTransition); }
         }
@@ -463,7 +463,7 @@ namespace GIC.Framework
         {
             InputLocks.Push(this, InputLockReason.SceneTransition);
 
-            // 加载场景（历史记录已移交 UIManager 注册制，docs/23 §3.6）
+            // 加载场景（导航历史记录由 UIManager 注册制负责，docs/23 §3.6）
             yield return LoadSceneAsync(scene);
 
             // 设置为活动场景
@@ -472,7 +472,7 @@ namespace GIC.Framework
                 yield return SetActiveSceneAfterLoad(scene);
             }
 
-            // 额外等待一帧，确保新场景的 Start() 已执行
+            // 额外等待一帧，确保新场景的 Start 已执行
             yield return null;
 
             InputLocks.Pop(this, InputLockReason.SceneTransition);
@@ -504,7 +504,7 @@ namespace GIC.Framework
 
             CurrentScene = scene;
 
-            // Single 加载=根场景切换（context 更新；历史记录已移交 UIManager 注册制，docs/23 §3.6）。
+            // Single 加载=根场景切换（context 更新；导航历史记录由 UIManager 注册制负责，docs/23 §3.6）。
             // 预载路径（ActivatePreloadedScene→ValidateSceneActivation）另有同款更新，两条路径都要覆盖。
             if (scene.LoadMode == LoadSceneMode.Single)
             {
@@ -530,7 +530,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 卸载 Additive 弹层场景（公开原语：UIManager.PopToPrevious 序列调用，docs/23 §3.5）。
-        /// 原返回流程（历史弹栈→卸载→恢复激活→清理→事件）整体移交 UIManager。
+        /// 返回流程（导航弹栈→卸载→恢复激活→清理→事件）由 UIManager 负责。
         /// </summary>
         public IEnumerator UnloadAdditiveScene(string sceneName)
         {
@@ -559,7 +559,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 资源清理原语（公开：UIManager 弹出序列调用）。autoCleanupResources 关闭时为空操作。
-        /// 2026-09-12 去 GC.Collect（docs/23 D7）：主线程同步 GC 是每次返回的卡顿尖峰来源，
+        /// 不做 GC.Collect（docs/23 D7）：主线程同步 GC 是每次返回的卡顿尖峰来源，
         /// 托管内存交运行时 GC 自行回收；UnloadUnusedAssets 保留（Map 瓦片类原生内存回收）。
         /// </summary>
         public IEnumerator CleanupUnusedResources()
@@ -606,8 +606,8 @@ namespace GIC.Framework
         #endregion
 
         #region 弹窗/toast
-        // 弹窗与轻提示已收敛到 PopupManager（静态 Instance 直连），GameScene 不再转发
-        // （P4 将折叠进 UIManager 弹窗层，docs/23 §3.6）
+        // 弹窗与轻提示由 PopupManager 负责（静态 Instance 直连），GameScene 不转发
+        // （后续将折叠进 UIManager 弹窗层，docs/23 §3.6）
         #endregion
     }
 }

@@ -12,8 +12,8 @@ namespace GIC.Pet.Chat
     /// 派蒙知识库检索层（docs/19 §6.5.9）：search_knowledge 工具的执行体，宠物进程本地消化（不经 IPC——
     /// 知识文件随包分发，主游戏没开也能答）。
     /// 架构对齐 Spring AI 的 RAG 组件划分：Entry=Document（id/正文/元数据），本类=DocumentRetriever 的
-    /// 词法打分实现——知识规模小（百余条），标题/别名/关键词分层打分即可零误差覆盖，维持 2026-08-28
-    /// "不上向量库"拍板；未来若需语义检索，换一个 Retriever 实现（打分函数）即可，条目模型与工具协议不动。
+    /// 词法打分实现——知识规模小（百余条），标题/别名/关键词分层打分即可零误差覆盖，不上向量库；
+    /// 未来若需语义检索，换一个 Retriever 实现（打分函数）即可，条目模型与工具协议不动。
     /// 数据=构建期烘焙的 Assets/StreamingAssets/pet_knowledge.json（PetKnowledgeBaker 产出，
     /// ETL 三段：UnitConfig+本地化表+FAQ 源 → 规整（参数值代入/富文本剥离）→ 落盘）——桌宠独立进程
     /// 不加载游戏配置/Addressables，两形态共用这份静态知识文件（StreamingAssets 随任意 Player 构建打包）。

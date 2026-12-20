@@ -6,9 +6,9 @@ namespace GIC.Framework
     /// <summary>
     /// 指针事件源 —— legacy Input 的唯一轮询点（docs/24 §3）：鼠标 + 触摸归一为 PointerEvent 流。
     /// 触摸激活期间完全抑制鼠标流（Unity 触摸→鼠标模拟的镜像事件；同 InputManager"触屏忽略鼠标键位"
-    /// 补丁的另一半——2026-09-02 真机实证的双指=右键陷阱由此根治）。鼠标只取左键（右键=CloseUI 走
+    /// 补丁的另一半——防"双指=右键"陷阱）。鼠标只取左键（右键=CloseUI 走
     /// InputManager 绑定）；鼠标 id=-1（EventSystem fingerId 约定），触摸 id=Touch.fingerId。
-    /// 按住期间每帧产 Moved（含零位移——消费者 EMA 依赖静止帧喂 0 衰减，Map"按住不动松手不滑"实证）。
+    /// 按住期间每帧产 Moved（含零位移——消费者 EMA 依赖静止帧喂 0 衰减，Map"按住不动松手不滑"行为）。
     /// </summary>
     internal class PointerInputPump
     {

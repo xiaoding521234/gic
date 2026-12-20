@@ -143,7 +143,7 @@ namespace GIC.Editor
                 EditorUtility.DisplayDialog("提示", $"文件夹不存在: {fullPath}\n请先导出一次", "确定");
         }
 
-        /// <summary>重建表列表（条目数只在此处查询，不再每帧刷新）</summary>
+        /// <summary>重建表列表（条目数只在此处查询，不每帧刷新）</summary>
         private void RebuildTableList()
         {
             if (tableListContainer == null) return;

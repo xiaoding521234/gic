@@ -4,28 +4,28 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战斗判定常量收口（B5 连续判定体系，docs/22 §11）：
+    /// 战斗判定常量收口（docs/22 §11）：
     /// Host 演算（ProjectileResolver）与客户端播放（BattlePlayer）共用同一速度/尺寸常量，
     /// 保证"所见即所得"——命中时刻由 Host 判定后随命令下发，客户端按同源常量播放自然对齐。
     /// 阈值类常量一律收口于此，勿散写（先例=手势层 GestureMetrics）。
     /// </summary>
     public static class BattleMetrics
     {
-        /// <summary>投射物飞行速度（厘米/秒——决策九十五 P3，蓝图 §10：8 格/s=800cm/s 直译；
+        /// <summary>投射物飞行速度（厘米/秒——决策九十五蓝图 §10：8 格/s=800cm/s 直译；
         /// 1 格=100cm=1 米=1 世界单位；时轮 clip.projectileSpeed=0 回落此默认；全整数模拟纪律）</summary>
         public const int ProjectileSpeedCmPerSecond = 800;
 
-        /// <summary>移动每格耗时（秒）——**2026-11-04 拍板「100 移速=走完一米要 1 秒」**：客户端旧播放器
-        /// 移动补间/途经采集节拍消费（0.18→1.0 对齐新轨 1 格/秒——旧 0.18s/格≈5.5 米/秒观感被否）；
-        /// 即时制新轨移动=RTSMovementSystem 厘米速度累积器（100cm/s），不读本值——本值只保证客户端
+        /// <summary>移动每格耗时（秒）——「100 移速=走完一米要 1 秒」：客户端播放器
+        /// 移动补间/途经采集节拍消费（1 格/秒）；
+        /// 即时制移动=RTSMovementSystem 厘米速度累积器（100cm/s），不读本值——本值只保证客户端
         /// 补间时长≈逻辑移动时长（格数×1 秒）视觉一致</summary>
         public const float MoveStepSeconds = 1.0f;
 
         /// <summary>箭矢视觉飞行高度（格=世界单位，格面起算；默认 0.45）——纯视觉参数（判定圆柱与世界
-        /// 高度无关）；per-skill 覆写=时轮 clip.projectileHeight（对齐动作片弓的松弦位置，2026-10-05）</summary>
+        /// 高度无关）；per-skill 覆写=时轮 clip.projectileHeight（对齐动作片弓的松弦位置）</summary>
         public const float ArrowFlightHeight = 0.45f;
 
-        /// <summary>多层 Buff 逐层效果错峰间隔（秒，2026-10-01 拍板「每层的效果延后 0.15s 生效，
+        /// <summary>多层 Buff 逐层效果错峰间隔（秒，「每层的效果延后 0.15s 生效，
         /// 避免同时弹出」——寒冰之棱/歌声之环多层 tick 各层独立弹数字；第 i 层时刻=i×此值，
         /// 与箭雨段间隔同节拍语言；Host 状态恒即时结算，错峰纯表现层——客户端 Damage/Heal
         /// launchMs 到点再弹已支持，零客户端改动）</summary>
@@ -34,14 +34,14 @@ namespace GIC.Battle
         /// <summary>未覆写时的标准受击/碰撞圆柱直径（世界单位=格）；底座圆盘可视化同源。</summary>
         public const float UnitCylinderDiameter = 0.5f;
 
-        /// <summary>眷属（1~2★）碰撞/受击圆柱直径（2026-11-09 用户拍板「体积也从 50 改为 35」）：
+        /// <summary>眷属（1~2★）碰撞/受击圆柱直径（0.35）：
         /// 与立牌缩到 70% 的视觉体量配套——眷属要「一眼看出比伙伴低廉」，挤在一起也用更小的圆；
         /// 未显式配 受击圆柱直径 的眷属统一取本值（显式值仍优先，建筑不参与眷属缩小）。
         /// 消费方=碰撞圆半径（移动/弹性分离）、投射物与线段命中判定、部署重叠校验、AI 驻位接触钳、
         /// 底座圆盘与选中弧光视觉——全部经 CylinderDiameterOf 三重载，改这一处即全链生效</summary>
         public const float FamiliarCylinderDiameter = 0.35f;
 
-        /// <summary>眷属立牌整体缩放（2026-11-09 用户拍板「眷属单位要缩小为 70%」）：
+        /// <summary>眷属立牌整体缩放（眷属单位缩小为 70%）：
         /// 与伙伴/魔神拉开体量差（配合头顶条整体 0.7 缩放 + 无刻度，见 BattleOverheadBars.眷属条整体缩放）。
         /// 只乘在立牌显示高（UnitData.额外缩放）之上，不影响判定圆柱（圆柱走 FamiliarCylinderDiameter）</summary>
         public const float FamiliarVisualScale = 0.7f;
@@ -68,13 +68,13 @@ namespace GIC.Battle
             => unitType != GIC.Data.UnitType.Building
                && GIC.Data.UnitTierHelper.FromStars(starLevel) == GIC.Data.UnitTier.Familiar;
 
-        // ==================== 元能（B6a；获取端拍板 2026-09-22） ====================
+        // ==================== 元能 ====================
 
         /// <summary>战技至少 1 次命中获得的元能（多次命中不叠加——同片按行动者合并去重；
         /// 爆发/延奏命中不获能）</summary>
         public const int EnergyGainPerSkillHit = 10;
 
-        // ==================== 体力/摩拉局内经济（B6d；数值定义 docs/04 §4.3 / docs/05 §5.1） ====================
+        // ==================== 体力/摩拉局内经济（数值定义 docs/04 §4.3 / docs/05 §5.1） ====================
 
         /// <summary>开局摩拉（=玩家摩拉物品牌的初始持有数，docs/03 §3.2）</summary>
         public const int InitialMora = 200;
@@ -82,48 +82,47 @@ namespace GIC.Battle
         /// <summary>开局体力（=玩家体力物品牌「原粹树脂」的初始持有数）</summary>
         public const int InitialStamina = 60;
 
-        // （MoraGainPerTurn/StaminaGainPerSecond 等旧周期常量已删除：
-        //  生产单源=MoraGainPerInterval/StaminaGainPerInterval + ResourceGainIntervalSeconds）
+        // 周期生产单源=MoraGainPerInterval/StaminaGainPerInterval + ResourceGainIntervalSeconds
 
-        // ==================== 地脉维度与灵魂（决策九十一，2026-10-25） ====================
+        // ==================== 地脉维度与灵魂（决策九十一） ====================
 
         /// <summary>灵魂每秒拍衰减百分比（占最大生命——10%×10 秒整好归零=「完整 10 秒复苏窗」；
         /// 末点截断：⌊10%×MaxHp⌋）</summary>
         public const int SoulDecayPercentPerSecond = 10;
 
-        /// <summary>灵魂治疗效率（拍板「灵魂的治疗效率-50%」=绝对 50——协议核心 50 同款语义：
+        /// <summary>灵魂治疗效率（「灵魂的治疗效率-50%」=绝对 50——协议核心 50 同款语义：
         /// 受疗者效率乘区单出口（EffectCompiler.ApplyHealEfficiency）对一切治疗自动减半；
         /// 角色/命座自有效率不继承（灵魂只继承基础属性））</summary>
         public const int SoulHealEfficiency = 50;
 
-        /// <summary>地脉驻留理智代价（拍板「在地脉维度的单位（不包括灵魂），每回合结束减少3点理智」
+        /// <summary>地脉驻留理智代价（「在地脉维度的单位（不包括灵魂），每回合结束减少3点理智」
         /// ——即时制直译=每秒拍 −3；地脉专属维度规则；当前地脉仅灵魂=预留自动生效，
-        /// 胡桃/丽莎相位技能批上线即激活；霜月等未来维度的驻留规则另立常量勿复用本值）</summary>
+        /// 胡桃/丽莎相位技能上线即激活；霜月等未来维度的驻留规则另立常量勿复用本值）</summary>
         public const int LeyLineSanityCostPerSecond = 3;
 
-        // ==================== 世界/画布 sortingOrder 层级表（2026-09-28 批6 收口：8 处散布字面量单源） ====================
-        // 完整层序自下而上：水面/薄冰 -3（2026-10-17 迷雾批自 -2 下移）→ 迷雾面 -2（迷雾批新增）→ 底座盘 -1 →
+        // ==================== 世界/画布 sortingOrder 层级表（8 处散布字面量单源） ====================
+        // 完整层序自下而上：水面/薄冰 -3 → 迷雾面 -2 → 底座盘 -1 →
         // 瞄准贴片 0（隐式默认，无显式设置点）→ 底座弧光 1 → 立牌 10 → Buff 徽章 11 → 箭矢 12 →
         // 〔水面走 shader renderQueue 2999，另一体系（docs/14 §89⑥）〕→ 头顶条 Overlay 画布 38 →
         // 伤害数字 Overlay 画布 39 → 战斗 HUD 画布 40（BattleHud.prefab 序列化值）。
         // 插新层只改这里；消费方引用常量勿再写字面量。
 
-        /// <summary>焊接水面/薄冰面板（透明最低层——迷雾批 2026-10-17 自 -2 下移一格：雾面（-2）须恒罩
+        /// <summary>焊接水面/薄冰面板（透明最低层——雾面（-2）须恒罩
         /// 水面/冰面（未探索水格被雾压暗），雾面又在底座盘（-1，仅出现在已探索格）之下；盘与雾面
         /// 同格互斥（单位所在格恒已探索）不同格屏幕不叠=层序安全）</summary>
         public const int WaterSurfaceSortingOrder = -3;
 
-        /// <summary>摩拉堆表现件（docs/47 追拍 2026-10-27「摩拉堆直接用摩拉素材」：官方 mora.png 立式
+        /// <summary>摩拉堆表现件（docs/47「摩拉堆直接用摩拉素材」：官方 mora.png 立式
         /// 小片堆=透明件须显式排序——与水面/薄冰同层 -3：合法同序形态=同格互斥〔'$' 布局字符只落
         /// 草地格、水面格无堆〕+被雾面（-2）恒罩=未探索格自动雾暗〔透明序通则：雾面后画恒盖〕）</summary>
         public const int MoraPileSortingOrder = -3;
 
-        /// <summary>岸线过渡带（2026-11-10 画面增强批 A 组：草地↔水面/薄冰的湿润边+泡沫线）——
+        /// <summary>岸线过渡带（草地↔水面/薄冰的湿润边+泡沫线）——
         /// 带体落在**陆地格顶面**（高于水面 0.36）但层位与水面同 -3：合法同序形态（水陆互斥不叠）、
         /// 且恒在雾面（-2）之下=未探索格被雾压暗（透明序通则：雾面后画恒盖）</summary>
         public const int ShoreTransitionSortingOrder = -3;
 
-        /// <summary>格线层（2026-11-10 画面增强批 A 组：非操作期极弱、瞄准/拖动/悬停提亮）——
+        /// <summary>格线层（非操作期极弱、瞄准/拖动/悬停提亮）——
         /// 贴地细线同层 -3；刻意低于底座盘（-1）与瞄准贴片（0）：格线是地形辅助件，不得压过任何
         /// 交互件，也不参与「谁盖谁」的竞争</summary>
         public const int GridLineSortingOrder = -3;
@@ -131,28 +130,28 @@ namespace GIC.Battle
         /// <summary>地面贴花（碎石/泥土；cutout 写深度=排序由 Z-buffer 承担，层位仅作查层定位）</summary>
         public const int GroundDecalSortingOrder = -3;
 
-        /// <summary>对战迷雾面（2026-10-17 迷雾批：半透明暗雾盖未探索格——水面 -3 之上、底座盘 -1 之下）</summary>
+        /// <summary>对战迷雾面（半透明暗雾盖未探索格——水面 -3 之上、底座盘 -1 之下）</summary>
         public const int FogOverlaySortingOrder = -2;
 
-        /// <summary>单位底座圆盘（恒先画于一切透明件——透明盘投影感，2026-09-27 拍板）</summary>
+        /// <summary>单位底座圆盘（恒先画于一切透明件——透明盘投影感）</summary>
         public const int BaseDiscSortingOrder = -1;
 
         /// <summary>底座环绕弧光（选中特效；瞄准贴片之上、立牌之下）</summary>
         public const int DiscOrbitSortingOrder = 1;
 
-        /// <summary>瞄准层：方向箭头带/瞄准格贴片（2026-10-15 四轮拍板显式化——旧默认 0）</summary>
+        /// <summary>瞄准层：方向箭头带/瞄准格贴片（显式层值 0）</summary>
         public const int AimOverlaySortingOrder = 0;
 
-        /// <summary>瞄准层叠加件：方向箭头头（2026-10-15 四轮拍板「渲染顺序统一解」：同序透明件按
+        /// <summary>瞄准层叠加件：方向箭头头（渲染顺序统一解：同序透明件按
         /// 包围盒中心距相机远近排序——贴地长带与叠加件同序时**方向依赖必翻车**〔下方向带中心比
         /// 第一格的头更近相机=头被带盖住，0.001 微抬敌不过整段长带的中心偏移〕；**贴地叠加件一律
         /// 显式分层排序号**，头恒在带之上〔槽位 2=弧光 1 与立牌 10 之间全层互异，零距离排序依赖〕）</summary>
         public const int AimOverlayTopSortingOrder = 2;
 
-        /// <summary>瞄准范围提示整块（2026-10-15 拍板「额外加上范围提示……完整的一块」：自施放光环
+        /// <summary>瞄准范围提示整块（范围提示完整的一块：自施放光环
         /// 瞄准时 (2R+1)² 格单 quad）。**层值=-1 与底座盘同序**：块面=贴片平面（高 0.03）恒高于盘面
         /// （0.02），同序按相机距离排序时块恒先画盘后画（俯角恒为正、相机永不越地平线=顺序稳定，
-        /// 与 §154④ 的「不同中心同序」方向依赖翻车不同——此处同中心+Y 差恒定）；块又恒在待定金格
+        /// 此处同中心+Y 差恒定）；块又恒在待定金格
         /// 贴片（0）之下=中心格待定金恒可见</summary>
         public const int AimRadiusBlockSortingOrder = -1;
 
@@ -171,13 +170,11 @@ namespace GIC.Battle
         /// <summary>伤害数字 Overlay 画布（HUD 40 之下——数字是战场反馈非面板，面板应盖过它）</summary>
         public const int DamageNumbersCanvasOrder = 39;
 
-        // ==================== 演算/碰撞规则常量（2026-10-02 执行阶段复审收口批次） ====================
+        // ==================== 演算/碰撞规则常量 ====================
 
-        // P6 残留审计 D2（docs/active/49）：SegmentAckTimeoutSeconds 随 ack 门控退役删除。
-
-        // ==================== 段播放 pacing 契约（2026-10-20 审查批#10 收口） ====================
+        // ==================== 段播放 pacing 契约 ====================
         // Host 只随 Segment 下发攻速差值等演算事实，下列节拍换算全在客户端 BattlePlayer——
-        // 常量收口此处=两端契约单源（原为客户端内联字面量，改战斗节奏时 Host 侧无从感知）
+        // 常量收口此处=两端契约单源（Host 侧据此感知战斗节奏）
 
         /// <summary>攻速片片头延迟换算除子：延迟=(全场最高攻速−本片攻速)÷本值 秒
         /// （攻速每差 10 点慢 1 秒先手窗，docs/04 §4.1）</summary>
@@ -187,21 +184,20 @@ namespace GIC.Battle
         public const float DeploySegmentBeatSeconds = 0.15f;
 
         /// <summary>段内命令 stagger 间隔（秒）——同段多命令逐条错峰弹出的节拍
-        /// （2026-10-23 拍板 0.12→0.05：回合末级联在 B1 出槽后仍嫌弹字拖沓，再压错峰密度）</summary>
+        /// （0.05 秒错峰，保持紧凑）</summary>
         public const float CommandStaggerSeconds = 0.05f;
 
         /// <summary>秒拍结束段固定节拍（秒，不按攻速排程）</summary>
         public const float SecondBeatDelaySeconds = 0.25f;
 
-        // （MaxTileVolume 单格体积上限已删除——2026-11-09 残留清理批：随 MovementResolver 旧轨
-        //  一并退役（docs/active/49 B1/B2），密度由碰撞圆自然限制）
+        // 密度由碰撞圆自然限制。
 
-        // ==================== 连续坐标与碰撞圆（决策九十五 P2，蓝图 §3） ====================
+        // ==================== 连续坐标与碰撞圆（决策九十五，蓝图 §3） ====================
         // 1 格=1 米=100 厘米=1 世界单位（CellSizeCm 常量真源=GIC.Data.CellMetrics，BattleCell 同址）；
         // 单位连续位置=厘米定点整数（确定性纪律）；碰撞圆=受击圆柱统一 0.5 格（CylinderDiameterOf 同源）。
 
-        /// <summary>默认移速基线（厘米/秒）——2026-11-07 拍板「默认 50」（0.5 格/s；原 P3 全员 100 基线
-        /// 作废）。与 UnitConfig.GetEffectiveMoveSpeed 的资产回落值必须同值，单源语义见那里。</summary>
+        /// <summary>默认移速基线（厘米/秒）——默认 50（0.5 格/s）。
+        /// 与 UnitConfig.GetEffectiveMoveSpeed 的资产回落值必须同值，单源语义见那里。</summary>
         public const int DefaultMoveSpeedCm = 50;
 
         /// <summary>多层 Buff 第 i 层拍时刻（秒，相对段播放起点）——逐层错峰单源
@@ -228,7 +224,7 @@ namespace GIC.Battle
         /// <summary>AI 决策节拍（tick 数）=每 0.5 秒三脑同频一次（蓝图 §6）</summary>
         public const int AiBeatTicks = 10;
 
-        /// <summary>自然资源发放间隔（秒）。平均速率保持原 +1/秒，只把脉冲改为每 2 秒一次。</summary>
+        /// <summary>自然资源发放间隔（秒）：每 2 秒发放一次，平均速率 +1/秒。</summary>
         public const int ResourceGainIntervalSeconds = 2;
 
         /// <summary>每个自然发放周期获得的摩拉。</summary>
@@ -237,17 +233,17 @@ namespace GIC.Battle
         /// <summary>每个自然发放周期获得的体力。</summary>
         public const int StaminaGainPerInterval = 2;
 
-        /// <summary>战斗时钟步进（分钟/秒——昼夜每秒 +1 分钟，回合数显示退役，蓝图 §2.3）</summary>
+        /// <summary>战斗时钟步进（分钟/秒——昼夜每秒 +1 分钟，蓝图 §2.3）</summary>
         public const int BattleClockMinutesPerSecond = 1;
 
         /// <summary>desync hash 落盘节拍（秒——确定性护栏四件套之一：state hash 落 BattleRecorder 行，
         /// 后置 LAN 联机的漂移定位手段，王者荣耀同款）</summary>
         public const int DesyncHashEverySeconds = 1;
 
-        // ==================== 帧同步输入管线（F1，docs/active/50 §4.3） ====================
+        // ==================== 帧同步输入管线（docs/active/50 §4.3） ====================
 
         /// <summary>网络权威窗口（tick）——客户端提交后 targetTick=本地 tick+本值；**只决定权威确认
-        /// 何时到，不决定手感**（感知延迟由 F3 本地预测归零，MOBA 红线 ≤1 帧）。LAN 基线 2 tick=100ms。</summary>
+        /// 何时到，不决定手感**（感知延迟由本地预测归零，MOBA 红线 ≤1 帧）。LAN 基线 2 tick=100ms。</summary>
         public const int InputDelayTicks = 2;
 
         /// <summary>Host 重定基后允许的最大前瞻拍数；远超当前拍的输入不入队。</summary>
@@ -263,7 +259,7 @@ namespace GIC.Battle
         internal static bool AuraCovers(BattleCell holder, BattleCell target, int radiusCm)
             => radiusCm >= 0 && holder.SquaredEuclideanCmTo(target) <= (long)radiusCm * radiusCm;
 
-        // ==================== 攻击冷却与释放速度（决策九十五 P3，蓝图 §4.3——战技=MOBA 普攻地位） ====================
+        // ==================== 攻击冷却与释放速度（决策九十五，蓝图 §4.3——战技=MOBA 普攻地位） ====================
 
         /// <summary>战技默认 CD（秒——Normal 型缺省 3 秒；技能资产 cooldownSeconds&gt;0 时按技能覆盖；
         /// Normal 无 CD 会被 AI 每 0.5 秒连放，CD=即时制攻击节流主闸）</summary>
@@ -287,7 +283,7 @@ namespace GIC.Battle
             return skillType == SkillType.Burst ? BurstCooldownTicks : CasterCooldownTicks;
         }
 
-        /// <summary>释放速度千分基线（蓝图 §4.3「释放速度=1+攻速/100」：攻速全员 0〔资产迁移 40→0〕
+        /// <summary>释放速度千分基线（蓝图 §4.3「释放速度=1+攻速/100」：攻速全员 0
         /// →恒 1；时轮 clip 发射/命中时刻与动作片播放速率同乘该倍率——攻速词条接线后自动生效；
         /// 千分定点协议=per-mille〔1.0=1000〕，整数确定性纪律）</summary>
         public const int ReleaseSpeedPerMilleBase = 1000;
@@ -309,10 +305,9 @@ namespace GIC.Battle
     }
 
     /// <summary>
-    /// 投射物规则常量（docs/05 §5.3 统一拍板 + docs/18 决策二"投放形态由技能数据驱动"；
-    /// 原寄居 AmberDoubleShotSkill.cs，B-1 技能类退役迁入常量收口处。
-    /// **决策九十五 P3**：MaxRange 单位=厘米（旧 24 格→2400=蓝图 §10「默认射程回落 24 格→2400」
-    /// 直译；时轮 clip.maxRange 同批资产迁移为 cm 值））
+    /// 投射物规则常量（docs/05 §5.3 + docs/18 决策二"投放形态由技能数据驱动"；
+    /// **决策九十五**：MaxRange 单位=厘米（24 格→2400=蓝图 §10「默认射程回落 24 格→2400」；
+    /// 时轮 clip.maxRange 同为 cm 值））
     /// </summary>
     public static class ProjectileRule
     {

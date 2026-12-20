@@ -4,7 +4,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 资源点种类（docs/47，2026-10-27 拍板「非地形非单位不占体积」——独立数据实体，
+    /// 资源点种类（docs/47「非地形非单位不占体积」——独立数据实体，
     /// 不扩 TileType、不进体积/阻挡判定；储量/产出参数走 BattleMetrics 常量族，
     /// 种类多到需要差异化参数时再升 SO 配置）
     /// </summary>
@@ -21,7 +21,7 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 资源点常量族（docs/47，2026-10-27 拍板 10 次×5 摩拉）——归 Data 层（消费方含
+    /// 资源点常量族（docs/47）——归 Data 层（消费方含
     /// BattleMapConfig.BuildData 解析；Battle 层正向引用合法，勿倒挂 BattleMetrics 造成
     /// Data→Battle 反向依赖）。资源点种类多到需要差异化参数时再升 SO 配置。
     /// </summary>

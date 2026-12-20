@@ -104,7 +104,7 @@ namespace GIC.UI
             if (titleText != null)
                 EnsureTextCombiner(titleText).SetSingleEntry(data.GetTitleEntry());
 
-            // 元素图标（缺失兜底 2026-10-06 全位点接入）
+            // 元素图标（缺失兜底 全位点接入）
             if (elementIcon != null && _iconConfig != null)
                 MissingImageGuard.Assign(elementIcon, _iconConfig.GetElementIconDeep(data.selfElement));
 
@@ -139,7 +139,7 @@ namespace GIC.UI
         /// <summary>
         /// 池化复位（WishScreen.OnShow 每开一次遍历调用，docs/14 §39 连坐）：
         /// FadeOut 协程被入池 SetActive(false) 打断时，尾部 SetAlpha(0)+SetActive(false) 永不执行
-        /// ——面板残留"半透明+激活"态，重开后叠在新选中面板上（双卡池叠加实证）。
+        /// ——面板残留"半透明+激活"态，重开后叠在新选中面板上（双卡池叠加）。
         /// </summary>
         public void ResetHidden()
         {

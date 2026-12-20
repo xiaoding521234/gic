@@ -7,9 +7,9 @@ namespace GIC.Battle
     /// <summary>
     /// 冻结层消耗效应（决策七十四「冻结 Buff 可作为冰元素参与反应」）：附着为空时冻结 Buff 作为
     /// 第二冰源参与融化/超导——每秒相当于 1 层冰，反应消耗 FreezeConsumed 秒（即时制直译）。
-    /// 应用=FreezeBuff.RemainingSeconds -= AppliedSeconds；**归零立即解冻**（拍板「消耗到 0 立即解冻」：
+    /// 应用=FreezeBuff.RemainingSeconds -= AppliedSeconds；**归零立即解冻**：
     /// _sim.RemoveBuff 注销+清 Frozen 状态+Depleted=true→命令层发 RemoveBuff〔霜化即时退场——
-    /// 随寒冰之棱碎裂先例立即应用，勿当延迟 bug〕）。AppliedSeconds&gt;0 且未归零=零命令（冻结徽章
+    /// 随寒冰之棱碎裂同款立即应用，预期行为〕。AppliedSeconds&gt;0 且未归零=零命令（冻结徽章
     /// 秒数靠下一拍快照自愈——Frost 表现由 Frozen 状态驱动、仍冻结中故不受影响）；无冻结 Buff
     /// （编译后状态被外部移除的防御路径）=AppliedSeconds=0 零命令零动作。
     /// </summary>
@@ -18,7 +18,7 @@ namespace GIC.Battle
         public float HitSeconds;
         public string SourceUnitId;
 
-        /// <summary>申请消耗秒数（=反应级别；原回合数语义随 2026-11-09 残留清理批秒化改名）</summary>
+        /// <summary>申请消耗秒数（=反应级别）</summary>
         public int Seconds;
 
         /// <summary>实际消耗秒数（应用回填；0=无冻结 Buff 防御路径）</summary>

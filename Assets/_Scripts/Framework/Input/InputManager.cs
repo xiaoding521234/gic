@@ -23,11 +23,11 @@ namespace GIC.Framework
         public event Action<KeyAction, bool> OnActionEnded;
 
         // ──────────────────────────────────────────────
-        //  InputLock（米哈游风格）
-        //  按 (owner, reason) 精确配对，取代盲目弹栈：
-        //   · Push 同 (owner,reason) 去重 — 协程重入时无需先"补 pop"
-        //   · Pop 与栈顶无关且可重复调用 — 不会误删别人的锁
-        //   · PopAll(owner) 在 OnDestroy 兜底 — 锁泄漏（输入永久冻结）的保险丝
+        // InputLock（米哈游风格）
+        // 按 (owner, reason) 精确配对，避免盲目弹栈：
+        // · Push 同 (owner,reason) 去重 — 协程重入时无需先"补 pop"
+        // · Pop 与栈顶无关且可重复调用 — 不会误删别人的锁
+        // · PopAll(owner) 在 OnDestroy 兜底 — 锁泄漏（输入永久冻结）的保险丝
         // ──────────────────────────────────────────────
 
         private sealed class InputLockEntry
@@ -114,7 +114,7 @@ namespace GIC.Framework
         }
 
         // ──────────────────────────────────────────────
-        //  可关闭 UI 栈（后注册 = 更顶层）
+        // 可关闭 UI 栈（后注册 = 更顶层）
         // ──────────────────────────────────────────────
 
         private readonly List<IClosable> _closables = new List<IClosable>();
@@ -122,7 +122,7 @@ namespace GIC.Framework
         private void CloseTopUI()
         {
             // 从顶层向下查找，关闭第一个注册的 IClosable
-            // 各 IClosable 自行在 Close() 入口检查状态（isClosing 防重入等）
+            // 各 IClosable 自行在 Close 入口检查状态（isClosing 防重入等）
             for (int i = _closables.Count - 1; i >= 0; i--)
             {
                 if (_closables[i] == null)
@@ -150,7 +150,7 @@ namespace GIC.Framework
         }
 
         // ──────────────────────────────────────────────
-        //  按键绑定与动作派发
+        // 按键绑定与动作派发
         // ──────────────────────────────────────────────
 
         private readonly Dictionary<KeyAction, List<KeyCode>> _bindings = new Dictionary<KeyAction, List<KeyCode>>();
@@ -180,7 +180,7 @@ namespace GIC.Framework
         [PostConstruct]
         public void Init()
         {
-            InputLocks.RegisterBackend(this); // 静态门面后端注册（此前门面调用为空操作）
+            InputLocks.RegisterBackend(this); // 静态门面后端注册
             LoadBindings();
         }
 
@@ -241,7 +241,7 @@ namespace GIC.Framework
         {
             // 触屏时忽略鼠标键位：Unity 的触摸→鼠标模拟把第二根手指映射为右键按下（官方文档
             // Input.simulateMouseWithTouches："a two-finger tap will be equal to a right-button
-            // mouse click"）——移动端双指捏合刚落下就会触发 CloseUI 关掉界面（2026-09-02 真机实证）。
+            // mouse click"）——移动端双指捏合刚落下就会触发 CloseUI 关掉界面。
             // 不用 simulateMouseWithTouches=false 全局关：游戏内派蒙拖拽轮询 GetMouseButton(0)
             // 依赖该模拟。触摸交互走 EventSystem/各控制器 HandleTouch；PC 真鼠标不受影响（touchCount 恒 0）。
             for (int i = 0; i < keys.Count; i++)
@@ -256,7 +256,7 @@ namespace GIC.Framework
         }
 
         // ──────────────────────────────────────────────
-        //  绑定查询与修改
+        // 绑定查询与修改
         // ──────────────────────────────────────────────
 
         /// <summary>获取动作在指定槽位的按键（主键 slot=0 / 副键 slot=1），未绑定为 KeyCode.None</summary>
@@ -324,7 +324,7 @@ namespace GIC.Framework
         }
 
         // ──────────────────────────────────────────────
-        //  重绑定支持
+        // 重绑定支持
         // ──────────────────────────────────────────────
 
         private bool _isRebinding;
@@ -354,7 +354,7 @@ namespace GIC.Framework
         }
 
         // ──────────────────────────────────────────────
-        //  存档
+        // 存档
         // ──────────────────────────────────────────────
 
         private static readonly Dictionary<KeyAction, KeyCode[]> DefaultBindings = new Dictionary<KeyAction, KeyCode[]>
@@ -398,7 +398,7 @@ namespace GIC.Framework
         {
             if (_saveManager?.CurrentSave == null) return;
 
-            // 统一变更入口（2026-09-05 Modify 迁移）：全量重写绑定+自动标脏
+            // 统一变更入口（Modify）：全量重写绑定+自动标脏
             _saveManager.Modify(s =>
             {
                 s.settings.keyBindings.Clear();

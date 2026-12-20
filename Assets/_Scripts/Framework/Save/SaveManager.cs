@@ -32,17 +32,16 @@ namespace GIC.Framework
             }
         }
 
-        // 存档版本策略：低于该版本的旧档不做迁移，直接删旧档创建新档（开发期无真实玩家，语义变更即升版重置）
-        // v11（2026-09-05）：PlayerSaveData 分区重组（progress/settings/pet 嵌套结构），旧格式字段不可直接映射
-        // v12（2026-09-13）：无 schema 变化——零迁移政策落定（docs/20 §1.6）后的开发期重置重启，旧档清零重建
+        // 存档版本策略：低于该版本的存档不做迁移，直接删档创建新档（零迁移政策，docs/20 §1.6）
+        // v11=PlayerSaveData 分区重组（progress/settings/pet 嵌套结构）；v12=重置重启（无 schema 变化，旧档清零重建）
         private const int CURRENT_SAVE_VERSION = 12;
 
         // 保留迭代期每次启动重建进度的策略；高版本或暂不可读的磁盘存档仍受写入保护。
         public static readonly bool 快速迭代期每次启动重建 = true;
 
         private float lastSaveTime = -999f;
-        // 落盘间隔（2026-09-05 时机优化）：SaveGame() 只标脏，变更由 Update 在距上次写盘 ≥该间隔后合并落盘。
-        // 旧语义="1 秒 CD 内连发的保存被静默丢弃"（连发修改会丢数据），新语义="延迟合并"——永不丢，只推迟 ≤1s。
+        // 落盘间隔：SaveGame 只标脏，变更由 Update 在距上次写盘 ≥该间隔后合并落盘。
+        // 延迟合并——永不丢失，只推迟 ≤1s。
         private const float SAVE_CD = 1f;
         private bool saveDirty;
         // 连续写盘失败只发一次 OnSaveFailedEvent（成功后复位）——失败保持脏=Update 每秒重试，不防抖会 toast 刷屏
@@ -51,7 +50,7 @@ namespace GIC.Framework
         public PlayerSaveData CurrentSave { get; private set; } = new PlayerSaveData();
 
         // 删档测试模式：仅编辑器内可通过菜单 Tools/存档/删档测试模式 显式开启（EditorPrefs 持久化），
-        // 打包版本恒为 false —— 上线不再依赖人工改回常量
+        // 打包版本恒为 false —— 上线不依赖人工改回常量
 #if UNITY_EDITOR
         public const string DeletionTestModeKey = "GIC.SaveManager.DeletionTestMode";
         private static bool IsDeletionTestMode =>
@@ -89,7 +88,7 @@ namespace GIC.Framework
 
         public void Update(float deltaTime)
         {
-            // 延迟落盘（2026-09-05）：标脏后最迟 ~SAVE_CD 秒在此写盘，连发保存自动合并（设置滑条/卡组连点/位置切换）
+            // 延迟落盘：标脏后最迟 ~SAVE_CD 秒在此写盘，连发保存自动合并（设置滑条/卡组连点/位置切换）
             if (saveDirty && Time.time - lastSaveTime >= SAVE_CD)
                 DoSave();
         }
@@ -110,7 +109,7 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 统一变更入口（2026-09-05）：闭包内完成一次存档修改并自动标脏，取代"改字段 + 手动 SaveGame()"两步分离
+        /// 统一变更入口：闭包内完成一次存档修改并自动标脏，避免"改字段 + 手动 SaveGame"两步分离
         /// ——漏调标脏在中途崩溃/进程被杀时会丢数据（退出兜底救不了崩溃）。
         /// 闭包内做完全部变更（含对捕获的 SaveCardData 的操作）：Modify(s => s.settings.frameRate = 165)、
         /// Modify(_ => card.AddToDeck(1))。需要变更返回值参与业务判断的（TryConsumeItem 等）不适用本入口。
@@ -221,16 +220,16 @@ namespace GIC.Framework
             CurrentSave.profile = PlayerProfileCatalog.Normalize(profile, unitConfig);
             ApplyInitialData(CurrentSave);
 
-            // 建档即补全+排序（2026-09-05 回归修复）：新档终态必须与"读档+Sync"一致——配置里的未拥有
+            // 建档即补全+排序：新档终态必须与"读档+Sync"一致——配置里的未拥有
             // 角色以 count=0 入档（背包锁定态显示、重获判定靠它）。否则版本重置当次会话背包只剩
-            // 初始 13 角色（旧版靠 LoadSaveData 建档后 fall-through 顺带补全，重构时误当冗余去除）。
+            // 初始 13 角色。
             SyncMissingCards();
             SortAllCategories();
 #if UNITY_EDITOR
-            // 开发 key 同步落 pet.json（2026-08-30）：聊天客户端每请求 PetPrefs.ReadChatCipher 直读
+            // 开发 key 同步落 pet.json：聊天客户端每请求 PetPrefs.ReadChatCipher 直读
             // pet.json 密文——只写主存档不写 pet.json 的话编辑器/桌宠构建版聊天仍报未设置 key。
             // 编辑器与构建共享 persistentDataPath+同机设备指纹=密文互通。构建产物无此代码路径。
-            // 分槽（2026-09-13）：DevKey 预填在新档供应商槽位（新档恒 0=DeepSeek），pet.json 同槽。
+            // key 按供应商分槽：DevKey 预填在新档供应商槽位（新档恒 0=DeepSeek），pet.json 同槽。
             if (!_writeProtected)
                 GIC.Pet.PetPrefs.WriteChatCipher(CurrentSave.pet.petChatProvider,
                     CurrentSave.pet.GetChatCipher(CurrentSave.pet.petChatProvider));
@@ -239,8 +238,7 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 从 InitialSaveConfig（SO）填充新档的初始卡牌/货币/默认卡组（2026-09-05 外置，取代旧
-        /// PlayerSaveData.InitCards 硬编码——旧实现的"列表序号→卡组"魔法索引在调条目顺序时会静默错乱）。
+        /// 从 InitialSaveConfig（SO）填充新档的初始卡牌/货币/默认卡组（外置配置；避免"列表序号→卡组"魔法索引在调条目顺序时静默错乱）。
         /// 配置缺失时报错跳过：空进度仍可进游戏（SyncMissingCards 会按配置补 count=0 条目），但货币为 0——属配置事故须修。
         /// </summary>
         private void ApplyInitialData(PlayerSaveData save)
@@ -268,14 +266,14 @@ namespace GIC.Framework
             }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // 开发测试物资（2026-09-07）：仅编辑器/开发构建建档发放，正式版编译剔除——新档命运之缘 0/0 拍板不受影响。
+            // 开发测试物资：仅编辑器/开发构建建档发放，正式版编译剔除——新档命运之缘 0/0 不受影响。
             // 必须走 AddItemCount（合并语义）：initialItems 里命运之缘已有 0 值占位条目，用 AddOwnedItem 会追加双条目
-            // 而 GetItemCount 只读首条（0），发放会被白吞。
+            // 而 GetItemCount 只读首条，发放会被白吞。
             foreach (var entry in initialSaveConfig.devTestItems)
                 save.AddItemCount(entry.item, entry.count);
 #endif
 
-            // 初始卡组名（2026-10-04）：配置声明的卡组自定义名写入新档（deckId 直接寻址，无条目顺序依赖）。
+            // 初始卡组名：配置声明的卡组自定义名写入新档（deckId 直接寻址，无条目顺序依赖）。
             // 越界/空名跳过；超长截断与 CardManager.SetDeckName 同口径（粘贴/外部写入口径防御）。
             foreach (var entry in initialSaveConfig.initialDeckNames)
             {
@@ -479,7 +477,7 @@ namespace GIC.Framework
 
         public void SetPosition(PositionName position)
         {
-            // 统一变更入口：变更+标脏一步完成（2026-09-05 Modify 迁移）
+            // 统一变更入口：变更+标脏一步完成
             Modify(s => s.progress.currentPosition = (int)position);
         }
 

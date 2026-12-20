@@ -4,19 +4,19 @@ using UnityEngine;
 namespace GIC.Editor
 {
     /// <summary>
-    /// GI 官方模型落地工具（2026-08-24 纯原神资产路线）：
+    /// GI 官方模型落地工具（纯原神资产路线）：
     /// 1) 给 Assets/Art/PaimonPet/GI/Paimon.fbx 的各网格建 PaimonToon 材质（v5=原神同款卡渲：Ramp 阴影
     ///    + 面部 SDF + 边缘光，虚拟光方向自包含、不依赖场景灯——"桌宠不需要光照"指不接场景光照系统）
     /// 2) 在 PaimonPet 场景把官方模型挂到 Paimon 根下（GI_Root），注册 GI 原始 .anim（Bip001 路径零重定向直读）
     /// 3) 视线/眨眼/情绪/手指控制器走骨名适配（GI 骨名与 MMD 不同：Bip001 Neck/Head、Eye_WinkA morph 等）
     /// 幂等：重复执行只补缺，不重复创建。
     ///
-    /// 2026-08-25 材质槽修复：Body 网格有 2 个子网格/材质槽 = [身体 | 头发]——头发与虹膜几何都在槽1。
-    /// 旧版用 sharedMaterial 单值赋值把两槽都压成身体材质，导致头发渲染成身体贴图、虹膜渲染成白布（"头发纹理
+    /// 材质槽：Body 网格有 2 个子网格/材质槽 = [身体 | 头发]——头发与虹膜几何都在槽1。
+    /// 不能用 sharedMaterial 单值赋值：会把两槽都压成身体材质，导致头发渲染成身体贴图、虹膜渲染成白布（"头发纹理
     /// 错误/眼睛只有眼白"两大目检 bug 的根因）。现按槽位逐一赋值。EyeStar 条带（双眼星形瞳孔）采样脸贴图
     /// 左下角的纯色色块（RGB 255,236,173 淡金色，全不透明），贴脸贴图取色。
     ///
-    /// 2026-08-25 v5 卡渲重开：用户提供官方实际截图拍板"渲染和原神一样"。2026-08-22 的全关卡渲是 MMD 贴图
+    /// 卡渲按官方实际截图（"渲染和原神一样"）开启。
     /// 配官方 ramp 导致"被照成绿"时代的产物；官方模型落地后根因已消。ramp 行按 256x20 ramp 实测选干净行
     /// （见 UpgradeToonV5 注释），避开 body ramp 0.4 行黄绿亮端 (0.92,0.93,0.82)。
     /// </summary>
@@ -54,7 +54,7 @@ namespace GIC.Editor
             FixImport("NPC_Kanban_Paimon_Tex_Hair_Shadow_Ramp", srgb: true, mipmap: false);
             FixImport("NPC_Kanban_Paimon_Tex_Face_Lightmap_A_R_G", srgb: false, mipmap: false);
 
-            // 卡渲风格 v4（2026-08-25 目检迭代）：v3 描边生效但眉毛/眼球也被描——反转壳原理上无法区分
+            // 卡渲风格：描边在反转壳原理上无法区分眉毛/眼球
             // 屏幕外轮廓与腔内浮层小几何，各自成环。修：①脸描边归零（原神脸部近乎无描边，头轮廓由头发描边承担）；
             // ②头发材质加 UV 裁剪盒掐掉虹膜区（虹膜采样头发贴图右下星空区，头发描边保留）。
             const float styleVer = 4f;
@@ -62,7 +62,7 @@ namespace GIC.Editor
             var noClip = new Vector4(0f, 0f, 0f, 0f);
             var irisClip = new Vector4(0.53f, 0.01f, 0.99f, 0.19f); // 虹膜 UV 盒（docs/19 实测）
             // 描边宽度：v4 首版 1.2/1.0/0.8 → 0.9/0.75/0.6 → 0.4/0.35/0.3 → v6 第三轮目检"再调细"
-            // （2026-08-25）：0.2/0.18/0.15（脸恒 0）
+            // 描边宽度：0.2/0.18/0.15（脸恒 0）
             CreateMat(log, "GI_身体", "NPC_Kanban_Paimon_Tex_Body_Diffuse", 0.2f, styleVer, outlineCol: outlineBrown, clipUV: noClip);
             CreateMat(log, "GI_脸", "NPC_Kanban_Paimon_Tex_Face_Diffuse", 0f, styleVer, outlineCol: outlineFace_unused(), clipUV: noClip); // 描边宽=0：眉毛是脸网格浮层几何，按槽不可分
             CreateMat(log, "GI_头发", "NPC_Kanban_Paimon_Tex_Hair_Diffuse", 0.18f, styleVer, outlineCol: outlineBrown, clipUV: irisClip);
@@ -72,9 +72,9 @@ namespace GIC.Editor
             CreateMat(log, "GI_披风", cloakTex, 0.15f, styleVer, outlineCol: outlineBrown, clipUV: noClip, cullOff: true);
             CreateMat(log, "GI_特效", "NPC_Kanban_Paimon_Tex_Face_Diffuse", 0f, 0f); // 隐藏层不参与风格
 
-            // v5→v6 卡渲试验→v7 定妆（2026-08-25 三轮目检收敛）：v5/v6 开 ramp 调子+边缘光+SDF，
-            // 目检实证桌宠场景（小窗、无环境光）下 ramp 调子读作"脏色/发绿"（头发 ramp 过渡带绿占优段+
-            // 白衣薰衣草紫影整体读脏）。用户拍板"不需要阴影"——v7 全关，输出=纯官方贴图×细描边。
+            // 卡渲定妆：关闭 ramp 调子+边缘光+SDF、仅保留纯官方贴图×细描边。
+            // 桌宠场景（小窗、无环境光）下 ramp 调子读作"脏色/发绿"（头发 ramp 过渡带绿占优段+
+            // 白衣薰衣草紫影整体读脏），故不需要阴影。
             // ramp/SDF 贴图与行选档仍接线（身体0.25/脸0.75/头发Hair0.40/披风0.925），Inspector 随时调回。
             UpgradeToonV7(log, "GI_身体", "NPC_Kanban_Paimon_Tex_Body_Shadow_Ramp", 0.25f);
             UpgradeToonV7(log, "GI_脸", "NPC_Kanban_Paimon_Tex_Body_Shadow_Ramp", 0.75f, true);
@@ -99,7 +99,7 @@ namespace GIC.Editor
 
         /// <summary>
         /// 披风合成贴图：Cloak_Diffuse（白→蓝渐变底色）+ Cloak_Lightmap 星点。
-        /// 官方披风内衬 = 深蓝底+白色繁星（官方立绘实证）；纯 Diffuse 渲染会丢失全部星空。
+        /// 官方披风内衬 = 深蓝底+白色繁星（官方立绘）；纯 Diffuse 渲染会丢失全部星空。
         /// 注意：官方 Lightmap 走光照 UV 通道（本项目网格无 UV1，无法按官方通道对应），星点位置在光照 UV
         /// 空间与 Diffuse UV 空间不重合——直接原位叠加会全部落在星星稀疏区（实测渲染无星）。
         /// 因此提取星点后均匀散布到蓝色内衬区（V&lt;0.45），白色外层保持纯白。
@@ -225,7 +225,7 @@ namespace GIC.Editor
             // 非风格项（接线性质，幂等对齐）
             m.SetFloat("_OutlineWidth", outline);
             m.SetFloat("_Cull", cullOff ? 0f : 2f);
-            // 描边颜色模式（2026-08-26 原神式升级，幂等对齐）：1=基色暗化（描边=主贴图像素×_OutlineTint），
+            // 描边颜色模式（原神式，幂等对齐）：1=基色暗化（描边=主贴图像素×_OutlineTint），
             // 0=固定色。默认走 1——原神描边随固有色变化（白衣冷灰/肤色暖棕/深发深发色），固定暖棕是旧定妆。
             m.SetFloat("_OutlineColorMode", 1f);
             if (diffuseTex != null)
@@ -241,7 +241,7 @@ namespace GIC.Editor
                 m.SetFloat("_StyleVer", styleVer);
                 m.SetFloat("_ShadowStrength", 0f);
                 m.SetFloat("_RimStrength", 0f);
-                // 基色暗化描边系数（2026-08-26）：白衣描边≈0.5 灰、肤色≈0.45 暖棕、深发≈0.4 深发色——
+                // 基色暗化描边系数：白衣描边≈0.5 灰、肤色≈0.45 暖棕、深发≈0.4 深发色——
                 // 逐通道系数让暖色暗得暖、冷色暗得冷，比统一系数更贴原神观感
                 m.SetColor("_OutlineTint", new Color(0.5f, 0.45f, 0.4f, 1f));
                 EnableKeyword(m, "_FACESHADOW", false);
@@ -252,9 +252,9 @@ namespace GIC.Editor
             EditorUtility.SetDirty(m);
         }
 
-        /// <summary>v5→v6 卡渲试验 → v7 定妆（2026-08-25 三轮目检收敛）。
+        /// <summary>卡渲定妆（关闭阴影、纯官方贴图×细描边）。
         /// v5 开 ramp 调子（soft 0.15）→ 头发 ramp 0.40 行过渡带 u∈[0.82,0.92] 绿占优段被大面积采样=头发发绿；
-        /// v6 收窄过渡（soft 0.03）后用户仍报"全身发绿"并拍板"不需要阴影"——桌宠小窗无环境光，
+        /// 过渡收窄（soft 0.03）仍会"全身发绿"——桌宠小窗无环境光，
         /// ramp 调子整体读作脏色（白衣薰衣草紫影+皮肤紫灰影小尺寸下不清新），阴影是负资产。
         /// v7：_ShadowStrength=0 + _RimStrength=0 + SDF 关——输出=纯官方贴图×已验证细描边（0.2/0.18/0.15）。
         /// ramp/SDF 贴图与行选档仍接线保留（Inspector 调 _ShadowStrength/_RimStrength/_FACESHADOW 随时回来）。
@@ -298,7 +298,7 @@ namespace GIC.Editor
 
         static void EnableKeyword(Material m, string kw, bool on)
         {
-            // 数组法：Material.DisableKeyword 对 shader_feature 局部关键字偶发不落盘（2026-08-25 GI_脸实证），
+            // 数组法：Material.DisableKeyword 对 shader_feature 局部关键字偶发不落盘（实测 GI_脸），
             // 直接改写 shaderKeywords 数组最稳；_FACESHADOW 这类双状态（开=变体生效）没有 _ON 浮点镜像位
             if (on)
             {
@@ -312,7 +312,7 @@ namespace GIC.Editor
             }
             else
             {
-                // 2026-08-25 实证：FindAll 移除法对 shader_feature 局部关键字也无效（Tuanjie 只增不删），
+                // 实测：FindAll 移除法对 shader_feature 局部关键字也无效（Tuanjie 只增不删），
                 // 唯一可靠移除=清空整个局部关键字数组——PaimonToon 材质唯一用到的局部关键字就是 _FACESHADOW，
                 // 清空即安全；将来加新局部关键字需改回逐个保留
                 m.shaderKeywords = new string[0];
@@ -368,7 +368,7 @@ namespace GIC.Editor
             SetMats(giRoot, "Face_UV1", faceMat);
             log.AppendLine("材质接线完成（Body 双槽=身体+头发）");
 
-            // EyeStar 条带默认隐藏（2026-08-25 定案）：官方立绘/Q版头像实证默认眼神=干净浅蓝虹膜+黑瞳+白高光，
+            // EyeStar 条带默认隐藏：官方立绘/Q版头像显示默认眼神=干净浅蓝虹膜+黑瞳+白高光，
             // 无星形图案（"星星眼"是特定表情/近距离特写的星辰细节）；且该星形几何比虹膜盘还大（烘焙实测 Y 向 0.022 vs 0.006），
             // 金色不透明渲染=巨大金星糊满双眼（用户目检 bug）。MMD 基准版也无此层。保留接线便于日后实验（重新激活即恢复）。
             var starNode = giRoot.Find("EyeStar");
@@ -403,7 +403,7 @@ namespace GIC.Editor
             var look = paimon.GetComponent<GIC.Pet.PetLookAtController>();
             if (look != null) log.AppendLine("PetLookAt 存在——骨名适配需走组件新字段（见 PetGICompat）");
 
-            // 5) GI 影子壳（2026-08-25）：剪影→高斯→合成管线复用（PaimonDropShadowController），
+            // 5) GI 影子壳：剪影→高斯→合成管线复用（PaimonDropShadowController），
             //    壳本体换 GI 网格——Body（含头发槽）+Cloak 两 SMR 场景副本共享骨骼，姿势逐帧同步。
             BuildGIDropShadow(paimon, giRoot, log);
 
@@ -476,7 +476,7 @@ namespace GIC.Editor
 
             // 改绑控制器序列化引用（旧引用随改名指向 MMD 壳）+ 恢复启用
             // （启用开关在 MMD→GI 切换期被关——影子壳缺位时代的"影子暂禁用"，Awake 照常跑但 LateUpdate 直接 return，
-            //  表现为"初始化成功但永远看不见影子"，2026-08-25 Player.log 实证：有 init 日志无 RT 日志）
+            //  表现为"初始化成功但永远看不见影子"，Player.log 实测：有 init 日志无 RT 日志）
             var ctrl = paimon.GetComponent<GIC.Pet.PaimonDropShadowController>();
             if (ctrl != null)
             {

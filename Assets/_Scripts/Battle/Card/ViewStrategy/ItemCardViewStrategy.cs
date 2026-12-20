@@ -18,13 +18,13 @@ namespace GIC.Battle
             {
                 card.cardBack.color = cfg.GetStarColor();
                 card.itemImage.gameObject.SetActive(true);
-                MissingImageGuard.Assign(card.itemImage, cfg.GetSprite(data.skin)); // 物品图缺失兜底（2026-10-06 全位点接入）
+                MissingImageGuard.Assign(card.itemImage, cfg.GetSprite(data.skin)); // 物品图缺失兜底
                 card.countImage.gameObject.SetActive(true);
             }
 
             card.unitImage.gameObject.SetActive(false);
 
-            // 物品卡无部署费——角标隐藏（池化复用自角色卡时清除残留，2026-10-19）
+            // 物品卡无部署费——角标隐藏（池化复用自角色卡时清除残留）
             card.部署费角标?.SetActive(false);
 
             // 初始态：物品卡不显示遮罩（池化复用自角色卡时显式清除残留）

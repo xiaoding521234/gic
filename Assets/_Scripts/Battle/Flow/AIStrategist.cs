@@ -8,7 +8,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// AI 战略层（AI-5 批，docs/active/42 §5/§11）：五态状态机＋指挥黑板（态势派生桶乘子）＋
+    /// AI 战略层（docs/active/42 §5/§11）：五态状态机＋指挥黑板（态势派生桶乘子）＋
     /// 三账本预算器（硬保底/红线）＋军团倾向三态＋ResourceDigest 报告链。
     /// 协作机制（§3）：**权重注入而非指令下达**——战略层只调战役层效用乘子与军团软系数，
     /// 不直接指定行动；战术不盲从战略（斩杀分恒赢=设计意图）。
@@ -39,7 +39,7 @@ namespace GIC.Battle
             [InspectorName("回防")] Regroup = 2,
         }
 
-        // ==================== 标定阈值（#4 审查批资产化：数值真源=Resources/Configs/AI/AITuning.asset——
+        // ==================== 标定阈值（数值真源=Resources/Configs/AI/AITuning.asset——
         // 调态势/红线=改资产 Inspector 零代码；下列属性=代码侧访问别名。v1 示例值仍待实测标定） ====================
 
         /// <summary>战力比进入压制阈值（>1.3=我方战力优势）；退回滞回 1.15（±0.15）</summary>
@@ -90,7 +90,7 @@ namespace GIC.Battle
 
             /// <summary>指挥黑板（§5.2 态势派生桶乘子——1=中性；意图清单随战略层日志输出）。
             /// 英文名=纯逻辑标识符规范（docs/20 §1.1——中文直名例外仅限 Inspector 序列化字段，
-            /// 2026-10-15 审查拍板改英文）；语义对应 PersonaPack 四桶权重（军备/契约/升命/科技）</summary>
+            /// 用英文）；语义对应 PersonaPack 四桶权重（军备/契约/升命/科技）</summary>
             public float armyMul = 1f;
             public float contractMul = 1f;
             public float upgradeMul = 1f;
@@ -168,7 +168,7 @@ namespace GIC.Battle
             state.ArmyValue = myValue;
             state.EnemyArmyValue = enemyValue;
             // 空盘守卫：双方机动兵力均为 0（开局未部署/全灭对峙）=战力比语义未定义，取中性 1.0
-            // ——否则 0/max(1,0)=0 会伪触发守势（观察局 Match B 实证 T1 伪 Defend、T2 部署后退回）
+            // ——否则 0/max(1,0)=0 会伪触发守势（Match B 中 T1 伪 Defend、T2 部署后退回）
             state.PowerRatio = myValue + enemyValue > 0
                 ? myValue / (float)Mathf.Max(1, enemyValue)
                 : 1f;
@@ -234,7 +234,7 @@ namespace GIC.Battle
 
         /// <summary>五态机：终局＞守势＞压制＞发育（秒≤3）＞相持；战力比迁移带滞回＋最小驻留。
         /// 终局/守势=硬判据（保命优先于防抖，不受驻留限制）；1v1 终局=敌方核心濒破，
-        /// 多玩家终局=核心存活的敌对**队伍**仅剩一队（2026-10-15 审查修正：队伍聚合防 2v2 提前触发）</summary>
+        /// 多玩家终局=核心存活的敌对**队伍**仅剩一队（队伍聚合防 2v2 提前触发）</summary>
         private static void UpdateStance(StrategistState state, int turnNumber, bool lastRivalTeam)
         {
             // 终局不回退。

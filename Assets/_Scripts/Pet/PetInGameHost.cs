@@ -5,13 +5,13 @@ using GIC.Data.Event;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 游戏画面内版派蒙宿主（docs/19 §6.4，2026-08-27 立项）——主游戏进程内的派蒙形态，
+    /// 游戏画面内版派蒙宿主（docs/19 §6.4）——主游戏进程内的派蒙形态，
     /// 目标安卓（Win32 不适用）与想省内存/单进程的 Windows 玩家。与桌面版（独立进程）二选一，
     /// 由设置"派蒙"栏目切换（PlayerSaveData.pet.petForm），**热切换即时生效**。
     ///
     /// 职责：
     /// 1. 形态状态机（启动分发 + 热切换）：桌面=拉起/关闭独立进程；游戏内=创建/销毁本进程内实例
-    /// 2. 游戏内实例（渲染+交互）——批次 B 落地：RenderTexture 画中画（专用小相机渲 RT →
+    /// 2. 游戏内实例（渲染+交互）——RenderTexture 画中画（专用小相机渲 RT →
     ///    DontDestroyOnLoad 的 UGUI RawImage，光照隔离+跨场景稳定），模型 prefab 化复用
     ///    PaimonPet 的 Paimon 子树全套控制器（P10 深拷贝铁律）。
     ///
@@ -29,7 +29,7 @@ namespace GIC.Pet
         private GameObject _inGameInstance;
 
         /// <summary>游戏内宿主接口（IPetHost）——行为层/视线层经此分发（桌面形态走 PetWindowController 字段）。
-        /// 由游戏内宿主组件（渲染管线批次 B 落地后）在 Awake 注入。</summary>
+        /// 由游戏内宿主组件（渲染管线落地后）在 Awake 注入。</summary>
         public static IPetHost HostInterface { get; internal set; }
 
         /// <summary>当前实际生效形态（-1=未初始化；启动分发/热切换后更新）</summary>
@@ -73,7 +73,7 @@ namespace GIC.Pet
         /// <summary>热切换形态（设置"派蒙"栏目下拉回调，即时生效）：
         /// 桌面→游戏内=写退出请求让桌宠播 Disappear 退场→等进程退出→创建本进程实例；
         /// 游戏内→桌面=播 Disappear 退场→销毁实例+拉起桌面进程。
-        /// 2026-08-28 用户要求"切换时先播退出动作再杀死"。同形态重复调用幂等。</summary>
+        /// 切换时先播退出动作再销毁。同形态重复调用幂等。</summary>
         public static void HotSwitchForm(int form)
         {
             form = ClampForm(form);
@@ -100,7 +100,7 @@ namespace GIC.Pet
             }
         }
 
-        /// <summary>三连击手势入口（2026-09-01）：持久化形态到存档 + 热切换（与设置下拉回调同路径，
+        /// <summary>三连击手势入口：持久化形态到存档 + 热切换（与设置下拉回调同路径，
         /// 差异只在持久化也归拢于此）。桌宠三连击经 IPC→PetChatIntent.ExecutePetGoInGame 调用
         ///（切游戏内形态）；游戏内宿主三连击直接调用（切桌面形态——游戏内宿主在主进程内，无需 IPC）。</summary>
         public static void GestureSwitchTo(int form)
@@ -110,7 +110,7 @@ namespace GIC.Pet
             var save = saveManager?.CurrentSave;
             if (save != null && save.pet.petForm != form)
             {
-                saveManager.Modify(s => s.pet.petForm = form);   // 统一变更入口（2026-09-05 Modify 迁移）
+                saveManager.Modify(s => s.pet.petForm = form);   // 统一变更入口（Modify）
             }
             HotSwitchForm(form);
         }
@@ -130,8 +130,8 @@ namespace GIC.Pet
         }
 
         /// <summary>游戏内实例播 Disappear 退场→销毁→拉桌面进程。
-        /// 2026-08-28 修复"退场播完后仍停留一会"：旧等待条件是 behavior.enabled（永为 true，空等满 4s
-        /// 超时才销毁，期间行为层还落回待机把派蒙"站起来"）——改为退场完成回调标志，动画播完当帧即销毁
+        /// 退场等待条件是退场完成回调标志（不用 behavior.enabled——它永为 true，会空等满 4s
+        /// 超时才销毁，期间行为层还落回待机把派蒙"站起来"），动画播完当帧即销毁
         /// （行为层同步加 _退场完成 冻结保持末帧，宿主控制器按 退场中 冻结拖拽/滚轮）。</summary>
         System.Collections.IEnumerator LaunchDesktopAfterInGameExit()
         {
@@ -161,7 +161,7 @@ namespace GIC.Pet
             return form;
         }
 
-        /// <summary>创建游戏内派蒙实例（渲染管线批次 B 落地：RT 画中画+Paimon prefab 化+宿主接口接线）</summary>
+        /// <summary>创建游戏内派蒙实例（渲染管线：RT 画中画+Paimon prefab 化+宿主接口接线）</summary>
         private void CreateInGameInstance()
         {
             if (_inGameInstance != null) return;

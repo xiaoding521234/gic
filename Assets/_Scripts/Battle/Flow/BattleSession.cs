@@ -96,7 +96,7 @@ namespace GIC.Battle
         /// <summary>单人局判据（浏览 UI 自动暂停生效口径，==需人工提交的玩家数为 1）</summary>
         public bool IsSoloHumanGame => HumanActorCount == 1;
 
-        /// <summary>浏览 UI 冻结倒计时（N0 起兼作自动暂停通道，2026-10-13 决策六十七）：host=真暂停、
+        /// <summary>浏览 UI 冻结倒计时（兼作自动暂停通道，决策六十七）：host=真暂停、
         /// client=本地倒数冻结（host 计时不随之停）。**host 权威计时仅单人局冻结**（多人局打开浏览 UI
         /// 不冻全场——倒计时照跑各端自担）；打开期间由 BattleHud.Update 每帧重估保持（跨阶段边界自洽）。
         /// LAN 单真人=host 本人（房主恒真人）→单人局真停天然落在 host 侧。</summary>
@@ -336,7 +336,7 @@ namespace GIC.Battle
 
         private void ForwardPhaseChanged(BattlePhase phase, int turn) => OnPhaseChanged?.Invoke(phase, turn);
 
-        /// <summary>客户端路由注册单源（2026-10-25 复审批 T6：CreateClient 与 CreateHostCore 两处
+        /// <summary>客户端路由注册单源（CreateClient 与 CreateHostCore 两处
         /// 逐字重复收口——新增下行消息类型只改此处，勿再双写）</summary>
         private static void RegisterClientRoutes(BattleSession session, IBattleTransport transport, BattlePlayer player)
         {
@@ -410,12 +410,12 @@ namespace GIC.Battle
 
         /// <summary>
         /// 生成调试单位（复用 UnitFactory + UnitConfig 真实数据；技能由 InitSkills 按
-        /// UnitConfig.skills 顺序自动创建（B4 正式技能链），DebugAttackSkill 已退役；
+        /// UnitConfig.skills 顺序自动创建；
         /// 逻辑单位挂入隐藏 LogicRoot——仅 Host 侧持有逻辑，表现层走 UnitView）
         /// </summary>
         public string SpawnDebugUnit(UnitName unitName, string playerId, TeamType team, BattleCell cell)
         {
-            // 配置统一走 DI 容器 [Bean] 缓存（ConfigManager 产出；2026-09-23 审查 Y10 收口，勿 Resources.Load 旁路）
+            // 配置统一走 DI 容器 [Bean] 缓存（ConfigManager 产出，勿 Resources.Load 旁路）
             var config = Wargame.Instance?.Context?.Get<UnitConfig>();
             if (config == null)
             {
@@ -440,7 +440,7 @@ namespace GIC.Battle
             return Sim.RegisterUnit(unit, playerId, team, cell);
         }
 
-        /// <summary>试招沙盒单位生成（2026-10-05 时轮编辑器「开一把试招」）：同 SpawnDebugUnit 真实链，
+        /// <summary>试招沙盒单位生成（时轮编辑器「开一把试招」）：同 SpawnDebugUnit 真实链，
         /// 生成后置层级覆盖星（默认 5=魔神档玩家全手操全部技能——操控分层按星级的既定语义，
         /// 数值回落公式仍读原星=数值原味；TierOverrideStars 是 Unit 运行时实例位，零资产污染随战斗回收）</summary>
         public string SpawnSandboxUnit(UnitName unitName, string playerId, TeamType team, BattleCell cell, int tierStars = 5)

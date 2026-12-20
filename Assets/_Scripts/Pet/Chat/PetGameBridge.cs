@@ -8,8 +8,8 @@ using GIC.UI;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙→主进程游戏桥（2026-08-30）：Intent 层异步动作的协程宿主与场景导航。
-    /// 导航铁律（2026-08-30 重做 open_screen，教训见 docs/19 §6.5）：必须与手动完全同路径——
+    /// 派蒙→主进程游戏桥：Intent 层异步动作的协程宿主与场景导航。
+    /// 导航铁律（教训见 docs/19 §6.5）：必须与手动完全同路径——
     /// 弹层界面先标准关闭（ScreenBase.Close：退场动画+音乐恢复+GoBack）回大厅，再走
     /// MainHallScreen.ExitToSceneAsync（预加载+按钮退场动画+激活）；绝不直接 SceneType.Load()
     /// 叠层——大厅 Overlay Canvas 恒渲染在 ScreenSpaceCamera 主 Canvas 之上，直接叠层=按钮透出
@@ -86,7 +86,7 @@ namespace GIC.Pet.Chat
         static void CloseCurrentScreen(string sceneName)
         {
             // 栈顶匹配（面板/场景制统一）：标准 Close——含退场动画与模板四件套
-            // （P4 修正：此前面板走场景查找失败→兜底 PopToPrevious(null) 绕过退场动画）
+            // （不能走场景查找失败→兜底 PopToPrevious(null)，那样会绕过退场动画）
             var ui = UIManager.Instance;
             if (ui != null && ui.TopSceneName == sceneName)
             {

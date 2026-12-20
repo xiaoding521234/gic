@@ -1,5 +1,5 @@
 // UIManager.cs - UI 统一栈管理器（docs/23 §3.4）：弹层栈/生命周期调度/返回原语/场景制 Screen 编排
-// 挂 Boot 场景 GameScene 物体下（DontDestroyOnLoad 常驻）；P1 管场景制弹层，P2+ 增 PanelHost（prefab 面板）。
+// 挂 Boot 场景 GameScene 物体下（DontDestroyOnLoad 常驻）； 管场景制弹层， 增 PanelHost（prefab 面板）。
 // 依赖方向：UI→Framework/Data（GameScene 原语 + EventBus 事件），Framework 不反向依赖本类（docs/23 D12）。
 using System.Collections;
 using System.Collections.Generic;
@@ -26,7 +26,7 @@ namespace GIC.UI
         [UnityEngine.InspectorName("提示层根")] [SerializeField] private Transform layerToast;
         [UnityEngine.InspectorName("顶层根")] [SerializeField] private Transform layerTop;
 
-        /// <summary>栈单元：Id 可为 null（未注册场景匿名入栈）；PanelRoot=面板根物体（P2 回归修正：销毁必须打面板根而非脚本子物体）</summary>
+        /// <summary>栈单元：Id 可为 null（未注册场景匿名入栈）；PanelRoot=面板根物体（回归修正：销毁必须打面板根而非脚本子物体）</summary>
         private sealed class ScreenUnit
         {
             public ScreenId Id;
@@ -46,7 +46,7 @@ namespace GIC.UI
             if (Instance == null) Instance = this;
             else if (Instance != this) { Destroy(this); return; }
 
-            // 根转换自动入池（P3 联机实证必需）：面板挂在 DontDestroyOnLoad 层级根下，
+            // 根转换自动入池（联机必需）：面板挂在 DontDestroyOnLoad 层级根下，
             // 根场景 Single 加载（如联机→战斗）不会销毁/隐藏它们——必须主动清栈入池，
             // 否则联机 UI 叠在战斗画面上（docs/23 root=context 模型的补漏）
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnRootSceneLoaded;
@@ -67,7 +67,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 根切换强制清栈入池（2026-09-13 提取公共：Single 自动路径与 Additive 根切换路径共用）。
+        /// 根切换强制清栈入池（提取公共：Single 自动路径与 Additive 根切换路径共用）。
         /// Additive 根切换（GameScene.SwitchRootScene）不触发 sceneLoaded 的 Single 分支，需显式调用。
         /// 注意：本调用会 SetActive(false) 栈内面板——面板宿主上的协程随之停止，
         /// 调用方不得在被清面板上持有待续协程（挂在 GameScene 上的嵌套协程不受影响）。
@@ -123,7 +123,7 @@ namespace GIC.UI
             _pendingOpenArgs = null;
             screen.RaiseOnInit();
             screen.RaiseShow(args);
-            // 缺失图片兜底已改调用点显式接入（MissingImageGuard.Ensure）：全局自动扫描方案实证不可行
+            // 缺失图片兜底已改调用点显式接入（MissingImageGuard.Ensure）：全局自动扫描方案不可行
             // ——prefab 序列化 null 加载后即 fake-null，与真断链运行时不可区分，扫描必误伤纯色块
         }
 
@@ -231,7 +231,7 @@ namespace GIC.UI
                 go.name = id.Name;
             }
 
-            // 记录面板根（ScreenBase 脚本可能是面板根的子孙物体，销毁/入池必须打 PanelRoot——P2 回归修正）
+            // 记录面板根（ScreenBase 脚本可能是面板根的子孙物体，销毁/入池必须打 PanelRoot—— 回归修正）
             var unit = FindEntryById(id);
             if (unit != null) unit.PanelRoot = go;
             else
@@ -255,7 +255,7 @@ namespace GIC.UI
         /// 预热守卫：泵自建实例在 Instantiate 同步瞬间触发的 OnEnable 不入栈（真正的注册
         /// 在首次 SetActive(true) 打开时）。守卫只覆盖 Instantiate 原子窗口（无 yield、用户代码
         /// 不可能穿插）——渲染态预热两帧窗口放开：泵实例此后无新 OnEnable，用户 Open 的面板
-        /// 照常注册（2026-09-13 冒烟实证：旧写法横跨两帧窗口，用户 Open 撞上即被连带跳过注册
+        /// 照常注册（冒烟：横跨两帧窗口，用户 Open 撞上即被连带跳过注册
         /// →"打开后未自动入栈"→ESC/GoBack 对该面板失效整个会话）。
         /// </summary>
         private bool _prewarming;
@@ -266,7 +266,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 预热泵（2026-09-21 方案 B 重排）：等 Splash 根场景就绪即开泵——启动动画期间就把
+        /// 预热泵（方案 B 重排）：等 Splash 根场景就绪即开泵——启动动画期间就把
         /// Instantiate 成本摊掉，进大厅时 4 面板大概率已全暖（冷打开 285.9ms 尖峰帧即用户可见的
         /// 全屏闪烁，docs/14 §38）；泵未完部分遇根转场自动挂起，转场毕再顺延 60 帧避开大厅
         /// 入场动画头。预热实例 SetActive(false) 挂全屏层容器下，打开时 SetActive(true) 复用。
@@ -306,11 +306,11 @@ namespace GIC.UI
                 var go = Instantiate(prefab, layerFullscreen);
                 go.name = id.Name;
 
-                // 渲染态预热（池化冒烟实证：只暖物体不暖渲染，首开仍有 ~157ms 尖峰帧）：
+                // 渲染态预热（池化冒烟：只暖物体不暖渲染，首开仍有 ~157ms 尖峰帧）：
                 // alpha=0 激活两帧走完整渲染管线（Canvas 重建/TMP 网格与字形图集/贴图上传）。
                 // 本实例 OnEnable 仅发生在 Instantiate 同步瞬间（已被上方守卫跳过）；两帧窗口
                 // 不持守卫——用户 Open 的面板须照常注册（守卫横跨窗口会把撞期的用户面板连带
-                // 跳过注册=打开后不入栈，2026-09-13 冒烟实证，见字段注释）。
+                // 跳过注册=打开后不入栈， 冒烟，见字段注释）。
                 // blocksRaycasts=false：两帧窗口内隐形面板不得吃掉 Splash 的跳过点击
                 bool hadCg = go.TryGetComponent<CanvasGroup>(out var cg);
                 float origAlpha = hadCg ? cg.alpha : 1f;

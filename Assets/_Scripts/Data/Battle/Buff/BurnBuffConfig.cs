@@ -7,7 +7,7 @@ namespace GIC.Data
     [CreateAssetMenu(fileName = "Buff_Burn", menuName = "Game/BuffConfig 燃烧")]
     public class BurnBuffConfig : BuffConfig
     {
-        [Header("每 2 秒火伤（平直值——走 DamagePipeline 吃防御/易伤，决策二十三）")]
+        [Header("每 2 秒火伤（平直值——走 DamagePipeline 吃防御/易伤）")]
         [FormerlySerializedAs("每回合伤害")]
         public int 每拍伤害 = 10;
 

@@ -5,7 +5,7 @@ using UnityEngine.Events;
 namespace GIC.UI
 {
     /// <summary>
-    /// 单选互斥组（SelectButton 配套；取代 UGUI ToggleGroup）：
+    /// 单选互斥组（SelectButton 配套；替代 UGUI ToggleGroup）：
     /// 零登记——只持 Current 引用、不维护成员表，成员经 SelectButton.所属选中组 持本组，
     /// 池化成员即插即拔无注册时序坑（ToggleGroup 注册绑 OnEnable、DestroyImmediate 后 EnsureValidState 的坑全不存在）。
     /// 选中写入口=Select/ClearSelection；组只负责互斥与换选通知，视觉仍由各按钮的 onSelectedChanged 消费方自绘。

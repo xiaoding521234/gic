@@ -104,7 +104,7 @@ namespace GIC.UI
         }
 
         /// <summary>房间可视件全量刷新（名册行+地图预览）——状态切换/地图变化/名册增删统一入口
-        /// （2026-10-11 联机批：行出生点选项数与预览标记都吃当前权威地图）</summary>
+        /// （行出生点选项数与预览标记都吃当前权威地图）</summary>
         internal void RefreshRoomVisuals()
         {
             RefreshPlayerList();

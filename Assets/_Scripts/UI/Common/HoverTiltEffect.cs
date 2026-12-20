@@ -7,14 +7,13 @@ using GIC.Framework;
 namespace GIC.UI
 {
     /// <summary>
-    /// 悬停灵动视效（2026-10-21 卡片手感批；调研与参数锚点=.codely-cli/webrefs/card-hover-feel/NOTES.md）：
+    /// 悬停灵动视效（参数锚点=.codely-cli/webrefs/card-hover-feel/NOTES.md）：
     /// 悬停时本物体轻微朝向鼠标 3D 倾斜（Marvel Snap/MTG Arena 家族手感）+ 提起缩放 + 双轴跟随的覆膜反光。
-    /// 倾斜语义=光标侧压下（朝向鼠标，返修六翻向定案）；
-    /// 指针位置=Update 逐帧轮询单源（返修五——事件 move 派发有失效窗口勿依赖）。
-    /// （厚度边条=返修六/七实验性朝向载体，2026-10-22 用户拍板「去掉这个厚度，不再采用」全量移除——
-    /// 带形 mesh 实现与黑色块教训留档 docs/14 §163 坑⑥/§164。）
-    /// 朝向感载体=透视 Warp（2026-10-24 返修九）：正交画布纯旋转 180° 对称——Euler(±a,±b) 投影逐顶点全同，
-    /// 对角悬停两角渲染不可分（报障「有时对有时反」的根因；商业库全部用真透视承载方向——vanilla-tilt.js
+    /// 倾斜语义=光标侧压下（朝向鼠标）；
+    /// 指针位置=Update 逐帧轮询单源（事件 move 派发有失效窗口，勿依赖）。
+    /// 朝向感载体=透视 Warp（厚度边条做法已去掉——带形 mesh 实现与黑色块问题见 docs/14 §163 坑⑥/§164）：
+    /// 正交画布纯旋转 180° 对称——Euler(±a,±b) 投影逐顶点全同，
+    /// 对角悬停两角渲染不可分（「有时对有时反」的根因；商业库全部用真透视承载方向——vanilla-tilt.js
     /// perspective(1000px)/Atropos 1200px/Marvel Snap 真 3D）——EnsureWarps 给子树每个 Graphic 懒挂
     /// HoverTiltWarp 做透视等效位移（近缘放大/远缘缩小 Keystone），细节与双路径见 HoverTiltWarp.cs 头注。
     ///
@@ -27,11 +26,11 @@ namespace GIC.UI
     /// 战斗手牌的卡内 raycast 全关、命中层在 wrapper——由 BattleHud 在 wrapper 上挂本组件（卡内组件收不到事件）。
     ///
     /// 让位协议（拖拽系统占用 transform 时）：
-    /// - Suspend()=还原基准并让出姿态；拖拽可保留反光，用 SetCarriedSheen 更新光位；
-    /// - Resume()=恢复驱动，并按「组件内最后指针位置」重臂悬停（拖拽结束指针未离开时无 enter 事件重发，不丢悬停态）。
+    /// - Suspend=还原基准并让出姿态；拖拽可保留反光，用 SetCarriedSheen 更新光位；
+    /// - Resume=恢复驱动，并按「组件内最后指针位置」重臂悬停（拖拽结束指针未离开时无 enter 事件重发，不丢悬停态）。
     ///
     /// OnlyDisplay 卡（祈愿轨道/详情展示）由 Card.SetViewType 关停本组件（祈愿流程自己写卡根 scale/rotation——
-    /// WishDrawController L459/L559/Display.cs 实证冲突）。
+    /// 与 WishDrawController 的写入冲突）。
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(RectTransform))]
@@ -69,14 +68,14 @@ namespace GIC.UI
         [Tooltip("微呼吸频率（Hz）")]
         [SerializeField] private float 微呼吸频率 = 1.1f;
 
-        [Header("透视朝向感（返修九）")]
-        [Tooltip("透视形变承载倾斜方向感（近缘放大/远缘缩小的 Keystone 梯形；vanilla-tilt.js/Atropos 的 CSS perspective 的 UGUI 等效）。关=纯旋转——正交下对角悬停渲染全同、方向感随机翻转（返修九前的病灶形态）")]
+        [Header("透视朝向感")]
+        [Tooltip("透视形变承载倾斜方向感（近缘放大/远缘缩小的 Keystone 梯形；vanilla-tilt.js/Atropos 的 CSS perspective 的 UGUI 等效）。关=纯旋转——正交下对角悬停渲染全同、方向感随机翻转（不可用态）")]
         [SerializeField] private bool 启用透视 = true;
         [Tooltip("虚拟透视距离=倍率×卡面长边世界尺寸（越小透视越强；vanilla-tilt.js 默认 1000px≈3.3 倍卡宽、Atropos 1200px≈3 倍）")]
         [SerializeField, Min(1f)] private float 透视距离倍率 = 3f;
 
         [Header("层级与响应")]
-        [Tooltip("悬停渲染置顶（嵌套 Canvas overrideSorting——不动 sibling 序，布局组安全）。**默认关**：当前全部场景无重叠需求（背包间距 30/45px、按钮列 280px >> 放大外扩），而嵌套画布是新射线域——机制不全时挂上即 enter/exit 闪烁循环+点击丢失（2026-10-22 返修三实锤「一直在闪」）；真需要重叠压边时再开（机制已修全：自动补 GraphicRaycaster+销毁顺序与借用自愈=返修四）")]
+        [Tooltip("悬停渲染置顶（嵌套 Canvas overrideSorting——不动 sibling 序，布局组安全）。**默认关**：当前全部场景无重叠需求（背包间距 30/45px、按钮列 280px >> 放大外扩），而嵌套画布是新射线域——需自动补 GraphicRaycaster+销毁顺序与借用自愈才能避免 enter/exit 闪烁循环+点击丢失；真需要重叠压边时再开")]
         [SerializeField] private bool 悬停置顶 = false;
         [Tooltip("置顶 Canvas 的 sortingOrder（1=压过同画布普通元素，勿过大防盖弹窗）")]
         [SerializeField] private int 悬停置顶层级 = 1;
@@ -112,8 +111,8 @@ namespace GIC.UI
         private Canvas _topCanvas;
         private GraphicRaycaster _topRaycaster;
         private bool _ownedTopCanvas; // true=本组件创建（restore 时销毁）；false=借用宿主 authored Canvas（勿销毁）
-        private bool _ownedTopRaycaster; // 返修四：借用已有画布时发现缺射线器、由本组件补建的标记（还原时移除）
-        private bool _enabledBorrowedCanvas; // 返修四：借用时发现禁用态孤儿画布、由本组件启用的标记（还原时复原禁用态）
+        private bool _ownedTopRaycaster; // 借用已有画布时发现缺射线器、由本组件补建的标记（还原时移除）
+        private bool _enabledBorrowedCanvas; // 借用时发现禁用态孤儿画布、由本组件启用的标记（还原时复原禁用态）
 
         private static Shader _sheenShader;
         private static bool _sheenShaderUnavailable;
@@ -143,10 +142,9 @@ namespace GIC.UI
         public bool 透视生效 => enabled && isActiveAndEnabled && 启用透视;
 
         /// <summary>透视位移场原点（=本 rect 中心的世界位，经当前姿态变换——倾斜中随卡面旋转）。
-        /// 2026-10-26 手牌报障「中心点判定上移」修复：原点原取 root.position（=pivot 世界位）——
-        /// 战斗手牌 wrapper pivot=顶边中点（行定位），场锚在顶边=悬停卡上半零形变/下半最大，
-        /// 观感即「转幅上小下大」；恒锚 rect 中心后透视场对称（悬停上下缘形变等幅）。
-        /// pivot 居中宿主（Card.prefab/按钮）中心=pivot，与旧 root.position 恒等零回归。</summary>
+        /// 恒锚 rect 中心：战斗手牌 wrapper pivot=顶边中点（行定位），若锚在顶边则悬停卡上半零形变/下半最大，
+        /// 观感即「转幅上小下大」；锚在 rect 中心后透视场对称（悬停上下缘形变等幅）。
+        /// pivot 居中宿主（Card.prefab/按钮）中心=pivot，与锚在 root.position 等效。</summary>
         public Vector3 透视原点世界
         {
             get
@@ -165,7 +163,7 @@ namespace GIC.UI
             {
                 var rt = Rt;
                 float span = rt != null ? Mathf.Max(rt.rect.width, rt.rect.height) : 0f;
-                // lossyScale 同乘=d 随等比缩放伸缩（k=d/(d+z) 对等比缩放不变——旧网格在平移/等比缩放后仍数学正确）
+                // lossyScale 同乘=d 随等比缩放伸缩（k=d/(d+z) 对等比缩放不变——网格在平移/等比缩放后仍数学正确）
                 return 透视距离倍率 * Mathf.Max(1f, span * Mathf.Abs(transform.lossyScale.y));
             }
         }
@@ -208,8 +206,8 @@ namespace GIC.UI
             _pointerInside = true;
             if (_suspended) return;
             if (!_poseApplied) CaptureBase(); // 卡组复用时，宿主可能在 OnEnable 后才设置尺寸。
-            // enter 即刻定位指针归一（2026-10-21 报障修复：原实现只在 OnPointerMove 更新归一——
-            // 鼠标放上去不动=无 move 事件=倾斜恒 0=「无反应」；enter 哪侧哪侧先斜，一动就有效果）
+            // enter 即刻定位指针归一（只在 OnPointerMove 更新的话，鼠标放上去不动=无 move 事件=倾斜恒 0=「无反应」；
+            // enter 哪侧哪侧先斜，一动就有效果）
             if (TryGetPointerNorm(eventData.position, out var norm)) _pointerNorm = norm;
             if (_sheenAlpha <= 0.003f) _sheenPoint = ClampSurfacePoint(_pointerNorm);
             _hovered = true;
@@ -302,7 +300,7 @@ namespace GIC.UI
             }
         }
 
-        // ==================== 透视 Warp 接线（返修九） ====================
+        // ==================== 透视 Warp 接线 ====================
 
         private readonly List<HoverTiltWarp> _warps = new List<HoverTiltWarp>();
 
@@ -362,10 +360,10 @@ namespace GIC.UI
             if (_hovered)
                 _sheenPoint = Vector2.Lerp(_sheenPoint, ClampSurfacePoint(_pointerNorm), 1f - Mathf.Exp(-dt * 28f));
 
-            // 倾斜目标（返修六翻向）：Ry·Rx 手算实证 Euler(+tx,+ty) 把 (−sign(ty),+sign(tx)) 角压向屏内
-            // （观看者在 −Z，正面朝 −Z）——原 (mx−0.5)/(0.5−my) 符号组合实际压光标**对角**=朝向背离鼠标；
-            // 用户约定「朝向鼠标=光标侧压下」→ 两轴翻符号。正交投影下翻向前后的投影恒同（纯对称缩短、
-            // 且与对角悬停逐顶点全同——返修九根因），方向差异由 HoverTiltWarp 透视位移承载可见
+            // 倾斜目标：Ry·Rx 计算下 Euler(+tx,+ty) 把 (−sign(ty),+sign(tx)) 角压向屏内
+            // （观看者在 −Z，正面朝 −Z）——(mx−0.5)/(0.5−my) 的符号组合会压光标**对角**=朝向背离鼠标；
+            // 「朝向鼠标=光标侧压下」→ 两轴取当前符号。正交投影下翻向前后的投影恒同（纯对称缩短、
+            // 且与对角悬停逐顶点全同），方向差异由 HoverTiltWarp 透视位移承载可见
             float tx = 0f, ty = 0f;
             if (_hovered)
             {
@@ -442,12 +440,12 @@ namespace GIC.UI
         // ==================== 渲染置顶（嵌套 Canvas overrideSorting） ====================
 
         /// <summary>悬停渲染置顶：嵌套 Canvas overrideSorting——**不动 sibling 序**（布局组按 sibling 分格位，
-        /// SetAsLastSibling=全网格跳位〔2026-10-21 背包全卡跳变根因〕）；sortingOrder 压过同画布普通元素即可。
+        /// SetAsLastSibling=全网格跳位〔 背包全卡跳变根因〕）；sortingOrder 压过同画布普通元素即可。
         /// 成本=悬停期间该卡拆独立 draw call（单卡悬停可接受）。
-        /// 防重护栏（2026-10-21 返修二实锤）：Destroy 延迟到帧末——同帧 restore→再 raise 的窗口内
+        /// 防重护栏：Destroy 延迟到帧末——同帧 restore→再 raise 的窗口内
         /// AddComponent 报 already added 返回 null，继续写 overrideSorting 必 NRE，且 NRE 炸断 UGUI
         /// 当帧整条指针处理链（悬停+点击全灭）；已有 Canvas（authored 分组画布/pending 残留）只借用不新建。
-        /// 返修四自愈：借用的残留若是禁用态孤儿画布=启用+补射线器（销毁顺序雷/域重载残留防复发）</summary>
+        /// 借用残留若是禁用态孤儿画布=启用+补射线器（防销毁顺序雷/域重载残留复发）</summary>
         private void Raise()
         {
             EnsureWarps(); // 透视 Warp 懒接线先于置顶早退——任何宿主悬停即接线
@@ -458,13 +456,13 @@ namespace GIC.UI
             {
                 // authored 宿主画布或上一轮 pending-destroy 残留：借用引用防重复 Add；
                 // authored 画布不动其排序（尊重宿主）；pending 残留随帧末销毁自然消失。
-                // 返修四自愈①：残留可能是禁用态孤儿（历史销毁被拒/播放中编译域重载丢追踪）——
-                // 禁用画布=子树整棵不渲染，悬停全程隐形（「无效果+按钮消失」现场形态）——借用即启用。
+                // 残留可能是禁用态孤儿（销毁被拒/播放中编译域重载丢追踪）——
+                // 禁用画布=子树整棵不渲染，悬停全程隐形（「无效果+按钮消失」形态）——借用即启用。
                 _topCanvas = existing;
                 _ownedTopCanvas = false;
                 _enabledBorrowedCanvas = !existing.enabled;
                 if (!existing.enabled) existing.enabled = true;
-                // 返修四自愈②：嵌套画布=独立射线域（返修三结论）——借用已有画布同样必须保证域内
+                // 嵌套画布=独立射线域——借用已有画布同样必须保证域内
                 // 有 GraphicRaycaster，否则该宿主 hover+click 全死；缺则补建（owned 登记，还原时移除）
                 var rc = GetComponent<GraphicRaycaster>();
                 if (rc != null)
@@ -483,7 +481,7 @@ namespace GIC.UI
             _ownedTopCanvas = true;
             _topCanvas.overrideSorting = true;
             _topCanvas.sortingOrder = 悬停置顶层级;
-            // 返修三实锤：嵌套画布=新射线域——父画布的 GraphicRaycaster 只扫自己域内图形，
+            // 嵌套画布=新射线域——父画布的 GraphicRaycaster 只扫自己域内图形，
             // 不补射线器=悬停瞬间 raycast 失效→exit→衰减完还原→再命中→enter→~3Hz 抬起-衰减闪烁循环，
             // 且循环期点击 press 大概率落在失效相=点击死；必须同挂 GraphicRaycaster 保射线
             _topRaycaster = gameObject.AddComponent<GraphicRaycaster>();
@@ -493,10 +491,10 @@ namespace GIC.UI
 
         private void RestoreTopCanvas()
         {
-            // 返修四（销毁顺序雷实锤）：同帧销毁队列按调用序处理——GraphicRaycaster 的
+            // 销毁顺序：同帧销毁队列按调用序处理——GraphicRaycaster 的
             // RequireComponent(typeof(Canvas)) 会让「先删画布」被引擎拒绝移除
             // （console "Can't remove Canvas because GraphicRaycaster depends on it"），
-            // 画布残留为禁用态=子树整棵不渲染（「悬停移开按钮消失」根因，2026-10-22 合成悬停复现实锤）。
+            // 画布残留为禁用态=子树整棵不渲染（「悬停移开按钮消失」根因）。
             // 必须先销毁依赖方（射线器）再销毁被依赖方（画布）。
             if (_ownedTopCanvas)
             {
@@ -561,7 +559,7 @@ namespace GIC.UI
             _sheen.raycastTarget = false;
             _sheenMaterial = new Material(_sheenShader);
             _sheen.material = _sheenMaterial;
-            // 返修九：光泽层同步 Warp（与卡面同场形变，光泽恒贴卡面）
+            // 光泽层同步 Warp（与卡面同场形变，光泽恒贴卡面）
             var sheenWarp = go.AddComponent<HoverTiltWarp>();
             sheenWarp.Driver = this;
             _warps.Add(sheenWarp);

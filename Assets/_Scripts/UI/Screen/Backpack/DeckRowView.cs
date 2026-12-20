@@ -14,9 +14,9 @@ namespace GIC.UI
     /// 拖拽把手 + 编号 + 名称（点击改名）+ 8 张完整卡牌预览容器 + 复制/粘贴/导出/删除按钮 + 当前卡组高亮框。
     /// 行身份不落在行上——面板按"容器下标=显示顺序=deckOrder 下标"实时解析。
     /// 手势分工：行背景点击=选中当前卡组；拖拽把手（DeckRowDragHandle）=拖拽排序（把手同时消耗点击，不触发行选中）。
-    /// 当前卡组高亮切换=shader 过渡动画（docs/18 决策五十二）：新行金色从左往右填充、旧行金色从左往右退去，
+    /// 当前卡组高亮切换=shader 过渡动画：新行金色从左往右填充、旧行金色从左往右退去，
     /// 前沿双层噪声扰动非竖直线+指数扫光带（UI/DeckRowHighlight.shader）；非动画路径 SetCurrent 瞬时切换视觉恒等。
-    /// **高亮框=DeckRowHighlightGraphic（自绘 Graphic）**——实证（2026-10-07）：无 sprite 的 Image 换自定义 shader
+    /// **高亮框=DeckRowHighlightGraphic（自绘 Graphic）**——：无 sprite 的 Image 换自定义 shader
     /// 材质后渲染不上屏（A/B 像素对照皆无金，自绘 Graphic 有金）；先例 CardLightBandEffect 同样自绘绕开 Image。
     /// 预览卡牌由面板通过共享 CardPool 填充（previewRoot 只做容器），本类不持有卡牌。
     /// </summary>
@@ -91,7 +91,7 @@ namespace GIC.UI
                 _highlightMat.SetFloat("_Progress", isCurrent ? ProgressFull : 0f);
         }
 
-        // ==================== 高亮过渡动画（docs/18 决策五十二：金色从左往右填充/退去） ====================
+        // ==================== 高亮过渡动画（金色从左往右填充/退去） ====================
 
         /// <summary>新选中行：金色从左往右填充（前沿噪声扰动+扫光），播完留稳态满格实底</summary>
         public void PlayHighlightFill(float duration)

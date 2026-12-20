@@ -15,13 +15,13 @@ namespace GIC.UI
     }
 
     /// <summary>
-    /// 选中态按钮（2026-09-27 拍板自研，全面取代项目内 UGUI Toggle 用法）：
+    /// 选中态按钮（替代项目内 UGUI Toggle 用法）：
     /// - 继承 Button：onClick 边沿语义（Press 内含 IsActive/IsInteractable 门，置灰自动拦点击）+
-    ///   Selectable 悬停/按下染色全继承——替代 Toggle「无 onClick、组内点已选强制回 on 仍发事件」的拧巴语义。
+    /// Selectable 悬停/按下染色全继承——替代 Toggle「无 onClick、组内点已选强制回 on 仍发事件」的拧巴语义。
     /// - 零渲染意见：不带 graphic/checkmark 字段——选中视觉一律由各 View 自绘（select 图/弧光/pop 动画），
-    ///   视觉订阅 onSelectedChanged（状态驱动），动作订阅 onClick（边沿驱动）。
+    /// 视觉订阅 onSelectedChanged（状态驱动），动作订阅 onClick（边沿驱动）。
     /// - 互斥 = SelectionGroup（零登记：组只持 Current，不维护成员表——池化成员即插即拔，
-    ///   无 ToggleGroup 注册绑 OnEnable 时序坑）；本按钮经「所属选中组」字段持组引用。
+    /// 无 ToggleGroup 注册绑 OnEnable 时序坑）；本按钮经「所属选中组」字段持组引用。
     /// </summary>
     public class SelectButton : Button
     {

@@ -1,77 +1,84 @@
 # 39 - Buff 配置化（BuffConfig 资产）技术设计
 
-> 立项：2026-10-07。用户拍板「遵循大厂的做法」——Buff 与技能/单位同等待遇，建独立配置资产。
-> 状态：**已实施（K-1~K-3 落地，docs/18 决策五十四）**。实施差异：基类无「默认持续/默认叠层」通用字段（分家族字段精确承载，防死字段）；四行为族子类**必须各自同名文件**（Unity 脚本资产关联硬规则，docs/14 §131①）；实施坑=docs/14 §131（②桥脚本元组循环赋值不落盘→显式块规避、③Resources 清单延迟+注册表静态缓存残留）。
-> 状态补充：**已收官现状文档**（2026-10-23 整理迁根区）——后续演进链：决策五十六返修（关联描述 {Key} 占位符=BuffConfig 单源金色高亮、延奏技能资产剥离 buff 数值）、决策五十七「资产即身份」（buffKey=资产名、同资产叠层合并/异资产同族共存、BuffType 降级为族分类、具名 buff 关联名必填）、2026-10-20 审查批#6（AuraRadius/ConstellationAuraBonus 虚属性单源化——光环半径三处硬编码收口子类覆写）；现状 9 资产（设计 7+VisionExposure/Superconstruct 零代码扩展）。数值规范真源=docs/20 §5.1。
+> 现行规则：每个 Buff 类型对应一个独立的 `BuffConfig` 资产，Buff 与技能/单位同等待遇；详细数值真源=docs/20 §5.1。稳定锚点：docs/18 决策五十/五十四/五十六/五十七。
 
-## 0. 业界信源与对照（网检一手信源，2026-10-07）
+## 0. 业界参照
 
-参照系 = **EGamePlay**（m969/EGamePlay，Unity 开源战斗框架，2380★，本项目技能系统的既有对照基准）。
-全库 tree 经 api.github.com 拉取，关键文件经 jsdelivr 直读（存档 .codely-cli/tmp/egp_*）。
+参照系为 **EGamePlay**（m969/EGamePlay，Unity 开源战斗框架，本项目技能系统的对照基准）。
 
 | EGamePlay 组件 | 形态 | GIC 对应组件 |
 |---|---|---|
-| `Buff_101.asset` 等（Resources/AbilityObjects/Buff/） | **每 Buff 一个 ScriptableObject 配置资产**（Id/ShowName/触发器/效果列表） | 新 `BuffConfig` 资产（本设计） |
-| `AddStatusEffect : Effect`（技能侧效果原子） | `AddStatus: AbilityConfigObject` **资产引用** + `Duration` 覆盖 + `Params` 字典透传 | 既有 `ApplyBuffEffect`（paramKey/2/3 通道）——**已同构，维持** |
-| `BuffComponent`（实体挂载） | List\<Ability\> + 按类型 id 分组 | 既有 `Unit.Buffs` + BuffType 分组——已同构 |
-| Buff 行为 = 资产内 Effects/TriggerActions（运行时组件化） | 效果类本身仍是 C# | **GIC 分叉点**：行为留在 `BaseBuff` 子类（编译期展开定式，2026-09-25 审查已拍板更贴当时的片/回合结算模型；即时制后仍保留编译期展开）——配置只装「数据」，不装「过程」 |
+| `Buff_101.asset` 等（Resources/AbilityObjects/Buff/） | 每个 Buff 一个 ScriptableObject 配置资产（Id/ShowName/触发器/效果列表） | `BuffConfig` 资产（本设计） |
+| `AddStatusEffect : Effect`（技能侧效果原子） | `AddStatus: AbilityConfigObject` 资产引用 + `Duration` 覆盖 + `Params` 字典透传 | `ApplyBuffEffect`（paramKey/2/3 通道） |
+| `BuffComponent`（实体挂载） | List\<Ability\> + 按类型 id 分组 | `Unit.Buffs` + BuffType 分组 |
+| Buff 行为 = 资产内 Effects/TriggerActions | 效果类本身仍是 C# | GIC 分叉点：行为留在 `BaseBuff` 子类（编译期展开定式），配置只装数据、不装过程 |
 
-对齐口径：**抽象对齐业界的组件划分与数据所有权，运行时形态沿用本项目既有定式**（与派蒙知识库批「Spring AI 组件对照」同款纪律）。
+对齐口径：抽象对齐业界的组件划分与数据所有权，运行时形态沿用本项目既有的编译期展开定式。
 
-## 1. 现状与缺口（K 批立项时基线——两缺口均已收口：数值/图标全量入资产）
+## 1. BuffType 与配置资产
 
-- Buff 类型：`BuffType` 枚举 7 类（Burn/Freeze/AttackUp/MoveSpeedUp/SongOfLife/Icicle/DefenseDown）；行为=每类一个 C# 子类 + `BuffFactory` 封闭 switch（2026-10-02 复审拍板维持）。
-- StatBuff 族（加攻/加速/减防）数值：已数据驱动——施放技能资产参数表经 ApplyBuffEffect 三通道（paramKey=每层加成/paramKey2=叠层上限/paramKey3=时长，-1=永久）注入。
-- **缺口 1**：行为族 Buff 基础数值写死在类里（`public const`）——Burn `DamagePerTurn=10`/`TurnsPerLevel=3`；歌声之环 `DamagePercentPerTurn=10`/`HealPercentPerTurn=5`；冰棱 `DamagePercentPerTurn=20`/`HealPercentPerShard=30`/`ShatterEnergyThresholdPercent=50`。调平衡必须改代码重编译。
-- **缺口 2**：客户端专属图标映射 = `BattleOverheadBars.DedicatedBuffIcon` 硬编码 switch（"UI/Battle/Buff_SongOfLife" 路径字符串）——新 Buff 加图标要改代码。
+- `BuffType` 枚举（`Assets/_Scripts/Data/Battle/Buff/BuffType.cs`）是**族分类与协议标识**：None=0、Burn=1、Freeze=2、AttackUp=3、MoveSpeedUp=4、SongOfLife=5、Icicle=6、DefenseDown=7、VisionExposed=8。
+- 具名 Buff 的身份 = `BuffConfig` 资产（buffKey=资产名）：同资产叠层合并，**异资产同族共存**（例如安柏加攻与班尼特加攻可同时存在）；新增同类 Buff = 新建 `Buff_*` 资产，不新增枚举值、不改代码。
+- 资产目录 `Assets/Resources/Configs/Buffs/`，现有 9 个资产：`Buff_Burn`、`Buff_Freeze`、`Buff_AttackUp`、`Buff_MoveSpeedUp`、`Buff_SongOfLife`、`Buff_Icicle`、`Buff_DefenseDown`、`Buff_Superconduct`、`Buff_VisionExposure`。
+- 资产类：`Assets/_Scripts/Data/Battle/Buff/BuffConfig.cs`（ScriptableObject 基类）及其家族子类 `BurnBuffConfig` / `FreezeBuffConfig` / `SongOfLifeBuffConfig` / `IcicleBuffConfig` / `StatBuffConfig` / `VisionExposureBuffConfig`。**每个子类必须各自同名文件**（Unity 脚本资产关联硬规则，docs/14 §131①）。
 
-## 2. 设计
-
-### 2.1 BuffConfig 资产（新增）
-
-- 数据类：`Assets/_Scripts/Data/Battle/Buff/BuffConfig.cs`，`ScriptableObject`。
-- 资产目录：`Assets/Resources/Configs/Buffs/`（与 Skills/ 平级），**每 BuffType 一个资产**，共 7 个：
-  `Buff_Burn / Buff_Freeze / Buff_AttackUp / Buff_MoveSpeedUp / Buff_SongOfLife / Buff_Icicle / Buff_DefenseDown.asset`
-- 字段（Inspector 中文序列化名，项目惯例）：
+### 1.1 基类字段（Inspector 中文序列化名）
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| buffType | BuffType | 协议标识，与 `BuffState.type` 同值域；**一资产一类型，注册表按它索引** |
-| 专属图标 | Sprite（可空） | 客户端图标解析第一优先；空=回落来源技能图标→元素图标（决策五十回落链不变） |
-| 参数表 | List\<ParamEntry\>（复用技能 customParams 同构条目） | 行为族基础数值（Burn 10/3、歌声之环 10%/5%、冰棱 20%/30%/50%、光环半径等）；键空间复用 `SkillParamKey` 枚举语义 |
-| 默认持续秒数 | int（0=无默认） | 无技能语境时（反应类）的真源；技能实参优先于它（即时制秒制直读） |
-| effectIntervalSeconds | int（0=无周期效果） | 周期效果独立触发间隔秒；燃烧/歌声之环/冰棱当前均为 2，不再读取全局效果拍 |
-| 默认叠层上限 | int（0=无默认） | 同上 |
+| buffType | BuffType | 协议标识，与 `BuffState.type` 同值域；注册表按族索引；一资产一类型 |
+| 专属图标 | Sprite（可空） | 客户端图标解析第一优先；空 = 回落来源技能图标 → 元素图标（决策五十回落链） |
+| 关联名 | string | RelatedName 表键（link id），具名 Buff 必填；关联描述占位符反查与关联面板显示名单源 |
+| effectIntervalSeconds | int | 周期效果独立间隔秒（0=无周期效果；Burn/SongOfLife/Icicle 当前为 2），不再共用全局效果拍 |
 
-### 2.2 数值所有权（模板 + 覆盖，业界标准双源规则）
+基类不设「默认持续/默认叠层」通用字段：各家族字段精确承载，避免死字段。
 
-1. **技能语境 Buff**（AttackUp/MoveSpeedUp/DefenseDown/SongOfLife/Icicle）：
-   技能资产 ApplyBuffEffect 实参 **> BuffConfig 默认值**——同一种 Buff 不同技能施放数值不同（原神口径，现状语义不变）。
-2. **反应语境 Buff**（Burn/Freeze，无技能语境）：**BuffConfig 即真源**。
-3. Buff 基础值取 `BuffConfig`；命座修正只读取施加者已选 Talent 分支的规则与参数。
+### 1.2 家族字段与当前取值
 
-### 2.3 运行时链（改动面）
+| 资产 | 家族 | 字段与当前值 |
+|---|---|---|
+| Buff_Burn | BurnBuffConfig | 每拍伤害 10、每级持续秒数 3、effectIntervalSeconds 2（反应类 DoT，无技能语境，资产即真源） |
+| Buff_Freeze | FreezeBuffConfig | 每级持续秒数 2（反应类硬控，重复冰冻取时间更长者） |
+| Buff_AttackUp | StatBuffConfig | 每层加成 10、叠层上限 5、持续秒数 -1（永久）、关联名「百发百中」 |
+| Buff_MoveSpeedUp | StatBuffConfig | 每层加成 10、叠层上限 5、持续秒数 3、关联名「隐藏的实力」 |
+| Buff_DefenseDown | StatBuffConfig | 每层加成 5、叠层上限 10、持续秒数 -1、关联名「冰棱减防」、专属图标有配置 |
+| Buff_Superconduct | StatBuffConfig | 每层加成 5、叠层上限 20、持续秒数 -1、关联名「超导减防」 |
+| Buff_SongOfLife | SongOfLifeBuffConfig | 每拍伤害百分比 10、每拍治疗百分比 5、基础元能获取 5、每拍理智恢复 1、作用半径 100cm、baseStackLimit 1、attachAllies=1、removeOnHolderDeath=1、effectIntervalSeconds 2、专属图标有配置 |
+| Buff_Icicle | IcicleBuffConfig | 每拍伤害百分比 20、碎裂治疗百分比 30、碎裂元能阈值百分比 50、作用半径 100cm、基础叠层上限 4、removeOnHolderDeath=0、effectIntervalSeconds 2 |
+| Buff_VisionExposure | VisionExposureBuffConfig | 持续秒数 3（标记型状态，行为由迷雾消费方实现） |
 
-- **注册表**：`BuffConfig` 静态查表（`Resources.LoadAll<...>("Configs/Buffs")` 惰性加载一次，域重载安全：静态字段+首次访问加载）。
-- **BuffFactory**：`Create` 签名增加 config 注入（按 type 查注册表；资产缺失=Warn+null 防御，同既有缺 turns 防御）；`BaseBuff.Config` 字段持有引用。**类型→C# 类的 switch 保留**（行为组装不走资产——§0 分叉点）。
-- **行为族类改造**：const → 读 `Config` 参数表（BurnBuff/SongOfLifeBuff/IcicleBuff/FreezeBuff；const 删除，单源归资产）。StatBuff 族注入通道零改动。
-- **客户端图标**：`DedicatedBuffIcon` switch → 注册表读 `config.专属图标`；决策五十回落链保留。
-- **协议/快照零变化**：`BuffState.type` 仍为 int——资产只是数据源不进协议，旧回放 JSON 兼容。
+## 2. 数值所有权（模板 + 覆盖）
 
-### 2.4 明确不做
+1. **技能语境 Buff**（AttackUp/MoveSpeedUp/DefenseDown/SongOfLife/Icicle）：技能资产 `ApplyBuffEffect` 实参 **>** 资产默认值——同一 Buff 不同技能施放数值可不同（原神口径）。
+2. **无技能语境 Buff**（Burn/Freeze 反应类）：`BuffConfig` 即真源。
+3. 延奏类技能资产不携带 Buff 数值（每层加成/叠层上限/持续秒数单源归 `StatBuffConfig`）；注入通道非零仍覆写（冰棱 2 命 C2DefenseReduce 参数流同此语义）。
+4. Buff 基础值取 `BuffConfig`；命座修正只读取施加者已选 Talent 分支的规则与参数（如 `IcicleBuff.ApplyConstellationSummonBonus`）。
 
-- BuffConfig 不携带文案/名称（buff 展示描述走技能描述模板→本地化，决策五十体系维持）。
-- 不在资产里配效果列表/触发器（行为=代码，§0 分叉点；EGamePlay 全量形态不搬）。
-- 工厂不扩注册表式反射（2026-10-02 复审拍板维持封闭 switch）。
+## 3. 运行时链
 
-## 3. 实施批次（施工记录：K-1~K-3 全部落地，收口=docs/18 决策五十四）
+- **注册表**：`BuffConfig` 静态查表（`Resources.LoadAll<BuffConfig>("Configs/Buffs")` 惰性加载一次，域重载安全）；按资产名排序保证确定性。查询入口：`ByKey(buffKey)`（具名首选）、`OfType(type)`（族回落，取族内首个资产）、`ByRelatedName(关联名)`（关联面板/描述反查）。
+- **BuffFactory**：`Create(type, level, source, value, stackLimit, turns, buffKey)` 先按 `buffKey` 查具名资产（命中即以其 buffType 分发），空/未命中回落 `OfType(type)` 的族首资产；缺资产或家族不符 = Warn + null；构造时向 `BaseBuff.Config` 注入资产引用。类型→C# 类的 switch 保留（行为组装不走资产）；新增同类具名 Buff 复用同族分支，零工厂代码。
+- **行为族类**：BurnBuff/SongOfLifeBuff/IcicleBuff/FreezeBuff 读所在 `Config` 的字段，不在子类硬编码数值；StatBuff 族与 VisionExposureBuff 读 `StatBuffConfig`/`VisionExposureBuffConfig` 字段。
+- **光环半径单源**：`BuffConfig.AuraRadius` 虚属性由光环族子类覆写（歌声之环/寒冰之棱 = 资产 `作用半径`），结算与客户端预估共用，勿加 is-白名单。
+- **关联描述占位符**：`ResolveRelatedPlaceholder(key)` / `RelatedPlaceholderBaseType(key)` 由家族子类按资产字段解析（AuraDamagePercent、AuraHealPercent、AuraEnergyGain、AuraSanityGain、AuraRadius、ShatterHealPercent、ShatterEnergyThreshold、BaseStackLimit、BonusPerStack、StackLimit、DurationSeconds、EffectIntervalSeconds），`SkillDescriptionBuilder.BuildRelated` 金色渲染；DurationSeconds<0 渲染为「永久」。
+- **协议/快照**：`BuffState.type` 为 int，另带 `buffKey`、`sourceUnitId`、`sourceSkillId`；旧回放 buffKey 缺省空时按 type 回落。`ApplyBuff` 判重身份键 = `Config` 资产引用（同资产合并：叠层/时长按家族 `Merge` 覆写；异资产同族共存）。
+- **时长计时**：秒制（`RemainingSeconds`，秒拍递减）；`remainingTurns` 字段沿用旧名承载剩余秒数。
 
-- **K-1 数据类+注册表+7 资产落库**（Burn 10/3、歌声之环 10/5、冰棱 20/30/50、专属图标两张接线从代码路径迁资产引用）。
-- **K-2 行为族改造**：4 类 Buff const→config 读取 + BuffFactory 注入 + 调用点（TurnResolver/ConstellationApplier）适配。
-- **K-3 客户端图标解析改造** + 编译验证 + 资产回读断言（参数逐位对账）+ docs/skill 同步。
+## 4. 数据流与消费方
 
-## 4. 拍板项（2026-10-07）
+- 施加来源：`SkillEffectConfig` 的 `buffAsset` 直接引用资产，或经 `BuffKey` 字符串（代码侧仅通过 `BuffKeys` 常量类登记 `Buff_Superconduct`/`Buff_DefenseDown`/`Buff_VisionExposure`）。
+- 结算：`BattleSimState` 维护全局 Buff 注册表（按施加序结算）；周期效果按 `effectIntervalSeconds` 触发。
+- 客户端：头顶 Buff 徽章行读 `buffKey` 解析专属图标（专属图标 ＞ 来源技能图标 ＞ 元素图标）；关联面板（RuleMode）按关联名反查资产并渲染数值。
 
-1. 方向已拍（「遵循大厂的做法」=每类型独立 BuffConfig 资产 + 技能实参覆盖）。
-2. 光环半径（歌声之环 Radius=1、冰棱半径）是否随批从类字段迁入 BuffConfig 参数表 → 推荐迁（AI 脑 AuraRadiusOfBuffType 同源受益）。
-3. 客户端 DedicatedBuffIcon 硬编码迁移 → 随 K-3（缺口 2 顺手收口，无争议）。
+## 5. 明确不做
+
+- BuffConfig 不携带文案/名称（展示描述走技能描述模板 → 本地化）。
+- 不在资产里配效果列表/触发器（行为=代码）。
+- 工厂不扩反射式注册表，维持封闭 switch。
+- 不新增「默认持续/默认叠层」通用基类字段。
+
+## 6. 实施约束与排错线索
+
+- 行为族/配置族子类必须各自同名文件；多类共文件会导致 m_Script 丢失（docs/14 §131①）。
+- 桥脚本对元组字段循环赋值不落盘，需显式块赋值；`Resources` 清单更新有延迟，检查资产请结合域重载；静态注册表在首次访问后缓存，资产增删需域重载（docs/14 §131②③）。
+- 缺资产时工厂 Warn + null 防御（同缺 turns 防御）；新增具名 Buff 必须补 `关联名`、图标（可选）与资产名常量（如需代码引用）。

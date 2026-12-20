@@ -190,7 +190,7 @@ namespace GIC.Data
         }
     }
 
-    // ==================== 房间正式化事件（2026-10-11 联机批） ====================
+    // ==================== 房间正式化事件 ====================
 
     /// <summary>
     /// 增加 AI 玩家请求（host 本地发起 -> 服务器登记；无网络连接方，AI=空连接玩家）
@@ -205,7 +205,7 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 设置 AI 玩家配置请求（2026-10-12 选择器批：host 在 AI 行下拉点选难度/人格 ->
+    /// 设置 AI 玩家配置请求（host 在 AI 行下拉点选难度/人格 ->
     /// 服务器改 PlayerInfo -> 广播 UpdatePlayerInfoEvent；仅对 IsAI 玩家生效）
     /// </summary>
     public class SetAIConfigRequestEvent : BaseEvent
@@ -249,13 +249,13 @@ namespace GIC.Data
         }
     }
 
-    // ==================== 开战与卡组（B7 LAN 批） ====================
+    // ==================== 开战与卡组 ====================
 
     /// <summary>
     /// 开战广播（服务器 -> 所有客户端）：host 校验通过后下发同一份开局配置（地图名/种子/名册），
     /// 各端转场加载同一战斗场景（docs/18 决策一：Host 权威；同 seed+同命令序列=同战局）。
     /// 名册携带房主已解析的规则及颜色/队伍/出生点。
-    /// FogMode=迷雾模式（2026-10-17 迷雾批）：host 按 BuildFromRoster 口径置 Skirmish 透传。
+    /// FogMode=迷雾模式：host 按 BuildFromRoster 口径置 Skirmish 透传。
     /// </summary>
     public class StartBattleEvent : BaseEvent
     {

@@ -7,7 +7,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 开局玩家配置（房间名册 → 战斗场景的传递载体；2026-10-11 联机批带队伍/颜色/出生点——
+    /// 开局玩家配置（房间名册 → 战斗场景的传递载体，含队伍/颜色/出生点——
     /// 房间选择真实进局内）。
     /// </summary>
     [Serializable]
@@ -17,7 +17,7 @@ namespace GIC.Battle
         public string DisplayName;
         public bool IsAI;
 
-        /// <summary>AI 玩家难度档（2026-10-12 选择器批：房间 AI 行点选→PlayerInfo→BuildFromRoster 透传）</summary>
+        /// <summary>AI 玩家难度档（房间 AI 行点选→PlayerInfo→BuildFromRoster 透传）</summary>
         public AIDifficulty AIDifficulty = AIDifficulty.Grandmaster;
 
         /// <summary>房主开局时写入的实际收入倍率；局内规则不依赖是否挂载 AI 脑。</summary>
@@ -60,9 +60,9 @@ namespace GIC.Battle
         public string MapConfigName = DefaultMapName;
         public List<BattlePlayerSetup> Players = new List<BattlePlayerSetup>();
 
-        /// <summary>LAN 对局标记（B7，2026-10-11 联机批）：true=经 StartBattleEvent 广播而来——
+        /// <summary>LAN 对局标记：true=经 StartBattleEvent 广播而来——
         /// 各端据此选装配形态（host=CreateHosted / 客户端=CreateClient），且开局转场不拆网络连接；
-        /// 本地直开（调试/沙盒/纯 AI 对战）false=CreateLocal 旧链路</summary>
+        /// 本地直开（调试/沙盒/纯 AI 对战）false=CreateLocal 链路</summary>
         public bool IsNetworked;
 
         /// <summary>标识本次开局，卡组、就绪与战斗消息均需匹配。</summary>
@@ -82,7 +82,7 @@ namespace GIC.Battle
                     yield return player.PlayerId;
         }
 
-        /// <summary>试招沙盒（2026-10-05 时轮编辑器「开一把试招」）：A 方=正在编辑时轮的持有单位
+        /// <summary>试招沙盒（时轮编辑器「开一把试招」）：A 方=正在编辑时轮的持有单位
         /// （层级覆盖 5★魔神档=玩家全手操全部技能）；B 方=木桩空座（IsAI=false：配额脑不挂=木桩纯站桩，
         /// Sim.SandboxAutoPassPlayerId 标记空座——即时制无提交链零行动天然等效 Pass，现役消费=BattleSession 玩家计数扣减）；阵容走沙盒 spawn
         /// （BattleScreen：A 单位出生区偏东 1 格、木桩同行再东 5 格=十字射程内同屏）</summary>
@@ -90,17 +90,17 @@ namespace GIC.Battle
         public UnitName SandboxAllyUnit;
         public UnitName SandboxDummyUnit;
 
-        /// <summary>战斗种子（2026-10-02 幸运暴击批）：模拟核心概率事件唯一随机源的初始化种子
-        /// （Host 端 BattleSimState 按 seed 建 DeterministicRng〔F0-4：xorshift32，状态可序列化〕，同 seed+同命令序列=同战局——回放/复现/
+        /// <summary>战斗种子：模拟核心概率事件唯一随机源的初始化种子
+        /// （Host 端 BattleSimState 按 seed 建 DeterministicRng〔xorshift32，状态可序列化〕，同 seed+同命令序列=同战局——回放/复现/
         /// 联机防漂移；客户端零 roll 不消费）。BuildFromRoster 自动随机生成；测试/复现可显式注入；
         /// 未经本工厂直接 new 的配置 Seed=0=确定性种子（合法，仅同输入对局暴击序列一致）。
-        /// B7 LAN：Host 广播本配置即双端同 seed</summary>
+        /// LAN：Host 广播本配置即双端同 seed</summary>
         public int Seed;
 
         /// <summary>对局使用的迷雾表现与通行规则——
         /// Skirmish=对战迷雾（房间对战默认）、Mission=任务迷雾（混沌盖）、None=沙盒/观察局。
         /// 默认 None：直接 new（观察 harness/调试）不开雾；BuildFromRoster 置 Skirmish；
-        /// 任务系统（后续批）置 Mission；LAN 经 StartBattleEvent.FogMode 双端同模式</summary>
+        /// 任务系统置 Mission；LAN 经 StartBattleEvent.FogMode 双端同模式</summary>
         public BattleFogMode FogMode = BattleFogMode.None;
 
         public static BattleLaunchConfig Current { get; private set; }
@@ -141,8 +141,8 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 从房间名册构建开局配置（2026-10-11 联机批唯一正式工厂；BuildSinglePlayer/AI 自动补位已退役——
-        /// 单人开局=房间内手动「增加AI玩家」）。只构造不触发加载——CoopScreen 开局转场用 Prepare 写入。
+        /// 从房间名册构建开局配置（唯一正式工厂；单人开局=房间内手动「增加AI玩家」）。
+        /// 只构造不触发加载——CoopScreen 开局转场用 Prepare 写入。
         /// </summary>
         public static BattleLaunchConfig BuildFromRoster(string mapConfigName, IEnumerable<PlayerInfo> players)
         {
@@ -151,7 +151,7 @@ namespace GIC.Battle
                 MapConfigName = string.IsNullOrEmpty(mapConfigName) ? DefaultMapName : mapConfigName,
                 // 种子用表现层 UnityEngine.Random 生成（开局壳层，不入模拟流；模拟核心禁该随机源）
                 Seed = UnityEngine.Random.Range(0, int.MaxValue), // DETERMINISM-ALLOW: 开局种子（Host 生成，随 BattleStart 广播；不入模拟流）
-                // 迷雾批（2026-10-17）：房间对战默认对战迷雾（用户拍板「开房间对战时，不用记忆地图」）
+                // 房间对战默认对战迷雾（开房间对战时，不用记忆地图）
                 FogMode = BattleFogMode.Skirmish,
                 Players = new List<BattlePlayerSetup>(),
             };
@@ -189,7 +189,7 @@ namespace GIC.Battle
             return config;
         }
 
-        /// <summary>试招沙盒开局配置（时轮编辑器「开一把试招」入口，2026-10-05）：P1 真人手操试探单位、
+        /// <summary>试招沙盒开局配置（时轮编辑器「开一把试招」入口）：P1 真人手操试探单位、
         /// P2 空座木桩（IsAI=false=配额脑不挂，站桩挨打；即时制零行动天然等效 Pass）</summary>
         public static BattleLaunchConfig BuildSandbox(UnitName ally, UnitName dummy)
         {

@@ -37,8 +37,7 @@ namespace GIC.Battle
         // ==================== 便利方法 ====================
         public bool IsInBoard(BoardType boardType) => _boardType == boardType;
 
-        // 2026-09-23 审查 Y6：已删除 GetManhattanDistance/IsAdjacent/IsInSameBoard 死助手——
-        // 零调用且度量与项目切比雪夫拍板冲突（docs/03 §3.3）；距离计算一律走切比雪夫（参照 BattleHeuristics）
+        // 距离计算一律走切比雪夫（docs/03 §3.3，参照 BattleHeuristics）；勿在此补曼哈顿距离等其它度量助手
     }
 }
 

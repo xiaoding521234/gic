@@ -1,4 +1,4 @@
-// ==================== SettingsScreen.Battle.cs（战斗设置：血条颜色——2026-10-15 拍板
+// ==================== SettingsScreen.Battle.cs（战斗设置：血条颜色—— 
 // 「设置界面新加一个类别战斗，里面加一条设置，血条颜色，提供两个选项：1.玩家色（即当前）2.三色
 // （参照王者荣耀：自己绿/队友蓝/敌红，作为默认设置）」；仅影响血条填充色，底座颜色等不动） ====================
 using System.Collections.Generic;
@@ -17,8 +17,8 @@ namespace GIC.UI
             InitHpBarColorSetting();
         }
 
-        /// <summary>血条颜色双选项（2026-10-15 拍板）：
-        /// 显示序=拍板列举序〔1.玩家色 2.三色〕；存档值=HpBarColorMode 枚举 int
+        /// <summary>血条颜色双选项：
+        /// 显示序=列举序〔1.玩家色 2.三色〕；存档值=HpBarColorMode 枚举 int
         /// 〔0=三色（默认——参照王者荣耀：自己的单位绿/队友全蓝/敌人全红，玩家不用记忆哪些颜色
         /// 是队友；JsonUtility 缺字段反序列化为 0=老档自动落默认档）〕，1=玩家色（归属玩家色）。
         /// 血条填充、立牌外纸边和同色选中弧光共用此设置；底座圆盘不变。
@@ -37,7 +37,7 @@ namespace GIC.UI
 
             hpBarColorSetting.Setup("HpBarColor", options, displayIndex, (index) =>
             {
-                // 显示序 → 存档枚举值（统一变更入口，2026-09-05 Modify 迁移口径）
+                // 显示序 → 存档枚举值（统一变更入口， Modify 迁移口径）
                 _saveManager.Modify(s => s.settings.hpBarColorMode =
                     index == 0 ? (int)HpBarColorMode.PlayerColor : (int)HpBarColorMode.ThreeColor);
             });

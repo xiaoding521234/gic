@@ -31,14 +31,14 @@ namespace GIC.Battle
         { StatType.Attack, new RangedInt(-500, 500, 40) },
         { StatType.Defense, new RangedInt(-300, 300, 0) },
         { StatType.AttackSpeed, new RangedInt(-100, 100, 40) },
-        { StatType.MoveSpeed, new RangedInt(-100, 600, 50) }, // 移速=厘米/秒（2026-11-07 拍板默认 50=0.5 格/s；数值域 (-100,600) 容纳 Buff ±10/层叠层
+        { StatType.MoveSpeed, new RangedInt(-100, 600, 50) }, // 移速=厘米/秒（默认 50=0.5 格/s；数值域 (-100,600) 容纳 Buff ±10/层叠层
         { StatType.Luck, new RangedInt(-100, 100, 0) },
         { StatType.Tenacity, new RangedInt(-100, 100, 0) },
         { StatType.Mastery, new RangedInt(-300, 300, 0) },
         { StatType.Sanity, new RangedInt(-300, 300, 100) },
         { StatType.Penetration, new RangedInt(-100, 100, 0) },
         { StatType.HP, new RangedInt(0, 200, 200) },
-        { StatType.VisionRange, new RangedInt(0, 1000, 100) }, // 决策九十五 P5 视野 cm 化：探索视野=厘米（回落 100、上限 1000=10 格）；旧 (0,10) 格制钳制同步迁移
+        { StatType.VisionRange, new RangedInt(0, 1000, 100) }, // 决策九十五 视野 cm 化：探索视野=厘米（回落 100、上限 1000=10 格）；数值域按厘米制钳制
         
         { StatType.DamageReduction, new RangedInt(-300, 300, 0) },
         { StatType.DamageBonus, new RangedInt(-300, 300, 0) },
@@ -100,15 +100,14 @@ namespace GIC.Battle
                 SetBaseValue(StatType.Sanity, rawData.GetEffectiveSanity());
                 // HP: value=max=baseHP（满血登场）
                 SetCapacityValue(StatType.HP, rawData.GetEffectiveHP());
-                // VisionRange 基值=探索视野（2026-10-03 视野拆分、2026-10-17 迷雾批改名：探索视野=破雾半径
-                //=迷雾系统揭雾半径（docs/active/44）；安柏 1命「视野提升」休眠数据位挂此管线。
-                // 攻击视野不入 Stats——眷属 AI 直读 config 预留）
+                // VisionRange 基值=探索视野（探索视野=破雾半径=迷雾系统揭雾半径（docs/active/44）；
+                // 安柏 1命「视野提升」数据位挂此管线。攻击视野不入 Stats——眷属 AI 直读 config 预留）
                 SetBaseValue(StatType.VisionRange, rawData.GetEffectiveExploreVision());
                 SetBaseValue(StatType.LifeSteal, rawData.GetEffectiveLifeSteal());
                 SetBaseValue(StatType.HealEfficiency, rawData.GetEffectiveHealEfficiency());
                 SetBaseValue(StatType.HarvestEfficiency, rawData.GetEffectiveHarvestEfficiency());
-                // Energy: max=baseEnergy, value=初始元能（默认 0=空蓝登场；2026-10-24 决策八十六追记四：
-                // 骑士团总部元能引擎 80 起步——EnergySummon 建筑「初始自带」数据位，全员既有语义零变化）
+                // Energy: max=baseEnergy, value=初始元能（默认 0=空蓝登场；决策八十六：
+                // 骑士团总部元能引擎 80 起步——EnergySummon 建筑「初始自带」数据位）
                 _stats[StatType.Energy] = new RangedInt(0, rawData.GetEffectiveEnergy(), Mathf.Clamp(rawData.初始元能, 0, rawData.GetEffectiveEnergy()));
             }
             else
@@ -168,8 +167,8 @@ namespace GIC.Battle
                 }
             }
 
-            // 末点截断（2026-09-29 批3④统一口径：与伤害/治疗 FloorToInt 同拍板——全项目终值单一取整
-            // 口径，float 计算到底、末点单次舍弃小数；此前 RoundToInt 为两套并存口径的另一半）
+            // 末点截断（与伤害/治疗 FloorToInt 统一口径——全项目终值单一取整
+            // 口径，float 计算到底、末点单次舍弃小数）
             int finalBase = Mathf.FloorToInt(baseValue * (1 + basePercent / 100f) + baseFlat);
             int finalMin = Mathf.FloorToInt(min * (1 + minPercent / 100f) + minFlat);
             int finalMax = Mathf.FloorToInt(max * (1 + maxPercent / 100f) + maxFlat);

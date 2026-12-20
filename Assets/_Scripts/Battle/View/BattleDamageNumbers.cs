@@ -8,22 +8,22 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 原神式伤害数字层（2026-09-24 拍板「按照原神的做法」）：独立于 3D 场景的 Screen Space - Overlay 画布
+    /// 原神式伤害数字层（「按照原神的做法」）：独立于 3D 场景的 Screen Space - Overlay 画布
     /// （sortingOrder=39，战斗 HUD=40 之下），数字完全不参与深度测试——任何角度看都正面、永不被场景物体遮挡；
     /// 只把受击点世界坐标投影为屏幕锚点，上浮/缩放/渐隐全在屏幕像素系完成。
-    /// 曲线语义（原神式，2026-09-24 用户确认）：首帧即爆大尺寸（=停留尺寸 × 初始停留比），收缩时长内 easeOut
+    /// 曲线语义（原神式）：首帧即爆大尺寸（=停留尺寸 × 初始停留比），收缩时长内 easeOut
     /// 收回到停留尺寸；初值与终值同乘 f(|量值|)=Clamp(尺寸基准+尺寸对数系数×log10(max(1,|量值|)), 下限, 上限)
     /// ——伤害越高初始大小和最后大小都越大（对数防大数字占屏）；段末随渐隐至透明回收。
-    /// 停留时长映射（2026-09-26 拍板「数值越大，停留时间越长」）：total=Clamp(时长基准+时长对数系数×
-    /// log10(max(1,|量值|)), 时长下限, 时长上限)——与尺寸映射同构（对数），小伤害≈原 0.95s、大伤害渐长封顶。
-    /// 屏幕边缘夹取（2026-09-26 拍板「玩家屏幕里没有该伤害数字时，数字完整显示在屏幕边缘」）：
+    /// 停留时长映射（「数值越大，停留时间越长」）：total=Clamp(时长基准+时长对数系数×
+    /// log10(max(1,|量值|)), 时长下限, 时长上限)——与尺寸映射同构（对数），小伤害≈0.95s、大伤害渐长封顶。
+    /// 屏幕边缘夹取（「玩家屏幕里没有该伤害数字时，数字完整显示在屏幕边缘」）：
     /// 投影点按文本实测半尺寸夹到视口内——屏外/贴边目标受伤在最近边缘完整可见=战斗方向提醒。
-    /// 回血类（吸血/治疗，Spawn isHeal=true）曲线例外（2026-10-02 拍板「不应和伤害一样从大变小，直接以
+    /// 回血类（吸血/治疗，Spawn isHeal=true）曲线例外（「不应和伤害一样从大变小，直接以
     /// 最终大小出现+上浮更多+比伤害更小」）：不爆裂——全程恒定停留尺寸；尺寸=同映射×回血尺寸倍率（更小）；
     /// 上浮取回血上浮像素（比伤害更高）。
-    /// 2026-11-10 拍板三件：①全部弹出数字整体尺寸 ×0.5（整体尺寸倍率）；②同一目标同类别同色同反应的高频
+    /// 三条规则：①全部弹出数字整体尺寸 ×0.5（整体尺寸倍率）；②同一目标同类别同色同反应的高频
     /// 连击（如 2 秒 25 段）在聚合窗口内并入同一个数字、数值持续上涨并每次并入重播一次小回弹（入场动画），
-    /// 不再刷屏；③新数字在屏幕空间避开已有数字的包围盒（垂直优先、其次对角），避免多个数字堆在一起看不清。
+    /// 避免刷屏；③新数字在屏幕空间避开已有数字的包围盒（垂直优先、其次对角），避免多个数字堆在一起看不清。
     /// 池化复用；本图层不挂 GraphicRaycaster（Overlay 画布无射线器即不吃射线，勿补——会挡 HUD 按钮）。
     /// LateUpdate 驱动（聚合按逐帧状态机更新，镜头落位后再投影）。
     /// </summary>
@@ -31,7 +31,7 @@ namespace GIC.Battle
     public class BattleDamageNumbers : MonoBehaviour
     {
         [Header("曲线参数（原神式：首帧爆裂→easeOut 收缩→停留→段尾渐隐）")]
-        [Tooltip("首帧爆裂尺寸对停留尺寸的倍数（2.5=首帧大 150%；2026-09-24 目检后用户拍板调大）")]
+        [Tooltip("首帧爆裂尺寸对停留尺寸的倍数（2.5=首帧大 150%）")]
         [SerializeField] private float 初始停留比 = 2.5f;
 
         [Tooltip("从爆裂尺寸 easeOut 收缩回停留尺寸的时长（秒，现默认值）")]
@@ -43,19 +43,19 @@ namespace GIC.Battle
         [Tooltip("上浮位移（参考分辨率 2560×1440 下的像素值，随 CanvasScaler 随分辨率等比缩放）")]
         [SerializeField] private float 上浮像素 = 60f;
 
-        [Tooltip("回血类（吸血/治疗）上浮位移（同上浮像素口径）——比伤害上浮更高，2026-10-02 拍板「上浮更多」")]
+        [Tooltip("回血类（吸血/治疗）上浮位移（同上浮像素口径）——比伤害上浮更高（「上浮更多」）")]
         [SerializeField] private float 回血上浮像素 = 100f;
 
-        [Tooltip("回血类（吸血/治疗）停留尺寸对伤害的倍率（尺寸映射结果整体再乘本系数）——比伤害数字更小，2026-10-02 拍板")]
+        [Tooltip("回血类（吸血/治疗）停留尺寸对伤害的倍率（尺寸映射结果整体再乘本系数）——比伤害数字更小")]
         [SerializeField] private float 回血尺寸倍率 = 0.75f;
 
-        [Tooltip("暴击数字停留尺寸倍率（尺寸映射结果整体再乘本系数；爆裂初值随停留尺寸同乘）——GI 式暴击=更大同色+后缀!，2026-10-02 幸运暴击批；同日拍板 1.4→1.2")]
+        [Tooltip("暴击数字停留尺寸倍率（尺寸映射结果整体再乘本系数；爆裂初值随停留尺寸同乘）——GI 式暴击=更大同色+后缀!（1.2）")]
         [SerializeField] private float 暴击尺寸倍率 = 1.2f;
 
-        [Tooltip("屏幕边缘夹取留白（屏幕像素）——屏幕外/贴边伤害数字夹到视口内完整显示=战斗方向提醒，2026-09-26 拍板")]
+        [Tooltip("屏幕边缘夹取留白（屏幕像素）——屏幕外/贴边伤害数字夹到视口内完整显示=战斗方向提醒")]
         [SerializeField] private float 屏幕边缘留白 = 12f;
 
-        [Header("整体尺寸（2026-11-10 拍板：伤害/治疗等一切弹出数字整体缩小 50%）")]
+        [Header("整体尺寸（伤害/治疗等一切弹出数字整体缩小 50%）")]
         [Tooltip("尺寸映射结果的整体倍率（1=原尺寸，0.5=缩小一半）——回血/暴击倍率在其后再乘")]
         [SerializeField] private float 整体尺寸倍率 = 0.5f;
 
@@ -82,8 +82,8 @@ namespace GIC.Battle
         [Tooltip("垂直步长对「数字高+间距」的倍率（1=紧邻）")]
         [SerializeField] private float 避让垂直步长 = 1.0f;
 
-        [Header("伤害→停留时长映射（2026-09-26 拍板「数值越大，停留时间越长」——与尺寸映射同构，替换旧固定总时长）")]
-        [Tooltip("停留时长基准（秒）：total=基准+系数×log10(max(1,|量值|))——小伤害不短于原 0.95s 观感")]
+        [Header("伤害→停留时长映射（「数值越大，停留时间越长」——与尺寸映射同构）")]
+        [Tooltip("停留时长基准（秒）：total=基准+系数×log10(max(1,|量值|))——小伤害不短于 0.95s 观感")]
         [SerializeField] private float 时长基准 = 0.95f;
 
         [Tooltip("时长对数系数（伤害每×10，多停留本秒数）")]
@@ -111,8 +111,8 @@ namespace GIC.Battle
         [Tooltip("尺寸映射上限（防大数字占屏）")]
         [SerializeField] private float 尺寸上限 = 1.65f;
 
-        [Header("描边（2026-09-26 返修：UGUI Outline 固定像素式缩放视口下不可见——改 SDF 原生，docs/14 §84）")]
-        [Tooltip("SDF 原生描边宽度（0~1 相对字形，随视口缩放/数字缩放恒定可见；与倒计时同口径，迭代链 0.22→0.15→0.08（2026-09-26 拍板「从 0.15 改为 0.08」））")]
+        [Header("描边（SDF 原生：固定像素式描边在缩放视口下不可见，docs/14 §84）")]
+        [Tooltip("SDF 原生描边宽度（0~1 相对字形，随视口缩放/数字缩放恒定可见；与倒计时同口径，取 0.08）")]
         [SerializeField] private float 描边宽度 = 0.08f;
 
         private Camera _camera;
@@ -179,7 +179,7 @@ namespace GIC.Battle
 
         /// <summary>弹一个数字。worldAnchor=受击点世界坐标（投影为屏幕锚点）；magnitude=量值绝对值（驱动尺寸映射）；
         /// speed=播放速率倍率（与 BattlePlayer._playbackSpeed 同语义）；isHeal=回血类（吸血/治疗）——不爆裂、
-        /// 上浮更高、尺寸更小（2026-10-02 拍板）；isCrit=暴击（2026-10-02 幸运暴击批）——停留尺寸×暴击尺寸倍率；
+        /// 上浮更高、尺寸更小；isCrit=暴击——停留尺寸×暴击尺寸倍率；
         /// groupKey=聚合键（同一目标的同类高频连击传相同键；null=不聚合，如「格挡」固定文案）——键内应含目标与
         /// 类别/反应/暴击等语义，颜色由本方法自动附加（异色不合并）；prefix/suffix/plusSign=聚合时重建文本用
         /// （反应名前缀、暴击后缀、治疗 + 号）。</summary>
@@ -200,7 +200,7 @@ namespace GIC.Battle
                 key = groupKey + "|" + packed;
             }
 
-            // 高频连击并入（2026-11-10 拍板）：窗口内 + 未超单条最长寿命——数值上涨、重播小回弹
+            // 高频连击并入：窗口内 + 未超单条最长寿命——数值上涨、重播小回弹
             if (key != null && _byKey.TryGetValue(key, out var exist) && exist != null && exist.Active
                 && exist.SinceAccum <= 聚合窗口 && exist.Age <= 聚合最长总时长)
             {
@@ -352,7 +352,7 @@ namespace GIC.Battle
             return e.Prefix + (e.PlusSign ? "+" : string.Empty) + v + e.Suffix;
         }
 
-        /// <summary>尺寸映射（整体尺寸倍率在最后乘——2026-11-10 拍板整体缩小 50%）</summary>
+        /// <summary>尺寸映射（整体尺寸倍率在最后乘——整体缩小 50%）</summary>
         private float ComputeSettleScale(float magnitude, bool isHeal, bool isCrit)
         {
             float s = Mathf.Clamp(
@@ -392,7 +392,7 @@ namespace GIC.Battle
                 Mathf.Clamp(p.y, half.y, Mathf.Max(half.y, viewH - half.y)));
         }
 
-        /// <summary>避让（2026-11-10 拍板）：原位被占则向上/向下交替挪一个数字高，再试对角；都占则回原位。
+        /// <summary>避让：原位被占则向上/向下交替挪一个数字高，再试对角；都占则回原位。
         /// 只做一次性分配、之后不重排——数字中途挪位比轻微重叠更难受。</summary>
         private Vector2 ChooseOffset(Vector2 baseP, Vector2 half)
         {
@@ -451,7 +451,7 @@ namespace GIC.Battle
             text.overflowMode = TextOverflowModes.Overflow; // 长前缀（"蒸发 99999"）不裁切
             text.raycastTarget = false;
 
-            // SDF 原生描边（2026-09-26 返修：旧 UGUI Outline 固定像素 2.2px 在缩放视口下 ~1 屏幕像素
+            // SDF 原生描边（固定像素 2.2px 的描边在缩放视口下 ~1 屏幕像素
             // 不可见；SDF 宽度相对字形、随数字缩放（RectTransform localScale）恒定等比，docs/14 §84）。
             // 独立材质实例勿改共享字体材质；条目池化常驻 → OnDestroy 统一释放
             Material outlineMat = null;

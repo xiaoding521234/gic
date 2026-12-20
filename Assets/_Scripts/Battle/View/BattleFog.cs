@@ -26,7 +26,7 @@ namespace GIC.Battle
         private readonly List<BattleCell> _fogCells = new List<BattleCell>();
         private BattleFogScanView _scans;
 
-        /// <summary>敌方特效门控注册表（2026-10-17 追拍二「敌方安柏射出的箭矢应当只有飞到已探索格
+        /// <summary>敌方特效门控注册表（「敌方安柏射出的箭矢应当只有飞到已探索格
         /// 才显示」）：CreateProjectileVisual 全箭矢工厂单点注册；对象销毁按 Unity null 探测自动剪除
         /// （无需显式反注册）</summary>
         private readonly List<ProjectileFogGate> _projectiles = new List<ProjectileFogGate>();
@@ -118,7 +118,7 @@ namespace GIC.Battle
         }
 
         /// <summary>该单位对本端是否可见（迷雾过滤单出口）：我方/队友恒可见；敌方=所在格已探索；
-        /// 视野暴露的敌方恒可见（追拍七「无法隐身」+追拍八「所有人可见」——瞄准/预判等规划期消费方
+        /// 视野暴露的敌方恒可见（「无法隐身」+「所有人可见」——瞄准/预判等规划期消费方
         /// 同享现身）。未激活=true 全可见。消费方=瞄准候选/预判描边/执行预览行（规划期单位类零泄露口径）</summary>
         public bool IsUnitVisible(UnitState unit)
             => unit == null || IsUnitVisibleAt((TeamType)unit.team, unit.unitId, unit.position);
@@ -131,7 +131,7 @@ namespace GIC.Battle
         }
 
         /// <summary>该 unitId 是否敌方（本端视角；视图查无=按非敌方处理=不隐藏——防误吞我方反馈）。
-        /// 消费方=伤害数字归属方判定（追拍二：敌方施放且目标隐藏才隐藏数字，我方命中恒显）</summary>
+        /// 消费方=伤害数字归属方判定（敌方施放且目标隐藏才隐藏数字，我方命中恒显）</summary>
         public bool IsEnemyActor(string unitId)
         {
             if (!Active || _player == null || string.IsNullOrEmpty(unitId)) return false;
@@ -143,7 +143,7 @@ namespace GIC.Battle
 
         /// <summary>敌方特效门控注册（CreateProjectileVisual 全箭矢工厂单点调用）：ownerTeam=施法者
         /// 阵营——我方/队友=恒显零门控；敌方=逐帧按当前位置所在格探索态显隐（飞到已探索格才显示，
-        /// 追拍二）。对象销毁由 EvaluateProjectileFog 的 null 探测自动剪除</summary>
+        /// 退回未探索格即隐藏）。对象销毁由 EvaluateProjectileFog 的 null 探测自动剪除</summary>
         public void RegisterProjectileVisual(GameObject go, TeamType ownerTeam, Vector3 fogOffset = default)
         {
             if (!Active || _board == null || _board.Map == null || go == null) return;
@@ -159,7 +159,7 @@ namespace GIC.Battle
             RefreshProjectileFog(gate); // 首帧也遮住未探索格，不等 Update。
         }
 
-        /// <summary>移除箭矢的迷雾门控（2026-10-20 审查批#15 箭矢池化）：回池箭复用时会重新注册，
+        /// <summary>移除箭矢的迷雾门控（箭矢池化）：回池箭复用时会重新注册，
         /// 陈旧门控须随回池注销——null 探测只清已销毁对象、不清失活池件（渲染器复位由
         /// CreateProjectileVisual 池件出仓时重置 enabled）</summary>
         public void UnregisterProjectileVisual(GameObject go)
@@ -263,8 +263,8 @@ namespace GIC.Battle
         }
 
         /// <summary>单位隐藏评估（每帧）：敌方单位所在格（视觉位置）未探索=隐藏。走进已探索区现身、
-        /// 走进迷雾消失；我方/队友恒可见（SetFogHidden 幂等直通）。视野暴露的敌方不隐藏（追拍七
-        /// 「解除隐身并无法隐身」+追拍八「所有人可见」）</summary>
+        /// 走进迷雾消失；我方/队友恒可见（SetFogHidden 幂等直通）。视野暴露的敌方不隐藏（
+        /// 「解除隐身并无法隐身」+「所有人可见」）</summary>
         internal void RefreshUnitVisibility()
         {
             if (!Active || !_identityResolved || _board?.Map == null) return;
@@ -275,13 +275,13 @@ namespace GIC.Battle
                 if (view == null) continue;
                 if (view.IsSoulView) { view.SetFogHidden(false); continue; } // 灵魂永不雾隐（决策九十一：地脉视角可见性与雾无关；防御复位）
                 bool hidden = view.OwnerTeam != _myTeam
-                    && !IsExposed(view.UnitId) // 视野暴露（追拍八）：解除隐身=所有人可见
+                    && !IsExposed(view.UnitId) // 视野暴露：解除隐身=所有人可见
                     && !IsExplored(_board.WorldToCell(view.transform.position));
                 view.SetFogHidden(hidden);
             }
         }
 
-        /// <summary>资源点隐藏评估（每帧，2026-10-28 返修拍板「摩拉堆在迷雾中应当隐藏」）：未探索格
+        /// <summary>资源点隐藏评估（每帧，「摩拉堆在迷雾中应当隐藏」）：未探索格
         /// 堆件整体隐藏——探索过永久可见（探索集单调，与单位口径一致）；采集角色透视=AI 感知层
         /// 豁免（CompanionBrain 采集候选不查探索账本——核心透视 IsUnitVisibleTo 同构），客户端
         /// 渲染无透视（透视≠揭雾：堆可见不揭格）。幂等直通（BattleBoard 侧隐藏态缓存零开销）</summary>
@@ -291,7 +291,7 @@ namespace GIC.Battle
             _board.ApplyResourceNodeFogVisibility(cell => IsExplored(cell));
         }
 
-        /// <summary>敌方特效门控评估（每帧，追拍二）：注册表内敌方特效按**当前位置**所在格探索态显隐
+        /// <summary>敌方特效门控评估（每帧）：注册表内敌方特效按**当前位置**所在格探索态显隐
         /// ——箭矢飞进已探索格即显示、飞回迷雾即隐藏（逐格平滑跟随）；销毁对象 null 探测剪除。
         /// 我方特效不注册（恒显）</summary>
         private void EvaluateProjectileFog()

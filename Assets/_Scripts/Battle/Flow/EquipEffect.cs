@@ -5,10 +5,10 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 装备效应（装备批 2026-10-18）：EquipItem 行动的结算载体——应用层挂 UnitEquipment（槽位+
+    /// 装备效应：EquipItem 行动的结算载体——应用层挂 UnitEquipment（槽位+
     /// 词条），命令层产 EquipItem 命令（客户端血条右侧图标行）。**耐久消耗刷新复用本类**：格挡发生时
     /// ApplyEffects 直接构造已回填（Applied=true）的实例并入 effects（同吸血先收后并），命令层发
-    /// EquipItem 同槽重发=角标更新（**决策八十一：耐久归零不再发 UnequipItem——留槽停效，图标留位
+    /// EquipItem 同槽重发=角标更新（**决策八十一：耐久归零不发 UnequipItem——留槽停效，图标留位
     /// 角标隐藏**）
     /// </summary>
     public class EquipEffect : BattleEffect
@@ -41,7 +41,7 @@ namespace GIC.Battle
 
         // >=0 requires this exact hand entry to be available when the operation commits.
         internal int HandDurability = -1;
-        /// <summary>本次装备消耗的手牌来源；Unspecified 保留旧行动的确定回落。</summary>
+        /// <summary>本次装备消耗的手牌来源；Unspecified 按既定行动口径确定回落。</summary>
         internal HandCardSource HandSource = HandCardSource.Unspecified;
         internal int CardInstanceId;
         internal int CardGroup;

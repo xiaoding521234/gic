@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 主进程指令消费宿主（2026-08-30）：常驻 DontDestroyOnLoad，250ms 轮询 PetIntentIpc 请求文件，
+    /// 主进程指令消费宿主：常驻 DontDestroyOnLoad，250ms 轮询 PetIntentIpc 请求文件，
     /// 收到桌面宠的聊天指令（set_game_time/get_game_time）转 PetChatIntent.Execute 执行
     /// 并回写响应。由 GameScene.InitializeStartupScene 创建（主进程常在；编辑器也建——与桌面宠 exe
     /// 共享 persistentDataPath，开发时编辑器 Play 可直接联调桌宠指令）。

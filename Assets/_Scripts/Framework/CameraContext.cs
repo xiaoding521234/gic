@@ -4,14 +4,14 @@ using UnityEngine;
 namespace GIC.Framework
 {
     /// <summary>
-    /// 语境相机解析单源（2026-10-06 拍板方案 A）。
+    /// 语境相机解析单源。
     /// Camera.main 按 MainCamera tag 解析，而 GIC 战斗/地图相机均 Untagged：
     /// Single 战斗场景解析为 null、地图 additive 弹层解析成大厅相机——
-    /// 历史两坑（战斗立牌朝向需显式指定、Pet 相机 tag 抢占致大厅背景缩爆）均属此族。
+    /// 两类典型坑（战斗立牌朝向需显式指定、Pet 相机 tag 抢占致大厅背景缩爆）均属此族。
     /// 主相机由 CameraContextAnchor 随场景生命周期自动入栈/出栈（additive 弹层嵌套天然栈序：
     /// 大厅恒在栈底、地图弹层打开压顶、卸载自动弹回）。
-    /// Resolve() = 栈顶语境相机；未注册语境（Splash/测试场/桌宠独立场景）回落 Camera.main，
-    /// 与旧解析恒等。
+    /// Resolve = 栈顶语境相机；未注册语境（Splash/测试场/桌宠独立场景）回落 Camera.main，
+    /// 与直接解析 Camera.main 等效。
     /// </summary>
     public static class CameraContext
     {
@@ -19,7 +19,7 @@ namespace GIC.Framework
         // 故 Pop 按引用移除而非弹顶，乱序注销也安全。
         private static readonly List<Camera> _stack = new();
 
-        /// <summary>当前语境相机：无任何注册时回落 Camera.main（与旧解析恒等）</summary>
+        /// <summary>当前语境相机：无任何注册时回落 Camera.main（与直接解析等效）</summary>
         public static Camera Resolve()
         {
             for (int i = _stack.Count - 1; i >= 0; i--)

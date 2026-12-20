@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace GIC.UI
 {
-    /// <summary>粘性头部钳制 — 详情面板滚动时头部块最多让出「固定保留高度」后钉住、下半恒显（2026-10-09 拍板）。
+    /// <summary>粘性头部钳制 — 详情面板滚动时头部块最多让出「固定保留高度」后钉住、下半恒显。
     /// 双层视差：Top（keep=半高）与 HeaderBlock（keep=Top半高+立绘半高）各挂一个实例，链式钉住。
     /// 挂载对象为 Content 内 ignoreLayout 绝对定位组；随滚动区 onValueChanged 逐帧随动，换卡归顶随复位事件自动回正。</summary>
     public class StickyHeaderClamp : MonoBehaviour
@@ -21,7 +21,7 @@ namespace GIC.UI
             _headerBlock = (RectTransform)transform;
             // 钳制在 authored 位置上叠加 shift：X/Y 都必须保留 authored 值——
             // HeaderBlock authored=(0,0) 恰好成立使旧「直接写 (0,shift)」侥幸无害；
-            // Top 栏 authored=(339.99,-40.25)，旧写法把名称栏抹到 Content 左上角+顶出半高（2026-10-09 报障实证）
+            // Top 栏 authored=(339.99,-40.25)，把名称栏抹到 Content 左上角+顶出半高
             _authoredPos = _headerBlock.anchoredPosition;
             if (滚动区 != null)
                 滚动区.onValueChanged.AddListener(OnScroll);

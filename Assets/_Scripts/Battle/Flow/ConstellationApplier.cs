@@ -107,14 +107,14 @@ namespace GIC.Battle
 
                 var itemName = (ItemName)atom.value;
                     var result = new ItemGrantResult { item = atom.value };
-                    // 直接装备优先（追拍）：武器/配件且有空槽 → 挂单位身上。
+                    // 直接装备优先：武器/配件且有空槽 → 挂单位身上。
                     // **决策八十一补充耐久语义对齐**：已装备同物品 → 授予物补充既有槽位耐久
                     //（新鲜满值相加封顶；已满 → 手牌）；未装备 → 空槽安装
                     var itemData = itemConfig?.GetItemData(itemName);
                     if (equipment != null && itemData != null
                         && (itemData.subType == ItemSubType.Weapon || itemData.subType == ItemSubType.Accessory))
                     {
-                        // 单次安装量（决策八十一追记）：耐久件=配置满耐久、堆叠件=恒 1 层（「每次装备仅装备1个」）
+                        // 单次安装量（决策八十一）：耐久件=配置满耐久、堆叠件=恒 1 层（「每次装备仅装备1个」）
                         int fresh = UnitEquipment.SingleInstallCount(itemName);
                         bool isWeapon = itemData.subType == ItemSubType.Weapon;
                         if (equipment.HasEquipped(itemName))

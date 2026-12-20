@@ -11,7 +11,7 @@ using TMPro;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 快捷面板分件（2026-10-06 用户拍板「左边加上快捷面板，每行显示 角色头像+爆发技能+势力技能，
+    /// 快捷面板分件（「左边加上快捷面板，每行显示 角色头像+爆发技能+势力技能，
     /// 点击该行则选中该角色并丝滑移动相机使其居中；魔神优先排前面，伙伴其次，眷属无需放入；
     /// 需要支持上下滚动」）。
     /// 结构真源=BattleHud.prefab Slots/quick（QuickPanel→QuickScroll→QuickViewport→QuickContent
@@ -55,8 +55,8 @@ namespace GIC.Battle
         }
 
         /// <summary>快捷面板壳寻址（Build 分件 ResolveHudReferences 调；结构真源=prefab，
-        /// 代码只寻址——改摆位/尺寸在编辑器拖槽。**无背景**：2026-10-06 同日目检拍板
-        /// 「该面板不需要背景」——QuickPanel 纯容器无 Image，行件（头像牌/技能键）直接浮在画面上）</summary>
+        /// 代码只寻址——改摆位/尺寸在编辑器拖槽。**无背景**：
+        /// 面板纯容器无 Image，行件（头像牌/技能键）直接浮在画面上）</summary>
         private void ResolveQuickPanel()
         {
             if (!_layoutByKey.TryGetValue("quick", out var def))
@@ -71,7 +71,7 @@ namespace GIC.Battle
                 GICLog.Warn("[BattleHud] 快捷面板滚动壳不完整（需 QuickScroll(ScrollRect)/QuickViewport(RectMask2D)/QuickContent）");
         }
 
-        private GameObject _quickRowPrefab; // 行模板（QuickRow.prefab——2026-10-26 fix-batch2 ①c：壳入 prefab，行高/监听/内容运行时接线）
+        private GameObject _quickRowPrefab; // 行模板（QuickRow.prefab——壳入 prefab，行高/监听/内容运行时接线）
 
         /// <summary>快照驱动刷新（RefreshFromSnapshot 调）：收录→签名比对→重建/就地刷新</summary>
         private void RefreshQuickPanel(BattleSnapshot snapshot)
@@ -88,7 +88,7 @@ namespace GIC.Battle
             UpdateQuickSelectionHighlight();
         }
 
-        /// <summary>收录口径（拍板）：己方单位 ∧ 魔神/伙伴（**眷属不入**）∧ 非协议核心（纯查看键无技能行）；
+        /// <summary>收录口径：己方单位 ∧ 魔神/伙伴（**眷属不入**）∧ 非协议核心（纯查看键无技能行）；
         /// 排序=魔神前/伙伴后 → 活体前/尸体垫底 → 快照序稳定（成员死亡只在同层级内沉底，其余行不动）</summary>
         private List<UnitState> CollectQuickUnits(BattleSnapshot snapshot)
         {
@@ -102,7 +102,7 @@ namespace GIC.Battle
                 var data = TryGetUnitData(u.unitName);
                 if (data == null || data.unitType == UnitType.Building) continue; // 协议核心=纯查看且无爆发/势力技能
                 var tier = TierOfUnit(u);
-                if (tier != UnitTier.Archon && tier != UnitTier.Companion) continue; // 眷属不入（拍板）
+                if (tier != UnitTier.Archon && tier != UnitTier.Companion) continue; // 眷属不入
                 ranked.Add((u, tier == UnitTier.Archon ? 0 : 1, u.isCorpse != 0 ? 1 : 0, idx++));
             }
             return ranked.OrderBy(t => t.tierRank).ThenBy(t => t.alive).ThenBy(t => t.idx)
@@ -145,7 +145,7 @@ namespace GIC.Battle
                 var data = TryGetUnitData(u.unitName);
                 if (data == null) continue;
 
-                // 行模板=QuickRow.prefab（2026-10-26 fix-batch2 ①c：壳件/默认色/无过渡已烘焙——
+                // 行模板=QuickRow.prefab（壳件/默认色/无过渡已烘焙——
                 // 行高/监听/头像与技能图标=运行时数据绑定）
                 var rowGo = Instantiate(_quickRowPrefab, _quickContent, false);
                 rowGo.name = "Quick_" + u.unitId;
@@ -263,7 +263,7 @@ namespace GIC.Battle
                 row.group.alpha = dead ? 0.55f : 1f; // 尸体行整体降透明（头像另有尸体灰染）
                 if (row.avatar != null)
                 {
-                    MissingImageGuard.Assign(row.avatar, data.avatar); // 头像缺失兜底（2026-10-06 全位点接入）
+                    MissingImageGuard.Assign(row.avatar, data.avatar); // 头像缺失兜底
                     row.avatar.color = dead ? Palette.立牌尸体灰 : Color.white; // 尸体灰染（拖动头像盘同款）
                 }
                 if (row.ring != null) // 描环=归属玩家色（执行预览/拖动头像盘同口径；session 门面=Roster 房间色优先）

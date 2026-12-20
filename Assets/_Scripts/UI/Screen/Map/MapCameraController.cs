@@ -9,12 +9,12 @@ namespace GIC.UI
     /// <summary>
     /// 大地图相机控制器（垂直画布正交版，Unity 2D 约定）。
     /// 地图平铺在 XY 竖直平面（z=0），相机沿 -Z 看，rotation 归零：
-    /// - 手势输入：本类=GestureHub 的 surface（docs/24 P2）——Drag(Immediate, ShortTap 复合)+Pinch
-    ///   识别器做全部判定（起手/点击/捏合/双指防抢），本类只做相机响应（拖拽=抓取画布点跟随、
-    ///   捏合=比例式锚定中点缩放、短位移点击=射线检测 3D 锚点分发）；
-    ///   点击判定阈值=GestureMetrics 双档（鼠标 4px/触摸 24px，2026-09-13 全局统一拍板）
+    /// - 手势输入：本类=GestureHub 的 surface（docs/24 ）——Drag(Immediate, ShortTap 复合)+Pinch
+    /// 识别器做全部判定（起手/点击/捏合/双指防抢），本类只做相机响应（拖拽=抓取画布点跟随、
+    /// 捏合=比例式锚定中点缩放、短位移点击=射线检测 3D 锚点分发）；
+    /// 点击判定阈值=GestureMetrics 双档（鼠标 4px/触摸 24px， 全局统一）
     /// - 滚轮缩放：轴输入不进指针流，维持本类 Update 轮询（比例式+平滑缓动）
-    /// - 惯性滑行：快速拖拽松手后按末速度继续平移，指数衰减至停（2026-09-01）
+    /// - 惯性滑行：快速拖拽松手后按末速度继续平移，指数衰减至停
     /// - 边界：注视点按当前可见范围限制在地图矩形内（画面不露出地图外）
     /// - 入场动画：尺寸从倍数回落（快进慢出），期间持有 MapEntering 输入锁（hub 门1 冻结手势）
     /// </summary>
@@ -22,7 +22,7 @@ namespace GIC.UI
     {
         private const float cameraFixedDist = 100f;
 
-        // ── 手势层接线（docs/24 P2）──
+        // ── 手势层接线（docs/24 ）──
         [Autowired] private GestureHub _gestureHub;
         private readonly DragRecognizer _dragRecognizer = new DragRecognizer(DragBeginMode.Immediate, emitShortTap: true);
         private readonly PinchRecognizer _pinchRecognizer = new PinchRecognizer();
@@ -36,7 +36,7 @@ namespace GIC.UI
         [Tooltip("每滚轮一格的缩放比例（0.85 = 每格缩小 15%）。乘法缩放保证任意级别下视觉变化一致，到上下限有明确停顿感")]
         [InspectorName("滚轮缩放步进")]
         [SerializeField, Range(0.5f, 0.99f)] private float scrollStep = 0.85f;
-        [Tooltip("滚轮缩放平滑时间常数（秒）：实际尺寸/注视点向目标指数逼近，越小跟得越紧（0=瞬移）。2026-09-12 反哺自战斗相机，消除滚轮瞬跳")]
+        [Tooltip("滚轮缩放平滑时间常数（秒）：实际尺寸/注视点向目标指数逼近，越小跟得越紧（0=瞬移）。 反哺自战斗相机，消除滚轮瞬跳")]
         [InspectorName("缩放平滑时间常数")]
         [SerializeField, Range(0f, 0.3f)] private float zoomSmoothTau = 0.06f;
 
@@ -75,7 +75,7 @@ namespace GIC.UI
         private Coroutine _entryCoroutine;
         private AnimationCurve _easeCurve;
 
-        // 拖拽状态：_grabGround=抓取画布点（DragTo 跟随基准）；起手/点击/捏合判定全在识别器（docs/24 P2）
+        // 拖拽状态：_grabGround=抓取画布点（DragTo 跟随基准）；起手/点击/捏合判定全在识别器（docs/24 ）
         private Vector2 _grabGround;
 
         // 捏合：起手尺寸快照（比例基准=pinchStartSize×张合比；起手距离/比例在 PinchRecognizer）
@@ -178,7 +178,7 @@ namespace GIC.UI
         private void OnPinchBeganHandler(float startDist, Vector2 midScreenPos)
         {
             _pinchStartSize = _size;
-            _panVelocity = Vector2.zero; // 双指取代单指：掐断滑行（原 touchCount==2 分支同语义）
+            _panVelocity = Vector2.zero; // 双指替代单指：掐断滑行（原 touchCount==2 分支同语义）
         }
 
         private void OnPinchRatioHandler(float ratio, Vector2 midScreenPos)
@@ -189,7 +189,7 @@ namespace GIC.UI
         }
 
         /// <summary>注视点目标同步（拖拽/滑行只直写 _focus：位置由手接管、清其缓动，
-        /// 但**保留尺寸目标**——滑行中滚轮缩放正常生效（2026-09-12 修复：曾把 _targetSize 一并回写，滚轮目标被逐帧抹掉=滑行期缩放灵敏度极低）</summary>
+        /// 但**保留尺寸目标**——滑行中滚轮缩放正常生效（修复： _targetSize 一并回写，滚轮目标被逐帧抹掉=滑行期缩放灵敏度极低）</summary>
         private void SyncFocusTarget()
         {
             _targetFocus = _focus;
@@ -281,22 +281,22 @@ namespace GIC.UI
             if (InputLocks.IsLocked)
             {
                 // 锁期间冻结：识别器由 hub 门1 ForceCancel（Cancelled→复位），此处清速度掐断滑行
-                // 并停掉缩放平滑帧——与原实现"锁期间中断手势与滑行"同语义
+                // 并停掉缩放平滑帧——保持"锁期间中断手势与滑行"语义
                 _panVelocity = Vector2.zero;
                 return;
             }
 
             // 滚轮缩放（轴输入不进指针流，维持轮询）：以鼠标画布点为锚，乘法缩放；
-            // 只写目标值，SmoothZoomFrame 平滑逼近——2026-09-12 平滑化
+            // 只写目标值，SmoothZoomFrame 平滑逼近
             if (Input.mouseScrollDelta.y != 0f && TryGetGroundPoint(Input.mousePosition, out Vector2 anchor))
                 SmoothZoomAtScreenPoint(_targetSize * Mathf.Pow(scrollStep, -Input.mouseScrollDelta.y), anchor);
             SmoothZoomFrame();
             GlideFrame();
         }
 
-        // （HandleMouse/HandleTouch 双轨与手写判定已删——P2 迁移至手势层：鼠标/触摸归一在
-        //  PointerInputPump，起手/点击/捏合判定在 DragRecognizer/PinchRecognizer/GestureHub 门，
-        //  本类只保留上面 OnXxxHandler 的相机响应；docs/24 §5）
+        // （鼠标/触摸输入统一由手势层处理：鼠标/触摸归一在
+        // PointerInputPump，起手/点击/捏合判定在 DragRecognizer/PinchRecognizer/GestureHub 门，
+        // 本类只保留上面 OnXxxHandler 的相机响应；docs/24 §5）
 
         // ==================== 惯性滑行 ====================
 
@@ -333,7 +333,7 @@ namespace GIC.UI
             Vector2 next = ClampFocus(_focus + _panVelocity * dt, _size);
             if ((next - _focus).sqrMagnitude < 1e-10f) { _panVelocity = Vector2.zero; return; } // 边界顶死
             _focus = next;
-            SyncFocusTarget(); // 滑行只接管注视点：保留滚轮尺寸目标（2026-09-12 修复滑行期缩放失灵）
+            SyncFocusTarget(); // 滑行只接管注视点：保留滚轮尺寸目标（修复滑行期缩放失灵）
             _panVelocity *= Mathf.Exp(-glideDamping * dt);
             if (_panVelocity.sqrMagnitude < sqrMin) _panVelocity = Vector2.zero;
             ApplyCameraSetup();
@@ -373,7 +373,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 滚轮平滑缩放：只写目标尺寸与注视点（锚定鼠标画布点），实际值由 SmoothZoomFrame 逐帧逼近——
-        /// 消除滚轮瞬跳（2026-09-12，反哺自战斗相机方案）。多格连滚基于目标值累积，不漂移。
+        /// 消除滚轮瞬跳（反哺自战斗相机方案）。多格连滚基于目标值累积，不漂移。
         /// </summary>
         private void SmoothZoomAtScreenPoint(float newSize, Vector2 anchorXY)
         {
@@ -435,8 +435,8 @@ namespace GIC.UI
                 anchor.HandleClick();
         }
 
-        // （IsPointerOverUI(id)/IsScreenPointOverUI(pos) 已删——UI 命中收编为 GestureHub 门2 唯一实现；
-        //  id 式（单指 Began 帧）+位置式（双指起手兼查既有指）两套实证教训都在 hub，docs/24 §4.4）
+        // （UI 命中由 GestureHub 门2 唯一实现：
+        // id 式（单指 Began 帧）+位置式（双指起手兼查既有指）两套教训都在 hub，docs/24 §4.4）
 
         // ==================== 入场动画 ====================
 

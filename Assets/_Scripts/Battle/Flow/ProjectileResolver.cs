@@ -7,25 +7,24 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 投射物连续命中判定（B5 连续判定体系，docs/22 §11 + docs/18 决策二；**决策九十五 P3 全面 cm 化**
-    /// ——蓝图 §4.4 弹道连续化）：
+    /// 投射物连续命中判定（docs/22 §11 + docs/18 决策二；决策九十五蓝图 §4.4 弹道连续化）：
     /// 命中 = 投射物轨迹接触首个敌方立牌**圆柱**之时，读**命中时刻的连续插值位置**（移动中可被中途命中，
-    /// 所见即所得）；命中点/命中格由 Host 判定后随命令下发（hitX/hitY=毫米千分定点=cm×10——与旧
-    /// 「千分格」数值自洽：1 格=100cm=1000mm，客户端 ÷1000 换算零改动），勿由双端各自推算。
+    /// 所见即所得）；命中点/命中格由 Host 判定后随命令下发（hitX/hitY=毫米千分定点=cm×10——
+    /// 1 格=100cm=1000mm，客户端 ÷1000 换算），勿由双端各自推算。
     ///
-    /// P3 空间模型（蓝图 §3/§4）：发射点=施法者连续位置（厘米，ProjectileEffect.FromXCm/ZCm）；
+    /// 空间模型（蓝图 §3/§4）：发射点=施法者连续位置（厘米，ProjectileEffect.FromXCm/ZCm）；
     /// 方向=自由角千分向量（AimX/AimZ）；速度/射程=厘米单位（默认 800cm/s、2400cm）；敌方轨迹=
     /// ①即时制 tick 移动者（sim.ActiveMovers——A* 剩余 waypoints 外推，含近似：飞行途中路径变更不重算/
-    /// 被挡后实际停更早=P6 观察项）②旧格轨移动者（legacyMovers——P5 旧轨退役前兜底）③静止（快照
+    /// 被挡后实际停更早=观察项）②静止（快照
     /// 连续位置 posX/posZ）。命中域=AoERadius 真圆（命中点为中心半径内敌方；0=单体仅接触命中者——
-    /// 取代旧「同格成员聚合」方形域，蓝图 §4.2）。
+    /// 取代「同格成员聚合」方形域，蓝图 §4.2）。
     ///
     /// 时间轴：施放时刻 t=0 起算；投射物自发射时刻（时轮前摇÷释放速度）起存在，发射前不参与判定。
     /// 只有"位置"读命中时刻；HP/Buff 等状态仍读片前快照（同片并发基石，docs/11 销案）；
-    /// 附着读片内编译视图（反应消耗/新附着随编译序对同片后续命中可见——2026-10-01 双蒸发修复）。
+    /// 附着读片内编译视图（反应消耗/新附着随编译序对同片后续命中可见——双蒸发修复）。
     /// 进入首个虚空格或到达射程时截断；无接触时产出消散
     /// Effect 命令（客户端播飞至尽头）。
-    /// 编译序=命中时刻序（2026-10-01 WYSIWYG 拍板，docs/18 决策二十一）：同段全部投射物先求交收集、
+    /// 编译序=命中时刻序（WYSIWYG，docs/18 决策二十一）：同段全部投射物先求交收集、
     /// 按 (hitT, 施法者 unitId) 排序后逐发编译——双单位多箭按**到达顺序**消耗附着（安柏近+甘雨远
     /// =A1→G1→A2→G2）；同刻平局按 unitId 升序先到先得（枚举序铁律保留给真同时）。
     /// </summary>
@@ -73,7 +72,7 @@ namespace GIC.Battle
             return dx * dx + dz * dz <= (long)radiusCm * radiusCm;
         }
 
-        /// <summary>单位轨迹段（cm 域、float 求交——段内位置恒速线性；与旧 B5 求交数学同族，
+        /// <summary>单位轨迹段（cm 域、float 求交——段内位置恒速线性，
         /// 单机同平台确定性）</summary>
         private struct TrajSeg
         {
@@ -110,9 +109,7 @@ namespace GIC.Battle
                 if (mover.Unit == null || string.IsNullOrEmpty(mover.UnitId)) continue;
                 trajectories[mover.UnitId] = BuildCmMoverTrajectory(sim, mover);
             }
-            // （旧格轨 legacyMovers 轨迹源已删除——2026-11-09 残留清理批：P5 已移植、恒空集防御期关闭）
-
-            // 两遍法·命中时刻序（2026-10-01 WYSIWYG 拍板，docs/18 决策二十一）：先求交收集全部接触
+            // 两遍法·命中时刻序（WYSIWYG，docs/18 决策二十一）：先求交收集全部接触
             // 时刻，排序后逐发编译——双单位多箭按到达顺序消耗附着（A1→G1→A2→G2）。
             // 求交彼此独立（投射物互不遮挡、尸体也算判定、目标位置只读移动轨迹）——先求交不改
             // 任何单发的命中结果，只改编译序；seq=产出序尾键（List.Sort 不稳定，同刻同施法者兜底）
@@ -128,7 +125,7 @@ namespace GIC.Battle
                     new Vector2Int(projectile.AimX, projectile.AimZ), maxRangeCm, speedCm);
 
                 // 敌方按 unitId 升序（含尸体——尸体完全算判定，docs/05 §5.4；先到先得取最早接触）。
-                // 敌我=TeamType 口径（2026-09-25 三轮审查 C2：2v2 下不再把队友单位算进命中筛选）
+                // 敌我=TeamType 口径（2v2 下不把队友单位算进命中筛选）
                 var casterTeam = sim.GetTeamOf(projectile.PlayerId);
                 var enemies = new List<UnitState>();
                 foreach (var state in sliceSnapshot.MainWorldUnits()) // 主世界域单源（灵魂维度隔离判据收口）
@@ -140,7 +137,7 @@ namespace GIC.Battle
                 UnitState first = null;
                 foreach (var enemy in enemies)
                 {
-                    // per-enemy 受击半径（协议核心批 2026-09-29）：技能声明 hitDiameter 覆写优先
+                    // per-enemy 受击半径：技能声明 hitDiameter 覆写优先
                     //（per-skill 判定圆柱，替代语义保持既有行为）；否则按该单位自身受击圆柱
                     //（默认 0.5 格；协议核心 0.8——大目标接触距离更远=易命中，攻城手感）
                     float radiusCm = HitRadiusCm(projectile.Diameter, BattleMetrics.CylinderDiameterOf(enemy));
@@ -156,9 +153,9 @@ namespace GIC.Battle
 
                 if (first == null)
                 {
-                    // 消散：飞至虚空边界或射程上限。消散点定点下发（hitX/hitY=毫米=cm×10——与旧
-                    // 千分格数值自洽，客户端 ÷1000 零改动），value=最大飞行厘米数作兜底
-                    //（客户端 hitX/hitY 为 0 时按方向飞——语义随 P3 改 cm，正常路径恒有定点不触发）；
+                    // 消散：飞至虚空边界或射程上限。消散点定点下发（hitX/hitY=毫米=cm×10，
+                    // 客户端 ÷1000 换算），value=最大飞行厘米数作兜底
+                    //（客户端 hitX/hitY 为 0 时按方向飞，正常路径恒有定点不触发）；
                     // launchMs=发射时刻（客户端延迟起飞）
                     var vanishCmd = BattleCommand.Effect(projectile.AttackerUnitId, 0, 0,
                         BattleCommand.EffectKindProjectileVanish,
@@ -166,10 +163,10 @@ namespace GIC.Battle
                     vanishCmd.hitX = line.EndMm.x;
                     vanishCmd.hitY = line.EndMm.y;
                     vanishCmd.launchMs = Mathf.RoundToInt(launch * 1000f);
-                    // 投射物元素（箭矢染色单源 2026-09-28）：与命中 Damage.metadata 同口径——
+                    // 投射物元素（箭矢染色单源）：与命中 Damage.metadata 同口径——
                     // 丘丘人借凯亚霜袭时消散箭也是冰色，非施法者物理灰
                     vanishCmd.reactionKind = (int)SkillHitResolver.ResolveProjectileElement(sim, projectile.Action);
-                    // 箭矢视觉高度（2026-10-05 对齐动画松弦位）：发射声明透传千分下发，客户端消散箭同高
+                    // 箭矢视觉高度（对齐动画松弦位）：发射声明透传千分下发，客户端消散箭同高
                     vanishCmd.arrowHeightY = Mathf.RoundToInt(projectile.Height * 1000f);
                     vanishes.Add(vanishCmd);
                     continue;
@@ -180,7 +177,7 @@ namespace GIC.Battle
                 float hitT = launch + hitAge;
 
                 // 真圆 AoE 域（蓝图 §4.2）：命中点为中心、AoERadiusCm 半径内的敌方（读各自命中时刻
-                // 位置——移动中的敌人按命中瞬间位置判定）；0=单体（仅接触命中者）。取代旧「同格成员
+                // 位置——移动中的敌人按命中瞬间位置判定）；0=单体（仅接触命中者）。取代「同格成员
                 // 聚合」方形域
                 var members = new List<UnitState>();
                 if (projectile.AoeRadiusCm > 0)
@@ -206,11 +203,11 @@ namespace GIC.Battle
             {
                 foreach (var enemy in contact.members)
                 {
-                    // hitT=接触时刻随效应下发（「命中时才给」2026-09-25：战技获能/命中治疗到点应用）
+                    // hitT=接触时刻随效应下发（「命中时才给」：战技获能/命中治疗到点应用）
                     var hitEffects = SkillHitResolver.Hit(sim, contact.projectile.Action, sliceSnapshot, enemy.unitId,
                         contact.projectile.AttackPercent, ProjectileRule.LineDelivery, contact.projectile.FromCell,
                         contact.hitPointCm.x, contact.hitPointCm.y, contact.launch, contact.hitT, firstContact: enemy == contact.first);
-                    // 箭矢视觉高度透传（2026-10-05 对齐动画松弦位）：发射声明 → 命中产物，
+                    // 箭矢视觉高度透传（对齐动画松弦位）：发射声明 → 命中产物，
                     // 随 Damage 命令千分下发（纯视觉参数，判定圆柱与世界高度无关零影响）
                     foreach (var e in hitEffects)
                         if (e is DamageEffect dmg) dmg.ProjectileHeightY = contact.projectile.Height;
@@ -223,7 +220,7 @@ namespace GIC.Battle
 
         /// <summary>即时制 tick 移动者轨迹：起点=当前连续位置，沿剩余 waypoints 折线推进
         ///（速度=SpeedCmPerSecond 恒速）；走完=终点静止尾段。近似口径：A* 路径变更不重算、
-        /// 被挡停更早不预知（P6 观察项）——单机 AI 局精度足</summary>
+        /// 被挡停更早不预知（观察项）——单机 AI 局精度足</summary>
         private static List<TrajSeg> BuildCmMoverTrajectory(BattleSimState sim, RTSMoveState mover)
         {
             var segs = new List<TrajSeg>();
@@ -271,8 +268,8 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 自发射起到接触的时间（无接触=float.MaxValue）。旧 B5 二次方程求交数学
-        /// 直译到 cm 域：逐轨迹段开窗（段内两者速度恒定 → 相对位移线性 → |A+V·τ|²=r² 二次方程求
+        /// 自发射起到接触的时间（无接触=float.MaxValue）。二次方程求交数学
+        /// 直化到 cm 域：逐轨迹段开窗（段内两者速度恒定 → 相对位移线性 → |A+V·τ|²=r² 二次方程求
         /// 小根=最早进入时刻）；t∈[0, launch) 投射物不存在（前摇期），该窗口段直接跳过。
         /// 窗口起点取段与 launch 的较晚者（单位起点位置按窗口起点精确插值）。
         /// </summary>

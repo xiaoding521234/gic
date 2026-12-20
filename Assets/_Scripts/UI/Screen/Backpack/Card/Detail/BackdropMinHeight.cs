@@ -4,7 +4,7 @@ namespace GIC.UI
 {
     /// <summary>背景板最小渲染高度 — Backdrop 高度随内容伸缩（顶贴头部块底、底=内容底+余量），
     /// 短内容卡（如两行描述的物品）自然高度过矮难看；本组件把高度钳到最小值
-    /// （2026-10-09 拍板：至少 1 个立绘块高度）。挂在 Backdrop 上；父（Content）尺寸变化钩子自动重算，幂等收敛。</summary>
+    /// （至少 1 个立绘块高度）。挂在 Backdrop 上；父（Content）尺寸变化钩子自动重算，幂等收敛。</summary>
     public class BackdropMinHeight : MonoBehaviour
     {
         [Header("背景板最小高度")]

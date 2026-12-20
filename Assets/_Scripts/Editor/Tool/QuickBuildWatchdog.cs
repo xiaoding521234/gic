@@ -11,7 +11,7 @@ using GIC.Framework;
 namespace GIC.Editor
 {
     /// <summary>
-    /// 构建看门狗——「Detecting Android SDK 停摆」自愈（2026-10-15/17 三例实证的 dl.google.com CDN 间歇坏连接病）。
+    /// 构建看门狗——「Detecting Android SDK 停摆」自愈（dl.google.com CDN 间歇坏连接）。
     ///
     /// 机制（构建期间主线程被 BuildPlayer 占死，唯一能自救的就是本后台线程）：
     /// 1. 构建开始时快照现存 java 进程为基线；基线之后新出现的第一个 java = SDK 检测步的 sdkmanager
@@ -36,7 +36,7 @@ namespace GIC.Editor
         private const double CPU观察窗秒 = 60.0;
         private const double 窗内CPU增长上限秒 = 0.5;
         private const double 弹窗等待上限秒 = 120.0;
-        private const string 引擎失败弹窗标题 = "Build failure";   // AndroidPostProcessor catch 块原生弹窗（2026-10-17 实证为英文标题；勿加「构建失败」——那是 QuickAPKBuilder 自己的结果框，须留给用户看）
+        private const string 引擎失败弹窗标题 = "Build failure";   // AndroidPostProcessor catch 块原生弹窗（实测为英文标题；勿加「构建失败」——那是 QuickAPKBuilder 自己的结果框，须留给用户看）
 
         // ==================== 状态（volatile / 换引用） ====================
         private static volatile bool _active;

@@ -5,8 +5,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 元素反应效应（2026-09-22 接线）：反应发生的事实载体——融化此前只有"更大的伤害数字"无事件、
-    /// 冻结只有 ApplyBuff 无反应语义，客户端无从表现反应。产出 Reaction 命令（快照自愈外的即时通道）
+    /// 元素反应效应：反应发生的事实载体——客户端另需 Reaction 命令表现反应（快照自愈外的即时通道）
     /// </summary>
     public class ReactionEffect : BattleEffect
     {
@@ -23,7 +22,7 @@ namespace GIC.Battle
         public float HitSeconds;
 
         /// <summary>从附着侧消耗的层数（决策七十四：应用层按此减层——剩余层仍附着；
-        /// 等层=清附着〔决策二十五零残留〕；默认 1=存量单层行为不变）</summary>
+        /// 等层=清附着〔决策二十五零残留〕；默认 1=单层行为）</summary>
         public int ConsumedLayers = 1;
 
         public ElementType ElementAfterReaction;

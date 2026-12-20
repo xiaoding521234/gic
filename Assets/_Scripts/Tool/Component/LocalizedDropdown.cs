@@ -18,10 +18,10 @@ namespace GIC.Tool
         private TMP_Dropdown dropdown;
         private List<string> currentOptions = new List<string>();
 
-        /// <summary>TMP_Dropdown 惰性获取（2026-08-27 根治 inactive 面板条目失效）：
-        /// 旧实现仅 Awake 缓存——非激活面板（SettingsScreen 各分栏克隆体）里的 Awake 从未跑，
-        /// dropdown 恒 null → RefreshOptions/SetOptionsFromEntries/SetValueWithoutNotify 静默跳过
-        /// → 选项不重建/监听不挂/点了没反应（2026-08-27 派蒙形态下拉首测踩坑实证）。
+        /// <summary>TMP_Dropdown 惰性获取（解决 inactive 面板条目失效）：
+        /// 非激活面板（SettingsScreen 各分栏克隆体）里的 Awake 不会运行，
+        /// 若只在 Awake 缓存，dropdown 恒为 null → RefreshOptions/SetOptionsFromEntries/SetValueWithoutNotify 静默跳过
+        /// → 选项不重建/监听不挂/点了没反应。
         /// RequireComponent 保证组件在则 TMP 必在，GetComponent 廉价安全。</summary>
         private TMP_Dropdown Dd => dropdown != null ? dropdown : (dropdown = GetComponent<TMP_Dropdown>());
 
@@ -69,8 +69,8 @@ namespace GIC.Tool
             Dd.AddOptions(options);
 
             // 恢复选中值——必须走 WithoutNotify：Dd.value 的 setter 每次都 Invoke onValueChanged
-            // （值不变也发）。2026-08-28 实证危害：设置界面各分栏面板首次激活时本组件 Start 才跑，
-            // RefreshOptions 误触发下拉回调——派蒙形态下拉"点开派蒙栏目就热切换形态"即此路径。
+            // （值不变也发）。设置界面各分栏面板首次激活时本组件 Start 才跑，
+            // RefreshOptions 若误触发下拉回调——派蒙形态下拉"点开派蒙栏目就热切换形态"即此路径。
             if (currentValue >= 0 && currentValue < options.Count)
                 Dd.SetValueWithoutNotify(currentValue);
             else

@@ -41,7 +41,7 @@ namespace GIC.Framework
         /// <summary>房间权威地图变化（服务器记录+广播 UpdateRoomInfoEvent 后触发；UI 同步下拉/预览）</summary>
         public event Action<string> OnRoomMapChanged;
 
-        // ==================== 房间状态（服务器权威，2026-10-11 联机批） ====================
+        // ==================== 房间状态（服务器权威） ====================
 
         /// <summary>房间当前权威地图资产名（host 下拉选图经 SetMapRequestEvent 写入；各端经
         /// UpdateRoomInfoEvent 同步）。初始=默认图。</summary>
@@ -158,8 +158,8 @@ namespace GIC.Framework
                     EventBusHub.Instance.PublishToPlayer(playerID, new AddPlayerEvent { PlayerInfo = player });
             }
 
-            // 3. 同步房间权威地图（加入即知当前选图——下拉/预览就位，2026-10-11 联机批；
-            //    老端不掉线重连时也拿得到）
+            // 3. 同步房间权威地图（加入即知当前选图——下拉/预览就位；
+            // 不掉线重连时也拿得到）
             EventBusHub.Instance.PublishToPlayer(playerID,
                 new UpdateRoomInfoEvent { MapConfigName = RoomMapConfigName });
 
@@ -183,9 +183,9 @@ namespace GIC.Framework
             EventBusHub.Instance.Send(new RemovePlayerEvent { TargetPlayerID = playerID });
         }
 
-        // ==================== 颜色/队伍分配（2026-10-11 联机批改良） ====================
+        // ==================== 颜色/队伍分配 ====================
 
-        /// <summary>首个未占用颜色（旧按人数取模在玩家换色后必撞色；全满回落取模兜底）</summary>
+        /// <summary>首个未占用颜色（按人数取模在玩家换色后必撞色；全满回落取模兜底）</summary>
         private PlayerColor GetNextAvailableColor()
         {
             var used = playerManager.GetUsedColors();
@@ -212,7 +212,7 @@ namespace GIC.Framework
             return a <= b ? TeamType.A : TeamType.B;
         }
 
-        // ==================== AI 玩家（2026-10-11 联机批） ====================
+        // ==================== AI 玩家 ====================
 
         /// <summary>
         /// 登记一名 AI 玩家（服务器侧；host 经 AddAIPlayerRequestEvent 触发）：
@@ -235,7 +235,7 @@ namespace GIC.Framework
                 EventBusHub.Instance.Send(new AddPlayerEvent { PlayerInfo = info });
         }
 
-        // ==================== 客户端卡组上报存储（B7 LAN 批） ====================
+        // ==================== 客户端卡组上报存储 ====================
 
         private BattleStartExchange _battleExchange;
 
@@ -294,7 +294,7 @@ namespace GIC.Framework
         {
             // owner 登记制：一行退订 SubscribeEvents 中登记的全部订阅
             // 注意：仅供应用关闭时调用。EventHandler 常驻订阅（CanHandle 有 NetworkServer.active / Source==Network 守卫），
-            // 若在断线时调用会导致重连后名册不再同步（2026-08-15 修复的 bug）。
+            // 若在断线时调用会导致重连后名册不同步。
             EventBusHub.Instance?.UnsubscribeOwner(this);
         }
 
@@ -478,7 +478,7 @@ namespace GIC.Framework
             }
         }
 
-        /// <summary>AI 玩家配置请求（2026-10-12 选择器批）：host 在 AI 行点选难度/人格——
+        /// <summary>AI 玩家配置请求：host 在 AI 行点选难度/人格——
         /// 沿 PlayerInfoUpdateRequestHandler 家族（改 PlayerInfo→广播 UpdatePlayerInfoEvent）</summary>
         private class SetAIConfigHandler : PlayerInfoUpdateRequestHandler<SetAIConfigRequestEvent>
         {

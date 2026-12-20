@@ -4,7 +4,7 @@ using UnityEngine;
 namespace GIC.Data
 {
     /// <summary>
-    /// 血条颜色模式（2026-10-15 拍板「设置界面新类别战斗：血条颜色双选项」）：
+    /// 血条颜色模式（设置界面战斗类别：血条颜色双选项）：
     /// 三色=默认（参照王者荣耀：自己的单位绿/队友全蓝/敌人全红——玩家不用记忆哪些颜色是队友）；
     /// 玩家色=归属玩家色。血条填充、立牌外纸边和选中弧光共用底色，底座不变。
     /// 存档存 int（SaveSettings.hpBarColorMode，
@@ -17,7 +17,7 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 战斗视觉统一配色（2026-09-18 统一化批次建立，收口前配色字面量散落 BattleHud/BattlePlayer/UnitView 三文件且同语义不同值）。
+    /// 战斗视觉统一配色（收口配色字面量，避免散落多处且同语义不同值）。
     /// 队伍色（底座/队列框/accent）与血条色分列——同单位「阵营红底盘 + 血红条」是两套语义非漂移；
     /// 改战斗观感基调一律改本资产，勿在代码里写新字面量（docs/14 §63）。
     /// 通过 ConfigManager 加载；静态入口 Instance 供非注入上下文调用（ElementFactionConfig 同款模式）。
@@ -34,7 +34,7 @@ namespace GIC.Data
         public Color 血条三色_队友 = new Color(0.46f, 0.70f, 0.86f, 1f);
         public Color 血条三色_敌方 = new Color(0.86f, 0.51f, 0.48f, 1f);
 
-        [Header("玩家配色（2026-09-29 执行预览拍板：头像描环按「归属玩家」染色——本端视角我=蓝、我队"
+        [Header("玩家配色（头像描环按「归属玩家」染色——本端视角我=蓝、我队"
                 + "队友=绿、敌队玩家按序=红/紫…；数组式可扩 3v3。只新预览消费，队伍色口径（立牌底座等）不动）")]
         public List<Color> 我方玩家色 = new List<Color>
         {
@@ -54,29 +54,29 @@ namespace GIC.Data
 
         [Header("反馈数字")]
         public Color 伤害红 = new Color(1f, 0.3f, 0.25f);
-        [Tooltip("治疗数字色（2026-10-01 网检对齐原神：治疗数字=黄绿 #BCFF37，非纯绿）")]
+        [Tooltip("治疗数字色（对齐原神：治疗数字=黄绿 #BCFF37，非纯绿）")]
         public Color 治疗绿 = new Color(0.737f, 1f, 0.216f);
-        [Tooltip("反应伤害数字色——蒸发（2026-10-01 二次拍板「原神里反应都有自己的颜色」：每反应独立色勿共用——基准=官方反应图标双色调实测〔biligame 官方 wiki，webrefs/damage-number-colors〕：蒸发图标=火橙#CA6841+水青#51CAF1；双色调直混落紫灰带且与雷淡紫撞色，故按母元素冷暖拆分=亮品红/蒸汽粉 #FF66D9）")]
+        [Tooltip("反应伤害数字色——蒸发（每反应独立色勿共用——基准=官方反应图标双色调实测〔biligame 官方 wiki，webrefs/damage-number-colors〕：蒸发图标=火橙#CA6841+水青#51CAF1；双色调直混落紫灰带且与雷淡紫撞色，故按母元素冷暖拆分=亮品红/蒸汽粉 #FF66D9）")]
         public Color 反应蒸发色 = new Color(1f, 0.40f, 0.851f);
         [Tooltip("反应伤害数字色——融化（图标=火橙#CB6A43+冰青#448E99 双色调；与蒸发拆冷暖=珊瑚红/融灼暖红 #FF6A5A——火融冰意象，与火数字橙 #FF9B00 可区分）")]
         public Color 反应融化色 = new Color(1f, 0.416f, 0.353f);
-        [Tooltip("反应伤害数字色——冻结（冰晶蓝 #5A8CFF——冻结图标=冰蓝#4BABC4+深蓝#2957AD，取比水数字更深的蓝以区分；冻结数字带名+带反应色=2026-10-01 三次拍板「反应名都应该加上」）")]
+        [Tooltip("反应伤害数字色——冻结（冰晶蓝 #5A8CFF——冻结图标=冰蓝#4BABC4+深蓝#2957AD，取比水数字更深的蓝以区分；冻结数字带名+带反应色=反应名都应加上）")]
         public Color 反应冻结色 = new Color(0.353f, 0.549f, 1f);
-        [Tooltip("反应伤害数字色——超导（决策七十四实装：长春花蓝紫 #B4B4FF——超导图标双色调=冰青#428C97×雷紫#703FBF/#D59EF8〔webrefs/damage-number-colors 实测〕，与 Baity #B4B4FF 互证；比冻结深冰蓝更亮更紫、比雷淡紫 #E19BFF 更蓝=三向互异）")]
+        [Tooltip("反应伤害数字色——超导（长春花蓝紫 #B4B4FF——超导图标双色调=冰青#428C97×雷紫#703FBF/#D59EF8〔webrefs/damage-number-colors 实测〕，与 Baity #B4B4FF 互证；比冻结深冰蓝更亮更紫、比雷淡紫 #E19BFF 更蓝=三向互异）")]
         public Color 反应超导色 = new Color(0.706f, 0.706f, 1f);
-        [Tooltip("采集数字色（docs/47 资源点批，2026-10-27）：摩拉堆采集「+N」飘字=摩拉亮暖金 #FFD65E"
+        [Tooltip("采集数字色（docs/47）：摩拉堆采集「+N」飘字=摩拉亮暖金 #FFD65E"
                 + "——比岩淡金 #FFCC66 更亮更黄=摩拉钱袋意象、与伤害数字族互异")]
         public Color 采集摩拉色 = new Color(1f, 0.837f, 0.369f);
         [Tooltip("原神式伤害数字（BattleDamageNumbers）的黑描边色")]
         public Color 伤害数字描边色 = new Color(0.04f, 0.03f, 0.03f, 0.85f);
-        [Tooltip("头顶条元能填充色（BattleOverheadBars 元能条，2026-09-24；09-25 目检拍板改白色）")]
+        [Tooltip("头顶条元能填充色（BattleOverheadBars 元能条，白色）")]
         public Color 元能条色 = new Color(0.95f, 0.95f, 0.95f);
 
-        [Header("头顶命座徽章（2026-10-06 拍板：血条上方命座数字小背景——#39444F 不透明 80%；满命彩色渐变=运行时 HSV 循环非资产色）")]
-        [Tooltip("命座徽章背景色（拍板色 #39444F，alpha=0.8）")]
+        [Header("头顶命座徽章（血条上方命座数字小背景——#39444F 不透明 80%；满命彩色渐变=运行时 HSV 循环非资产色）")]
+        [Tooltip("命座徽章背景色（#39444F，alpha=0.8）")]
         public Color 命座背景色 = new Color(0.224f, 0.267f, 0.310f, 0.8f);
 
-        [Header("伤害数字元素色（2026-10-01 网检对齐原神：数字=亮彩霓虹风、显著亮于元素主题色——图标用 ElementFactionConfig、箭矢用下方「箭矢元素色」段〔2026-10-04 起分家〕勿混——白=物理/橙=火/青=水/冰青=冰/淡紫=雷/薄荷=风/淡金=岩/黄绿=草；基准=社区原神复刻 Baity mod 实测色系）")]
+        [Header("伤害数字元素色（对齐原神：数字=亮彩霓虹风、显著亮于元素主题色——图标用 ElementFactionConfig、箭矢用下方「箭矢元素色」段勿混——白=物理/橙=火/青=水/冰青=冰/淡紫=雷/薄荷=风/淡金=岩/黄绿=草；基准=社区原神复刻 Baity mod 实测色系）")]
         [Tooltip("物理伤害数字=纯白 #FFFFFF（原神物理数字白）")]
         public Color 伤害数字物理色 = new Color(1f, 1f, 1f);
         [Tooltip("火伤害数字=橙 #FF9B00（原神火数字是橙而非红——元素主题火红勿用于数字）")]
@@ -96,12 +96,12 @@ namespace GIC.Data
         [Tooltip("光伤害数字（GIC 自定——原神无光元素，取淡暖金白）")]
         public Color 伤害数字光色 = new Color(1f, 0.95f, 0.72f);
 
-        [Header("箭矢元素色（2026-10-04 拍板「箭矢的颜色应当为红色」——箭矢表现色与元素主题色分家：")]
-        [Header("主题火红 #EF5350 染白箭观感偏粉不被读作红（主题色≠表现色二次实证，色板结构同「伤害数字元素色」先例）；")]
+        [Header("箭矢元素色（箭矢颜色为红色——箭矢表现色与元素主题色分家：")]
+        [Header("主题火红 #EF5350 染白箭观感偏粉不被读作红（色板结构同「伤害数字元素色」）；")]
         [Header("消费=BattlePlayer.ResolveArrowTint 单源（命中箭/消散箭/箭雨落箭三路）；未列元素回落主题色")]
         [Tooltip("物理箭矢=主题灰白同值")]
         public Color 箭矢物理色 = new Color(0.729f, 0.729f, 0.729f);
-        [Tooltip("火箭矢=饱和正红 #F23829（2026-10-04 拍板：安柏箭矢应为红色）")]
+        [Tooltip("火箭矢=饱和正红 #F23829（安柏箭矢为红色）")]
         public Color 箭矢火色 = new Color(0.949f, 0.22f, 0.16f);
         [Tooltip("水箭矢=主题亮青蓝同值")]
         public Color 箭矢水色 = new Color(0.314f, 0.635f, 0.937f);
@@ -118,7 +118,7 @@ namespace GIC.Data
         [Tooltip("光箭矢=主题淡暖金白同值")]
         public Color 箭矢光色 = new Color(0.976f, 0.925f, 0.612f);
 
-        [Header("投射物（箭矢素材缺失时的白色光条占位兜底——正式箭矢已落地 2026-09-28，运行时元素色染色不走此色）")]
+        [Header("投射物（箭矢素材缺失时的白色光条占位兜底，运行时元素色染色不走此色）")]
         public Color 箭矢占位色 = new Color(0.98f, 0.93f, 0.80f, 1f);
 
         [Header("HUD 基调")]
@@ -127,12 +127,12 @@ namespace GIC.Data
         public Color 高亮金 = new Color(0.83f, 0.74f, 0.56f, 0.55f);
         public Color 按钮底盘 = new Color(0.10f, 0.09f, 0.07f, 0.92f);
 
-        [Header("瞄准高亮（青芯+内嵌黑边色块：可选且推荐=原神 Hydro 系青蓝 / 可选但不推荐=红；不可选=无提示。2026-09-23 分色拍板；09-24 视觉定稿=青蓝（白/金两试色已废）+每格向内黑边")]
+        [Header("瞄准高亮（青芯+内嵌黑边色块：可选且推荐=原神 Hydro 系青蓝 / 可选但不推荐=红；不可选=无提示。青蓝+每格向内黑边）")]
         public Color 瞄准推荐色 = new Color(0.30f, 0.76f, 0.95f, 0.8f);
         public Color 瞄准不推荐色 = new Color(1f, 0.3f, 0.25f, 0.8f);
-        [Tooltip("瞄准待定金格（2026-09-26 拍板：点可选格不立即提交——变金待定、完成选择按钮确认；原神风格金色）")]
+        [Tooltip("瞄准待定金格（点可选格不立即提交——变金待定、完成选择按钮确认；原神风格金色）")]
         public Color 瞄准已选色 = new Color(0.96f, 0.79f, 0.27f, 0.85f);
-        [Tooltip("瞄准悬停格（2026-10-06 拍板：点击式瞄准鼠标停留可选格=该格提亮预览；金格优先于悬停。2026-10-15 四轮拍板「单个格子颜色变化对齐方向带」：45%→85% 不透明度——45% 淡奶洗在格子上读不出「变白」（带上靠 chevron 反差才显），提到与已选金同档让悬停白在格子/方向带两处一致清晰）")]
+        [Tooltip("瞄准悬停格（点击式瞄准鼠标停留可选格=该格提亮预览；金格优先于悬停。单个格子颜色变化对齐方向带：85% 不透明度——与已选金同档，让悬停白在格子/方向带两处一致清晰）")]
         public Color 瞄准悬停色 = new Color(1f, 1f, 1f, 0.85f);
 
         [Header("立牌状态")]
@@ -141,7 +141,7 @@ namespace GIC.Data
         public Color 受击闪红 = new Color(1f, 0.35f, 0.3f);
         public Color 名字尸体灰 = new Color(0.5f, 0.5f, 0.5f, 0.85f);
 
-        [Tooltip("灵魂蓝（决策九十一，2026-10-25）：地脉灵魂立牌 tint/柔光晕/灵魂血条填充/衰减数字四链同源——半透明冰蓝（RGB 全值=tint 基色，不透明度由各消费方自定：立牌 tint 由 BattlePlayer 灵魂立牌不透明度 字段乘、光晕/条/数字直接用本色的 a 通道需乘各自强度）")]
+        [Tooltip("灵魂蓝（地脉灵魂立牌 tint/柔光晕/灵魂血条填充/衰减数字四链同源——半透明冰蓝（RGB 全值=tint 基色，不透明度由各消费方自定：立牌 tint 由 BattlePlayer 灵魂立牌不透明度 字段乘、光晕/条/数字直接用本色的 a 通道需乘各自强度）")]
         public Color 灵魂蓝 = new Color(0.45f, 0.72f, 1f, 1f);
 
         private static BattlePalette _instance;

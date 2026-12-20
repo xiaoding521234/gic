@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace GIC.Editor.Retarget
 {
     /// <summary>
-    /// 手指方向审计（2026-08-23 手指病灶排查）：数值定位"所有动作手指不对"。
+    /// 手指方向审计：数值定位"所有动作手指不对"。
     /// 三段对比：GI 源（Standby f0 参考姿势 + 逐 key 帧）vs MMD 绑定姿势 vs MMD 输出 _MMD clip。
     /// 指标：①指节弯曲角（旋转不变量，跨骨架直接可比）②第一节骨段方向误差（R⁻¹ 共轭）
     /// ③中节关节位置误差（align 映射，mm）④掌心法向对比 ⑤GI 源手指活动度（源数据有没有动）。
@@ -212,7 +212,7 @@ namespace GIC.Editor.Retarget
                     string wSeg = "", wSeg2 = "", wPos = "", wAct = "";
                     foreach (var t in tl)
                     {
-                        // 无曲线骨残留陷阱（2026-08-24 实证）：多数 clip 缺 R环指/小指（Finger3/31/4/41）曲线，
+                        // 无曲线骨残留陷阱：多数 clip 缺 R环指/小指（Finger3/31/4/41）曲线，
                         // AnimationMode 只采样有曲线骨，无曲线骨残留上一 clip 采样末态——曾致 8 clip 报
                         // 恒定 61.2°/140.9° 假误差（残留态 vs 输出）。管线语义 = 无曲线骨回退 Standby f0 局部
                         //（giRefRot），故每帧先回 Standby 参考姿势再采样目标 clip，与管线逐字对齐。

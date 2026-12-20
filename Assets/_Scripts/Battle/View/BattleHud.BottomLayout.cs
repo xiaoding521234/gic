@@ -4,11 +4,11 @@ using UnityEngine.UI;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 底部手牌区布局（2026-12-20 改版）：炼金台与牌库固定在屏幕底部中间；标准手牌贴炼金台左侧向左展开；
+    /// 底部手牌区布局：炼金台与牌库固定在屏幕底部中间；标准手牌贴炼金台左侧向左展开；
     /// 商店区贴牌库右侧；手牌预告贴手牌区左下角、商店预告贴商店区右下角。
     /// 采用 Unity 自带布局组件驱动（HorizontalLayoutGroup + ContentSizeFitter）：
     /// CenterPlates=炼金台+牌库居中；HandCluster=手牌预告+手牌（右缘锚定、向左自动扩展）；
-    /// RightCluster=商店区+商店预告（左缘锚定、向右自动扩展）。手牌扩充时预告区由布局组自动让位，不再手写坐标。
+    /// RightCluster=商店区+商店预告（左缘锚定、向右自动扩展）。手牌扩充时预告区由布局组自动让位，无需手写坐标。
     /// </summary>
     public partial class BattleHud
     {

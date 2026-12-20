@@ -23,7 +23,7 @@ namespace GIC.Editor.Retarget
     /// v5 位置+方向双硬对齐=过约束，骨长被压短皮肤绷紧（"腿僵硬+腰前翘"实测）。v6 只传关节角
     /// （标准 retarget 方程），比例差由 MMD 自身骨长吸收，皮肤全程零形变。
     /// v7 全骨驱动：代表骨之外的辅助骨（裙摆D链/肩P肩C/捻骨/上半身1等，承载大量皮肤权重）
-    /// 不再保持绑定，改为 restW f0 刚体栈基准 + 自身映射目标的动画增量（同目标父子增量自动
+    /// 以 restW f0 刚体栈基准 + 自身映射目标的动画增量（同目标父子增量自动
     /// 抵消，异目标成相对运动）——否则主骨架摆悬空姿势而裙摆腰腹皮肤纹丝不动（僵硬病灶）。
     /// v7.2 躯干骨（腰/上半身/上半身2/首）姿势参考方向改"指向头骨"：Biped Pelvis→Spine 骨段
     /// 带水平前倾分量（Max 约定），按骨段对齐=整躯干前倾（"肚子前翘"实测）；指向链终端头骨
@@ -31,19 +31,19 @@ namespace GIC.Editor.Retarget
     /// v8 捻骨（腕捩/手捩）废弃 v4 世界 Slerp 插值：MMD 手臂链绑定相邻骨为反相对齐（179.9°
     /// 约定），世界插值捋成同向 → 捻骨翻转 ~170° 蒙皮折叠（"每臂三处塌缩"实测）；并入跟随骨
     /// 公式后绑定 180° 结构天然保住。
-    /// v14 跟随骨 Δ_rel 回退为绝对世界追踪（2026-08-23 晚）：qWant 是绝对世界旋转
+    /// 跟随骨 Δ_rel 用绝对世界追踪：qWant 是绝对世界旋转
     ///（解局部 lr=pw⁻¹·qWant 已除父世界），v13 的 Δ(自身)·Δ(父)⁻¹ 叠上 腰キャンセル→Thigh
     /// 映射后 足D 的 Δ_rel≡单位——大腿段冻结在 f0，盆骨摇摆不传给腿（双腿侧漂实测）。
     /// v15 D 链腿骨（足D/ひざD/足首D）并入代表骨：腿部蒙皮全在 D 链，跟随公式不穿 f0
     /// 姿势基准（restW=绑定栈）致待机腿恒为绑定直棍（偏 GI 源 ~37° 常量+脚踝 15cm）；
     /// 足D→ひざD→足首D ↔ Thigh→Calf→Foot 单链语义干净，qPose 方向对齐后全程精确跟踪
     ///（腿部方向审计 D 链误差 0°，仅 GI 源符号跳变帧为审计伪影）。
-    /// v20 手指双约束重建（2026-08-24 根治全 clip"掐爪"）：v17 LookRotation(绑定骨段, 掌背)
+    /// 手指双约束重建（消除全 clip"掐爪"）：LookRotation(绑定骨段, 掌背)
     /// 整体替换手指骨世界旋转——Blender 导出的 MMD 手指子骨局部偏移沿 local+Y，替换后骨段被
     /// 掰 ~90° 折成掐爪（实测根节弯 76-85° vs GI 22-49°）。
     /// 正解 qPose = F2·F1⁻¹：骨段 locDir → R⁻¹·dGi(0) + 扭角 palmLocal → R⁻¹·palmBackGi(0)
     ///（GI 末节段用 Nub 尖定向），骨段/掌心全程精确跟踪 GI（恒等式同 v6），自检纳入手指。
-    /// R 拇指映射 DMZ R 01/02（GI R 手无 Finger0 链，配置表精确规则，此前 R 拇指全静态）。
+    /// R 拇指映射 DMZ R 01/02（GI R 手无 Finger0 链，配置表精确规则）。
     /// 可泛化：换 MMD 模型只需骨名走标准 MMD 命名（MapMmd 表覆盖），管线不变。
     /// 目.L/R 完全不驱动（v3）：平移虹膜机制下位置保持式的对齐残差（左右 8/3mm 不对称）会变成虹膜
     /// 位移——实测左目被推到绑定位后方 7mm 虹膜沉入眼球后（"左眼只剩眼白"）；绑定=编辑模式=正确。
@@ -157,7 +157,7 @@ namespace GIC.Editor.Retarget
             cd.frameTimes = times.ToList();
             if (cd.frameTimes.Count < 2) throw new System.InvalidOperationException($"[{name}] \u5e27\u6570\u5f02\u5e38 {cd.frameTimes.Count}");
             // rot曲线=0 = ①源曲线全哈希路径（C05_01，真死路）或 ②m_Compressed:1 压缩标志
-            //（2026-08-24 Nod02/ShakeHead02 定案：binding 在但 GetEditorCurve 全 null 被误诊哈希——
+            //（Nod02/ShakeHead02：binding 在但 GetEditorCurve 全 null——
             // 文件头 m_Compressed 改 0 + ForceUpdate 重导即修复）——解析期直接拦截，防静姿伪影混入
             if (nr == 0) throw new System.InvalidOperationException($"[{name}] rot\u66f2\u7ebf=0\uff08\u6e90\u66f2\u7ebf\u5168\u54c8\u5e0c\u8def\u5f84\u6216 m_Compressed=1 \u538b\u7f29\u6807\u5fd7\uff09\uff0c\u4ece\u8f6c\u6362\u6e05\u5355\u5254\u9664\u8be5 clip");
             log.AppendLine($"[parse {name}] rot\u66f2\u7ebf={nr} pos\u66f2\u7ebf={np} \u5e27\u6570={cd.frameTimes.Count} \u65f6\u957f={cd.frameTimes[cd.frameTimes.Count - 1]:F3}s");
@@ -168,7 +168,7 @@ namespace GIC.Editor.Retarget
         /// v11 符号连续化：旋转 track 逐 key 维持与前一 key 的正点积（q≡-q 等价表示，
         /// GI 源曲线存在符号跳变——并集时刻间的分量线性插值跨跳变会插出过零垃圾四元数，
         /// 污染该帧解算并永久写入输出 clip。Standby R 膝 171°@1.34s 单帧翻转与
-        /// C05_01 全 clip 恒偏 77.9° 均此根因，2026-08-23 腿部方向审计实证。key 处取值
+        /// C05_01 全 clip 恒偏 77.9° 均此根因（腿部方向审计）。key 处取值
         /// 恒安全，此修保证 key 之间任意 t 的插值也安全）。</summary>
         static int BuildTrack(Dictionary<string, AnimationCurve[]> src, Dictionary<string, CurveTrack> dst, bool isRot)
         {
@@ -243,11 +243,11 @@ namespace GIC.Editor.Retarget
             return n;
         }
 
-        /// <summary>v22 C1 自由平滑切线（2026-08-24）：切线=有限差分 (v[n]-v[p])/(t[n]-t[p])，in=out——
+        /// <summary>C1 自由平滑切线：切线=有限差分 (v[n]-v[p])/(t[n]-t[p])，in=out——
         /// Hermite 段间速度连续（C1），165fps 播 60Hz 密 key 时无速度脉冲。v21 的精确弦切线（in=前段斜率/
         /// out=后段斜率）是 C0 折线：key 处速度跳变，高刷细分采样下每个 key 拐点暴露为 60Hz 速度脉冲；
         /// v19 与 v22 同为 C1（v19 时期的目检卡顿全部来自其他运行时 bug——小动作连环 churn/烘焙尖峰/冷初始化，
-        /// 2026-08-24 逐一修复后回归 C1）。极值处 FD 切线自然为 0（平滑换向，无死点问题——key 均匀 1/60s）。</summary>
+        /// 极值处 FD 切线自然为 0（平滑换向，无死点问题——key 均匀 1/60s）。</summary>
         static Keyframe SmoothKey(List<float> times, Quaternion[] vals, int f, int comp)
         {
             float t = times[f];
@@ -358,11 +358,11 @@ namespace GIC.Editor.Retarget
                 giBoneByPath[p] = b; giPathByBone[b] = p;
             }
 
-            // ---------- 2b. v23 哈希路径还原（2026-08-24，Show_3 王冠病灶根治） ----------
+            // ---------- 2b. 哈希路径还原（Show_3 王冠病灶） ----------
             // AssetStudio 导出的 GI 动画中，辅助骨曲线（+EarB 王冠/+HairS 头发/+EyeBone 等）的 path
             // 是未解析哈希 "path_<CRC32(骨完整路径)>"——ParseClip 按字面收进字典，solve 期按真实骨路径
             // 查表必然 miss → 辅助骨全程回退参考姿势恒值（Show_3 摘王冠动作王冠纹丝不动的根因）。
-            // 实证（Node CRC32 破解）：path_3120751086 = Bip001/.../Bip001 Head/+EarB CF AF01，
+            // Node CRC32 破解：path_3120751086 = Bip001/.../Bip001 Head/+EarB CF AF01，
             // 该曲线 262 帧大角度运动（t≈0-2.5 翻转展示，t≈2.8 起收敛恒值=戴回后静止），与游戏内
             // 表现完全吻合。还原后曲线经既有机制自动生效：giW 重建取到真值 → 同名映射（+EarB 等
             // MMD/GI 骨同名）进 driveBones → v14 绝对追踪把增量传到 MMD 骨。
@@ -409,7 +409,7 @@ namespace GIC.Editor.Retarget
             foreach (var b in mmdBones) mmdWorld0[b] = b.localToWorldMatrix;
             log.AppendLine($"[setup] MMD\u9aa8={mmdBones.Count} GI\u9aa8={giBones.Count} t0\u8986\u5199={overridden} MMD\u6839={cfg.rootBoneName} GI\u6839={modelNode.name}");
 
-            // ---------- 3. 手轴对齐（A 期 §5 段原样，实证 rotY≈150.2° scale≈1.158 盆锚点） ----------
+            // ---------- 3. 手轴对齐（A 期 §5 段，实测 rotY≈150.2° scale≈1.158 盆锚点） ----------
             Transform MmdFind(string n) { foreach (var b in mmdBones) if (b.name == n) return b; return null; }
             Transform GiFind(string path) => giBoneByPath.TryGetValue(path, out var b) ? b : null;
             Vector3 POf(Dictionary<Transform, Matrix4x4> w, Transform t) => t != null && w.ContainsKey(t) ? w[t].GetColumn(3) : Vector3.zero;
@@ -441,7 +441,7 @@ namespace GIC.Editor.Retarget
             var T = gp - scale * (R * mp);
             var align = Matrix4x4.TRS(T, R, Vector3.one * scale);
             var alignInv = align.inverse;
-            // 质量指标：对齐后 MMD 眼骨到 GI 眼骨距离（A 期实证 3-8mm）
+            // 质量指标：对齐后 MMD 眼骨到 GI 眼骨距离（A 期实测 3-8mm）
             var eyeL = POf(mmdWorld0, MmdFind("\u76ee.L")); // 目.L
             var eyeR = POf(mmdWorld0, MmdFind("\u76ee.R")); // 目.R
             var geL = POf(giWorld0, GiFind(GI_HEAD + "/+EyeBone L A01"));
@@ -537,7 +537,7 @@ namespace GIC.Editor.Retarget
             var repByMmd = new Dictionary<Transform, Transform>(); // mmd → gi
             foreach (var kv in giRep) repByMmd[kv.Value] = kv.Key;
 
-            // v15（2026-08-23 晚）：D 链腿骨（足D/ひざD/足首D ×LR）并入代表骨。
+            // D 链腿骨（足D/ひざD/足首D ×LR）并入代表骨。
             // 腿部蒙皮全在 D 链（标准腿链零蒙皮），跟随骨公式只传增量不传 f0 姿势基准
             //（restW=绑定刚体栈），待机腿恒为绑定直棍——偏离 GI 源悬空屈腿 ~37° 常量
             // + 脚踝 15cm 侧漂（暂停帧实测：GI 源左脚踝应在盆后 12.6cm，MMD 直垂）。
@@ -569,7 +569,7 @@ namespace GIC.Editor.Retarget
             }
 
             // ---------- 4b. 腰锚（v6 位置传递锚点）+ 骨路径自检占位（5c 后校验） ----------
-            // 捻骨（腕捩/手捩）v4 专用 Slerp 插值已废弃（v8）：MMD 手臂链绑定相邻骨为反相对齐
+            // 捻骨（腕捩/手捩）不单独 Slerp 插值：MMD 手臂链绑定相邻骨为反相对齐
             // （腕→腕捩=179.9°约定），按"世界旋转插值"会捋成同向 → 捻骨翻转 ~170° 蒙皮折叠
             // （"每臂三处塌缩"实测）。v8 捻骨走 v7.1 跟随骨公式（restW 刚体栈保留绑定局部
             // 结构 + 自身映射目标 UpperArm/Forearm 的增量），绑定 180° 结构天然保住。
@@ -669,7 +669,7 @@ namespace GIC.Editor.Retarget
                     throw new System.InvalidOperationException($"路径解析失败: {p}");
             }
 
-            // v17 手掌背方向预计算（2026-08-23 手指反关节根治，v17.1 掌心方向修正）：
+            // 手掌背方向预计算（消除手指反关节，含掌心方向修正）：
             // 用 人指根/中指根/小指根 三点定掌面法线 faceN，再用拇指根位置判定掌心朝向
             // （生理常识：拇指在掌心那一侧）——faceN·拇指>0 则 faceN 即掌心，否则取反。
             // LookRotation 的 up 参数用 -palmN = 掌背方向。
@@ -695,7 +695,7 @@ namespace GIC.Editor.Retarget
                 }
             }
 
-            // v24 辅助骨位置传递联合集（2026-08-24，Show_3 王冠"翻得够但没跟手移动"根治）：
+            // 辅助骨位置传递联合集（Show_3 王冠"翻得够但没跟手移动"）：
             // 任意 clip 带哈希位置曲线的跟随骨全体——输出段对这些骨【每个 clip】都写 localPosition 曲线
             // （有源 clip 写动画值，无源 clip 写常量绑定值）。不写成"仅有源 clip 才有曲线"：legacy
             // CrossFade 期 Show_3 淡出而待机无该曲线时，orphan 属性可能塌向局部原点或残留半程偏移，
@@ -801,7 +801,7 @@ namespace GIC.Editor.Retarget
                                 var d0 = (giW[cG].GetColumn(3) - giW[g0].GetColumn(3)).normalized;
                                 dG0Dir[kv.Key] = Quaternion.Inverse(R) * d0;
                             }
-                            // v20 手指双约束重建（2026-08-24 根治全 clip"掐爪"）：
+                            // 手指双约束重建（消除全 clip"掐爪"）：
                             // v17 LookRotation(绑定骨段, 掌背) 整体替换世界旋转——Blender 导出的 MMD 手指
                             // 子骨局部偏移沿 local+Y（骨轴约定），替换后骨段被掰向掌背 ~90°，手指在全 clip
                             // 折成掐爪（手指审计实测：输出根节弯 76-85° vs GI 源 22-49°，首段骨段误差 51-92°）。
@@ -809,7 +809,7 @@ namespace GIC.Editor.Retarget
                             //（GI 首帧骨段方向；代表配对子骨缺失时取 GI 首子骨——末节即 Nub 尖）
                             // ②扭角 palmLocal → R⁻¹·palmBackGi(0)（GI 掌心锚定）。
                             // 数学恒等：qWant(f)·locDir = R⁻¹·Δg·R·(R⁻¹·dGi(0)) = R⁻¹·dGi(f)——
-                            // 骨段与掌心朝向全程精确跟踪 GI（v6 同款恒等式），自检不再豁免手指。
+                            // 骨段与掌心朝向全程精确跟踪 GI（同款恒等式），自检不豁免手指。
                             var boneName = kv.Key.name;
                             bool isFinger = fingerSet.Contains(boneName);
                             string side = boneName.EndsWith(".L") ? "L" : boneName.EndsWith(".R") ? "R" : null;
@@ -904,14 +904,14 @@ namespace GIC.Editor.Retarget
                         }
                         else if (driveBones.Contains(mb))
                         {
-                            // v14 根治（2026-08-23 晚）：跟随骨世界旋转 = C·Δ(自身目标)·C⁻¹·restW（绝对追踪）。
+                            // 跟随骨世界旋转 = C·Δ(自身目标)·C⁻¹·restW（绝对追踪）。
                             // qWant 是【绝对世界旋转】——解局部时 lr = pw⁻¹·qWant 已把父世界除掉，
                             // 父增量不存在"双重施加"，每骨世界独立精确跟踪 R⁻¹·Δ(自身目标)·R。
                             // v13 的 Δ_rel=Δ(自身)·Δ(父)⁻¹ 是错误诊断的回归：叠上 腰キャンセル→Thigh 映射后
                             // 足D.L 的 Δ_rel=Δ(Thigh)·Δ(Thigh)⁻¹≡单位——大腿骨全程冻结在 f0，
                             // 盆骨摇摆完全不传给腿（Standby 双腿向 +x 侧漂，脚踝偏离 GI 源 ~15cm 实测；
                             // 标准链代表骨全程精确但零蒙皮，D 链才是可视皮）。
-                            // v13 想修的"v7.1 D 链飞膝"实为 v11 之前的 GI 源符号跳变伪影，与裸乘无关。
+                            // D 链飞膝来自 GI 源符号跳变伪影，与裸乘无关。
                             // 同目标父子（腰キャンセル/足D→Thigh）绝对追踪下局部恒=绑定（v8 捻骨已验证）。
                             var gD = mmd2gi[mb];
                             var deltaSelf = ExtractRot(giW[gD]) * Quaternion.Inverse(quatG0[gD]);
@@ -967,7 +967,7 @@ namespace GIC.Editor.Retarget
                         foreach (var kv in repByMmd)
                         {
                             aMax = Mathf.Max(aMax, Quaternion.Angle(ExtractRot(mmdW[kv.Key]), repQ[kv.Key][f]));
-                            // v20：手指双约束重建后骨段恒等跟踪 GI（qWant·locDir=R⁻¹·dGi(f)），纳入自检不再豁免
+                            // 手指双约束重建后骨段恒等跟踪 GI（qWant·locDir=R⁻¹·dGi(f)），纳入自检不豁免
                             if (torsoOverride.Contains(kv.Key.name) && headMmdRep != null)
                             {
                                 // v7.2 躯干骨：比较"指向头"向量（链式合成非逐骨恒等，宽松上界）
@@ -1112,7 +1112,7 @@ namespace GIC.Editor.Retarget
             }
 
             // ---------- 6. 同步 PaimonPet（动画列表注册 + 动作测试 UI 重建） ----------
-            // 2026-08-24 单场景方案：原独立测试场景（PaimonRetargetTest）已废弃——
+            // 单场景方案：测试场景并入 PaimonPet 场景——
             // 模型/相机/构图以 PaimonPet 为唯一权威，动画列表与测试面板由 PetSceneSyncTool 统一维护。
             AssetDatabase.SaveAssets();
             EditorSceneManager.OpenScene("Assets/Scenes/PaimonPet.unity", OpenSceneMode.Single);

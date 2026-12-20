@@ -14,7 +14,7 @@ namespace GIC.Battle
 
         /// <summary>反应类型（BattleCommand.ReactionKindMelt / ReactionKindFreeze / ReactionKindVaporize /
         /// ReactionKindSuperconduct；0=无）——ReactionEffect/Reaction 命令/Damage 命令反应标记的载体
-        /// （2026-09-22 接线：反应发生对客户端可见）</summary>
+        /// （反应发生对客户端可见）</summary>
         public int ReactionType;
 
         /// <summary>反应提供的易伤增量（并入本次伤害易伤乘区，docs/18 决策五：同乘区加法并入）——
@@ -46,8 +46,8 @@ namespace GIC.Battle
     }
 
     /// <summary>
-    /// 元素反应判定器（B4 融化+冻结两例，2026-09-22 补蒸发三例，docs/18 决策三；2026-10-15 决策七十四
-    /// 超导+多层级别公式+冻结层三扩）。
+    /// 元素反应判定器（融化+冻结+蒸发+超导，docs/18 决策三；决策七十四
+    /// 超导+多层级别公式+冻结层）。
     /// 纯判定（读目标附着 + 来袭元素 → 产出易伤/增伤增量/控制效果），状态修改全部走 BattleEffect：
     /// - 融化（火+冰 / 冰+火）：易伤 +50%×级别 并入本次伤害；消耗被反应附着
     /// - 蒸发（火+水 / 水+火）：增伤 +50%×级别 并入本次伤害；消耗被反应附着
@@ -59,12 +59,12 @@ namespace GIC.Battle
     /// （DyedConsumed=Level），多余层由调用方附着（等层零残留=不附着，决策二十五维持）。
     /// **冻结层入口（PreviewFreezeLayer，决策七十四）**：附着为空时冻结 Buff 作为第二冰源参与
     /// 融化（火）/超导（雷）——每秒=1 层、消耗 FreezeConsumed=Level 层；**水+冻结不反应**
-    /// （拍板「唯独冰水不反应，正常附着」——水照常附着，后续冰来袭经附着路径触发冻结刷新）。
+    /// （唯独冰水不反应，正常附着——水照常附着，后续冰来袭经附着路径触发冻结刷新）。
     /// 命中后的新附着统一由 AttachElementEffect 承载（覆盖=消耗被反应附着）。
     /// </summary>
     public static class ElementReactionResolver
     {
-        /// <summary>融化易伤加成（×级别，docs/06 §反应表）——2026-10-20 审查批#5 资产化：
+        /// <summary>融化易伤加成（×级别，docs/06 §反应表）——资产化：
         /// 真源=ElementFactionConfig.meltVulnerabilityBonus（调反应平衡改资产零代码）；
         /// 配置缺载回落代码基线 0.5（headless/异常时序兜底）</summary>
         public static float MeltVulnerabilityBonus
@@ -141,13 +141,13 @@ namespace GIC.Battle
         /// <summary>冻结层反应预判（决策七十四「冻结 Buff 可作为冰元素参与反应」）：附着为空时
         /// 由调用方进入本口——冻结 Buff=第二冰源，每秒相当于 1 层。
         /// 火来袭=融化（易伤 50%×级别）/ 雷来袭=超导（减防 Buff ×级别层）；**水来袭不反应**
-        /// （拍板「唯独冰水不反应，正常附着」——出于平衡：水照常附着、可再与后续冰触发冻结刷新）；
-        /// 冰来袭=同元素不反应；其余元素无冰反应对（休眠等未实装批次）。FreezeConsumed=级别秒。</summary>
+        /// （唯独冰水不反应，正常附着——出于平衡：水照常附着、可再与后续冰触发冻结刷新）；
+        /// 冰来袭=同元素不反应；其余元素无冰反应对（休眠等未实装）。FreezeConsumed=级别秒。</summary>
         public static ReactionOutcome PreviewFreezeLayer(ElementType incoming, int incomingLayers, int freezeSeconds)
         {
             var outcome = new ReactionOutcome();
             if (incoming != ElementType.Pyro && incoming != ElementType.Electro)
-                return outcome; // 水（平衡拍板）/冰（同元素）/其余：不与冻结层反应
+                return outcome; // 水（平衡规则）/冰（同元素）/其余：不与冻结层反应
 
             int level = Mathf.Max(1, Mathf.Min(Mathf.Max(1, incomingLayers), Mathf.Max(1, freezeSeconds)));
             outcome.Level = level;

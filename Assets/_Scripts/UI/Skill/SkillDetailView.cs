@@ -68,12 +68,12 @@ namespace GIC.UI
 
         /// <summary>关联面板即将滑入的宿主回调（SetActive 之后、滑入协程之前调用——宿主在此
         /// RepositionRelatedPanel 重摆即可同步滑入目标；战斗 HUD 用它把关联面板贴技能面板旁
-        /// 并夹画布，2026-10-10 关联面板半遮主面板修复；背包等固定摆位宿主不订阅恒走烘焙位）</summary>
+        /// 并夹画布， 关联面板半遮主面板修复；背包等固定摆位宿主不订阅恒走烘焙位）</summary>
         public Action onRelatedPanelOpening;
 
         /// <summary>普通技能侧栏打开的宿主回调：战斗 HUD 用它在
         /// 「卡牌详情内点技能图标」场景把面板抬到卡详情之上（卡详情=运行时实例挂画布最顶、烘焙的
-        /// BattleSkillDetail 默认在其下，不抬升会被盖住，2026-10-10 追拍「和背包里一样可以点击」）；
+        /// BattleSkillDetail 默认在其下，不抬升会被盖住， 「和背包里一样可以点击」）；
         /// 背包等固定摆位宿主不订阅零回归</summary>
         public Action onPanelOpened;
         internal Action<CardId> NavigateToBackpackCard { get; set; }
@@ -132,7 +132,7 @@ namespace GIC.UI
                 if (点外关闭 && !IsPointerOverRect(skillDetailPanel) && !IsPointerOverRect(relatedPanel))
                 {
                     ClosePanel();
-                    // 源图标可空（战斗 HUD 从 MOBA 技能按钮打开，非 SkillIconView；2026-09-18 NRE 修复）
+                    // 源图标可空（战斗 HUD 从 MOBA 技能按钮打开，非 SkillIconView； NRE 修复）
                     sourceSkillIconView?.SetSelected(false);
                 }
             }
@@ -203,8 +203,8 @@ namespace GIC.UI
                 relatedDescription.GetComponent<TextMeshProUGUI>() is { } text)
                 SkillLinkClick.Bind(text, OnRelatedLinkClicked);
 
-            // 顶部标题按 link 类型显示（2026-10-19 拍板「应当根据link类型显示」：Buff=效果、Concept/其它=诅咒
-            // ——同日追拍「规则替换为诅咒」：提瓦特的一切规则都是天理的诅咒，原神最新剧情口径）
+            // 顶部标题按 link 类型显示（「应当根据link类型显示」：Buff=效果、Concept/其它=诅咒
+            // ——同日「规则替换为诅咒」：提瓦特的一切规则都是天理的诅咒，原神最新剧情口径）
             bool isBuff = linkType == "Buff";
             SetRelatedTitle(isBuff ? "RelatedPanel_Effect" : "RelatedPanel_Rule",
                 isBuff ? "效果" : "诅咒");
@@ -213,7 +213,7 @@ namespace GIC.UI
             relatedName.ClearAllEntries();
             relatedName.AddEntry(new LocalizedString(TableName.RelatedName.ToString(), id));
 
-            // 关联描述模板替换（2026-10-07 决策五十六）：数值=来源技能参数（延奏类 buff）或
+            // 关联描述模板替换：数值=来源技能参数（延奏类 buff）或
             // BuffConfig 资产（行为族——按关联名反查）统一金色高亮，与技能描述同链同观感
             var buffConfig = GIC.Data.BuffConfig.ByRelatedName(id);
             _relatedSource = source;
@@ -255,7 +255,7 @@ namespace GIC.UI
 
         #endregion
 
-        /// <summary>本帧指针是否落在指定 RectTransform 上（2026-09-13 P3 改名：原 IsPointerOverUI 撞名 GestureHub 的
+        /// <summary>本帧指针是否落在指定 RectTransform 上（改名：原 IsPointerOverUI 撞名 GestureHub 的
         /// "任意 UI"命中门——本方法实为"指定矩形内"判定，语义纠偏，docs/24 §5）</summary>
         bool IsPointerOverRect(GameObject target)
         {
@@ -312,20 +312,20 @@ namespace GIC.UI
 
             if (slideCoroutine != null)
                 StopCoroutine(slideCoroutine);
-            // 入场动画完成与 link 自动打开包进同一协程链（2026-10-15 拍板「入场动画播放完后自动
+            // 入场动画完成与 link 自动打开包进同一协程链（「入场动画播放完后自动
             // 打开首个 buff/介绍 link」）：ClosePanel/再次 OpenPanel 停掉 slideCoroutine 时链随之中断，
             // 不会对已收起/已换技能的面板补发关联面板
             slideCoroutine = StartCoroutine(SlideInThenAutoOpenLink());
         }
 
-        /// <summary>滑入 → 自动打开首个 buff/介绍类 link 的链式协程（2026-10-15）</summary>
+        /// <summary>滑入 → 自动打开首个 buff/介绍类 link 的链式协程</summary>
         private IEnumerator SlideInThenAutoOpenLink()
         {
             yield return SlideInAnimation(panelRect, panelTargetPosition);
             AutoOpenFirstInfoLink();
         }
 
-        /// <summary>扫描技能描述，自动打开首个 buff/介绍类 link（2026-10-15 拍板）：只认 Buff:/Concept:
+        /// <summary>扫描技能描述，自动打开首个 buff/介绍类 link：只认 Buff:/Concept:
         /// （均走 RuleMode 关联面板=buff 描述/概念介绍）；Unit:/Item: 卡牌跳转类与无 link 描述不自动
         /// 打开。链接序=文本出现序，取首个命中；打开走 OnLinkClicked 既有链（宿主 onRelatedPanelOpening
         /// 重摆/滑入动画/RuleMode 数值解析全复用）。</summary>
@@ -352,7 +352,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 重摆面板位置（跨场景复用时用：Awake 记录的 panelTargetPosition 是原场景接线值，
-        /// 实例化到别的 Canvas 后须以新位置重定——如战斗 HUD，2026-09-18）
+        /// 实例化到别的 Canvas 后须以新位置重定——如战斗 HUD）
         /// </summary>
         public void RepositionPanel(Vector2 anchoredPosition)
         {
@@ -386,7 +386,7 @@ namespace GIC.UI
             }
 
             // 宿主重摆回调须在滑入协程启动前：滑入目标=target 字段调用时刻值，先重摆再启动
-            // 才能把新位带进滑入动画（2026-10-10 战斗 HUD 关联面板贴面板旁修复）
+            // 才能把新位带进滑入动画（战斗 HUD 关联面板贴面板旁修复）
             onRelatedPanelOpening?.Invoke();
 
             if (relatedSlideCoroutine != null)
@@ -452,7 +452,7 @@ namespace GIC.UI
             _battleChoices = state?.constellationChoices?.ToArray();
         }
 
-        /// <summary>只更新当前战斗技能面板；可见性丢失时不再显示该单位的生效值。</summary>
+        /// <summary>只更新当前战斗技能面板；可见性丢失时显示该单位的生效值。</summary>
         internal void RefreshBattleContext(UnitState visibleState)
         {
             if (_battleUnitId == null || !IsOpen || IsConstellationOpen) return;

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 表现层补间统一驱动（2026-09-18 统一化批次：伤害数字/投射物飞行/移动插值的 elapsed-while 手写循环收口于此，
+    /// 表现层补间统一驱动（伤害数字/投射物飞行/移动插值的 elapsed-while 手写循环收口于此，
     /// docs/14 §63）。时长口径不变：调用方传 duration 时自行除以 _playbackSpeed（与既有行为一致）。
     /// </summary>
     public static class BattleViewTween

@@ -5,7 +5,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 战场地形运行时数据（对局开始全量下发一次；地形变化 B8 走增量命令）
+    /// 战场地形运行时数据（对局开始全量下发一次；地形变化走增量命令）
     /// </summary>
     [Serializable]
     public class BattleMapData
@@ -32,11 +32,11 @@ namespace GIC.Data
         /// <summary>玩家出生区（3x3 石路中心格）</summary>
         public List<BattleCell> spawnCenters = new List<BattleCell>();
 
-        /// <summary>开局资源点（docs/47，2026-10-27：非地形非单位不占体积——独立实体随地图协议
+        /// <summary>开局资源点（docs/47：非地形非单位不占体积——独立实体随地图协议
         /// 一次下发；每格至多一个；采集余量变化走 ResourceHarvest 命令增量+秒拍头快照自愈）</summary>
         public List<ResourceNodeState> resourceNodes = new List<ResourceNodeState>();
 
-        /// <summary>地图所属势力（FactionType 的 int 值）：HUD 徽标等表现层取用（B7 客户端无 mapConfig 资产）</summary>
+        /// <summary>地图所属势力（FactionType 的 int 值）：HUD 徽标等表现层取用（客户端无 mapConfig 资产）</summary>
         public int faction;
 
         internal BattleMapData Clone() => new BattleMapData
@@ -102,7 +102,7 @@ namespace GIC.Data
 
         internal bool HasTerrain(int x, int z) => GetTerrain(x, z) != TileType.None;
 
-        // 薄冰属于覆盖层。火融只移除薄冰，原来的水面/沼泽不回写成另一种地形。
+        // 薄冰属于覆盖层。火融只移除薄冰，底层水面/沼泽不回写成另一种地形。
         internal TileType MeltedTerrain(int x, int z)
             => HasFineTerrain && IsWater(GetBaseTerrain(x, z)) ? GetBaseTerrain(x, z) : TileType.Water;
 
@@ -130,7 +130,7 @@ namespace GIC.Data
         }
 
         /// <summary>
-        /// 获取地形类型；越界返回 TileType.None（2026-09-27 复审修复：原返回 Plain 属可通行型，
+        /// 获取地形类型；越界返回 TileType.None（返回 Plain 属可通行型，
         /// 正确性全靠调用方先查 HasTile 兜着，属 API 陷阱）。调用方判定通行/放置前须经 HasTile/InBounds。
         /// </summary>
         public TileType GetTile(int x, int y)

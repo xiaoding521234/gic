@@ -76,7 +76,7 @@ namespace GIC.UI
         // ── IClosable 实现 ──
         public override void Close() => OnClose();
 
-        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效，P2 定则）
+        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效， 定则）
         protected override ScreenId Id => Screens.Backpack;
 
         /// <summary>

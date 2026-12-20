@@ -1,10 +1,10 @@
-// 立牌循环动画视频 ChromaKey shader（B-S3 视频路线）
+// 立牌循环动画视频 ChromaKey shader
 // 消费 VideoPlayer→RenderTexture 的绿幕画面，运行时抠色成透明底；
 // 抠色阈值与离线抽帧管线（extract_build.py）同参：excess=g-max(r,b) 平滑带 [20/255,45/255] + 暗部亮度门 g>60/255，
 // despill=边缘绿压回 max(r,b)（安柏主体零绿色素，不受影响）。
 // _Color 承载 tint（尸体灰/受击闪红，同 SpriteRenderer.color 语义，由 UnitView.RefreshTint 写入；
-// 冻结配色 2026-10-02 起由霜化接管——UnitView 冻结时 tint 置白）。
-// 冻结霜化（2026-10-02 拍板「像真的结冰」shader 实现路线）：霜色重映射+边缘霜光+晶体闪烁+冻结遮罩蔓延，
+// 冻结配色由霜化接管——UnitView 冻结时 tint 置白）。
+// 冻结霜化：霜色重映射+边缘霜光+晶体闪烁+冻结遮罩蔓延，
 // 数学=FrozenFrost.cginc（与 FrozenSprite.shader 同源）；_FrozenAmount 由 UnitView 对本组件持有的
 // per-unit 材质实例直接 SetFloat（视频路径无 MPB/换材质需求）。轮廓外延冰缘的邻域形状 alpha=
 // 四邻域各自抠色求形状（视频帧整幅不透明，形状≠tex alpha——与 sprite 路径形状定义不同）。
@@ -34,7 +34,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
         _InkOutlineColor ("立牌内墨线", Color) = (0.075, 0.071, 0.089, 1)
         _PaperOutlineColor ("立牌外纸边", Color) = (1, 0.99, 0.966, 1)
 
-        // Alpha 打包模式（2026-10-16 离线抠绿批，只对非待机动作片）：1=离线抠好的打包片——
+        // Alpha 打包模式（只对非待机动作片）：1=离线抠好的打包片——
         // 色彩区上半（打包高 2/3，v∈[0,2/3)）、alpha 区下半（v∈[2/3,1]，垂直 ½ 分辨率灰度）——
         // PlayActionVideo/SetMoveVideo 按片置位、回待机时归零（待机恒绿幕运行时抠色）
         _PackedAlpha ("Alpha打包模式", Range(0, 1)) = 0
@@ -48,7 +48,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
     {
         Tags
         {
-            // 与立牌 SpriteRenderer 同层 3000：恒后画于水面 2999（docs/14 §89 第六轮队列纪律），
+            // 与立牌 SpriteRenderer 同层 3000：恒后画于水面 2999（docs/14 §89 队列纪律），
             // 与立牌 sprite 间保持既有的透明距离排序语义
             "Queue"="Transparent"
             "RenderType"="Transparent"
@@ -58,7 +58,7 @@ Shader "GIC/Battle/ChromaKeyVideo"
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
 
-        // 朝向镜像（2026-09-29 拍板③）用负 localScale.x 翻面：绕向随之翻转会被默认 Cull Back 剔成隐形——
+        // 朝向镜像用负 localScale.x 翻面：绕向随之翻转会被默认 Cull Back 剔成隐形——
         // 立牌恒面向相机无背面可言，直接 Cull Off（零开销）
         Cull Off
 
@@ -89,13 +89,13 @@ Shader "GIC/Battle/ChromaKeyVideo"
                 return 1.0 - key;
             }
 
-            // —— Alpha 打包模式采样（2026-10-16 离线抠绿批）——
+            // —— Alpha 打包模式采样 ——
             // 布局=上下分区：色彩区占打包高 2/3（视频行 y∈[0,H) 顶起）、alpha 区下半（打包行 H+y/2，½ 分辨率）。
-            // **RT 方向锚（2026-10-16 稀碎像素报障根因）**：绿幕路径正立 ⟹ quad v=1（立牌顶）↔ 视频顶行
+            // **RT 方向锚**：绿幕路径正立 ⟹ quad v=1（立牌顶）↔ 视频顶行
             // （RT 顶=视频顶、tex2D v 与视频行反向）——分区公式必须按反向关系推导：
             //   色彩：视频行=(1-v)H → RT_v = 1 − (1-v)H/1.5H = 1/3 + (2/3)v
             //   alpha：打包行 = H+(1-v)H/2 → RT_v = 1 − 行/1.5H = v/3
-            // （首版误按同向写 v×2/3 与 2/3+v/3 = 两区对调：灰度当色 × 色彩 g 当 alpha = 稀碎噪点）
+            // 注意：按同向写 v×2/3 与 2/3+v/3 会令两区对调（灰度当色 × 色彩 g 当 alpha）= 稀碎噪点。
             half4 SamplePacked(float2 quadUv)
             {
                 float2 h = 0.5 * abs(_MainTex_TexelSize.xy);

@@ -1,5 +1,5 @@
 // ScreenId.cs - Screen 身份注册表（UIManager 统一栈的寻址基础，docs/23 §3.1）
-// 对齐 SceneType 模式：静态实例 + 便利工厂；P1 全场景制，P2/P3 逐屏翻 PrefabHost 时调用点零改动。
+// 对齐 SceneType 模式：静态实例 + 便利工厂； 全场景制，/ 逐屏翻 PrefabHost 时调用点零改动。
 using System.Collections.Generic;
 using GIC.Data;
 namespace GIC.UI
@@ -15,7 +15,7 @@ namespace GIC.UI
         Top = 3,
     }
 
-    /// <summary>宿主类型：Prefab=面板实例化（P2+）；Scene=Additive 场景弹层；RootScene=根场景（context，不入栈）</summary>
+    /// <summary>宿主类型：Prefab=面板实例化；Scene=Additive 场景弹层；RootScene=根场景（context，不入栈）</summary>
     public enum ScreenHostKind
     {
         Prefab = 0,
@@ -54,7 +54,7 @@ namespace GIC.UI
         public static ScreenId Overlay(string name, SceneType sceneType)
             => new(name, UILayer.Fullscreen, ScreenHostKind.Scene, null, sceneType);
 
-        /// <summary>prefab 面板（P2+：纯 UI 弹层）</summary>
+        /// <summary>prefab 面板（纯 UI 弹层）</summary>
         public static ScreenId Prefab(string name, string prefabPath)
             => new(name, UILayer.Fullscreen, ScreenHostKind.Prefab, prefabPath, null);
 
@@ -62,7 +62,7 @@ namespace GIC.UI
     }
 
     /// <summary>
-    /// Screen 注册表。P1 全场景制；P2 起 Settings 翻 Prefab、P3 其余逐屏翻——
+    /// Screen 注册表。 全场景制； 起 Settings 翻 Prefab、 其余逐屏翻——
     /// 翻 Host 只改本表一行 + 建 prefab + 删场景，调用点零改动（docs/23 §3.1）。
     /// </summary>
     public static class Screens
@@ -74,13 +74,13 @@ namespace GIC.UI
 
         // ── 弹层 ──
         public static readonly ScreenId Map = ScreenId.Overlay("Map", SceneType.MapScreen);          // 保持场景制（3D 内容，docs/23 D1）
-        // P2 已翻 PrefabHost（2026-09-12）：场景删除；MainHall/PetGameBridge 按 SceneType 地址经 _bySceneName 仍命中本条
+        // 已翻 PrefabHost：场景删除；MainHall/PetGameBridge 按 SceneType 地址经 _bySceneName 仍命中本条
         public static readonly ScreenId Settings = ScreenId.Prefab("Settings", "Prefabs/UIPanels/SettingsScreen");
-        // P3 已翻 PrefabHost（2026-09-13，池化+双层毛玻璃+生命周期拆分配方）
+        // 已翻 PrefabHost（池化+双层毛玻璃+生命周期拆分配方）
         public static readonly ScreenId Backpack = ScreenId.Prefab("Backpack", "Prefabs/UIPanels/BackpackScreen");
-        // P3 已翻 PrefabHost（2026-09-13，三根含 UICamera；无毛玻璃——自绘背景艺术层）
+        // 已翻 PrefabHost（三根含 UICamera；无毛玻璃——自绘背景艺术层）
         public static readonly ScreenId Wish = ScreenId.Prefab("Wish", "Prefabs/UIPanels/WishScreen");
-        // P3 已翻 PrefabHost（2026-09-13，房间状态机+可见期事件绑定；提取时清除 1 个历史缺失脚本组件）
+        // 已翻 PrefabHost（房间状态机+可见期事件绑定；提取时清除 1 个历史缺失脚本组件）
         public static readonly ScreenId Coop = ScreenId.Prefab("Coop", "Prefabs/UIPanels/CoopScreen");
 
         /// <summary>全量清单（UIManager 预热泵遍历用；新增界面记得同步入列）</summary>

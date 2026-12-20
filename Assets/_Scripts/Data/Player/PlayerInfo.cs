@@ -22,11 +22,11 @@ namespace GIC.Data
         public bool IsReady;
         public bool IsConnected;
 
-        /// <summary>AI 玩家（2026-10-11 联机房间正式化批：host 经「增加AI玩家」按钮登记的空连接玩家，
+        /// <summary>AI 玩家（host 经「增加AI玩家」按钮登记的空连接玩家，
         /// 无 NetworkConnection——踢出/移除链对 null 连接已有守卫；进局内由 Host 侧配额脑驱动）</summary>
         public bool IsAI;
 
-        /// <summary>AI 玩家难度档（2026-10-12 选择器批，AI-4：房间 AI 行可选、JsonUtility 按 int 序列化；
+        /// <summary>AI 玩家难度档（房间 AI 行可选、JsonUtility 按 int 序列化；
         /// 真人玩家本字段无意义恒默认）</summary>
         public AIDifficulty AIDifficulty = AIDifficulty.Grandmaster;
 

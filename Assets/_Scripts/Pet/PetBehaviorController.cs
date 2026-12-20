@@ -4,7 +4,7 @@ using GIC.Framework;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 桌宠行为层（2026-08-24，docs/19 §3.3 待机动作设计落地）：
+    /// 桌宠行为层（docs/19 §3.3 待机动作设计）：
     /// 待机循环之上叠加事件驱动动作——出场（进程启动播 Appear 后回待机）；
     /// 光标在派蒙旁停留 → 打招呼一次；久待机 → 随机小动作轮换；
     /// 退场（双击退出时播 Disappear，播完才真正关进程，由 PetWindowController 回调执行）。
@@ -18,16 +18,16 @@ namespace GIC.Pet
         [Header("引用")]
         [InspectorName("动作播放器")]
         [SerializeField] private PetAnimSwapper animPlayer;
-        [Tooltip("宿主（桌面场景=PetWindowController 接线；游戏内形态字段为 null 走 PetInGameHost.宿主接口）。2026-08-28 类型放宽为 PetHostBase 共用基类——场景引用按字段名保留不变")]
+        [Tooltip("宿主（桌面场景=PetWindowController 接线；游戏内形态字段为 null 走 PetInGameHost.宿主接口）。类型为 PetHostBase 共用基类——场景引用按字段名保留不变")]
         [InspectorName("窗口控制器")]
         [SerializeField] private PetHostBase winController;
         [InspectorName("眨眼控制器")]
         [SerializeField] private PetBlinkController blinkCtrl; // 单次动作期间静默（morph 重评估与动作叠加互相放大顿挫）
         [InspectorName("视线控制器")]
-        [SerializeField] private PetLookAtController lookAtCtrl; // 出场/退场期间静默（仪式动作头链全交 clip，2026-08-24）
+        [SerializeField] private PetLookAtController lookAtCtrl; // 出场/退场期间静默（仪式动作头链全交 clip）
         [InspectorName("情绪控制器")]
         [SerializeField] private PetEmotionController emotionCtrl;   // 拎起期的慌张表情（直接下发，不经动作映射）
-        // 边坐控制器字段已删（2026-08-31 批 7 解耦：桌面专属类型不走共用行为层，经 IPetHost.TrySnapAndSit/IsEdgeFalling 分发）
+        // 边坐控制器经 IPetHost.TrySnapAndSit/IsEdgeFalling 分发（桌面专属类型不走共用行为层）
         [InspectorName("拎起动作名")]
         [Tooltip("被拎起时播的专用动作（Drag01 垂落姿势：四肢常量垂落+躯干保留待机微动，loop 播放；四肢摆动由拖拽物理跟拍弹簧叠加）")] [SerializeField] private string liftAnimName = "Ani_NPC_Kanban_Paimon_Drag01";
         [InspectorName("相机")]
@@ -49,7 +49,7 @@ namespace GIC.Pet
         [InspectorName("打招呼冷却秒")]
         [Tooltip("两次打招呼的最小间隔秒")] [SerializeField] private float greetCooldownSec = 45f;
 
-        [Header("拖拽dragReaction（2026-08-27：按时长分档）")]
+        [Header("拖拽dragReaction（按时长分档）")]
         [Tooltip("轻反应阈值（秒）：拖够此时长放下播害羞——被拎了一会儿的不好意思")]
         [InspectorName("拖拽轻反应阈值秒")]
         [SerializeField] private float dragLightThresholdSec = 3f;
@@ -81,7 +81,7 @@ namespace GIC.Pet
         [Tooltip("随机小动作的间隔范围（秒）")]
         [InspectorName("小动作间隔秒")]
         [SerializeField] private Vector2 randomAnimIntervalSec = new Vector2(15f, 20f);
-        [Tooltip("回待机保护秒：单次动作/拖拽反应播完切回待机后，这段时间内不触发随机小动作——防「播完→闪一帧待机→立即又切走」的双切换竞速（第二次惯性化捕获吃到第一次切换的瞬态输出速度，围巾/披风骨被甩出=「播完抽搐一下」根因，2026-10-11 帧级探针实锤捕获 v0=1649°/s）")]
+        [Tooltip("回待机保护秒：单次动作/拖拽反应播完切回待机后，这段时间内不触发随机小动作——防「播完→闪一帧待机→立即又切走」的双切换竞速（第二次惯性化捕获吃到第一次切换的瞬态输出速度，围巾/披风骨被甩出=「播完抽搐一下」根因，帧级探针捕获 v0=1649°/s）")]
         [InspectorName("回待机保护秒")]
         [SerializeField] private float idleProtectSec = 3f;
 
@@ -107,13 +107,13 @@ namespace GIC.Pet
         private bool _exitDone;              // 退场动画播完（回调已发）：冻结一切行为保持退场末帧，直到进程退出/实例销毁
         private System.Action _exitDoneCallback; // 退场动画播完执行（进程关闭，由窗口控制器注入）
         private bool _ceremonySilent;            // 出场/退场动画期间：眨眼+视线层静默（收尾统一解除）
-        private bool _liftGazeSilent;        // 拖拽物理期视线静默（2026-08-26：拎起 KO 垂落头被视线层拉向光标=目检"抬头看抓取点"根因）
+        private bool _liftGazeSilent;        // 拖拽物理期视线静默（拎起 KO 垂落头被视线层拉向光标=目检"抬头看抓取点"根因）
         private bool _liftEmotionOn;          // 拖拽物理期的拎起表情状态（边沿检测用）
         private bool _physicsLastFrame;             // 物理交互结束边沿：回待机/清拎起表情
 
         /// <summary>当前待机动作：坐定中=坐姿（行为层视角的"待机"随坐定切换），
         /// 否则=站立待机。打招呼/小动作/dragReaction播完都回到这里——坐定期间穿插的单次动作自然回坐姿。
-        /// 2026-08-28：经 IPetHost 接口分发——桌面=边坐控制器；游戏内=屏幕坐定。</summary>
+        /// 经 IPetHost 接口分发——桌面=边坐控制器；游戏内=屏幕坐定。</summary>
         private string currentIdleAnim
         {
             get
@@ -124,7 +124,7 @@ namespace GIC.Pet
             }
         }
 
-        /// <summary>坐定中——2026-08-27 用户拍板：坐下就纯坐，打招呼/随机小动作一律不触发。
+        /// <summary>坐定中——预期行为：坐下就纯坐，打招呼/随机小动作一律不触发。
         /// 桌面=边坐控制器；游戏内=屏幕坐定（经 IPetHost 分发）。</summary>
         private bool IsSeated
         {
@@ -136,15 +136,15 @@ namespace GIC.Pet
         }
 
         /// <summary>边缘坐掉落中（桌面版锚定窗口消失重力下坠）——期间压制打招呼/小动作新触发。
-        /// 经 IPetHost 分发（游戏内形态无掉落概念恒 false，2026-08-31 批 7 解耦）。</summary>
+        /// 经 IPetHost 分发（游戏内形态无掉落概念恒 false）。</summary>
         private bool edgeSitFalling => host != null && host.IsEdgeFalling;
 
-        /// <summary>宿主分发（IPetHost，docs/19 §6.4 批次 B）：桌面形态=序列化字段 窗口控制器（PetHostBase）；
+        /// <summary>宿主分发（IPetHost，docs/19 §6.4）：桌面形态=序列化字段 窗口控制器（PetHostBase）；
         /// 游戏内形态=PetInGameHost 注入的宿主。字段保留宿主基类型（场景引用零风险），运行时按接线取。</summary>
         private IPetHost host => winController != null ? winController : PetInGameHost.HostInterface;
 
         /// <summary>退场流程中（动画播放期+播完冻结期）——宿主层据此冻结拖拽/滚轮交互
-        /// （桌面版 PetWindowController.已请求退出 的同款守卫语义，2026-08-28 游戏内形态补齐）</summary>
+        /// （与桌面版 PetWindowController.已请求退出 同款守卫语义）</summary>
         public bool IsExiting => _exiting || _exitDone;
 
         void Start()
@@ -158,12 +158,12 @@ namespace GIC.Pet
         void Update()
         {
             // 退场已播完：冻结一切行为，保持 Disappear 末帧直到进程退出/实例销毁
-            //（2026-08-28 游戏内热切换"播完就杀"配套——旧逻辑落回单次动作分支会切回待机"站起来"，
-            // 销毁前多停留数秒且姿势穿帮；编辑器下退完保持末帧，重新 Play 可反复目检）
+            //（游戏内热切换"播完就杀"配套：不能落回单次动作分支切回待机"站起来"，
+            // 否则销毁前多停留数秒且姿势穿帮；编辑器下退完保持末帧，重新 Play 可反复目检）
             if (_exitDone) return;
 
             // 守卫按宿主判空（游戏内形态窗口控制器字段为 null，宿主由 PetInGameHost 注入——
-            // 2026-08-28 修复：原按 窗口控制器==null 早退，游戏内形态行为层全瘫只剩待机）
+            // 不能按 窗口控制器==null 早退，否则游戏内形态行为层全瘫只剩待机）
             var h = host;
             if (animPlayer == null || h == null || mainCamera == null) return;
 
@@ -210,7 +210,7 @@ namespace GIC.Pet
 
             bool proximity = detectCursorProximity();
 
-            // 坐定中不打招呼（2026-08-27 拍板：坐下就纯坐）
+            // 坐定中不打招呼（坐下就纯坐）
             if (proximity && !edgeSitFalling && !IsSeated && Time.time - _lastGreetTime >= greetCooldownSec)
             {
                 _proximityTimer += Time.deltaTime;
@@ -228,8 +228,8 @@ namespace GIC.Pet
             }
 
             // 随机小动作：光标不在旁边且无物理交互（拖拽/收尾）时才轮换——在旁时留给打招呼/
-            // 视线跟随；物理交互期（拎起/收尾）不叠新动作，保持拖拽体验纯粹（2026-08-26）；
-            // 边坐掉落中/坐定中同样压制（空中别穿插单次动作；坐下就纯坐——2026-08-27 拍板）
+            // 视线跟随；物理交互期（拎起/收尾）不叠新动作，保持拖拽体验纯粹；
+            // 边坐掉落中/坐定中同样压制（空中别穿插单次动作；坐下就纯坐）
             if (enableRandomAnim && !proximity && !edgeSitFalling && !IsSeated && !host.PhysicsBusy && randomAnims.Length > 0 && Time.time >= _nextIdleAnimAt && Time.time >= _idleProtectUntil)
             {
                 PlayOneShot(randomAnims[Random.Range(0, randomAnims.Length)]);
@@ -237,11 +237,10 @@ namespace GIC.Pet
             }
         }
 
-        /// <summary>拖拽物理期处理（拎起动画 v3，2026-08-26 用户拍板改主流桌宠式）：播专用 Drag01 垂落动画
+        /// <summary>拖拽物理期处理：播专用 Drag01 垂落动画
         /// （业界 VPet/eSheep 被提起专用动画的 clip 等价物：四肢常量垂落、躯干保留待机微动、
         /// 无程序化骨骼叠加）+ 拖拽物理四肢跟拍弹簧摆动；慌张表情直发情绪层。
-        /// 沿革：v1 程序化四肢垂落叠加层（PetDanglePoseController，已删除 2026-08-31）→ v2 Sleep01
-        /// 躺姿+根旋转 90° 横躺（仓鼠式）→ v3 专用垂落动画。退场优先于物理（退场中抓住：
+        /// 退场优先于物理（退场中抓住：
         /// 物理甩归甩，姿势保持退场动画，几秒后进程退出）。</summary>
         void dragPhysicsPhase()
         {
@@ -255,7 +254,7 @@ namespace GIC.Pet
             }
             if (!string.IsNullOrEmpty(liftAnimName) && animPlayer.HasAnim(liftAnimName) && !animPlayer.IsPlaying(liftAnimName))
                 animPlayer.Play(liftAnimName); // loop 播放（Play 会先下发映射情绪，如 Sleep→Sleepy）
-            // 拎起期视线静默（2026-08-26）：光标钉在抓点上，视线层会把 Drag01 垂落的头持续
+            // 拎起期视线静默：光标钉在抓点上，视线层会把 Drag01 垂落的头持续
             // 拉向光标（KO 瘫软读成"抬头看抓取点"）——头链完全交给 Drag01 曲线；解除时
             // SetSilence(false) 内部有 _刚恢复 重同步，头会平滑回到视线跟随而非瞬移
             if (!_liftGazeSilent)
@@ -282,14 +281,13 @@ namespace GIC.Pet
             else if (host.TrySnapAndSit())
             {
                 // 桌面版边坐接管：松手位置附近有横框（窗口顶边/底边/任务栏顶），已磁吸落座播坐姿动画
-                //（2026-08-31 批 7 解耦：原直接引用桌面专属 PetEdgeSitController，现经 IPetHost 分发——
-                // 游戏内形态恒 false，其屏幕坐已在宿主物理收口里评估）
+                //（经 IPetHost 分发——游戏内形态恒 false，其屏幕坐已在宿主物理收口里评估）
             }
             else if (!IsSeated && !_oneShotPlaying && animPlayer.HasAnim(currentIdleAnim))
             {
                 // 未被边坐/屏幕坐接管 → 回待机。游戏内形态的屏幕边坐在宿主控制器物理收口里评估
-                // （坐定中=已接管播了坐姿）；原代码这里按 `宿主 is PetInGameHostController` 空跳过，
-                // 游戏内松手后 Drag01 循环永不切回=保持被拖拽姿势（2026-08-28 用户报障根因，已合一）
+                // （坐定中=已接管播了坐姿）；游戏内形态不能跳过错过的切回，
+                // 否则松手后 Drag01 循环永不切回=保持被拖拽姿势
                 animPlayer.Play(currentIdleAnim);
                 _idleProtectUntil = Time.time + idleProtectSec; // 同 oneShotFrame：短拖无反应直接回待机也起保护（同款竞速窗口）
             }
@@ -311,7 +309,7 @@ namespace GIC.Pet
             }
         }
 
-        /// <summary>拖拽放下反应分档（2026-08-27 拍板）：短拖（&lt;轻阈值）无反应直接回待机
+        /// <summary>拖拽放下反应分档：短拖（&lt;轻阈值）无反应直接回待机
         /// （快速挪位置不打扰）；中档（≥轻阈值）害羞；长拖（≥生气阈值）生气。
         /// PlayOneShot 含情绪映射（Anger→生气表情/Shy→害羞）+动作期烘焙暂停，播完自然回待机。</summary>
         string PickDragReaction(float draggedSec)
@@ -330,11 +328,11 @@ namespace GIC.Pet
             {
                 bool finished = !animPlayer.IsPlaying(_currentOneShotName);
                 float rem = animPlayer.RemainingSeconds(_currentOneShotName);
-                // 尾段混合（2026-10-17 拍板「预知下一个动作是什么时，就采用尾段混合」）：单次动作→待机是
+                // 尾段混合（预知下一个动作时采用）：单次动作→待机是
                 // 唯一预知下一动作的切点——剩余≈过渡秒时提前切，CrossFade 混合窗口与动作尾部重叠
-                // （消除"播完定格→再淡入"；取代 2026-08-27「惯性化路径不截尾」口径）。
+                // （消除"播完定格→再淡入"）。
                 // 随机打断（拖拽/反应/UI 按钮）不经此路径，仍硬切+惯性化。仪式动作（出场）不混合——
-                // 落定拍点不被待机稀释（2026-08-25 先例保留），完整播完走 finished 分支。
+                // 落定拍点不被待机稀释，完整播完走 finished 分支。
                 bool tailBlend = !finished && !_ceremonySilent && rem > 0f && rem <= animPlayer.TransitionSeconds * 0.9f;
                 if (finished || tailBlend)
                 {
@@ -342,7 +340,7 @@ namespace GIC.Pet
                     if (_ceremonySilent) setCeremonySilent(false); // 仪式（出场）静默解除；普通单次动作本来就没静默视线
                     else blinkCtrl?.SetSilence(false);
                     host.PauseHitBaking = false;
-                    if (tailBlend) animPlayer.PlayBlended(currentIdleAnim); // 预知切点：尾段混合（2026-10-17）
+                    if (tailBlend) animPlayer.PlayBlended(currentIdleAnim); // 预知切点：尾段混合
                     else animPlayer.Play(currentIdleAnim); // 播完/仪式：硬切+惯性化
                     _idleProtectUntil = Time.time + idleProtectSec; // 回待机保护起表：反应播完的下一帧随机小动作不得立即抢切（双切换竞速=播完抽搐，见 回待机保护秒 注释）
                 }
@@ -355,7 +353,7 @@ namespace GIC.Pet
             _oneShotPlaying = true;
             _oneShotStart = Time.time;
             blinkCtrl?.SetSilence(true);
-            host.PauseHitBaking = true; // 动作期间停 MeshCollider 重烘（烘焙=掉帧尖峰，2026-08-24）
+            host.PauseHitBaking = true; // 动作期间停 MeshCollider 重烘（烘焙=掉帧尖峰）
             animPlayer.PlayOnce(动作名);
         }
 
@@ -380,7 +378,7 @@ namespace GIC.Pet
             return true;
         }
 
-        /// <summary>外部反应动作（AI 抽卡反馈等，2026-08-30）：单次播放，播完自然回当前待机。
+        /// <summary>外部反应动作（AI 抽卡反馈等）：单次播放，播完自然回当前待机。
         /// 拖拽物理中/退场中跳过（反应错失可接受）；进行中的单次动作被新反应顶替（新反应优先）。</summary>
         public void PlayReaction(string animName)
         {
@@ -393,8 +391,8 @@ namespace GIC.Pet
 
         /// <summary>模型世界包围盒 → 屏幕矩形（扩边距）→ 是否含光标。
         /// 包围盒来源=窗口控制器的命中网格碰撞体（BakeMesh 烘的真实蒙皮网格，世界包围盒正确）；
-        /// 旧用 SMR.bounds 是 ×100 垃圾值（GI 模型漏一层缩放，42 单位 vs 可见 0.6），投影恒跨相机平面
-        /// → 判定恒 false → 招手永不触发（2026-08-26 根治）。</summary>
+        /// 用 SMR.bounds 是 ×100 垃圾值（GI 模型漏一层缩放，42 单位 vs 可见 0.6），投影恒跨相机平面
+        /// → 判定恒 false → 招手永不触发。</summary>
         bool detectCursorProximity()
         {
             if (host.IsDragging) return false;

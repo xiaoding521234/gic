@@ -11,7 +11,7 @@ namespace GIC.Pet
     /// morph 独占约定：本组件管理的 morph 不得出现在任何 clip 曲线中（Animation 只覆盖 clip
     /// 中存在的曲线，clip 无曲线则组件权重生效——PetBlinkController 同理）。
     /// 典型调用：PetAnimSwapper.Play 按动作名映射下发 SetEmotion（Anger→怒り，延迟先行，尾段复位）。
-    /// 2026-08-25：单 morph → Morph组合（一个情绪=多个 blendShape 同时驱动，如生气=嘴+眉+眼），
+    /// 单 morph → Morph组合（一个情绪=多个 blendShape 同时驱动，如生气=嘴+眉+眼），
     /// 表结构升级后场景序列化值由接线脚本统一重建。
     /// </summary>
     public class PetEmotionController : MonoBehaviour
@@ -57,11 +57,11 @@ namespace GIC.Pet
         private SkinnedMeshRenderer smr;
         private int currentIdx = -1;      // 当前激活情绪（-1=无）
         private Coroutine activeRoutine;
-        private readonly System.Collections.Generic.HashSet<string> _warnedMorphs = new System.Collections.Generic.HashSet<string>(); // 告警去重（错配名反复触发不再刷屏）
+        private readonly System.Collections.Generic.HashSet<string> _warnedMorphs = new System.Collections.Generic.HashSet<string>(); // 告警去重（错配名反复触发只报一次）
 
         void Awake()
         {
-            // 多 SMR 场景（2026-08-24 GI 官方模型）：morph 全在 Face SMR 上——取 morph 数最多的 SMR
+            // 多 SMR 场景（GI 官方模型）：morph 全在 Face SMR 上——取 morph 数最多的 SMR
             smr = PetMeshQuery.GetRichestMorphRenderer(transform);
         }
 

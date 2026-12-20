@@ -7,9 +7,9 @@ namespace GIC.Pet
     /// 由 PetWindowController 每帧喂数据（光标）并应用输出（骨盆目标屏幕位 + 四肢摆动角）。
     /// 坐标=Win32 屏幕物理像素，y 向下为正。
     ///
-    /// 模型（2026-08-26 深夜定案：刚体跟随+四肢摆动，用户三轮目检反馈收敛）：
+    /// 模型（刚体跟随+四肢摆动）：
     /// - 身体=刚体 1:1 直跟光标（eSheep 直移语义）：骨盆目标=抓取时骨盆位+光标位移——
-    ///   无钟摆、无重力、无倾角弹簧（用户拍板"拖拽中不需要任何摆动，摆动的应当只有四肢"）。
+    ///   无钟摆、无重力、无倾角弹簧（拖拽中不做身体摆动，摆动的只有四肢）。
     ///   刚体平移下按住的点天然钉在光标下（全模型点保持与光标的抓取时偏移），旧钟摆的
     ///   斗篷锚点随之失去意义已移除；旧挣扎/飞行/落地反应/倾角弹簧全链路删除。
     /// - 四肢摆动=每肢一条欠阻尼二阶角弹簧（跟拍/secondary motion 标准做法）：
@@ -17,9 +17,9 @@ namespace GIC.Pet
     ///   四肢向身体两侧张开、上提=收拢——下落伪力的物理直觉）。手臂/腿频率增益微差去同步。
     ///   PetWindowController 在 LateUpdate 把摆动角以世界 Z 轴旋转叠加到肩/大腿骨上
     ///   （Animation 每帧重写骨骼姿势，本层每帧再叠加，不累积）。
-    /// - 松手即停（2026-08-26 用户拍板）：骨盆速度清零、窗口停原地，收尾期间姿势基准与
+    /// - 松手即停：骨盆速度清零、窗口停原地，收尾期间姿势基准与
     ///   四肢摆动平滑归零（收尾秒数），绝无甩出/飞行/弹跳。
-    /// - 挣扎（2026-08-27 用户要求"轻微挣扎全身摆动"）：拖拽期全身小幅钟摆+扭动（绕骨盆枢轴，
+    /// - 挣扎（"轻微挣扎全身摆动"）：拖拽期全身小幅钟摆+扭动（绕骨盆枢轴，
     ///   窗口控制器叠加进根旋转）+四肢反相扑腾（叠加进取四肢摆动输出）。两频叠加防机械摆锤感；
     ///   包络渐入渐出（抓起渐入、收尾随剩余时间衰减），相位全程连续（再抓无跳变）。
     /// </summary>
@@ -34,7 +34,7 @@ namespace GIC.Pet
         [Tooltip("竖直外展增益（度 per px/s）：下移→四肢向身体两侧张开、上提→收拢（下落伪力直觉）")]
         [InspectorName("外展增益")]
         [SerializeField] private float abductGain = 0.010f;
-        [Tooltip("竖直外展角上限（度，张开方向；收拢方向再乘内收占比更小）——独立于水平摆动上限：2026-08-26 目检\"下拖手脚摆开太大不美观\"后从 30° 收紧")]
+        [Tooltip("竖直外展角上限（度，张开方向；收拢方向再乘内收占比更小）——独立于水平摆动上限：按目检\"下拖手脚摆开太大不美观\"收紧后的值")]
         [InspectorName("外展上限")]
         [SerializeField] private float abductMax = 10f;
         [Tooltip("四肢摆动角上限（度）")]
@@ -52,7 +52,7 @@ namespace GIC.Pet
         [InspectorName("收尾秒数")]
         [SerializeField] private float settleSec = 0.5f;
 
-        [Header("挣扎（2026-08-27：拖拽期轻微全身摆动）")]
+        [Header("挣扎（拖拽期轻微全身摆动）")]
         [Tooltip("全身挣扎侧摆幅（度，绕屏幕平面法线）：身体绕骨盆小幅钟摆晃（头/四肢随之反侧摆动），读作\"被拎着挣动\"。0=关闭")]
         [InspectorName("挣扎摆幅")]
         [SerializeField] private float struggleSwing = 2.5f;
@@ -94,7 +94,7 @@ namespace GIC.Pet
         // 外展项内收方向限幅占比（上提收拢时手臂横摆过躯干会穿模，内收限 35%）
         private const float AdductionRatio = 0.35f;
 
-        // 挣扎（全身轻微摆动，2026-08-27）：相位持续推进（收尾被再抓=相位连续无跳变），
+        // 挣扎（全身轻微摆动）：相位持续推进（收尾被再抓=相位连续无跳变），
         // 包络控制幅度进出（拖拽期渐入 / 收尾期随剩余时间线性衰减）
         private float strugglePhaseMain, strugglePhaseSecondary, strugglePhaseTwist;
         private readonly float[] struggleLimbPhase = new float[4];
@@ -128,7 +128,7 @@ namespace GIC.Pet
         /// <summary>骨盆目标屏幕位（物理像素）——窗口控制器据此定位窗口</summary>
         public Vector2 CurrentPelvisScreen => pelvisTarget;
 
-        // 拖拽时长（2026-08-27 放下反应分档用）：拖拽期实时更新，松手时冻结
+        // 拖拽时长（放下反应分档用）：拖拽期实时更新，松手时冻结
         private float dragStartAt = -999f;
 
         /// <summary>本次拖拽时长（秒）：拖拽期=实时值，松手时冻结（再抓重置）。
@@ -166,8 +166,8 @@ namespace GIC.Pet
             LastDragDuration = Time.unscaledTime - dragStartAt; // 拖拽期实时
 
             // 四肢弹簧目标：水平滞后（迎风倾斜）+ 竖直外展（下落张开/上提收拢）。
-            // 滞后符号=目检标定（2026-08-26 两轮）：应用层为真世界 Z 轴旋转，负角实测四肢向屏幕
-            // 右甩（旧 -vx 版"往右拖四肢全往右摆"被否决）——取 +vx 使往右拖时四肢向左甩（惯性滞后）。
+            // 滞后符号=目检标定：应用层为真世界 Z 轴旋转，负角实测四肢向屏幕
+            // 右甩——取 +vx 使往右拖时四肢向左甩（惯性滞后）。
             float abduct = Mathf.Clamp(smoothVel.y * abductGain, -abductMax * AdductionRatio, abductMax);
             for (int i = 0; i < 4; i++)
             {
@@ -178,7 +178,7 @@ namespace GIC.Pet
             StepStruggle(dt, true); // 全身轻微挣扎（包络渐入）
         }
 
-        /// <summary>松手即停（2026-08-26 用户拍板）：骨盆目标冻结原地，转收尾——四肢摆动弹簧
+        /// <summary>松手即停：骨盆目标冻结原地，转收尾——四肢摆动弹簧
         /// 归零，绝无甩出/飞行/弹跳。</summary>
         public void Release()
         {
@@ -188,7 +188,7 @@ namespace GIC.Pet
             LastDragDuration = Time.unscaledTime - dragStartAt; // 冻结——行为层放下反应分档用
         }
 
-        /// <summary>收尾一步（四肢摆动弹簧归零，窗口冻结不再由物理驱动）。
+        /// <summary>收尾一步（四肢摆动弹簧归零，窗口冻结、物理驱动结束）。
         /// 返回 false=收尾完成，交互结束。</summary>
         public bool SettleFrame(float dt)
         {

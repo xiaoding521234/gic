@@ -15,7 +15,7 @@ namespace GIC.Battle
     {
         public BattleMapData Map { get; }
 
-        /// <summary>战斗种子（2026-10-02 幸运暴击批）：构造注入，模拟核心概率事件唯一随机源的
+        /// <summary>战斗种子：构造注入，模拟核心概率事件唯一随机源的
         /// 初始化种子——同 seed+同命令序列=同战局（回放/复现/联机确定性）；客户端零 roll 不消费</summary>
         public int Seed { get; }
 
@@ -30,8 +30,8 @@ namespace GIC.Battle
         /// <summary>恢复 RNG 状态（回滚/重连检查点用，F3）</summary>
         public void RestoreRng(uint state) => _rng.Restore(state);
 
-        /// <summary>已注册玩家ID（**注册序保序**——部署核心位置代理按注册序映射 spawnCenters、玩家枚举序确定。
-        /// 2026-09-23 审查 Y5：原 HashSet 迭代序 .NET 无保证，B7 换注册实现会静默错位部署基准）</summary>
+        /// <summary>已注册玩家ID（**注册序保序**——部署核心位置代理按注册序映射 spawnCenters、玩家枚举序确定；
+        /// 不用 HashSet：.NET 迭代序无保证，换实现会静默错位部署基准）</summary>
         private readonly List<string> _playerIds = new List<string>();
 
         /// <summary>玩家资源（B1 只携带初始值）</summary>
@@ -108,7 +108,7 @@ namespace GIC.Battle
             if (identity != null) SkillInputs.Cancel(identity.OwnerPlayerID, identity.UnitID);
         }
 
-        // ==================== 地脉维度（决策九十一，2026-10-25） ====================
+        // ==================== 地脉维度（决策九十一） ====================
         // 非主世界维度单位（当前=地脉灵魂；未来霜月等新维度单位同库，Unit.Dimension 区分归属维度）。
         // **独立注册表=维度隔离的结构实现**：主世界一切枚举域（AI 三脑/阻挡碰撞/威胁图/光环 tick/
         // 攻击目标/升命查找/核心查询）读 sim.Units——灵魂/相位单位天然不可见零过滤；效应应用与命令
@@ -123,9 +123,9 @@ namespace GIC.Battle
         /// <summary>非主世界维度单位（只读；当前=地脉灵魂。维度感知域/秒拍末维度规则/快照消费）</summary>
         public IReadOnlyDictionary<string, Unit> CrossDimensionUnits => _crossDimensionUnits;
 
-        // ==================== 资源点（docs/47，2026-10-27 拍板「非地形非单位不占体积」） ====================
-        // 独立注册表=独立实体拍板的结构实现（灵魂 _crossDimensionUnits 先例）：不进 _units（体积/
-        // 阻挡/瞄准域天然零参与）、不进 TileType（docs/11 旧挂账「地形扩展」方向作废）。主世界专属
+        // ==================== 资源点（docs/47「非地形非单位不占体积」） ====================
+        // 独立注册表=独立实体的结构实现（灵魂 _crossDimensionUnits 先例）：不进 _units（体积/
+        // 阻挡/瞄准域天然零参与）、不进 TileType。主世界专属
         // （地脉维度独立地形不演化资源点）。开局态从 Map.resourceNodes 复制（Map=开局协议快照恒
         // 静态，本注册表=运行时可变真值）；余量变化走 ResourceHarvest 命令镜像+秒拍头快照自愈。
         private readonly Dictionary<BattleCell, ResourceNodeState> _resourceNodes = new Dictionary<BattleCell, ResourceNodeState>();
@@ -149,7 +149,7 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 采集扣减（Host 权威单点）：余量-1、归零即从注册表移除（SC2 矿脉「耗尽从地图消失」拍板⑤）。
+        /// 采集扣减（Host 权威单点）：余量-1、归零即从注册表移除（SC2 矿脉「耗尽从地图消失」⑤）。
         /// 返回采集后剩余次数（-1=该格无资源点=未采集）。**调用方立即产出采集事实效应**
         /// （ResourceHarvestEffect+MoraGainEffect 等——余量在此已改，效应只承载事实勿重复扣）
         /// </summary>
@@ -307,10 +307,10 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>曾注册核心账本（决策八十六批B 消散，2026-10-22，docs/45 §4）：playerId→
-        /// 核心注册时 team。核心死亡走消散（_units 移除）后，「曾注册核心」记忆不再依赖尸体常驻——
-        /// IsPlayerDefeated/TeamHasLivingCore/HasAnyRegisteredCore 的 anyCore 种子改读此账本
-        /// （尸体在场的旧行为不受影响：账本覆盖已含在场核心）</summary>
+        /// <summary>曾注册核心账本（决策八十六 消散，docs/45 §4）：playerId→
+        /// 核心注册时 team。核心死亡走消散（_units 移除）后，「曾注册核心」记忆不依赖尸体常驻——
+        /// IsPlayerDefeated/TeamHasLivingCore/HasAnyRegisteredCore 的 anyCore 种子读此账本
+        /// （尸体在场同样成立：账本覆盖已含在场核心）</summary>
         private readonly Dictionary<string, TeamType> _playerCoreTeam = new Dictionary<string, TeamType>();
         private readonly HashSet<string> _pendingCoreLosses = new(StringComparer.Ordinal);
         private readonly HashSet<string> _eliminatedPlayers = new(StringComparer.Ordinal);
@@ -365,8 +365,8 @@ namespace GIC.Battle
         /// <summary>确定性单位遍历（F0-2，docs/active/50 §6.1）：按 unitId 升序返回快照。
         /// **结算路径禁止直接 foreach `Units`**——Dictionary 枚举序不保证跨端/跨运行时一致；
         /// 只读查询若最终会排序可不用本方法，但凡「遍历中产生副作用/决定先后」必须走这里。
-        /// **缓存（2026-11-06 后期卡顿修复）**：AI 决策热点（眷属脑/伙伴脑/威胁图）单拍要调上百次，
-        /// 旧实现每次 new List+排序（百余单位）=单拍数十 ms 纯分配；改为注册/移除单位时置脏重建。
+        /// **缓存**：AI 决策热点（眷属脑/伙伴脑/威胁图）单拍要调上百次，
+        /// 每次 new List+排序（百余单位）=单拍数十 ms 纯分配；注册/移除单位时置脏重建。
         /// 返回共享只读快照——调用方仅可遍历，禁止 Add/Remove/原地改写。</summary>
         public List<KeyValuePair<string, Unit>> SortedUnits()
         {
@@ -380,13 +380,13 @@ namespace GIC.Battle
 
         private List<KeyValuePair<string, Unit>> _sortedUnitsCache;
 
-        /// <summary>尸体格阻塞集（"x,y" 键，RTSPathfinder A* 消费）——按 tick 缓存（2026-11-06
-        /// 后期卡顿修复）：旧实现每次寻路都重建（复制全单位 id+排序+逐单位拼字符串），后期 AI
-        /// 每拍上千次寻路=纯分配风暴。同 tick 内尸体不移动、死亡只发生在结算拍，缓存安全。</summary>
+        /// <summary>尸体格阻塞集（"x,y" 键，RTSPathfinder A* 消费）——按 tick 缓存：
+        /// 每次寻路都重建（复制全单位 id+排序+逐单位拼字符串）在后期 AI 每拍上千次寻路时=纯分配风暴。
+        /// 同 tick 内尸体不移动、死亡只发生在结算拍，缓存安全。</summary>
         private HashSet<string> _corpseCellCache;
         private int _corpseCellCacheTick = int.MinValue;
 
-        // 尸体格掩码（按格索引 y*width+x）——A* 热路径专用（2026-11-07）：字符串集在 A* 里
+        // 尸体格掩码（按格索引 y*width+x）——A* 热路径专用：字符串集在 A* 里
         // 「每节点 8 邻居各一次 $"x,y" 插值」= 数千次分配，掩码是 bool[] 直查。同 tick 缓存同源。
         private bool[] _corpseMaskCache;
         private int _corpseMaskTick = int.MinValue;
@@ -466,7 +466,7 @@ namespace GIC.Battle
                         _resourceNodes[node.cell] = node.Clone();
         }
 
-        /// <summary>概率判定单出口（2026-10-02 幸运暴击批）：percent 0~100（20 即 20%）；
+        /// <summary>概率判定单出口：percent 0~100（20 即 20%）；
         /// ≤0 恒否、≥100 恒是（负幸运=永不暴击、满幸运=必暴）。当前消费方=幸运暴击 roll
         /// （EffectCompiler.CompileElementalDamage：暴击率=攻击者幸运）；未来概率事件（核心宝箱
         /// 随机刷 docs/03 等）一律经此，勿在模拟核心散播第二随机源</summary>
@@ -483,9 +483,9 @@ namespace GIC.Battle
         /// <summary>逻辑单位隐藏根（装配时设置；部署等运行时生成单位挂此——纯逻辑容器勿落场景根，BattleSession._logicRoot 同源）</summary>
         public UnityEngine.Transform LogicRoot { get; set; }
 
-        /// <summary>试招沙盒空座玩家（2026-10-05 时轮编辑器「开一把试招」）：木桩空座无真人无配额脑——
-        /// 即时制无选择提交链，空座零行动天然等效 Pass（原 TurnFlow.BeginSelectPhase 自动上交已随回合机退役；
-        /// 现役消费=BattleSession 玩家计数扣减。null=常规对局零行为）</summary>
+        /// <summary>试招沙盒空座玩家（时轮编辑器「开一把试招」）：木桩空座无真人无配额脑——
+        /// 即时制无选择提交链，空座零行动天然等效 Pass（现役消费=BattleSession 玩家计数扣减。
+        /// null=常规对局零行为）</summary>
         public string SandboxAutoPassPlayerId;
 
         // ==================== 玩家注册 ====================
@@ -521,7 +521,7 @@ namespace GIC.Battle
                 _playerIds.Add(playerId); // 注册序即 spawnCenters 映射序（List 保序）
             if (!_resources.ContainsKey(playerId))
             {
-                // 资源池 0 起步（2026-09-25 拍板「获得卡片=手牌构建唯一入口」）——开局初始 200/60
+                // 资源池 0 起步（「获得卡片=手牌构建唯一入口」）——开局初始 200/60
                 // 不在此初始化，由装配期 GainCard 统一获得（编没编货币卡都送、落在牌上）；
                 // BattleMetrics.InitialMora/InitialStamina 仍为口径常量（装配处引用）
                 _resources[playerId] = new PlayerResourceState
@@ -543,7 +543,7 @@ namespace GIC.Battle
         public PlayerResourceState GetResourceState(string playerId)
             => playerId != null && _resources.TryGetValue(playerId, out var res) ? res : null;
 
-        // ==================== 局内手牌与资源（2026-09-25 拍板：获得卡片=手牌构建唯一入口，完全统一） ====================
+        // ==================== 局内手牌与资源（获得卡片=手牌构建唯一入口，完全统一） ====================
 
         private readonly Dictionary<string, List<HandCard>> _hands = new Dictionary<string, List<HandCard>>();
 
@@ -633,7 +633,7 @@ namespace GIC.Battle
             if (!DeckRotationEnabled) SyncCurrencyEntry(playerId, ItemName.Stamina, res.stamina);
         }
 
-        // ==================== 获得卡片 / 失去卡片（2026-09-25 拍板：手牌构建唯一入口，获得/失去对称） ====================
+        // ==================== 获得卡片 / 失去卡片（手牌构建唯一入口，获得/失去对称） ====================
 
         /// <summary>
         /// 以「牌」为单位把卡片放进循环牌库（卡组装配/建筑生产/赠送共用）。与 GainCard 的差异：
@@ -672,7 +672,7 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 获得卡片（公用方法，用户拍板原语义：「如果手牌已经有该卡，则加数量，如果没有，
+        /// 获得卡片（公用方法，语义：「如果手牌已经有该卡，则加数量，如果没有，
         /// 则加上这个卡」）。手牌构建/开局初始量/货币获得的统一入口——普通卡（角色/物品）数量=条目
         /// 真源；货币物品牌（摩拉/体力）数量走资源池（池即牌堆张数）。装配期调用（快照前）无需产
         /// 命令；局内获得（掠夺等）届时由调用方负责命令产出。
@@ -738,9 +738,9 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 失去卡片（获得的对偶，用户拍板「失去数量时，同理」）：有则减数量、
+        /// 失去卡片（获得的对偶，「失去数量时，同理」）：有则减数量、
         /// 减至零移除卡。普通卡=条目真源；货币牌=池减（空堆时条目移除，再发放经池自动复活——
-        /// 与获得完全对称）。数量不足返回 false 且不改动。使用/装备消耗与掠夺由后续批次接线。
+        /// 与获得完全对称）。数量不足返回 false 且不改动。使用/装备消耗与掠夺由调用方接线。
         /// **装备实例匹配（决策八十一）**：durability 参数=手牌条目实例耐久（装备按 (物,耐久) 分条目；
         /// 非装备恒 0——默认值兼容既有调用方）。
         /// </summary>
@@ -799,7 +799,7 @@ namespace GIC.Battle
                 }
                 else
                 {
-                    // 2026-09-27 复审修复：已有条目同步池值——快照序列化虽会重映射（IsCurrency 分支），
+                    // 已有条目同步池值——快照序列化虽会重映射（IsCurrency 分支），
                     // 但 in-sim 消费方读条目 count 会拿到陈旧值（潜伏双源），此处与快照双保险
                     entry.count = pool;
                 }
@@ -874,7 +874,7 @@ namespace GIC.Battle
             HandCardSource source = HandCardSource.Unspecified)
             => playerId != null && FindHandEntry(playerId, cardId, durability, source)?.count > 0;
 
-        /// <summary>玩家核心位置（B6c 部署落点判定基准）。核心 tag 化（2026-10-13）：真源=该玩家
+        /// <summary>玩家核心位置（部署落点判定基准）。核心 tag 化：真源=该玩家
         /// 存活的核心单位位置（多核心取 unitId 升序首个；核心免疫强制位移、永不移动）；
         /// 全部核心被击倒（战败已成立）或无核心（装配异常防御）回落出生区中心代理
         /// （spawnCenters 与 PlayerIds 注册序同序）</summary>
@@ -979,17 +979,17 @@ namespace GIC.Battle
 
         #endregion
 
-        /// <summary>AI 迷雾可见性单出口（追拍三拍板「AI 也受雾限，但自带透视协议核心的位置，否则无法
-        /// 自主攻城」）：同队恒可见；**敌方核心（Core tag）恒可见**（攻城锚/终局判据/战力核心 HP 全靠它
-        /// ——眷属 v7 核心锚定零回归）；其余敌方=所在格已被该队探索。消费方=AI 三脑/威胁图/战略层；
+        /// <summary>AI 迷雾可见性单出口（「AI 也受雾限，但自带透视协议核心的位置，否则无法
+        /// 自主攻城」）：同队恒可见；**敌方核心（Core tag）恒可见**（攻城锚/终局判据/战力核心 HP 全靠它）；
+        /// 其余敌方=所在格已被该队探索。消费方=AI 三脑/威胁图/战略层；
         /// 结算真值勿调（雾限决策不限结算）</summary>
         public bool IsUnitVisibleTo(TeamType viewerTeam, Unit enemy)
         {
             if (enemy == null || FogMode == BattleFogMode.None) return true;
             var identity = enemy.GetUnitComponent<UnitIdentity>();
             if (identity == null || identity.Team == viewerTeam) return true;
-            if (BattleHeuristics.IsCore(enemy)) return true; // 核心透视（拍板）
-            if (IsExposed(enemy)) return true; // 视野暴露（追拍七；追拍八改口径）：解除隐身=**所有人可见**
+            if (BattleHeuristics.IsCore(enemy)) return true; // 核心透视
+            if (IsExposed(enemy)) return true; // 视野暴露：解除隐身=**所有人可见**
             return IsFogExplored(viewerTeam, GetPosition(enemy));
         }
 
@@ -1000,13 +1000,13 @@ namespace GIC.Battle
             if (enemyState == null || FogMode == BattleFogMode.None) return true;
             if ((TeamType)enemyState.team == viewerTeam) return true;
             var unit = GetUnit(enemyState.unitId);
-            if (unit != null && BattleHeuristics.IsCore(unit)) return true; // 核心透视（拍板）
-            if (IsExposedState(enemyState)) return true; // 视野暴露（追拍八）：所有人可见
+            if (unit != null && BattleHeuristics.IsCore(unit)) return true; // 核心透视
+            if (IsExposedState(enemyState)) return true; // 视野暴露：所有人可见
             return IsFogExplored(viewerTeam, enemyState.position);
         }
 
-        /// <summary>该单位是否处于视野暴露（安柏变奏「全面侦查」，追拍七）：解除隐身并无法隐身——
-        /// **追拍八拍板「解除隐身应当是清除掉这个buff，因此是所有人可见」**：隐匿态清除=对全部队伍
+        /// <summary>该单位是否处于视野暴露（安柏变奏「全面侦查」）：解除隐身并无法隐身——
+        /// **解除隐身应当是清除掉这个buff，因此是所有人可见**：隐匿态清除=对全部队伍
         /// 可见（不按施加者阵营过滤；将来实装真·隐身 Buff 时 OnApplied 顺手驱散之——数据钩子注记）；
         /// 尸体持有者同判（Buff 族 RemoveOnHolderDeath=false，暴露不因倒下消失）。
         /// 所在格揭雾仍=施加者阵营独享（AdvanceFog 暴露段，非本判定）</summary>
@@ -1018,8 +1018,8 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>快照态视野暴露判定（IsEnemyStateVisibleTo 用）：BuffState.type 携带即真（追拍八：
-        /// 所有人可见——不查 source 阵营）</summary>
+        /// <summary>快照态视野暴露判定（IsEnemyStateVisibleTo 用）：BuffState.type 携带即真
+        ///（所有人可见——不查 source 阵营）</summary>
         private static bool IsExposedState(UnitState state)
         {
             if (state == null || state.buffs == null) return false;
@@ -1043,13 +1043,13 @@ namespace GIC.Battle
             unit.GetUnitComponent<UnitGridPosition>()?.SetPosition(BoardType.MainWorld, position.ToVector2Int());
             _units[unitId] = unit;
             if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
-            _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
-            // 核心身份已 tag 化（2026-10-13 拍板「所有持 核心 标签的单位全部被击倒才判战败」）——
-            // 胜负族改动态查询 Core tag，无注册表：未来世界树等新核心单位=UnitConfig 配 [核心] tag
-            // 零代码加入（旧 UnitName.ProtocolCore 单核心登记表已退役）
-            // 曾注册核心账本（决策八十六批B 消散，2026-10-22）：核心死亡走消散（_units 移除）后
-            // 「曾注册核心」记忆不再依赖尸体常驻——IsPlayerDefeated/TeamHasLivingCore 的 anyCore 种子
-            // 改读此账本（批次登记时记 team，供队伍判负口径）；同一玩家多核心=幂等覆写同 team
+            _sortedUnitsCache = null; // 确定性遍历缓存置脏
+            // 核心身份已 tag 化（「所有持 核心 标签的单位全部被击倒才判战败」）——
+            // 胜负族动态查询 Core tag，无注册表：未来世界树等新核心单位=UnitConfig 配 [核心] tag
+            // 零代码加入。
+            // 曾注册核心账本（决策八十六 消散）：核心死亡走消散（_units 移除）后
+            // 「曾注册核心」记忆不依赖尸体常驻——IsPlayerDefeated/TeamHasLivingCore 的 anyCore 种子
+            // 读此账本（登记时记 team，供队伍判负口径）；同一玩家多核心=幂等覆写同 team
             if (BattleHeuristics.IsCore(unit))
                 _playerCoreTeam[playerId] = team;
             unit.DeployedSecond = BattleSecond;
@@ -1066,7 +1066,7 @@ namespace GIC.Battle
             return unitId;
         }
 
-        /// <summary>移除逻辑单位（决策八十六批B 消散专用，docs/45 §4）：_units 移除+GameObject
+        /// <summary>移除逻辑单位（决策八十六 消散专用，docs/45 §4）：_units 移除+GameObject
         /// 销毁（建筑/眷属死亡、尸体消散或玩家战败）；Buff 注销由调用方先行完成，
         /// 附着/组件状态随 GO 销毁同殁。格子占用/碰撞/升命同名查找/鞭尸 tick 全随之天然消失。
         /// 灵魂/非主维度单位移除走 RemoveSoul/RemoveLinkedSoul。</summary>
@@ -1084,15 +1084,15 @@ namespace GIC.Battle
                 _resourceDiscoveryTicks.Remove(unitId);
                 if (SweptMovementEnabled) PushPending.Remove(unitId);
                 if (MovementCollision.IsFixed(unit)) Navigation.InvalidateBodies();
-                _sortedUnitsCache = null; // 确定性遍历缓存置脏（2026-11-06 后期卡顿修复）
+                _sortedUnitsCache = null; // 确定性遍历缓存置脏
             }
             DestroyUnitObject(unit);
         }
 
         /// <summary>GO 销毁单点（RemoveUnit/RemoveSoul 共用）：LogicRoot 下的单位物体（含全部组件状态
-        /// ——附着/冻结/装备计数器等）。双域销毁（2026-10-24 回放回归实锤）：ReplayRunner 编辑器域
-        /// headless 重放同走本链——Object.Destroy 编辑模式非法（警告+不销毁=场景对象泄漏，一次完整局
-        /// 回放 34 条）；Play 域维持 Destroy 勿改（DestroyImmediate 在播放态会打断协程/在途引用），
+        /// ——附着/冻结/装备计数器等）。双域销毁：ReplayRunner 编辑器域
+        /// headless 重放同走本链——Object.Destroy 编辑模式非法（警告+不销毁=场景对象泄漏）；
+        /// Play 域用 Destroy（DestroyImmediate 在播放态会打断协程/在途引用），
         /// 编辑域用 DestroyImmediate。</summary>
         private static void DestroyUnitObject(Unit unit)
         {
@@ -1104,7 +1104,7 @@ namespace GIC.Battle
 
         /// <summary>注册地脉灵魂（BattleResolver 死亡分支调用——留尸体单位倒下时同位生成）：
         /// unitId 与主世界共用同一自增计数器（回放确定性：同输入同命令流=同 unitId 序列）；
-        /// 灵魂不进 _units（维度隔离结构实现）、不跑 OnDeploy 登场 Buff（灵魂无 Buff 拍板）。
+        /// 灵魂不进 _units（维度隔离结构实现）、不跑 OnDeploy 登场 Buff（灵魂无 Buff）。
         /// DeployedSecond=死亡当秒（秒拍末衰减首秒豁免判据——完整 10 秒驻留）</summary>
         public string RegisterSoul(Unit soul, string playerId, TeamType team, BattleCell position, string corpseUnitId)
         {
@@ -1121,7 +1121,7 @@ namespace GIC.Battle
         }
 
         /// <summary>移除灵魂（死亡循环「灵魂+尸体双双消散」分支用）：跨维度注册表+尸体链接账本
-        /// 双清+GO 销毁；灵魂本体无 Buff 无装备（基础属性拍板），无残留清理</summary>
+        /// 双清+GO 销毁；灵魂本体无 Buff 无装备（基础属性），无残留清理</summary>
         public void RemoveSoul(Unit soul)
         {
             if (soul == null) return;
@@ -1200,7 +1200,7 @@ namespace GIC.Battle
             return false;
         }
 
-        // ==================== 核心（2026-09-29 Unit 化 → 2026-10-13 拍板 tag 化：所有持 核心 标签
+        // ==================== 核心（tag 化：所有持 核心 标签
         // 的单位=胜负判据单位——同一玩家全部核心被击倒才判战败；动态查询无注册表，
         // 未来世界树等新核心单位=UnitConfig 配 [核心] tag 零代码加入） ====================
 
@@ -1249,10 +1249,10 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>该玩家是否战败成立（2026-10-13 拍板「所有持 核心 标签的单位全部被击倒才判
+        /// <summary>该玩家是否战败成立（「所有持 核心 标签的单位全部被击倒才判
         /// 战败」）：曾注册核心单位 且 当前无存活核心；从未有核心=未败（装配异常防御口径）。
-        /// 「曾注册」种子=核心账本（消散批 2026-10-22：核心死亡后 _units 移除，尸体不再常驻——
-        /// 账本保证判负记忆不丢；多核心时代账本+在场存活双查同口径）</summary>
+        /// 「曾注册」种子=核心账本（核心死亡后 _units 移除，尸体不常驻——
+        /// 账本保证判负记忆不丢；多核心时账本+在场存活双查同口径）</summary>
         public bool IsPlayerDefeated(string playerId)
         {
             bool anyCore = _playerCoreTeam.ContainsKey(playerId);
@@ -1267,8 +1267,8 @@ namespace GIC.Battle
             return anyCore; // 有过核心且无存活=败；从未有核心=未败
         }
 
-        /// <summary>全对局是否存在任何核心单位（装配异常判定：无核心对局回落旧全灭口径）；
-        /// 账本种子（消散批：核心全灭移除后仍返回 true——「对局曾有核心」是装配期事实）</summary>
+        /// <summary>全对局是否存在任何核心单位（装配异常判定：无核心对局回落全灭口径）；
+        /// 账本种子（核心全灭移除后仍返回 true——「对局曾有核心」是装配期事实）</summary>
         public bool HasAnyRegisteredCore()
         {
             if (_playerCoreTeam.Count > 0) return true;
@@ -1285,10 +1285,10 @@ namespace GIC.Battle
         }
 
         /// <summary>任一玩家战败成立（单玩家口径查询——曾注册核心且当前无存活核心）。
-        /// ⚠️ 勿再用作回合截断/终止判据：多人口径下单玩家战败≠战斗终局（2v2 队友核心仍在），
-        /// 且核心一倒它对余生每回合恒真——旧片末检查用它导致「此后每回合只结算首个攻速片、
-        /// 速度 30/10 档/即时队列/回合末段全停摆」的跛行态（2026-10-24 实战报障，docs/14 §171；
-        /// BattleResolver 片末检查已改用 IsBattleDecided 队伍口径）。保留作按玩家战败状态查询。</summary>
+        /// ⚠️ 勿用作回合截断/终止判据：多人口径下单玩家战败≠战斗终局（2v2 队友核心仍在），
+        /// 且核心一倒它对余生恒真——曾导致「只结算首个攻速片、
+        /// 速度档/即时队列/回合末段全停摆」的跛行态；BattleResolver 片末检查用 IsBattleDecided 队伍口径
+        /// （docs/14 §171）。保留作按玩家战败状态查询。</summary>
         public bool AnyCoreDestroyed()
         {
             var seen = new HashSet<string>();
@@ -1302,9 +1302,9 @@ namespace GIC.Battle
         }
 
         /// <summary>战斗是否已分出胜负（秒拍后/行动结算后检查判据——与 RTSFlowController.CheckBattleOver
-        /// 广播口径严格同构：有登记核心 且 恰好一队仍有存活核心）。1v1 与旧「任一玩家战败」口径
+        /// 广播口径严格同构：有登记核心 且 恰好一队仍有存活核心）。1v1 与「任一玩家战败」口径
         /// 逐点等价（每队恰一人）；2v2 中单玩家核心倒下≠终局（队友核心仍在=未分胜负→剩余片照常
-        /// 结算）；双方核心同秒互灭=零队存活=未「分出」→不截断（平局秒照常走完，B8 结算口径
+        /// 结算）；双方核心同秒互灭=零队存活=未「分出」→不截断（平局秒照常走完，结算口径
         /// ——避免互灭态再次落入每秒拍截断）。</summary>
         public bool IsBattleDecided()
         {
@@ -1326,7 +1326,7 @@ namespace GIC.Battle
 
         /// <summary>队伍是否仍有存活的核心（多人：队内任一玩家的核心存活=该队未败；
         /// 队内无任何核心单位=视作未败——防御口径；队败=该队全部玩家的核心全灭）。
-        /// 「队内曾有核心」种子=核心账本（消散批 2026-10-22：队内核心全部消散移除后 anyCore
+        /// 「队内曾有核心」种子=核心账本（队内核心全部消散移除后 anyCore
         /// 仍由账本成立→正确判队败；在场存活判定维持迭代 _units）</summary>
         public bool TeamHasLivingCore(TeamType team)
         {
@@ -1469,9 +1469,9 @@ namespace GIC.Battle
         /// <summary>tick 移动注册表写入（BattleResolver 启动移动时 Add；推进器内部 Remove）</summary>
         public List<RTSMoveState> ActiveMoversInternal => _activeMovers;
 
-        // ==================== 弹性分离（2026-11-08 拍板：友军按重量加权挤开） ====================
+        // ==================== 弹性分离（友军按重量加权挤开） ====================
 
-        /// <summary>5Hz 待发推挤校正，按 unitId 定序。旧版保存推挤拍位置，v8 发出时读取当前坐标。</summary>
+        /// <summary>5Hz 待发推挤校正，按 unitId 定序。发出时读取当前坐标。</summary>
         public readonly SortedDictionary<string, UnityEngine.Vector2Int> PushPending =
             new SortedDictionary<string, UnityEngine.Vector2Int>(StringComparer.Ordinal);
 
@@ -1480,10 +1480,10 @@ namespace GIC.Battle
             new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>分离系统空中标志缓存（按 SortedUnits 下标；复用数组避免每 tick 分配——
-        /// 空/地分层 2026-11-08：飞行×地面不参与分离）</summary>
+        /// 空/地分层：飞行×地面不参与分离）</summary>
         public bool[] SeparationAirborneScratch;
 
-        // ==================== 攻击冷却（决策九十五 P3，蓝图 §4.3——默认战技 3 秒/爆发 6 秒，技能资产可覆盖） ====================
+        // ==================== 攻击冷却（决策九十五，蓝图 §4.3——默认战技 3 秒/爆发 6 秒，技能资产可覆盖） ====================
         // 纪元制（到期 tick 记账，非逐 tick 递减——零每帧遍历、回放由命令流派生天然确定）：
         // Normal 型（战技+AI 普攻条目同享）→攻击 CD；Burst 型→爆发 CD；其余类型（延奏/契约/势力/
         // 变奏/移动/命座）无 CD。单位死亡不清条目（量=单位数上限，无泄漏面；unitId 不复用）。
@@ -1590,8 +1590,8 @@ namespace GIC.Battle
             stats.SetStatStruct(StatType.Energy, energy);
         }
 
-        /// <summary>理智应用（2026-09-30 歌声之环批）：RangedInt Add 自动钳 -300~300（到上限自然停涨）；
-        /// 玩法消费方随未来理智机制批接线，本批打通 配置→运行时→结算→命令→快照 全链</summary>
+        /// <summary>理智应用：RangedInt Add 自动钳 -300~300（到上限自然停涨）；
+        /// 玩法消费方随理智机制接线；配置→运行时→结算→命令→快照 全链打通</summary>
         public void ApplySanity(Unit target, int delta)
         {
             if (target == null || delta == 0) return;
@@ -1603,7 +1603,7 @@ namespace GIC.Battle
         }
 
         /// <summary>元能是否够施放（门槛=技能消耗值而非上限——延奏类不满即可放）。
-        /// C-2 起消耗声明单源=SkillData.costs（ResourceGate 消费；本判定为元能条目底层原语）</summary>
+        /// 消耗声明单源=SkillData.costs（ResourceGate 消费；本判定为元能条目底层原语）</summary>
         public static bool HasEnoughEnergy(Unit unit, int energyCost)
         {
             if (energyCost <= 0) return true;
@@ -1640,7 +1640,7 @@ namespace GIC.Battle
         /// <summary>
         /// 施加 Buff：**同具名 buff（Config 资产相同）已存在 → 合并**（叠层+时长累加，docs/06 燃烧
         /// 延长同构）；**异资产同族共存**（决策五十七「资产即身份」——安柏加攻+班尼特加攻可同时
-        /// 存在，用户拍板「不同名即可叠加」）；新施加 → 记入全局注册表（效果拍结算按注册序，
+        /// 存在，「不同名即可叠加」）；新施加 → 记入全局注册表（效果拍结算按注册序，
         /// docs/22 §2）→ OnApplied 生命周期回调
         /// </summary>
         public void ApplyBuff(Unit target, BaseBuff buff, Unit source = null)
@@ -1743,8 +1743,8 @@ namespace GIC.Battle
 
         // ==================== 快照 ====================
 
-        /// <summary>UnitState 单一构造出口（2026-09-23 审查 Y3：快照与 Summon 命令共用——
-        /// 此前 DeployUnitExecutor 手写 9 字段的部分状态，登场回合附着图标/元能/防御等客户端显示偏差，下回合快照才自愈）</summary>
+        /// <summary>UnitState 单一构造出口（快照与 Summon 命令共用——
+        /// 避免局部手写状态导致登场回合附着图标/元能/防御等客户端显示偏差，到下一回合快照才自愈）</summary>
         public UnitState BuildUnitState(string unitId, Unit unit)
         {
             var state = new UnitState();
@@ -1783,7 +1783,7 @@ namespace GIC.Battle
             state.maxEnergy = stats?.GetStatStruct(StatType.Energy).Max ?? 0;
             state.sanity = stats?.Sanity ?? 0;
             // 受击圆柱直径：走单出口解析（显式配置优先；未配的眷属 1~2★ 回落 0.35，其余 0.5）
-            // ——2026-11-09 眷属批：客户端盘径/命中预判读的是本快照值，故解析必须发生在 Host
+            // ——客户端盘径/命中预判读的是本快照值，故解析必须发生在 Host
             state.cylinderDiameter = BattleMetrics.CylinderDiameterOf(unit);
             state.constellation = unit.ConstellationLevel; // 命座（B8 批：展示/升命门控真源）
             state.tier = (int)BattleHeuristics.TierOf(unit); // 操控层级单源（TierOverrideStars 覆盖随此进快照——客户端门控同源）
@@ -1809,7 +1809,7 @@ namespace GIC.Battle
             state.harvestNode = harvest?.nodeCell ?? default;
             state.harvestStartTick = harvest?.startTick ?? 0;
             state.harvestFinishTick = harvest?.finishTick ?? 0;
-            // 装备态（装备批 2026-10-18）：武器+配件槽位表（含耐久）——客户端血条右侧图标行+瞄准域
+            // 装备态：武器+配件槽位表（含耐久）——客户端血条右侧图标行+瞄准域
             //「有空槽」预判的数据源；无 UnitEquipment 组件（异常）=空表
             var equipment = unit.GetUnitComponent<UnitEquipment>();
             state.weaponItem = (int)(equipment?.Weapon ?? default);
@@ -1914,17 +1914,17 @@ namespace GIC.Battle
             return snapshot;
         }
 
-        // ==================== 片内附着编译视图（2026-10-01 双蒸发修复） ====================
-        // 病灶：反应预览只读片前快照附着，而消耗/覆盖在效应统一应用才落状态——同片多次命中
-        // （安柏一箭双丘丘）后续命中仍见旧附着，一层水双蒸发（docs/06 §6.3 1比1消耗被打破）。
+        // ==================== 片内附着编译视图 ====================
+        // 问题：反应预览只读片前快照附着，而消耗/覆盖在效应统一应用才落状态——同片多次命中
+        // （安柏一箭双丘丘）后续命中仍见旧附着，造成一层水双蒸发（docs/06 §6.3 1比1消耗被打破）。
         // 视图=编译期工作副本：初值回落快照，反应消耗/新附着随编译序即时推进；BattleResolver
         // 片/即时段编译期以 Begin/End 包裹（命中编译全部走这两处）。真实状态仍由
         // AttachElementEffect 统一应用写入——视图只服务反应预判，不落任何持久状态。
-        // 2026-10-15 决策七十四扩两维：①附着层数（多层 1:1 消耗/剩余层仍附着——值扩 (元素,层数)）；
+        // 视图含两维（决策七十四）：①附着层数（多层 1:1 消耗/剩余层仍附着——值扩 (元素,层数)）；
         // ②冻结秒视图（冻结 Buff 第二冰源——同片多命中逐发消耗冻结秒，ArrowRain 4 发 vs
-        // 2 秒冻结=发1融2→1/发2融1→0，与双蒸发修复同机制防一发吃穿全部）。
+        // 2 秒冻结=发1融2→1/发2融1→0，防止一发吃穿全部）。
 
-        /// <summary>片内附着编译视图（unitId → (附着元素, 层数)；null=未开启，读取回落快照=旧行为）</summary>
+        /// <summary>片内附着编译视图（unitId → (附着元素, 层数)；null=未开启，读取回落快照）</summary>
         private Dictionary<string, (ElementType element, int layers)> _compileDyeView;
 
         // 与附着视图一样，显式记录本段已消耗或刷新后的剩余秒数。
@@ -1949,8 +1949,8 @@ namespace GIC.Battle
             _compilePayments = null;
         }
 
-        /// <summary>编译期附着读取：视图优先，未命中回退片前快照态；无快照（秒拍结束段 tick——
-        /// 2026-10-01 tick 统一拍板）回退**活态**（染色写入仍走效应统一应用，活态在该编译时点=段初真值）</summary>
+        /// <summary>编译期附着读取：视图优先，未命中回退片前快照态；无快照（秒拍结束段 tick）
+        /// 回退**活态**（染色写入仍走效应统一应用，活态在该编译时点=段初真值）</summary>
         public ElementType GetCompileDye(string unitId, UnitState snapshotState)
         {
             if (_compileDyeView != null && _compileDyeView.TryGetValue(unitId, out var dye))

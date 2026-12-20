@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GIC.Tool
 {
     /// <summary>
-    /// 面板尺寸自适应（通用组件，2026-09-06 从卡组面板提取）：
+    /// 面板尺寸自适应（通用组件）：
     /// 项目 CanvasScaler=ScaleWithScreenSize+纯匹配宽度（参考 2560×1440）——超宽分辨率
     /// （如 3200×1440，垂直可用仅 1440×2560/3200=1152 单位）下，写死首选尺寸的居中面板会溢出屏幕。
     /// 本组件在 Apply() 时按当前画布空间收敛目标 RectTransform：size = min(首选尺寸, 画布空间-边距)。

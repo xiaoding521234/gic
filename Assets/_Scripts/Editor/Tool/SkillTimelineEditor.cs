@@ -34,13 +34,13 @@ namespace GIC.Editor
         {
             var window = GetWindow<SkillTimelineEditor>();
             window.titleContent = new GUIContent("时轮编辑器");
-            window.minSize = new Vector2(1040f, 720f); // 两栏布局（左时间轴+右校准列 540）——易用性重排 2026-10-05
+            window.minSize = new Vector2(1040f, 720f); // 两栏布局（左时间轴+右校准列 540）
             // 窗口残留旧窄尺寸时拉宽到两栏舒适宽（画布 514+时间轴 430+边距，防校准栏被压缩画布溢出）
             if (window.position.width < 1040f)
                 window.position = new Rect(window.position.x, window.position.y, 1240f, Mathf.Max(window.position.height, 780f));
             // 打开时若当前选中就是时轮资产则直接载入
             // （GetWindow 触发的 CreateGUI 先于本行执行——赋值后必须刷新，否则窗口空载：
-            //   既有缺陷随校准节修复一并收口，2026-10-05）
+            //   既有缺陷随校准节修复一并收口）
             if (Selection.activeObject is SkillTimelineAsset selected)
                 window.LoadAsset(selected);
         }
@@ -53,7 +53,7 @@ namespace GIC.Editor
             RefreshAll();
         }
 
-        // ==================== 开一把试招（战斗沙盒入口，2026-10-05） ====================
+        // ==================== 开一把试招（战斗沙盒入口） ====================
         // 时轮校准→实战验证闭环：编辑时轮/校准动作片后一键进战斗手操放技能，所见即所得对齐判定线。
         // 沙盒语义（BattleLaunchConfig.BuildSandbox）：A=编辑单位（层级覆盖 5★魔神档=全手操）、
         // B=温迪空座木桩（不挂配额脑=站桩；空座标记 Sim.SandboxAutoPassPlayerId——即时制零行动天然等效 Pass）。
@@ -85,7 +85,7 @@ namespace GIC.Editor
             if (change != PlayModeStateChange.EnteredPlayMode) return;
             if (!EditorPrefs.HasKey(SandboxAllyKey)) return;
             // 进 Play 初期=Boot 期框架初始化/Splash 流程在跑——过早期 Launch 会切场景失败/与开机流程
-            // 的 Splash→大厅跳转竞速（2026-10-05 实测：直接 Launch 停在大厅）。改等 MainHall 场景
+            // 的 Splash→大厅跳转竞速（实测：直接 Launch 停在大厅）。改等 MainHall 场景
             // 加载完成（框架全就绪）再切战斗=与大厅「开战」按钮完全同路径时点。
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedForSandbox;
         }
@@ -95,7 +95,7 @@ namespace GIC.Editor
             if (scene.name != "MainHall") return; // 等大厅（Boot/Splash 过场不算）
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedForSandbox;
             // 大厅加载完≠转场完：Boot→大厅的 SceneTransition 输入锁还压着（揭幕动画期）——此时
-            // Launch 会被 GameScene.LoadSceneWithConfig 的锁分支拦截静默丢弃（2026-10-05 二连实测
+            // Launch 会被 GameScene.LoadSceneWithConfig 的锁分支拦截静默丢弃（二连实测
             // 停大厅根因：Warn「场景正在切换中，请稍后再试」实锤）。转轮询等锁释放再 Launch；
             // 30s 超时兜底防锁滞留死等。
             _sandboxWaitingLobby = true;
@@ -193,7 +193,7 @@ namespace GIC.Editor
         private EnumField _aimModeField;
         private Slider _zoomSlider;
 
-        // ==================== 动作片校准预览（B-S4c 校准批次，2026-10-05） ====================
+        // ==================== 动作片校准预览 ====================
         // 时轮编辑器内嵌校准工位：反查持有本时轮的技能（timeline 引用→skillID 名兜底）→ 其 SkillData
         // 动作视频/缩放补偿/播放速度/位置偏移 所见即所得调参——预览画布=待机片基准（幽灵底图）叠加
         // 动作片当前帧（ChromaKey 抠色后按 comp/offset 同构摆放，与战斗 UnitView quad 数学一致），
@@ -221,7 +221,7 @@ namespace GIC.Editor
         private RenderTexture _actionRawRt, _actionKeyedRt;   // 原始帧→ChromaKey 抠色帧
         private RenderTexture _idleRawRt, _idleKeyedRt;
         private Material _previewChromaMat;       // GIC/Battle/ChromaKeyVideo（编辑器 Shader.Find 可得）
-        private bool _previewPacked;             // 动作片为 Alpha 打包格式（2026-10-16 离线抠绿批——预览 blit 置位）
+        private bool _previewPacked;             // 动作片为 Alpha 打包格式（离线抠绿——预览 blit 置位）
         private SkillConfig _previewSkillConfig;  // 校准参数写回目标（Undo/SetDirty 宿主资产）
         private SkillConfig.SkillData _previewSkillData;
         private UnitConfig.UnitData _previewUnitData;
@@ -289,8 +289,8 @@ namespace GIC.Editor
             _statusLabel.style.marginBottom = 4;
             root.Add(_statusLabel);
 
-            // 主工作区两栏（2026-10-05 易用性重排）：左=时间轴+选中 clip 面板（编辑动线就近），
-            // 右=动作片校准列（固定宽，预览+调参一屏并排——视线不再上下跳）；校准未启用时右栏收起、
+            // 主工作区两栏：左=时间轴+选中 clip 面板（编辑动线就近），
+            // 右=动作片校准列（固定宽，预览+调参一屏并排）；校准未启用时右栏收起、
             // 左栏自动占满
             var mainRow = new VisualElement();
             mainRow.style.flexDirection = FlexDirection.Row;
@@ -308,7 +308,7 @@ namespace GIC.Editor
             leftColumn.Add(scroll);
 
             // 选中 clip 属性面板（时间轴正下方——拖完 clip 就近改属性）；flexWrap 字段行换行后总高变高，
-            // maxHeight 放宽 240 防内部滚动吞字段（窄栏适配 2026-10-05）
+            // maxHeight 放宽 240 防内部滚动吞字段（窄栏适配）
             leftColumn.Add(ConfigEditorUITK.CreateSectionHeader("选中 clip"));
             var panelScroll = new ScrollView(ScrollViewMode.Vertical);
             panelScroll.style.maxHeight = 240f;
@@ -318,7 +318,7 @@ namespace GIC.Editor
 
             mainRow.Add(leftColumn);
 
-            // 右=动作片校准预览列（B-S4c 校准批次，2026-10-05）
+            // 右=动作片校准预览列
             _calibSection = BuildCalibrationSection();
             mainRow.Add(_calibSection);
 
@@ -370,7 +370,7 @@ namespace GIC.Editor
             wireBtn.style.marginLeft = 6;
             bar.Add(wireBtn);
 
-            // 开一把试招（2026-10-05 用户需求）：以正在编辑时轮的持有单位进战斗沙盒——
+            // 开一把试招：以正在编辑时轮的持有单位进战斗沙盒——
             // 单位层级覆盖 5★魔神档=玩家全手操全部技能；对面温迪空座木桩站桩挨打
             var tryBtn = ConfigEditorUITK.CreateToolButton("开一把试招", LaunchSandboxFromEditor);
             tryBtn.style.width = 110;
@@ -443,7 +443,7 @@ namespace GIC.Editor
                 {
                     if (skill?.data == null || skill.data.skillID.ToString() != fileName) continue;
                     // 被改对象=SkillConfig 资产（技能独立化后 timeline 字段在资产内）——标脏/撤销必须落在
-                    // 被改资产上：SetDirty UnitConfig 不写盘，SaveAssets 只保存已标脏资产（2026-09-25 审查 S1）
+                    // 被改资产上：SetDirty UnitConfig 不写盘，SaveAssets 只保存已标脏资产
                     Undo.RecordObject(skill, "时轮编辑器：接线到 UnitConfig");
                     skill.data.timeline = _asset;
                     EditorUtility.SetDirty(skill);
@@ -661,7 +661,7 @@ namespace GIC.Editor
                 float delta = (evt.position.x - drag.startPointerX) / _pps;
                 if (drag.mode == DragMode.Move)
                 {
-                    // 整体平移=宽度保持；起点钳 [0, 总时长-宽度]（2026-10-05 拍板「优化」：
+                    // 整体平移=宽度保持；起点钳 [0, 总时长-宽度]（
                     // 防拖拽把 clip 拉到 24.05 类远超总时长的无意义值——拖出窗口坐标仍持续产生大 delta）
                     float width = drag.startWidth;
                     float ceiling = ClipTimeCeiling;
@@ -775,7 +775,7 @@ namespace GIC.Editor
         {
             var track = clip.trackType;
 
-            // 第一行：轨道 + kind + 删除（flexWrap：左栏窄容器下行宽超限自动换行——2026-10-05 报障「拥挤看不到数据」）
+            // 第一行：轨道 + kind + 删除（flexWrap：左栏窄容器下行宽超限自动换行）
             var row1 = new VisualElement();
             row1.style.flexDirection = FlexDirection.Row;
             row1.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
@@ -803,7 +803,7 @@ namespace GIC.Editor
             row1.Add(ConfigEditorUITK.CreateToolButton("删除 clip", DeleteSelected, danger: true));
             panel.Add(row1);
 
-            // 第二行：时刻字段（输入钳 [0, 总时长]——与拖拽同钳制口径，2026-10-05「优化」拍板）
+            // 第二行：时刻字段（输入钳 [0, 总时长]——与拖拽同钳制口径）
             var row2 = new VisualElement();
             row2.style.flexDirection = FlexDirection.Row;
             row2.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
@@ -866,7 +866,7 @@ namespace GIC.Editor
                 if (sector) return;
                 row3b.Add(FloatFieldOf("箭高", clip.projectileHeight, v =>
                 {
-                    clip.projectileHeight = Mathf.Max(0f, v); // 0=默认 0.45；绝对面内高语义（立牌底起算——贴弓读数即实战值，2026-10-05 十轮定案）
+                    clip.projectileHeight = Mathf.Max(0f, v); // 0=默认 0.45；绝对面内高语义（立牌底起算——贴弓读数即实战值）
                     MarkDirtyLight();
                 }));
                 var hint = new Label("0=用 BattleMetrics 默认（速度8格/s·直径0.42·射程24·箭高0.45）");
@@ -909,8 +909,8 @@ namespace GIC.Editor
         private FloatField FloatFieldOf(string label, float value, Action<float> apply)
         {
             var field = new FloatField(label) { value = value };
-            // 170=标签+输入框都舒展；flexShrink=0 防压缩——此前 130 一行 3 个时输入框被 shrink 压成「(」
-            // （2026-10-05 用户截图实锤）；窄容器放不下时走行 flexWrap 换行而非压缩
+            // 170=标签+输入框都舒展；flexShrink=0 防压缩（130 时一行 3 个会把输入框 shrink 压成「(」
+            // （窄容器放不下时走行 flexWrap 换行而非压缩）
             field.style.width = 170;
             field.style.flexShrink = 0;
             field.style.marginLeft = 8;
@@ -954,7 +954,7 @@ namespace GIC.Editor
             }
             if (_asset.clips.Count > 0 && !_asset.clips.Any(c => c.trackType == SkillTrackType.Judgment))
                 issues.Add("无判定轨 clip——该技能将无任何判定产出（纯演出技能才允许）");
-            // 同 kind 判定 clip 多于一处（2026-09-25 审查 S2）：技能消费模型=单 clip 承载整轮连发
+            // 同 kind 判定 clip 多于一处：技能消费模型=单 clip 承载整轮连发
             //（hitInterval×DamageCount），多 clip 会被技能侧逐 clip × 发数全量放大（语义未定义）
             foreach (var group in _asset.clips.Where(c => c.trackType == SkillTrackType.Judgment)
                 .GroupBy(c => c.kind).Where(g => g.Count() > 1))
@@ -1026,7 +1026,7 @@ namespace GIC.Editor
             _ => TrackLabelOf(clip.trackType),
         };
 
-        // ==================== 动作片校准预览（B-S4c 校准批次，2026-10-05；易用性重排同日二批） ====================
+        // ==================== 动作片校准预览 ====================
 
         /// <summary>校准右栏骨架（竖排）：标题行（预览开关）→ 信息卡（富文本状态）→ 大画布 → 播放控制行
         /// （含时刻显示）→ 参数滑条区（标签+Slider+数值框三段式）→ 按钮行——预览与调参一屏内完成，
@@ -1112,7 +1112,7 @@ namespace GIC.Editor
             bool showPanel = full && _calibOpen;
             _calibSection.style.display = _asset != null ? DisplayStyle.Flex : DisplayStyle.None;
             // 预览关=收窄条 230（标题+「启用预览」开关必须可见可重开）。勿用 width=0：display=Flex 下
-            // 标题/开关会溢出挂到窗口右缘成竖条（2026-10-05 用户报障「全部塌缩到右边」取证实锤）
+            // 标题/开关会溢出挂到窗口右缘成竖条（报障「全部塌缩到右边」）
             _calibSection.style.width = _calibOpen ? 540 : 230;
             _calibCanvasHost.style.display = showPanel ? DisplayStyle.Flex : DisplayStyle.None;
             _calibPlayRow.style.display = showPanel ? DisplayStyle.Flex : DisplayStyle.None;
@@ -1168,7 +1168,7 @@ namespace GIC.Editor
                 if (_previewPlaying) { _actionPlayer.Pause(); _previewPlaying = false; }
                 else
                 {
-                    // 停在末帧再点播放=从头播（2026-10-05 报障「第二次播放无反应」：播完态 Play 从当前位
+                    // 停在末帧再点播放=从头播（报障「第二次播放无反应」：播完态 Play 从当前位
                     // 续播——1.5s 片只续 0.04s 观感无反应；末帧判据与自然停分流同口径）
                     if (_actionPlayer.clip != null && _actionPlayer.frame >= (long)_actionPlayer.frameCount - 1)
                         _actionPlayer.frame = 0;
@@ -1528,7 +1528,7 @@ namespace GIC.Editor
             if (!_calibOpen || _previewRoot == null) return;
             bool needRepaint = false;
             // 起播自愈：EnsurePreviewResources 在窗口构建上下文（CreateGUI/RefreshAll）中调 Play() 请求
-            // 可能被引擎丢弃（实证 frame 恒 -1 不起播）——update 正常上下文重试；isPlaying=false 按 frame 分流：
+            // 可能被引擎丢弃（实测 frame 恒 -1 不起播）——update 正常上下文重试；isPlaying=false 按 frame 分流：
             // frame<0=从未起播（重试 Play）；frame>=0=播完自然停（勿当准备期误吃 _previewPlaying 标志）
             if (_idlePlayer != null && !_idlePlayer.isPlaying && _idlePlayer.frame < 0)
                 _idlePlayer.Play();
@@ -1590,7 +1590,7 @@ namespace GIC.Editor
         {
             if (src == null || dst == null) return;
             // ChromaKey 材质带 Blend SrcAlpha OneMinusSrcAlpha（透明队列 shader）——直接 Blit 时源帧按
-            // alpha 混合叠加到目标 RT 已有内容上，RT 不清零则逐帧累积叠影（2026-10-05 用户报障
+            // alpha 混合叠加到目标 RT 已有内容上，RT 不清零则逐帧累积叠影（报障
             // 「同位置叠加完全不透明，像没删上一帧」；战斗无此问题：该材质在战斗中只挂 quad 混到
             // 每帧清屏的屏幕、VideoPlayer→RT 是覆盖式渲染）。先 GL.Clear 清零目标=恢复单帧语义。
             var prev = RenderTexture.active;
@@ -1599,7 +1599,7 @@ namespace GIC.Editor
             RenderTexture.active = prev;
             if (_previewChromaMat != null)
             {
-                // Alpha 打包模式（2026-10-16 离线抠绿批）：动作片为打包格式时置位——同一材质实例
+                // Alpha 打包模式（离线抠绿）：动作片为打包格式时置位——同一材质实例
                 // 双路复用（待机 blit 恒传 false=绿幕运行时抠色，动作 blit 按片标志）
                 if (_previewChromaMat.HasProperty("_PackedAlpha"))
                     _previewChromaMat.SetFloat("_PackedAlpha", packedAlpha ? 1f : 0f);
@@ -1615,7 +1615,7 @@ namespace GIC.Editor
         private void DrawCalibCanvas()
         {
             // 固定坐标画布（不走 GUILayout）：IMGUIContainer 内 GUILayoutUtility.GetRect 在视频播放的
-            // 高频重绘下实测 rect 逐次下移——每帧多画一份安柏逐层叠排（2026-10-05 用户报障）；固定 rect 免疫
+            // 高频重绘下实测 rect 逐次下移——每帧多画一份安柏逐层叠排；固定 rect 免疫
             var canvas = new Rect(0f, 0f, CalibCanvasW, CalibCanvasH);
             var asset = _asset;
             var data = _previewSkillData;
@@ -1638,7 +1638,7 @@ namespace GIC.Editor
             float totalTime = Mathf.Max(0.05f, asset.totalTime);
 
             // 比例尺：立牌面内全高 1.1 世界单位（AvatarHeight 0.55×avatarScale 2=全身立牌——与运行时
-            // UnitView 摆放同值）= idleH 像素；偏移/箭高等一切世界单位换算统一用此（旧版 /0.55=2 倍错）
+            // UnitView 摆放同值）= idleH 像素；偏移/箭高等一切世界单位换算统一用此（/0.55=2 倍错）
             float idleH = (groundY - canvas.y - 6f) * 0.86f;
             float pxPerWorld = idleH / 1.1f;
 
@@ -1653,7 +1653,7 @@ namespace GIC.Editor
 
             // 动作片当前帧：comp/offset 摆放与运行时 UnitView.PlayActionVideo **完全同构**——quad 中心
             // 锚定在 基准位（面内 0.55=立牌半高）+位置偏移、缩放绕中心（帧底面内=0.55+offset.y−0.55×comp，
-            // 缩放后帧底沉入地面线下属正常；旧版按底边锚定=预览与实机系统性错位，2026-10-05 箭高报障根因）
+            // 缩放后帧底沉入地面线下属正常；按底边锚定=预览与实机系统性错位（箭高报障根因））
             if (_actionKeyedRt != null)
             {
                 float actionAspect = _actionKeyedRt.width / (float)_actionKeyedRt.height;
@@ -1682,10 +1682,10 @@ namespace GIC.Editor
                 }
             }
 
-            // 箭矢视觉高度指示线（2026-10-05 十轮定案=**绝对面内高**）：箭高字段=立牌面内高
+            // 箭矢视觉高度指示线（**绝对面内高**）：箭高字段=立牌面内高
             // （tiltGroup 局部 y、地面线〔=立牌底〕起算——与运行时 ProjectileOriginWorld 消费语义 1:1）：
             // 预览线=地面线起 arrowYFacial×pxPerWorld 的绝对高度，**不随帧动**（帧随 comp/位置偏移
-            // 移动后需重贴弓）；线贴帧上弓位时的读数=实战面内值零换算（旧版「帧内比例」映射因预览帧
+            // 移动后需重贴弓）；线贴帧上弓位时的读数=实战面内值零换算（「帧内比例」映射因预览帧
             // 底边锚定 vs 运行时中心锚定不一致而系统性说谎——同值预览贴弓、实机箭过头顶）
             foreach (var clip in judgments)
             {

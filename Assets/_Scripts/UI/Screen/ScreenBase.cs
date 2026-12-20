@@ -28,7 +28,7 @@ namespace GIC.UI
         /// <summary>
         /// 注入 [Autowired] 字段（含基类与子类字段）。
         /// Boot 链路保证 GameScene.Awake 已完成容器构建，Screen 的 Awake 注入安全。
-        /// 子类重写 Awake 时必须调用 base.Awake()。
+        /// 子类重写 Awake 时必须调用 base.Awake。
         /// </summary>
         protected virtual void Awake()
         {
@@ -40,7 +40,7 @@ namespace GIC.UI
         /// <summary>一次性初始化（场景加载/prefab 实例化后；幂等由基类保证）</summary>
         protected virtual void OnInit() { }
 
-        /// <summary>每次打开（入栈）；args 携带打开参数（场景制 P1 无来源恒 null）</summary>
+        /// <summary>每次打开（入栈）；args 携带打开参数（场景制 无来源恒 null）</summary>
         protected virtual void OnShow(object args) { }
 
         /// <summary>被更高 Fullscreen 弹层遮挡（仅钩子；不自动变暗/停用，重内容屏自行降载）</summary>
@@ -57,8 +57,8 @@ namespace GIC.UI
         }
 
         /// <summary>每次打开：复位关闭防重入标志（池化后同一实例会重开，上次关闭置位的
-        /// isClosing 若不复位，重开后将永远关不掉——池化冒烟实证）+ 自动注册可关闭（幂等）；
-        /// 注销由 OnDisable 收口。子类无需再手动调 RegisterClosableSelf（保留兼容旧写法）</summary>
+        /// isClosing 若不复位，重开后将永远关不掉——池化冒烟）+ 自动注册可关闭（幂等）；
+        /// 注销由 OnDisable 收口。子类无需再手动调 RegisterClosableSelf（保留兼容）</summary>
         internal void RaiseShow(object args)
         {
             isClosing = false;
@@ -70,11 +70,11 @@ namespace GIC.UI
 
         // ==================== 注册制入栈（docs/23 §3.6） ====================
         // OnEnable/OnDisable 自动入出栈；根场景 Screen（Splash/Battle）由注册表守卫跳过；
-        // 未知场景匿名入栈+Warn（零回归，P4 清查）。子类重写时必须调用 base。
+        // 未知场景匿名入栈+Warn（零回归， 清查）。子类重写时必须调用 base。
 
         /// <summary>
         /// Screen 身份（UIManager 注册/栈管理用）。场景制默认按场景名解析；
-        /// prefab 面板必须重写为静态身份——实例化进宿主场景后 scene.name 寻址失效（P2 定则）。
+        /// prefab 面板必须重写为静态身份——实例化进宿主场景后 scene.name 寻址失效（定则）。
         /// </summary>
         protected virtual ScreenId Id => Screens.FromSceneName(gameObject.scene.name);
 
@@ -91,11 +91,11 @@ namespace GIC.UI
             // 池化关闭（SetActive false）即注销可关闭——防隐藏面板接走 ESC；
             // 场景销毁路径 OnDestroy 再注销一次，幂等安全
             _inputManager?.UnregisterClosable(this);
-            // 音乐幂等 pop（根转换自动入池路径补漏，P3 联机实证：不走 CloseScreen 模板时
+            // 音乐幂等 pop（根转换自动入池路径补漏， 联机：不走 CloseScreen 模板时
             // OnDestroy 不触发，压低音量若不在此恢复会泄漏到新根场景；正常关闭已 pop 则空操作）
             PopMusicSafe();
             // 池化保险丝下移：入池隐藏会打断动画协程（秒开秒关时入场动画持有的 Entering 锁
-            // 随之悬空）——原 OnDestroy 四件套的 PopAll 对永不销毁的池化面板不再触发，
+            // 随之悬空）——原 OnDestroy 四件套的 PopAll 对永不销毁的池化面板触发，
             // 兜底移到 OnDisable（场景销毁路径双触发，幂等）
             InputLocks.PopAll(this);
         }
@@ -128,7 +128,7 @@ namespace GIC.UI
             if (!_musicPushed) return;
             _musicPushed = false;
             // 拆除期 AudioManager（DontDestroyOnLoad）可能已被先销毁：Unity 假 null 用 == 判，
-            // 管理器已亡即无需恢复——防 OnDestroy 链路 StopCoroutine 抛 MissingReferenceException（2026-09-06，docs/14 §29）
+            // 管理器已亡即无需恢复——防 OnDestroy 链路 StopCoroutine 抛 MissingReferenceException（docs/14 §29）
             if (AudioManager.Instance == null) return;
             if (_musicIsState)
                 AudioManager.Instance.PopMusicState();
@@ -141,7 +141,7 @@ namespace GIC.UI
         /// <summary>
         /// 毛玻璃入场动画统一包装（公共组件 GlassPanelAnimator 配套）：Entering 锁 +
         /// isClosing 每帧守卫（秒开秒关即中止并释放锁，交由退场接管）+ 驱动组件入场协程。
-        /// 退场无需包装（Closing 锁由 CloseScreen 模板持有）：CloseScreen(() => animator.ExitRoutine())。
+        /// 退场无需包装（Closing 锁由 CloseScreen 模板持有）：CloseScreen( => animator.ExitRoutine)。
         /// </summary>
         protected IEnumerator PlayGlassEnter(GlassPanelAnimator animator)
         {

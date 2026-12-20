@@ -28,7 +28,7 @@ namespace GIC.UI
                         if (string.IsNullOrWhiteSpace(newName)) return;
                         newName = newName.Trim();
                         newName = newName.Substring(0, Math.Min(newName.Length, 24));
-                        saveManager.Modify(s => s.playerName = newName);   // 统一变更入口（2026-09-05 Modify 迁移）
+                        saveManager.Modify(s => s.playerName = newName);   // 统一变更入口（Modify 迁移）
                         playerNameSetting.UpdateValue(newName);
                         if (Mirror.NetworkClient.isConnected)
                             EventBusHub.Instance.Send(new SetPlayerNameRequestEvent { PlayerName = newName });
@@ -38,7 +38,7 @@ namespace GIC.UI
             );
             playerNameSetting.Initialize();
 
-            // 指令入口（2026-09-13 指令系统统一）：与 AI 派蒙 run_command 共用 CommandSystem；
+            // 指令入口（指令系统统一）：与 AI 派蒙 run_command 共用 CommandSystem；
             // 指令模式弹窗带 IDE 式补全（Tab 补词/方向键/点击，见 InputPopupDialog.CommandSuggest）
             commandSetting.Setup("Command", _lastCommand,
                 onClick: () =>

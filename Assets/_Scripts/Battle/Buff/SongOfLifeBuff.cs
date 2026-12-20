@@ -62,11 +62,11 @@ namespace GIC.Battle
             // 施加者离场后，攻与生命取持有者；命座不转借给持有者。
             string attackerId = attacker.GetUnitComponent<UnitIdentity>()?.UnitID ?? ownerId;
             var attackerStats = attacker.GetUnitComponent<UnitStats>();
-            // 逐层口径（2026-10-01 拍板④「2层相当于有两个此buff，应当各弹一次」）：伤害/治疗/元能/理智
+            // 逐层口径（「2层相当于有两个此buff，应当各弹一次」）：伤害/治疗/元能/理智
             // 逐层各弹一次（第 i 层时刻=i×BuffLayerStaggerSeconds 错峰；Host 状态恒即时结算）——元能=
             // 每层一枚 EnergyEffect（BuffTickGain 合并键含层时刻=逐层条目不互吞）；理智=每层一枚 +1
-            //（同日拍板②；命令层按目标合并总值防漂移）；附着=每目标一枚（覆盖幂等；敌方附着为
-            // 统一拍板新增——tick 参与反应链，docs/18 决策二十三）
+            //（命令层按目标合并总值防漂移）；附着=每目标一枚（覆盖幂等；敌方附着为
+            // tick 参与反应链，docs/18 决策二十三）
             // 治疗基准=施加者（芭芭拉）最大生命（与伤害同基准单位；float 末点 FloorToInt 同 ResolveHealAmount 口径）
             int healPercent = ConstellationRules.BuffValue(applier, Cfg, ConstellationRuleKind.OverrideAuraHeal,
                 Cfg.每拍治疗百分比, add: false);
@@ -100,7 +100,7 @@ namespace GIC.Battle
                 }
                 else
                 {
-                    // 我方单位（含持有者）：元能=存活与倒下均喂（2026-10-15 拍板「尸体可以获得元能」——
+                    // 我方单位（含持有者）：元能=存活与倒下均喂（「尸体可以获得元能」——
                     // 倒下凯亚的寒冰之棱因此过阈碎裂；喂能对无冰棱尸体无害=能量留存到复活）
                     if (energyGainPerLayer > 0)
                         for (int layer = 0; layer < stacks; layer++)
@@ -111,7 +111,7 @@ namespace GIC.Battle
                     // 我方存活（含持有者）：治疗/理智逐层各弹一次+附着逐层声明
                     // （尸体不治疗——血量恒 0 铁律 docs/05 §5.4；理智恢复与治疗同拍结算）
                     if (BattleSimState.IsDead(unit)) continue;
-                    // 治疗效率双乘区（2026-10-01 拍板「发起治疗者也应当乘治疗效率；自己治疗自己
+                    // 治疗效率双乘区（「发起治疗者也应当乘治疗效率；自己治疗自己
                     // 不乘两次」——施法者=施加者芭芭拉〔若 +50% 效率则全环治疗 ×150%〕、受疗者=
                     // 各我方单位各自过效率；施奶自己=
                     // 同单位单次；ApplyHealEfficiency 单出口；基准 healPerLayer=施加者 % MaxHp 不变）
@@ -122,7 +122,7 @@ namespace GIC.Battle
                             {
                                 HitSeconds = BattleMetrics.LayerBeatSeconds(layer),
                             });
-                    // 理智恢复逐层（2026-10-01 拍板②「+1 应当也是每层的效果」）：每层各一枚
+                    // 理智恢复逐层（「+1 应当也是每层的效果」）：每层各一枚
                     // ——命令层按目标合并总值（BattleResolver 发射，防状态/命令漂移）
                     for (int layer = 0; layer < stacks; layer++)
                         effects.Add(new SanityEffect(kv.Key, Cfg.每拍理智恢复));

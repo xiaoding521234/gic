@@ -129,7 +129,7 @@ namespace GIC.UI
             if (!emptyRoomHintObj || _currentState != RoomState.DisconnectedClient) return;
             if (_startingHost || _joining) return; // 建房/加入中：中央文字归 SetCreatingUI/SetJoiningUI 持有
 
-            // 居中提示仅空列表时显示（有房间时隐藏，2026-09-13 与建房中央反馈一并收口）
+            // 居中提示仅空列表时显示（有房间时隐藏， 与建房中央反馈一并收口）
             bool listEmpty = !_network.FoundServers.Any();
             emptyRoomHintObj.gameObject.SetActive(listEmpty);
             if (listEmpty)
@@ -150,7 +150,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 地图下拉填充为真实可用的战场清单（Resources/Configs 下的 BattleMapConfig）。
-        /// 2026-10-11 联机批：选图权威化——下拉仅 host 可操作，变更经 SetMapRequestEvent 上报服务器、
+        /// ：选图权威化——下拉仅 host 可操作，变更经 SetMapRequestEvent 上报服务器、
         /// 广播 UpdateRoomInfoEvent 全端同步（各端下拉只读镜像权威状态）；GetSelectedMapConfig 一律
         /// 按 RoomManager.RoomMapConfigName 解析（下拉本地索引仅为显示）。
         /// </summary>
@@ -204,7 +204,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 当前选中的地图配置（**权威解析**=RoomManager.RoomMapConfigName 按名匹配本地清单；
-        /// 权威名缺失/未匹配回落下拉索引——纯本机兜底，2026-10-11 联机批）
+        /// 权威名缺失/未匹配回落下拉索引——纯本机兜底）
         /// </summary>
         internal BattleMapConfig GetSelectedMapConfig()
         {

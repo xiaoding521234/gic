@@ -1,16 +1,16 @@
 namespace GIC.Framework
 {
     /// <summary>
-    /// 手势语义常量表 —— 全局唯一权威（2026-09-13 用户拍板：全局统一，不做 per-surface 覆写）。
-    /// 取值基准（源码级调研，信源=.codely-cli/webrefs/gesture-input/，笔记 notes/gesture-system-research_2026-09-13.md）：
+    /// 手势语义常量表 —— 全局唯一权威（全局统一，不做 per-surface 覆写）。
+    /// 取值基准（Android/Flutter 源码调研）：
     /// - Android ViewConfiguration：TOUCH_SLOP=8dp（3x 屏≈24 物理 px）、DOUBLE_TAP_TIMEOUT=300ms、LONG_PRESS_TIMEOUT=400ms
-    /// - Flutter constants.dart：kTouchSlop=18 逻辑px（原 8 因"点不中"投诉上调）、kPrecisePointerHitSlop=1px（鼠标档）、kLongPressTimeout=500ms
-    /// - 本项目桌宠拍板值：按住 0.15s 升级拖拽 → 直接入表为 HoldToDragTimeout
+    /// - Flutter constants.dart：kTouchSlop=18 逻辑px（8 过紧）、kPrecisePointerHitSlop=1px（鼠标档）、kLongPressTimeout=500ms
+    /// - 桌宠语义：按住 0.15s 升级拖拽 → 入表为 HoldToDragTimeout
     /// 注意：滚轮步进/滑行衰减/EMA 常数/缩放平滑等**域参数不属手势语义**，仍留各控制器序列化字段。
     /// </summary>
     public static class GestureMetrics
     {
-        // ── 位移档（物理像素；按指针精度双档——Flutter 实证：触摸 8px 太紧（后升 18），鼠标可到 1px）──
+        // ── 位移档（物理像素；按指针精度双档——Flutter 依据：触摸 8px 过紧（取 18），鼠标可到 1px）──
 
         /// <summary>触摸指针的点击/判别 slop（≈Android 8dp@3x 屏物理等效）</summary>
         public const float TouchSlop = 24f;
@@ -23,7 +23,7 @@ namespace GIC.Framework
 
         // ── 时间档（秒；Android/Flutter 基准）──
 
-        /// <summary>按下不动多久升级为真拖拽（DragRecognizer.OnSlopOrHold 模式；原桌宠 0.15s 用户拍板值入表）</summary>
+        /// <summary>按下不动多久升级为真拖拽（DragRecognizer.OnSlopOrHold 模式；桌宠 0.15s 值入表）</summary>
         public const float HoldToDragTimeout = 0.150f;
 
         /// <summary>长按判定时长（Android 400ms/Flutter 500ms 取中）</summary>

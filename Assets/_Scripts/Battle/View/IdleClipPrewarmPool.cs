@@ -4,7 +4,7 @@ using UnityEngine.Video;
 
 namespace GIC.Battle
 {
-    /// <summary>被动待机帧缓存：只复制已落地的画面，不再创建临时解码器或启动预热协程。</summary>
+    /// <summary>被动待机帧缓存：只复制已落地的画面，不创建临时解码器或启动预热协程。</summary>
     public static class IdleClipPrewarmPool
     {
         public static long MaxBytes = 16L * 1024 * 1024;

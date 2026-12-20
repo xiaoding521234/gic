@@ -154,7 +154,7 @@ namespace GIC.Battle
 
         internal static float WaveFade(float shore) => Mathf.SmoothStep(0f, 1f, shore / WaveFadeWidth);
 
-        // 米制候选点与地面三角形用同一个映射及权重；草丛密度不再按所属格的枚举跳变。
+        // 米制候选点与地面三角形用同一个映射及权重；草丛密度不按所属格的枚举跳变。
         internal Vector3 SampleGround(float gx, float gz, out float grass, out float shore)
             => SampleGround(gx, gz, out grass, out shore, out _, out _, out _);
 

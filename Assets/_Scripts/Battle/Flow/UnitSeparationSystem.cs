@@ -8,7 +8,7 @@ namespace GIC.Battle
 {
     /// <summary>
     /// 沿圆心连线收敛既有重叠：同层存活单位按反重量让位，建筑和尸体不可推移。
-    /// v8 让位的每一段都要通过碰撞扫掠，避让和分离共用单拍位移上限。
+    /// 让位的每一段都要通过碰撞扫掠，避让和分离共用单拍位移上限。
     /// </summary>
     public static class UnitSeparationSystem
     {
@@ -17,14 +17,14 @@ namespace GIC.Battle
         public const int MaxDisplacePerTickCm = 6;
 
         /// <summary>每 tick 单对**总**分离量（cm，双方合计）——按反质量分配给两侧：轻者吃大头、
-        /// 重者几乎不动（巨人 8 vs 丘丘人 1 → 轻者 5.3cm、重者 0.7cm）。**勿改成"每侧各自上限"**：
-        /// 深度重叠时两侧都顶上限会把质量差抹平（2026-11-08 观测局实锤）</summary>
+        /// 重者几乎不动（巨人 8 vs 丘丘人 1 → 轻者 5.3cm、重者 0.7cm）。**勿设为"每侧各自上限"**：
+        /// 深度重叠时两侧都顶上限会把质量差抹平</summary>
         public const int MaxSeparatePerTickCm = 6;
 
         /// <summary>剩余穿透小于此值视为已分离（防整数取整在贴边处反复互推）</summary>
         public const int ContactToleranceCm = 2;
 
-        /// <summary>松弛迭代次数=**1**（2026-11-08 受控实验定案）：同对每 tick 只吃一次总量预算，
+        /// <summary>松弛迭代次数=**1**：同对每 tick 只吃一次总量预算，
         /// 否则两次迭代各分一次会把质量差冲淡（实测 4:2 质量比退化成 4:6 位移比）。多点堆叠靠
         /// 20Hz 逐 tick 收敛即可（每 tick 6cm/对 → 满穿透约 0.4 秒分开）。</summary>
         public const int Iterations = 1;
@@ -43,7 +43,7 @@ namespace GIC.Battle
             var displaced = sim.SeparationDisplacedCm;
             if (!sim.SweptMovementEnabled) displaced.Clear();
 
-            // 空/地分层（2026-11-08）：飞行×地面=不参与分离（飞过头顶）；飞行×飞行照常。
+            // 空/地分层：飞行×地面=不参与分离（飞过头顶）；飞行×飞行照常。
             // 按 SortedUnits 下标预取，避免每对调组件查询。
             var airborne = sim.SeparationAirborneScratch;
             if (airborne == null || airborne.Length < units.Count)
@@ -111,7 +111,7 @@ namespace GIC.Battle
                             uz = az * 1000;
                         }
 
-                        // 反质量分摊（敌我、动静一律适用——2026-11-08「两个都在走也不许互相穿过」）：
+                        // 反质量分摊（敌我、动静一律适用——「两个都在走也不许互相穿过」）：
                         // 本 tick 总分离量按重量反比切，A 让位 = 总分离 × wB/(wA+wB)
                         int wB = WeightOf(b);
                         int total = pen < MaxSeparatePerTickCm ? pen : MaxSeparatePerTickCm;
@@ -213,7 +213,7 @@ namespace GIC.Battle
         }
 
         /// <summary>落点守卫：可走地形（按常态移动类型）+ **不许比现在更深入**硬挡圆
-        /// （贴建筑站着的单位必须能挤开——绝对「不许碰」会把它们永久锁死，2026-11-08 观测局实锤）。
+        /// （贴建筑站着的单位必须能挤开——绝对「不许碰」会把它们永久锁死）。
         /// 容差 2cm：允许贴边滑动（弦向位移会带来亚厘米级穿透增量）。</summary>
         private static bool CanStandAt(BattleSimState sim, Unit unit, int fromXCm, int fromZCm, int xCm, int zCm)
         {
@@ -228,8 +228,7 @@ namespace GIC.Battle
         }
 
         /// <summary>碰撞圆半径（cm）=受击圆柱直径 × 格宽 ÷ 2（直径 0.5 格 → 半径 25cm，两圆接触=50cm）。
-        /// 与 RTSMovementSystem.RadiusCmOf / 部署校验 / 投射物判定同一口径（2026-11-08 修正推进层的
-        /// 漏 ÷2 偏差，此前接触距离曾为 100cm=1 格）。</summary>
+        /// 与 RTSMovementSystem.RadiusCmOf / 部署校验 / 投射物判定同一口径。</summary>
         private static int RadiusCmOf(Unit unit) => RTSMovementSystem.RadiusCmOf(unit);
 
         /// <summary>有效重量（0/缺失回落 1——分离按反质量分摊，分母不可为零；真源=RTSMovementSystem.WeightOf）</summary>

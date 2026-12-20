@@ -5,7 +5,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 战斗世界层程序化视觉工厂（2026-09-18 统一化批次：世界 Quad 基元 + Unlit 材质 + 世界 TMP 字体的唯一出口，
+    /// 战斗世界层程序化视觉工厂（世界 Quad 基元 + Unlit 材质 + 世界 TMP 字体的唯一出口，
     /// 收口 UnitView×3 + BattleHud×2 的手搓样板与 4 处 Shader.Find 重复，docs/14 §63）。
     /// 材质生命周期归调用方：独立材质须持有引用并在 OnDestroy Destroy（Destroy 物体不销材质，§63①）。
     /// </summary>
@@ -52,7 +52,7 @@ namespace GIC.Battle
             return material;
         }
 
-        /// <summary>新建 Unlit 贴图材质（不透明——迷雾批任务迷雾混沌盖消费：贴图可空=纯色兜底；
+        /// <summary>新建 Unlit 贴图材质（不透明——任务迷雾混沌盖消费：贴图可空=纯色兜底；
         /// 调用方负责持有与 OnDestroy 释放）</summary>
         public static Material CreateUnlitTexturedMaterial(Texture2D texture, Color tint)
         {
@@ -64,7 +64,7 @@ namespace GIC.Battle
 
         /// <summary>新建 Unlit 半透明材质（URP Unlit 透明态全套写入——等价编辑器 Surface=Transparent 的
         /// ShaderGUI 落值；不设 _Surface 时 OutputAlpha 把 alpha 强制成 1，半透明失效。
-        /// 首个消费者=瞄准高亮推荐/不推荐分色，2026-09-23。调用方负责持有与 OnDestroy 释放）</summary>
+        /// 首个消费者=瞄准高亮推荐/不推荐分色。调用方负责持有与 OnDestroy 释放）</summary>
         public static Material CreateTransparentUnlitMaterial(Color color)
         {
             var material = new Material(UnlitShader);
@@ -80,7 +80,7 @@ namespace GIC.Battle
             return material;
         }
 
-        /// <summary>新建 Unlit 半透明贴图材质（docs/47 追拍「摩拉堆直接用摩拉素材」：带 alpha 贴图的
+        /// <summary>新建 Unlit 半透明贴图材质（docs/47「摩拉堆直接用摩拉素材」：带 alpha 贴图的
         /// 立式小件——透明面参数与 CreateTransparentUnlitMaterial 同款+mainTexture；调用方负责持有与
         /// OnDestroy 释放）</summary>
         public static Material CreateTransparentUnlitTexturedMaterial(Texture2D texture, Color tint)
@@ -90,11 +90,11 @@ namespace GIC.Battle
             return material;
         }
 
-        /// <summary>新建 Unlit 贴图 cutout（alpha clip）材质（2026-10-28 摩拉堆返修二「顶件像在水下」）：
+        /// <summary>新建 Unlit 贴图 cutout（alpha clip）材质（「顶件像在水下」问题）：
         /// **硬边贴图件与透明水面/雾面/立牌混排的业界正解（HD-2D 路线）**——不透明面+_ALPHATEST_ON+
         /// ZWrite=On 进 AlphaTest 队列（2450）：件先画并写深度，后画的透明面（水面 3000）depth test
         /// 自动剔除件身后的像素=「世界坐标高于水面就正确盖住水面」由 Z-buffer 机制保证（透明材质
-        /// 不写深度、透明件之间只按 sortingOrder 排与高度无关=本返修病灶根因；调研=Unity 官方
+        /// 不写深度、透明件之间只按 sortingOrder 排与高度无关=问题根因；参考=Unity 官方
         /// Renderer.sortingOrder/Camera.transparencySortMode 文档+Octopath HD-2D billboard 深度管线）。
         /// 边缘半透明像素按 _Cutoff 硬切（硬边图标小件可接受；锯齿明显时调低 cutoff）。
         /// 调用方负责持有与 OnDestroy 释放</summary>
@@ -134,7 +134,7 @@ namespace GIC.Battle
 
         /// <summary>新建立牌动画视频 ChromaKey 材质（消费 VideoPlayer→RT 的绿幕画面运行时抠色；
         /// _Color 承载尸体灰/受击闪红 tint（UnitView.RefreshTint 写入，同 SpriteRenderer.color 语义；
-        /// 冻结配色 2026-10-02 起由 _FrozenAmount 霜化接管——tint 置白）。
+        /// 冻结配色由 _FrozenAmount 霜化接管——tint 置白）。
         /// 调用方负责持有与 OnDestroy 释放）</summary>
         public static Material CreateChromaKeyMaterial()
         {
@@ -146,7 +146,7 @@ namespace GIC.Battle
 
         /// <summary>瞄准格底图（128×128，白芯+向内黑边环 12px，Clamp+Bilinear）：黑边 rgb=0 乘任意
         /// tint 恒黑——推荐/不推荐两色共享同一张；填充区 rgb=1×tint=色块本色；全图 alpha=1
-        /// （透明度由材质 _BaseColor.a 承载）。2026-09-24 拍板：色块带内嵌黑边更明显。</summary>
+        /// （透明度由材质 _BaseColor.a 承载）。色块带内嵌黑边更明显。</summary>
         public static Texture2D AimCellTexture
         {
             get
@@ -215,8 +215,8 @@ namespace GIC.Battle
         private static Texture2D _aimMarkerTexture;
 
         /// <summary>预计命中竖线纹理（96×256 竖向，Clamp+Bilinear）：横向=实心亮芯（|dx|≤18px 全亮
-        /// 平台）+ 光肩平滑淡出（18→46px）——2026-10-15 二轮拍板「只看见描边未看见光柱」加亮加宽
-        /// （首版 64px 细高斯淡到看不见）；纵向=底亮顶淡幂次渐变（pow 1.2），软边非生硬直线。
+        /// 平台）+ 光肩平滑淡出（18→46px）——「只看见描边未看见光柱」时需加亮加宽
+        /// （64px 细高斯会淡到看不见）；纵向=底亮顶淡幂次渐变（pow 1.2），软边非生硬直线。
         /// v=0=柱底（全亮）→ v=1=柱顶（淡出）</summary>
         public static Texture2D AimMarkerTexture
         {
@@ -235,7 +235,7 @@ namespace GIC.Battle
                 for (int y = 0; y < h; y++)
                 {
                     float v = y / (float)(h - 1);
-                    float vertical = Mathf.Pow(1f - v, 1.2f); // 底亮顶淡（缓于首版 1.45）
+                    float vertical = Mathf.Pow(1f - v, 1.2f); // 底亮顶淡
                     for (int x = 0; x < w; x++)
                     {
                         // 实心亮芯平台 + 光肩（SmoothStep 18→46px）——软边非硬线但芯恒亮
@@ -254,7 +254,7 @@ namespace GIC.Battle
 
         private static Sprite _soulGlowSprite;
 
-        /// <summary>灵魂柔光晕 sprite（决策九十一，2026-10-25）：128² 白色软圆（径向 SmoothStep
+        /// <summary>灵魂柔光晕 sprite（决策九十一）：128² 白色软圆（径向 SmoothStep
         /// 0.30→0.85 淡出、30% 亮芯）——tint 承色（灵魂蓝×光晕不透明度，SpriteRenderer.color）。
         /// 静态缓存（域重载随 static 归零自然重建）；消费=UnitView.SetSoulVisual 挂倾斜组子级
         /// （幽灵立牌的柔光底，与立牌同平面随幽浮同漂）</summary>
@@ -346,7 +346,7 @@ namespace GIC.Battle
             return _leyLineVignetteSprite;
         }
 
-        /// <summary>主世界战斗渲染层名（2026-10-25 维度泄漏修复拍板 A：世界特效 quad/圆盘统一挂
+        /// <summary>主世界战斗渲染层名（维度隔离：世界特效 quad/圆盘统一挂
         /// BattleMain 层——相机 cullingMask 切地脉视角时一并隐藏，根治「切地脉见主世界箭矢」；
         /// ProjectSettings/TagManager layer 9；灵魂立牌树=BattleLeyLine〔layer 10，BattlePlayer.CreateView 落层〕）</summary>
         public const string LayerBattleMain = "BattleMain";
@@ -354,8 +354,8 @@ namespace GIC.Battle
         /// <summary>地脉渲染层名（灵魂立牌树整树挂载）</summary>
         public const string LayerBattleLeyLine = "BattleLeyLine";
 
-        /// <summary>维度→渲染层名映射（2026-10-26 fix-batch2 ②b：加新维度=枚举值+此处一行 case；
-        /// 层未配置时 NameToLayer&lt;0=调用方静默退回旧行为）</summary>
+        /// <summary>维度→渲染层名映射（加新维度=枚举值+此处一行 case；
+        /// 层未配置时 NameToLayer&lt;0=调用方静默退回默认层）</summary>
         public static string DimensionLayerName(BattleDimension dimension)
         {
             switch (dimension)
@@ -366,7 +366,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>世界件挂主世界层（TagManager 未配层时静默退回 Default=旧行为）</summary>
+        /// <summary>世界件挂主世界层（TagManager 未配层时静默退回 Default）</summary>
         public static void SetMainWorldLayer(GameObject go)
         {
             int layer = LayerMask.NameToLayer(LayerBattleMain);
@@ -381,7 +381,7 @@ namespace GIC.Battle
             UnityEngine.Object.Destroy(quad.GetComponent<Collider>());
             quad.transform.SetParent(parent, false);
             quad.GetComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
-            SetMainWorldLayer(quad); // 维度渲染层（2026-10-25 泄漏修复：瞄准贴片/范围块/箭雨 cue 等全走本工厂）
+            SetMainWorldLayer(quad); // 维度渲染层（瞄准贴片/范围块/箭雨 cue 等全走本工厂）
             return quad;
         }
 
@@ -394,7 +394,7 @@ namespace GIC.Battle
         /// <summary>世界层纯色圆面片（程序化扇面 mesh：中心顶点+24 段圆周，直径 1、法线 -Z 与 Quad 同向；
         /// 单位受击圆柱的底座圆盘可视化——视觉即判定，直径=BattleMetrics.UnitCylinderDiameter，docs/18 决策二。
         /// localScale x/y 语义与 Quad 一致（旋转 90° 平铺后=地面直径），支持非均匀缩放出椭圆（尸体压扁）。
-        /// mesh=工厂静态共享单实例（全单位同构，2026-09-28 批6 收口：原每调用 new Mesh=同构 mesh ×N 份
+        /// mesh=工厂静态共享单实例（全单位同构，每次调用 new Mesh 会重复同构 mesh ×N 份
         /// 且无持有者释放——共享根治 §63① mesh 条款）</summary>
         public static GameObject CreateDisc(Transform parent, string name, Material sharedMaterial)
         {
@@ -424,13 +424,13 @@ namespace GIC.Battle
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = _discMesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = sharedMaterial;
-            SetMainWorldLayer(go); // 维度渲染层（2026-10-25 泄漏修复）
+            SetMainWorldLayer(go); // 维度渲染层
             return go;
         }
 
         /// <summary>底座盘描边环 mesh（内径 0.465/外径 0.535 归一化——localScale=盘径即等比带宽：
-        /// 盘缘 0.5 平分环带，外露黑边=盘径×3.5%〔首版 7% 用户目检「太粗了，砍一半」2026-10-06〕；
-        /// 拍板「底部圆盘加不透明黑色描边」。共享单实例常驻（同 _discMesh；环宽随盘径等比=
+        /// 盘缘 0.5 平分环带，外露黑边=盘径×3.5%（「太粗了，砍一半」后的取值）；
+        /// 「底部圆盘加不透明黑色描边」。共享单实例常驻（同 _discMesh；环宽随盘径等比=
         /// 核心 0.8 大盘描边自动加粗，免参数化缓存）</summary>
         private static Mesh _discOutlineMesh;
 
@@ -460,7 +460,7 @@ namespace GIC.Battle
         /// <summary>世界层圆环面片（程序化双圈带状 mesh：内圈 0.465+外圈 0.535 各 DiscSegments 段；
         /// mesh=工厂静态共享单实例〔全单位同构，§63① mesh 条款〕；姿态/缩放由调用方补——
         /// localScale=(盘径,盘径,1) 即盘缘平分环带=外露描边 3.5% 盘径；支持非均匀缩放出椭圆（尸体压扁）。
-        /// 消费方=UnitView 底座盘不透明黑描边（2026-10-06 拍板）</summary>
+        /// 消费方=UnitView 底座盘不透明黑描边</summary>
         public static GameObject CreateRing(Transform parent, string name, Material sharedMaterial)
         {
             if (_discOutlineMesh == null)

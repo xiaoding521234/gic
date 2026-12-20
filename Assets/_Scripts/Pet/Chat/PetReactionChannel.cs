@@ -7,7 +7,7 @@ using UnityEngine;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙反应通道（2026-08-30，AI 抽卡配套）：主进程产生"派蒙反应事件"（事件描述+动作+兜底文案+LLM 注记），
+    /// 派蒙反应通道（AI 抽卡配套）：主进程产生"派蒙反应事件"（事件描述+动作+兜底文案+LLM 注记），
     /// 桌面宠/游戏内宠两形态共用同一条消费路径——persistentDataPath/pet_react.jsonl 追加式 JSON 行
     ///（与 PetIntentIpc 文件通道同构，方向相反：主进程→宠物）。
     ///
@@ -15,7 +15,7 @@ namespace GIC.Pet.Chat
     /// 宠物进程消费方按"启动时读到的最大 seq 为基线，只处理更大的"取增量，重启竞态下不丢不错。
     /// 写半行被读到：解析失败跳过，下轮重读全文按 seq 补收，天然不丢事件。
     ///
-    /// 文本生成链路（2026-08-31 改版）：主进程只写 eventDesc（结构化事件短句，"第3发抽到五星「温迪」"）
+    /// 文本生成链路：主进程只写 eventDesc（结构化事件短句，"第3发抽到五星「温迪」"）
     /// +fallback（本地化模板兜底）——反应话语由宠进程侧 LLM 现编（PetReactionConsumer 复用 PetChatClient，
     /// 按派蒙人设流式生成），动作 anim 即时播不等 LLM。主进程不做文本生成（会话组件/密钥链路全在宠进程）。
     ///
@@ -88,7 +88,7 @@ namespace GIC.Pet.Chat
                         }
                     }
                     catch { /* 半行/坏行：继续往前找——坏行即 break 会把 _seq 归 0，主进程重启后
-                            新事件 seq 从 1 开号，被消费侧旧基线（如 500）当旧事件全跳过（2026-08-31 修复） */ }
+                            新事件 seq 从 1 开号，被消费侧旧基线（如 500）当旧事件全跳过 */ }
                 }
             }
             catch { /* 读失败从 0 开号（罕见，可接受） */ }
@@ -139,10 +139,10 @@ namespace GIC.Pet.Chat
         // 任何回调——_generating 永久卡 true=反应文本从此全灭，气泡只剩思考省略号转个不停）
         const float GenerationStuckSec = 120f;
 
-        // 流式回调引用（2026-08-31 持引用摘挂修复）：onComplete/onError/onContentDelta 是共享
+        // 流式回调引用（持引用摘挂）：onComplete/onError/onContentDelta 是共享
         // Action 字段（UI 层 Send 也接）——必须 += 挂/-= 摘，整体赋值（=）会顶掉另一方的处理器
-        //（旧版正是如此：反应流被用户对话 Abort 后静默收尾，复位 _generating 的回调已不在链上
-        //  =反应文本从此全灭；且旧 = 写法会把 UI 的完成处理器顶掉）。收尾/对话接管时统一回摘。
+        //（例如反应流被用户对话 Abort 后静默收尾，复位 _generating 的回调已不在链上
+        //  =反应文本全灭；且 = 写法会把 UI 的完成处理器顶掉）。收尾/对话接管时统一回摘。
         Action<string> _onDelta, _onError, _onComplete;
 
         [Tooltip("文本反应生成的最小间隔秒（事件快于生成时自动合并——攒几发一起说）")]
@@ -185,7 +185,7 @@ namespace GIC.Pet.Chat
 
         void Start()
         {
-            // 启动基线=文件当前最大 seq（无文件=0）：往期会话遗留全部跳过；此后只处理更大 seq。
+            // 启动基线=文件当前最大 seq（无文件=0）：往期会话记录全部跳过；此后只处理更大 seq。
             // 基线必须在启动时确立而非"首次见到文件"——主游戏晚于桌宠启动时，首批事件从 seq 1 开号，
             // 若按首见文件取基线会把它们当存量跳过（丢反应）。
             try
@@ -328,7 +328,7 @@ namespace GIC.Pet.Chat
             ShowFallback();
         }
 
-        /// <summary>兜底文案直出回调（宿主接语音说话层——兜底也念，2026-09-16 docs/19 §6.5.11；
+        /// <summary>兜底文案直出回调（宿主接语音说话层——兜底也念，docs/19 §6.5.11；
         /// 只在真展示兜底时触发——对话进行中错失不展示也不念）</summary>
         public System.Action<string> onFallbackShown;
 

@@ -8,7 +8,7 @@ namespace GIC.Battle
     /// 被协奏角色移速提升 BonusPerStack × Level（层数），持续 Duration 秒；叠层+时长累加同 AttackUp。
     /// 生效载体=UnitStats 修改器（BaseFlat 区）——移速含 Buff 直连移动距离换算
     /// （MoveExecutor.MaxMoveDistance 读 UnitStats.MoveSpeed，移速提升即走更远，B-S1b 同源链）。
-    /// 实现体=StatBuff 基类（2026-09-25 三轮审查 S7：与 AttackUpBuff 同构收口）。
+    /// 实现体=StatBuff 基类（与 AttackUpBuff 同构）。
     /// </summary>
     public class MoveSpeedBuff : StatBuff
     {

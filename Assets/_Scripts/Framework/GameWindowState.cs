@@ -5,11 +5,11 @@ using UnityEngine;
 namespace GIC.Framework
 {
     /// <summary>
-    /// 主游戏窗口状态记录（2026-09-13 快捷消息"启动游戏"）：主进程周期心跳+窗口矩形写
+    /// 主游戏窗口状态记录（快捷消息"启动游戏"）：主进程周期心跳+窗口矩形写
     /// {persistentDataPath}/game_window.json——两个用途：
     /// ①桌宠进程读心跳判"主游戏在不在运行"（start_game 前置检查防双开——两个游戏进程会双消费
-    ///   pet_intent IPC 造成指令重复执行）；
-    /// ②主游戏启动时把窗口摆回上次窗口化的位置（用户拍板"自动记录最后一次主游戏所在位置"）。
+    /// pet_intent IPC 造成指令重复执行）；
+    /// ②主游戏启动时把窗口摆回上次窗口化的位置（预期行为：自动记录最后一次主游戏所在位置）。
     /// 心跳新鲜度 15s（写间隔 5s，容两个周期丢失）；进程崩溃=心跳停更自然判死，无清理负担。
     /// 编辑器只写 pid/时间戳（矩形恒 windowed=false——防编辑器窗口位置污染真实恢复；但心跳照写，
     /// 编辑器 Play 也算"游戏在运行"，与 IPC 编辑器可消费的语义一致）。
@@ -131,7 +131,7 @@ namespace GIC.Framework
 
         /// <summary>找本进程的主窗口（枚举顶层窗：pid 匹配+可见+尺寸够大——Unity 播放器主窗唯一，
         /// 过滤托盘/工具小窗）。命中值经局部变量带出——匿名委托不能捕获 out 参数（CS1628，
-        /// 本块 #if !UNITY_EDITOR 编辑器不编译、构建期才暴露，2026-09-13 实证）</summary>
+        /// 本块 #if !UNITY_EDITOR 编辑器不编译、构建期才暴露）</summary>
         static bool TryGetOwnWindow(out IntPtr hwnd)
         {
             IntPtr found = IntPtr.Zero;

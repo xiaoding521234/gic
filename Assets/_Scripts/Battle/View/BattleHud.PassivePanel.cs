@@ -10,16 +10,16 @@ using GIC.UI;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 被动技能盘分件（2026-10-07 用户拍板「技能盘上除了显示主动，也要显示被动技能（比如变奏，天赋），
+    /// 被动技能盘分件（「技能盘上除了显示主动，也要显示被动技能（比如变奏，天赋），
     /// 被动技能显示在屏幕中间下方右一点，且尺寸为主动技能的 70%（该尺寸应当是自定义布局的尺寸）」）。
-    /// 结构真源=BattleHud.prefab Slots/passive（槽内首子级=PassivePanel 纯容器——无背景，同 QuickPanel
-    /// 「该面板不需要背景」拍板口径；图标=运行时建 Skill.prefab 实例，同快捷面板行内图标建法）。
+    /// 结构真源=BattleHud.prefab Slots/passive（槽内首子级=PassivePanel 纯容器——无背景，同 QuickPanel 口径；
+    /// 图标=运行时建 Skill.prefab 实例，同快捷面板行内图标建法）。
     /// 收录非主动技能（含延奏）与独立的分支命座入口；显隐随选中态。
-    /// 协议核心=纯查看无技能盘拍板 → 图标清空（空容器无背景=不可见）。
+    /// 协议核心=纯查看无技能盘 → 图标清空（空容器无背景=不可见）。
     /// 点击=开技能详情面板（被动无瞄准语义——InitWithData+自适应摆图标旁，同技能键详情模式链；
-    /// 再点同图标=收起；敌方查看态同技能键拍板口径全开无置灰）。
+    /// 再点同图标=收起；敌方查看态同技能键口径全开无置灰）。
     /// 布局=「passive」槽（AllLayoutKeys 注册、可拖可缩、方案随主存档持久化）；默认锚点 prefab 烘焙
-    /// (0.58,0.24)=屏幕中间下方右一点；图标基准尺寸 154=主动技能键 220×70%（拍板值——
+    /// (0.58,0.24)=屏幕中间下方右一点；图标基准尺寸 154=主动技能键 220×70%；
     /// 槽 scale 即自定义布局的尺寸缩放入口，基准值勿在代码改 220 关联）。
     /// </summary>
     public partial class BattleHud
@@ -39,20 +39,20 @@ namespace GIC.Battle
         private readonly List<PassiveSkillIcon> _passiveIcons = new List<PassiveSkillIcon>();
         private readonly List<GameObject> _passivePlaceholders = new List<GameObject>(); // 布局编辑模式占位（无选中单位时槽可见可拖）
 
-        /// <summary>被动图标基准尺寸（画布单位）=主动技能键 220 的 70%（拍板「尺寸为主动技能的70%」；
+        /// <summary>被动图标基准尺寸（画布单位）=主动技能键 220 的 70%（尺寸为主动技能的 70%；
         /// 调整体量改槽 scale（自定义布局缩放）或此基准值，勿按运行时键位读值——会与槽缩放叠乘</summary>
         private const float 被动图标尺寸 = 154f;
         /// <summary>被动图标横向间距（画布单位；行居中铺开，两端对称）</summary>
         private const float 被动图标间距 = 12f;
 
-        /// <summary>被动图标 tag 标签宽（画布单位；2026-10-11 决策六十四：被动图标也显示技能 tag——
+        /// <summary>被动图标 tag 标签宽（画布单位；被动图标也显示技能 tag——
         /// 主动键 Name 同款观感的 70% 比例：260×0.7=180）</summary>
         private const float 被动标签宽 = 180f;
         /// <summary>被动图标 tag 标签高（Name 38×0.7）</summary>
         private const float 被动标签高 = 27f;
-        /// <summary>被动图标 tag 标签底距（图标底边上方；Name +54×0.7——标签上半段盖住图标下缘，同「盖按钮下半」拍板口径）</summary>
+        /// <summary>被动图标 tag 标签底距（图标底边上方；Name +54×0.7——标签上半段盖住图标下缘，同「盖按钮下半」口径）</summary>
         private const float 被动标签底距 = 38f;
-        /// <summary>被动图标 tag 标签字号（2026-10-11 追拍「文本太小了，加大一倍」：21×2=42——Name 比例 30×0.7 再加倍）</summary>
+        /// <summary>被动图标 tag 标签字号（「文本太小了，加大一倍」：21×2=42——Name 比例 30×0.7 再加倍）</summary>
         private const float 被动标签字号 = 42f;
 
         /// <summary>passive 槽寻址（Build 分件 ResolveHudReferences 调；图标运行时建——容器无需壳层组件）</summary>
@@ -123,8 +123,8 @@ namespace GIC.Battle
 
                 var view = inst.GetComponent<SkillIconView>();
                 view.InitWithData(data, unitData, ViewType.OnlyDisplay, _skillDetailView);
-                // 2026-10-11 决策六十四：被动图标显示技能 tag（共享建件=卡片详情技能列表同款；
-                // 字号 42=追拍「加大一倍」、深墨字色=追拍「文本颜色和图标色太接近」（走建件缺省）；
+                // 被动图标显示技能 tag（共享建件=卡片详情技能列表同款；
+                // 字号 42（「加大一倍」）、深墨字色（避免文本颜色与图标色接近；走建件缺省）；
                 // None=回落技能名）
                 SkillTagLabelBuilder.Build(inst.transform, data, 被动标签宽, 被动标签高, 被动标签底距, 被动标签字号,
                     BattleViewFactory.WorldTextFont, null);

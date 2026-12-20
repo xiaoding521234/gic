@@ -7,7 +7,7 @@ using UnityEngine.Networking;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙语音 TTS 传输层（docs/19 §6.5.11，2026-09-16）：按设置的三模式分发——
+    /// 派蒙语音 TTS 传输层（docs/19 §6.5.11）：按设置的三模式分发——
     /// ①本地侧车（GPT-SoVITS api_v2，玩家自建，POST /tts 返回 WAV 字节）
     /// ②云端 MiniMax T2A v2（玩家自填 key+音色ID，返回 hex PCM）
     /// ③关闭（调用方判 mode=0 直接跳过，本类不判——读档语义留给说话层）。
@@ -27,7 +27,7 @@ namespace GIC.Pet.Chat
         /// <summary>当前是否在合成（说话层防重入排队用）</summary>
         public bool IsBusy => _busy;
 
-        private bool _sidecarLaunchTried;   // 本会话侧车自动拉起只试一次（拉起失败不再反复试）
+        private bool _sidecarLaunchTried;   // 本会话侧车自动拉起只试一次（拉起失败不反复试）
         private bool _sidecarProbed;        // 本会话连通性探测结论缓存
         private bool _sidecarAlive;
 
@@ -85,7 +85,7 @@ namespace GIC.Pet.Chat
                     }
                     AudioClip clip = ParseWav(req.downloadHandler.data);
                     if (clip == null) { Fail("侧车返回不是有效 WAV"); yield break; }
-                    _busy = false; // 先释放再触发回调——回调里说话层预取下一句（finally 是后置复位，此刻仍 true，会静默吞掉预取=首句后队列卡死，2026-09-16 用户实测"只听到第一句"根因）
+                    _busy = false; // 先释放再触发回调——回调里说话层预取下一句（finally 是后置复位，此刻仍 true，会静默吞掉预取=首句后队列卡死，实测"只听到第一句"根因）
                     onSynthReady?.Invoke(clip);
                     yield break;
                 }

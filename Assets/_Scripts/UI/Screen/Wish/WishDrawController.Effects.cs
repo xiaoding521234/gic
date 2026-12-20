@@ -271,7 +271,7 @@ namespace GIC.UI
             return _ringSprites.Length > 0;
         }
 
-        /// <summary>纠缠瞄准期仪式开启：暗幕淡入 + 圆环风暴起势——生成频率在频率爬升秒数内从起始间隔爬到峰值间隔（拍板 3 秒最高），此后保持直到开火</summary>
+        /// <summary>纠缠瞄准期仪式开启：暗幕淡入 + 圆环风暴起势——生成频率在频率爬升秒数内从起始间隔爬到峰值间隔（3 秒最高），此后保持直到开火</summary>
         protected void StartIntertwinedCeremony()
         {
             if (!EnsureRingSprites() || !EnsureFateLineMaterial() || _ringRoot == null) return;

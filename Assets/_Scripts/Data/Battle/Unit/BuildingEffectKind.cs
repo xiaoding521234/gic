@@ -4,7 +4,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 建筑效果类型（2026-10-21 决策八十六，docs/45 §6）：
+    /// 建筑效果类型（docs/45 §6）：
     /// 建筑无技能、无命座，效果=UnitData 建筑段字段直白承载（枚举+参数），效果拍（每 2 秒）由
     /// BuildingEffectsSystem 统一结算（多座同种建筑独立结算）。未来建筑种类增长再评估原子化。
     /// </summary>

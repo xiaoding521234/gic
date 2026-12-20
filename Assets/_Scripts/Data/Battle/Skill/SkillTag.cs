@@ -6,7 +6,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 技能标签枚举（2026-10-11 决策六十四：技能盘按钮显示的功能标签——战斗 HUD 四键
+    /// 技能标签枚举（技能盘按钮显示的功能标签——战斗 HUD 四键
     /// （战技/爆发/延奏）与被动技能盘图标显示本标签而非技能名；None=未配置，按钮回落显示技能名。
     /// 规范=UnitTag 同款：枚举+专用本地化表（TableName.SkillTag，Entry Id=枚举值对齐）+
     /// GetEntry 扩展；技能资产在 SkillData.技能标签 上配置（Inspector 单选，逐技能单源）。

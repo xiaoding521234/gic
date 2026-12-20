@@ -6,13 +6,13 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 效应→命令对账机制（2026-09-22，docs/11 协议与命令流登记项）：Host 产出段命令后校验
+    /// 效应→命令对账机制（docs/11 协议与命令流登记项）：Host 产出段命令后校验
     /// "每种已结算效应必有对应命令"——漏发命令=客户端不可见、双端靠下一拍快照自愈背离
-    /// （首个产物=片内 Heal 漏发，2026-09-19 已单独修，本类为系统性安全网）。
+    /// （本类为系统性安全网）。
     /// B6 扩效应种类（治疗技能/StatChange/Summon/手牌）前，新 BattleEffect 子类必须在此登记映射，
     /// 未登记类型默认报警——这正是机制目的（新效应漏接命令即被发现）。
     /// 只报警不阻断（对账失败不炸战斗流程；B6 后按需升级为断言）。
-    /// 直产命令族边界（2026-10-25 复审批划定）：灵魂生成（SpawnSoul→Summon）/购买（BuyCard→CardGain/ItemGain）/
+    /// 直产命令族边界：灵魂生成（SpawnSoul→Summon）/购买（BuyCard→CardGain/ItemGain）/
     /// 命座授予（ConstellationApplier→EquipItem/ItemGain）无效应中间体=单向对账天然不覆盖（非漏发）；
     /// 建筑元能引擎过阈=唯一「结算事实直产命令」族，以 BuildingSummonFactEffect 事实凭据对账（extraFacts）。
     /// </summary>
@@ -45,7 +45,7 @@ namespace GIC.Battle
             var reviveKeys = new HashSet<string>();
             var removeBuffKeys = new HashSet<string>(); // RemoveBuff 命令目标索引（冻结层归零解冻对账用，决策七十四）
             var terrainKeys = new HashSet<string>(); // 地形变化命令格索引（元素×地形对账用，决策七十六）
-            var equipKeys = new HashSet<string>(); // 装备命令单位索引（装备批 2026-10-18 对账用）
+            var equipKeys = new HashSet<string>(); // 装备命令单位索引（对账用）
             var harvestKeys = new HashSet<string>(); // 资源点采集命令 (采集者:格) 索引（docs/47 对账用）
             foreach (var command in commands)
             {
@@ -129,7 +129,7 @@ namespace GIC.Battle
                 else if (effect is EnergyEffect energy)
                 {
                     // B6a 元能：效应→StatChange 命令（合并键=目标+来源类别——同类别去重、
-                    // 跨类别各一条，2026-09-25 R1 修复；对账按目标查存在性即可）
+                    // 跨类别各一条；对账按目标查存在性即可）
                     if (!energyKeys.Contains(energy.TargetUnitId))
                         Report(context, effect, BattleCommandType.StatChange);
                 }
@@ -141,7 +141,7 @@ namespace GIC.Battle
                 }
                 else if (effect is SanityEffect sanity)
                 {
-                    // 理智恢复（2026-09-30 歌声之环批）：效应→StatChange(StatKindSanity) 命令；
+                    // 理智恢复：效应→StatChange(StatKindSanity) 命令；
                     // 合并键=目标去重（同元能按目标查存在性）
                     if (!sanityKeys.Contains(sanity.TargetUnitId))
                         Report(context, effect, BattleCommandType.StatChange);
@@ -170,15 +170,15 @@ namespace GIC.Battle
                 }
                 else if (effect is MoraGainEffect moraGain)
                 {
-                    // 资源点批（docs/47，2026-10-27——MoraSpend 获取侧对偶）：效应→StatChange(StatKindMora)
+                    // 资源点（docs/47——MoraSpend 获取侧对偶）：效应→StatChange(StatKindMora)
                     //（同玩家多源摩拉变化按玩家查存在性，同 MoraSpend/Stamina 键口径）
                     if (!moraKeys.Contains(moraGain.TargetUnitId))
                         Report(context, effect, BattleCommandType.StatChange);
                 }
                 else if (effect is ResourceHarvestEffect harvest)
                 {
-                    // 资源点批（docs/47）：采集事实→ResourceHarvest 命令（每采集事件一条；2026-10-28
-                    // 返修后同采集者同格同片可连采至多 CollectCount 次=多事件同键——对账按键存在性
+                    // 资源点（docs/47）：采集事实→ResourceHarvest 命令（每采集事件一条；
+                    // 同采集者同格同片可连采至多 CollectCount 次=多事件同键——对账按键存在性
                     // 即可，多条同键不冲突；站立/途经路径同键不冲突）
                     if (!harvestKeys.Contains($"{harvest.TargetUnitId}:{harvest.NodeCell.x}:{harvest.NodeCell.y}"))
                         Report(context, effect, BattleCommandType.ResourceHarvest);
@@ -222,7 +222,7 @@ namespace GIC.Battle
                 }
                 else if (effect is EquipEffect equip)
                 {
-                    // 装备（装备批 2026-10-18）：应用成功才有命令（槽满/缺组件防御路径零命令=非漏发）；
+                    // 装备：应用成功才有命令（槽满/缺组件防御路径零命令=非漏发）；
                     // EquipItem（装备/耐久刷新）与 UnequipItem（耐久耗尽）按目标单位查存在性
                     if (equip.Applied && !equipKeys.Contains(equip.TargetUnitId))
                         Report(context, effect, BattleCommandType.EquipItem);
@@ -251,7 +251,7 @@ namespace GIC.Battle
 
             if (extraFacts != null)
             {
-                // 建筑元能引擎过阈（2026-10-25 复审批）：每条过阈事实必产消费命令（StatChange 能量
+                // 建筑元能引擎过阈：每条过阈事实必产消费命令（StatChange 能量
                 // -阈值，DrainPendingBuildingSummons 直产且先于本对账执行）——按建筑 id 查 energyKeys；
                 // 召唤命令可选（棋盘占满/同段死亡=合法落空）不对账
                 foreach (var fact in extraFacts)

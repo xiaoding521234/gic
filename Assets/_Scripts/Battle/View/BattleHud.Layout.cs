@@ -11,7 +11,7 @@ using GIC.Tool;
 namespace GIC.Battle
 {
     /// <summary>
-    /// BattleHud 布局分件（2026-09-21 王者荣耀式自定义布局系统，C 案；2026-09-22 prefab 化收编）：
+    /// BattleHud 布局分件（王者荣耀式自定义布局系统，prefab 装配）：
     /// - 槽寻址：布局槽=BattleHud.prefab 内画布下 Slots/{key}（槽内首子级=控件；加可拖件=prefab 加槽节点+AllLayoutKeys 加一行）
     /// - LayoutSlot：归一锚点 (u,v)、anchoredPosition=0、pivot 中心——拖拽=改锚、缩放=slot.localScale；
     ///   归一锚点跨视口比例不漂（比例锚点方案，docs/17 §7）；默认布局=槽上编辑器摆的锚点（解析时捕获）
@@ -58,29 +58,20 @@ namespace GIC.Battle
         private const float LayoutUVMargin = 0.02f;    // 拖拽夹边（归一坐标安全边距）
         private const float LayoutScaleMin = 0.6f;
         private const float LayoutScaleMax = 1.6f;
-        private const int LayoutSlotCount = 3;          // 固定三方案槽（拍板：命名后置）
+        private const int LayoutSlotCount = 3;          // 固定三方案槽
 
         internal bool IsLayoutEditing => _layoutEditing;
 
         /// <summary>布局槽全键（prefab 结构契约；加可拖件=BattleHud.prefab 加槽节点+此处登记一行）。
-        /// enemyinfo 已移除（2026-09-25 用户拍板「不需要显示敌人的资源等信息」）；
-        /// queue 已退役（2026-09-29 拍板：攻速队列整体删除，执行阶段改 BattleExecutionPreview——存量
-        /// 方案条目按未知 key 自然跳过，同 enemyinfo 先例）；
-        /// countdown 已退役（2026-10-26 拍板「不再需要显示倒计时」——底部进度线接替；进度线又随
-        /// 即时制退役〔2026-11-04 决策九十五 P4：选择时限/执行片序语义皆不存在〕，存量方案旧键自然跳过）；
-        /// confirm=完成选择按钮（P4 即时制收窄=升命待确认专用载体，显隐随 Update 轮询）；
-        /// turn/preview 已退役（2026-11-04 决策九十五 P4：回合数显示退役=战斗时钟为主显示；
-        /// 执行预览随回合机/攻速分桶退役——存量方案旧键自然跳过，prefab 槽同批删除）；
-        /// quick=快捷面板（2026-10-06 拍板：左侧竖条，己方魔神/伙伴每行=头像+爆发+势力技能，
+        /// confirm=完成选择按钮（升命待确认专用载体，显隐随 Update 轮询）；
+        /// quick=快捷面板（左侧竖条，己方魔神/伙伴每行=头像+爆发+势力技能，
         /// 点击行/数字键=选中并跟随该角色；失去参战资格后隐藏）；
-        /// passive=被动技能盘（2026-10-07 拍板：选中单位的变奏/天赋等被动图标列——尺寸=主动键 70%
+        /// passive=被动技能盘（选中单位的变奏/天赋等被动图标列——尺寸=主动键 70%
         /// 基准 154 随槽缩放；显隐随选中态同技能盘成组；编辑模式无选中单位时由
         /// ShowPassiveLayoutPlaceholder 建占位显形，可拖可缩同其它件）；
-        /// exit=退出钮（2026-10-15 拍板「战斗内设置入口改为退出按钮」——原 settings 槽改名，图标换
-        /// close_button；点击=退出确认弹窗链 _onCloseBattle 不变）；settings=设置钮（同批新增：
-        /// 齿轮图标紧邻退出钮左侧，点击=UIManager.Open(Screens.Settings) 真设置界面；
-        /// 快速迭代期存档每次启动重建=改名零成本；迭代结束后存量方案的旧 settings 锚点会落到
-        /// 新设置钮上=同角同尺寸观感无损，未知键自然跳过纪律兜底）</summary>
+        /// exit=退出钮（图标 close_button；点击=退出确认弹窗链 _onCloseBattle）；
+        /// settings=设置钮（齿轮图标紧邻退出钮左侧，点击=UIManager.Open(Screens.Settings) 真设置界面）。
+        /// 存档方案中未知的 key 自然跳过。</summary>
         private static readonly string[] AllLayoutKeys =
         {
             "burst", "skill", "move", "cancel", "exit", "settings", "dimension",
@@ -88,9 +79,9 @@ namespace GIC.Battle
         };
 
         /// <summary>
-        /// 布局槽寻址（2026-09-22 prefab 化：槽=BattleHud.prefab 内画布下 Slots/{key}，控件=槽内首子级）。
+        /// 布局槽寻址（槽=BattleHud.prefab 内画布下 Slots/{key}，控件=槽内首子级）。
         /// 默认布局=槽上编辑器摆的归一锚点（解析时捕获为 defaultUV）；拖拽板/金框已烘焙（缺=Warn）；
-        /// 拖拽处理器每实例必挂（迁移剥离过场景引用，UnityEvent/委托不序列化无残留）。
+        /// 拖拽处理器每实例必挂（场景引用不序列化，运行时挂载）。
         /// </summary>
         private void ResolveLayoutSlots()
         {
@@ -200,7 +191,7 @@ namespace GIC.Battle
             def.content.gameObject.SetActive(visible);
         }
 
-        /// <summary>按状态机重排件显隐（取代旧 zone 级 SetActive 散写；SelectUnit/DeselectUnit/瞄准进出共用）</summary>
+        /// <summary>按状态机重排件显隐（统一入口；SelectUnit/DeselectUnit/瞄准进出共用）</summary>
         private void ApplyStateVisibility()
         {
             bool acting = _state == HudState.UnitSelected || _state == HudState.Aiming;
@@ -208,7 +199,7 @@ namespace GIC.Battle
             foreach (var key in SkillDiscKeys)
                 SetLayoutWidgetActive(key, showSkills);
             SetLayoutWidgetActive("move", showSkills);
-            SetLayoutWidgetActive("passive", showSkills); // 被动技能盘（2026-10-07）：随技能盘成组显隐
+            SetLayoutWidgetActive("passive", showSkills); // 被动技能盘：随技能盘成组显隐
             SetLayoutWidgetActive("hand", _state != HudState.Aiming);
             if (_state == HudState.Aiming) SetAlchemyMode(false);
             SetLayoutWidgetActive("quick", !SeatEliminated);
@@ -235,13 +226,13 @@ namespace GIC.Battle
             CancelShopCardDrag(immediate: true);
             ClosePopup();
             CloseHandCardDetail(); // 手牌卡详情随编辑态收口（统计面板随卡详情联动收——全屏遮罩让位编辑 UI）
-            // 编辑期倒计时冻结不再直写：_layoutEditing 已入 BrowseUiOpen 聚合源，Update 每帧保持
+            // 编辑期倒计时冻结不直写：_layoutEditing 已入 BrowseUiOpen 聚合源，Update 每帧保持
             // （N0 自动暂停通道，决策六十七——单人局真停/多人局不冻全场的门控在 BattleSession 侧）
 
             foreach (var def in _layoutWidgets)
                 def.plate?.SetActive(true);
             RefreshHandPhaseVisibility();
-            ShowPassiveLayoutPlaceholder();             // 被动技能盘占位（无选中单位时空盘不可见无从拖，2026-10-07）
+            ShowPassiveLayoutPlaceholder();             // 被动技能盘占位（无选中单位时空盘不可见无从拖）
             if (_editToolbar != null) _editToolbar.gameObject.SetActive(true); // prefab 烘焙工具栏，编辑态激活
             SelectWidget(null);
             SetTip("Battle_LayoutHint");
@@ -252,7 +243,7 @@ namespace GIC.Battle
             if (!_layoutEditing) return;
             _layoutEditing = false;
             if (_editToolbar != null) _editToolbar.gameObject.SetActive(false); // 隐藏回烘焙态（引用保留，重进即用）
-            HidePassiveLayoutPlaceholder();              // 清被动盘占位（真图标/占位互斥，2026-10-07）
+            HidePassiveLayoutPlaceholder();              // 清被动盘占位（真图标/占位互斥）
             foreach (var def in _layoutWidgets)
             {
                 def.plate?.SetActive(false);
@@ -308,9 +299,9 @@ namespace GIC.Battle
             def.slot.anchoredPosition = Vector2.zero;
         }
 
-        /// <summary>拖拽实时夹边：**件完整矩形**保持在画布内（+16px 边距）——2026-09-26 拍板
-        /// 「确保技能按钮不会超出屏幕」：原仅夹中心到 2%~98%，半宽件可伸出屏外约半宽
-        /// （220 槽中心贴 2% 时挂出 ~59px）。画布装不下整件（缩小视口/超大缩放）时退回夹中心 2%~98%。</summary>
+        /// <summary>拖拽实时夹边：**件完整矩形**保持在画布内（+16px 边距）——「确保技能按钮不会超出屏幕」：
+        /// 只夹中心到 2%~98% 时半宽件可伸出屏外约半宽（220 槽中心贴 2% 时挂出 ~59px）。
+        /// 画布装不下整件（缩小视口/超大缩放）时退回夹中心 2%~98%。</summary>
         private void ClampSlotToCanvas(LayoutWidgetDef def)
         {
             var canvasRect = _canvas.GetComponent<RectTransform>().rect;
@@ -389,7 +380,7 @@ namespace GIC.Battle
         // ==================== 编辑工具栏与入口钮（prefab 烘焙，运行时寻址接线） ====================
 
         /// <summary>编辑工具栏接线（烘焙默认隐藏；按钮/滑条/槽名按契约名解析 + Palette 活色）。
-        /// 单行 13 件=宽度表驱动的旧构建法迁移烘焙（杜绝重叠），改布局在 prefab 编辑器里做。</summary>
+        /// 单行 13 件按宽度表布局（杜绝重叠），改布局在 prefab 编辑器里做。</summary>
         private void ResolveLayoutToolbar()
         {
             _editToolbar = _canvas.transform.Find("LayoutEditToolbar") as RectTransform;
@@ -447,7 +438,7 @@ namespace GIC.Battle
 
         // ==================== 编辑入口钮 ====================
 
-        /// <summary>布局编辑入口钮接线（HUD 常驻，设置钮左侧；拍板 C1——开一局即可直接调布局）</summary>
+        /// <summary>布局编辑入口钮接线（HUD 常驻，设置钮左侧；开一局即可直接调布局）</summary>
         private void ResolveLayoutEntryButton()
         {
             var rect = _canvas.transform.Find("LayoutEditButton");

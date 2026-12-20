@@ -19,7 +19,7 @@ namespace GIC.UI
             InitLanguageSetting();
             InitResolutionSetting();
             InitFrameRateSetting();
-            // InitOtherSettings（petCloseSetting 连带关闭）2026-08-27 挪入"派蒙"栏 → SettingsScreen.Pet.cs
+            // InitOtherSettings（petCloseSetting 连带关闭） 挪入"派蒙"栏 → SettingsScreen.Pet.cs
         }
 
         private void InitLanguageSetting()
@@ -57,7 +57,7 @@ namespace GIC.UI
                 if (index >= 0 && index < locales.Count)
                 {
                     LocalizationSettings.SelectedLocale = locales[index];
-                    _saveManager.Modify(s => s.settings.languageIndex = index);   // 统一变更入口（2026-09-05 Modify 迁移）
+                    _saveManager.Modify(s => s.settings.languageIndex = index);   // 统一变更入口（Modify 迁移）
                 }
             });
             languageSetting.Initialize();
@@ -87,7 +87,7 @@ namespace GIC.UI
 
             resolutionSetting.Setup("Resolution", resolutionOptions, currentIndex, (index) =>
             {
-                _saveManager.Modify(s => s.settings.resolutionIndex = index);   // 统一变更入口（2026-09-05 Modify 迁移）
+                _saveManager.Modify(s => s.settings.resolutionIndex = index);   // 统一变更入口（Modify 迁移）
 
                 // 移动端不做运行时 SetResolution（压扁防护，机制见 SettingsApplier.ApplyDefaultFullscreen 头注释）
                 if (Application.isMobilePlatform) return;
@@ -143,7 +143,7 @@ namespace GIC.UI
                 if (index >= 0 && index < frameRates.Length)
                 {
                     Application.targetFrameRate = frameRates[index];
-                    _saveManager.Modify(s => s.settings.frameRate = frameRates[index]);   // 统一变更入口（2026-09-05 Modify 迁移）
+                    _saveManager.Modify(s => s.settings.frameRate = frameRates[index]);   // 统一变更入口（Modify 迁移）
                 }
             });
             frameRateSetting.Initialize();

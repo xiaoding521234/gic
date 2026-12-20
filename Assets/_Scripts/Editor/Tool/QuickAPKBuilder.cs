@@ -71,9 +71,9 @@ namespace GIC.Editor
             EditorApplication.update += cb;
         }
 
-        // ==================== SDK 停摆自愈重试（2026-10-17，三例 CDN 间歇病固化） ====================
+        // ==================== SDK 停摆自愈重试（CDN 间歇故障） ====================
 
-        private const int SDK停摆自动重试上限 = 2;   // 首次尝试之外最多再试 2 次（三例实证杀后重试一把过，留一次余量）
+        private const int SDK停摆自动重试上限 = 2;   // 首次尝试之外最多再试 2 次（实测杀掉后重试一次通过，留一次余量）
 
         /// <summary>带 SDK 停摆自愈的构建主入口：QuickBuildWatchdog 盯「Detecting Android SDK」步的
         /// sdkmanager java，CPU 冻结即击杀并自动点掉引擎「Build failure」弹窗；BuildPlayer 返回失败后此处自动重试。
@@ -198,7 +198,7 @@ namespace GIC.Editor
                 if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded && report.summary.totalErrors == 0)
                 {
                     var sizeMB = new System.IO.FileInfo(outputPath).Length / 1024f / 1024f;
-                    // 假成功检测（2026-10-14 实证）：增量缓存全命中时 player data 不重建、APK 不重写
+                    // 假成功检测（实测）：增量缓存全命中时 player data 不重建、APK 不重写
                     // （移动产物保留旧 mtime）——「构建成功」但装机的还是上次产物。此处显式告知。
                     if (System.IO.File.GetLastWriteTime(outputPath) < buildStartTime)
                     {

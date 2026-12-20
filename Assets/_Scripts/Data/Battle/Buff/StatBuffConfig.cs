@@ -5,10 +5,9 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 属性增益 Buff 配置（加攻/加速/减防——StatBuff 族，2026-10-07 决策五十六返修三拍板
-    /// 「buff 独立出去了，技能描述的配置里就不应该有 buff 的配置」：延奏技能资产不再携带
-    /// buff 数值，每层加成/叠层上限/持续秒数单源归本资产；ApplyBuff 注入通道非零仍优先覆写
-    /// ——冰棱 2命 tick 的 C2DefenseReduce 命座参数流与决策五十四「技能实参＞模板」语义保留）。
+    /// 属性增益 Buff 配置（加攻/加速/减防——StatBuff 族；buff 配置独立于技能描述：
+    /// 延奏技能资产不携带 buff 数值，每层加成/叠层上限/持续秒数单源归本资产；ApplyBuff 注入通道非零仍优先覆写
+    /// ——冰棱 2命 tick 的 C2DefenseReduce 命座参数流与「技能实参＞模板」语义保留）。
     /// 同名文件硬规则（docs/14 §131①）——ScriptableObject 子类必须一文件一类。
     /// </summary>
     [CreateAssetMenu(fileName = "BuffConfig", menuName = "Game/BuffConfig 属性增益（加攻/加速/减防）")]
@@ -24,7 +23,7 @@ namespace GIC.Data
         [FormerlySerializedAs("持续回合")]
         public int 持续秒数 = -1;
 
-        /// <summary>关联描述占位符（{BonusPerStack}/{StackLimit}/{DurationSeconds}——延奏技能资产已剥离
+        /// <summary>关联描述占位符（{BonusPerStack}/{StackLimit}/{DurationSeconds}——延奏技能资产不携带
         /// buff 参数，描述数值全部读本资产）</summary>
         public override int? ResolveRelatedPlaceholder(string key)
         {

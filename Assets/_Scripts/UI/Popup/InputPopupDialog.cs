@@ -75,8 +75,8 @@ namespace GIC.UI
         /// </summary>
         /// <param name="titleKey">UIText 表中的本地化 Key</param>
         /// <param name="maxChars">字符上限：0=还原 prefab 序列化默认（玩家名 16）；正数=按调用方覆盖
-        /// （API Key 等长文本——2026-08-29 修"key 输不完"：prefab 上 16 截断了 35 字符的 DeepSeek key）。
-        /// 2026-09-02 修跨设置项污染：实例复用，上一次的覆盖值不再泄入本次</param>
+        /// （API Key 等长文本——避免"key 输不完"：prefab 上 16 会截断 35 字符的 DeepSeek key）。
+        /// 实例复用时上一次的覆盖值不泄入本次（防跨设置项污染）</param>
         /// <param name="suggester">指令补全提供器（非空=命令模式：输入即出建议、Tab 补词、↑↓ 选择、
         /// Enter 执行整行；null=普通输入模式，行为与既往完全一致）</param>
         public void Show(string titleKey, string currentValue, Action<string> onConfirm, int maxChars = 0,
@@ -92,7 +92,7 @@ namespace GIC.UI
             inputField.text = currentValue;
             _onConfirmCallback = onConfirm;
 
-            // 命令模式接线（2026-09-13 指令系统统一）：本弹窗实例无其它 onValueChanged 订阅方，可安全重挂
+            // 命令模式接线：本弹窗实例无其它 onValueChanged 订阅方，可安全重挂
             inputField.onValueChanged.RemoveAllListeners();
             _suggester = suggester;
             if (suggester != null)
@@ -129,7 +129,7 @@ namespace GIC.UI
             _currentCoroutine = StartCoroutine(ShowCoroutine());
 
             // 末尾置位：SetActive(true) 会触发 OnEnable，若开头就置 _shown 会被自愈当场自毁
-            //（释放刚 Push 的 entering 锁——2026-09-13 自愈测试实证）。协程启动成功才算真正"开"。
+            //（释放刚 Push 的 entering 锁）。协程启动成功才算真正"开"。
             _shown = true;
         }
 
@@ -189,7 +189,7 @@ namespace GIC.UI
             canvasGroup.alpha = 1f;
 
             InputLocks.Pop(this, InputLockReason.InputPopupEntering);
-            _currentCoroutine = null;   // 淡入完成=锁已 Pop；置空防 Hide 误判"正在淡入"而重复 Pop（2026-09-13 实证）
+            _currentCoroutine = null;   // 淡入完成=锁已 Pop；置空防 Hide 误判"正在淡入"而重复 Pop
 
             inputField.Select();
             inputField.ActivateInputField();
@@ -240,7 +240,7 @@ namespace GIC.UI
             Hide();
         }
 
-        // ==================== 命令模式：IDE 式补全（2026-09-13 指令系统统一） ====================
+        // ==================== 命令模式：IDE 式补全 ====================
 
         /// <summary>键盘交互（仅命令模式）：Tab=补全当前词（↑↓ 选中的优先，默认第一条）、
         /// ↑↓=切换选中、Enter=执行整行。直接读物理键——本弹窗持有输入锁，别处不会抢。</summary>
@@ -343,7 +343,7 @@ namespace GIC.UI
         /// <summary>应用补全（IDE "补一个词"）：替换**正在输入的词**为建议词，按建议决定是否尾随空格；
         /// 补全后立即刷新建议（进入参数阶段/更窄的过滤）并把光标挪到行尾。
         /// 正在输入的词=最后一个空格之后的段——**行尾是空格时该词为空串**（前一个词已完成，
-        /// 此时按追加处理；2026-09-13 实弹测试实证：先 TrimEnd 再找边界会把已完成的命令词吃掉）。</summary>
+        /// 此时按追加处理；先 TrimEnd 再找边界会把已完成的命令词吃掉）。</summary>
         private void ApplySuggestion(int index)
         {
             if (index < 0 || index >= _suggestions.Count) return;

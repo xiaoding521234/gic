@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.UI;
 using GIC.Framework;
-using static GIC.Pet.PetWin32; // Win32 声明集中在 PetWin32（2026-08-27 抽取去重），调用点免限定
+using static GIC.Pet.PetWin32; // Win32 声明集中在 PetWin32，调用点免限定
 using UnityEngine.Serialization;
 
 namespace GIC.Pet
@@ -13,15 +13,15 @@ namespace GIC.Pet
     /// 鼠标轮询命中动态切换 WS_EX_TRANSPARENT 输入穿透 + 拖拽物理（刚体跟随+四肢摆动）+ 帧节奏。
     /// 共用层（找骨/命中烘焙/拎起姿势应用/缩放平滑/对话装配）在 PetHostBase。
     ///
-    /// 【铁律——勿破坏，完整决策依据与演化史见 docs/19 §3.1/§6.1】
+    /// 【铁律——勿破坏，完整决策依据见 docs/19 §3.1/§6.1】
     /// ① 固定画布体制（VPet/eSheep 源码核验终案）：窗口恒=基准×DPI×缩放上限固定尺寸；
     ///    **相机/模型根/窗口在一切动画期间完全静止**——窗口位置绝不作为"播动画的副作用"改变。
-    ///    旧"窗口跟随动画编排位移"体制两轮实证失败（随机游走漂移）：勿恢复任何形式的"动画期移窗/移根"。
+    ///    勿做任何形式的"动画期移窗/移根"（窗口跟随动画编排位移会随机游走漂移）。
     /// ② 窗口唯一移动源：启动停靠/pet.json 恢复 → 拖拽物理绝对定位（骨盆客户区投影钉物理目标）→
-    ///    松手防丢拉回+防隐形守卫（完全出虚拟屏才干预）。拖拽移动无屏边钳制（拍板，为边缘交互铺路）。
+    ///    松手防丢拉回+防隐形守卫（完全出虚拟屏才干预）。拖拽移动无屏边钳制，为边缘交互铺路。
     /// ③ 透明=默认 DWM 逐像素 alpha（色键 LWA_COLORKEY 为兜底开关）；命中/拖拽全走 Win32 轮询
     ///    （GetCursorPos/GetAsyncKeyState），不依赖窗口焦点与 Unity 输入系统。
-    /// ④ 拖拽终案（2026-08-26 用户拍板）：身体刚体 1:1 直跟光标（无钟摆/重力/倾角），
+    /// ④ 拖拽：身体刚体 1:1 直跟光标（无钟摆/重力/倾角），
     ///    摆动只由四肢跟拍弹簧承担（纯模拟在 PetDragPhysicsController）；松手即停 ~0.5s 归零。
     /// ⑤ 帧节奏=dwmFrameAlign（DwmFlush 钉桌面合成网格）——分层窗口 present 不阻塞、vSyncCount
     ///    实际无效，这是唯一有效节拍器（勿改回任何 vsync-only 方案）。
@@ -39,7 +39,7 @@ namespace GIC.Pet
         [SerializeField] private bool dockBottomRight = true;
         [FormerlySerializedAs("allowDoubleClickExit")]
         [InspectorName("允许三连击切换形态")]
-        [SerializeField] private bool allowTripleClickExit = true; // 三连击：游戏在运行→切换为游戏内形态；游戏不在运行→关闭桌宠（2026-09-01，原双击退出）
+        [SerializeField] private bool allowTripleClickExit = true; // 三连击：游戏在运行→切换为游戏内形态；游戏不在运行→关闭桌宠
 
         [Header("性能")]
         [InspectorName("目标帧率")]
@@ -47,7 +47,7 @@ namespace GIC.Pet
         [Tooltip("垂直同步：0=关（仅用目标帧率限帧）/ 1=每个刷新一帧 / 2=隔一个刷新一帧 / 3=自适应（默认：刷新率≥120Hz→2 否则→1，任何屏都≥60fps 且帧预算有余量；60Hz 屏固定 2 会变 30fps 勿用）。dwmFrameAlign开启时本项被忽略")]
         [InspectorName("垂直同步")]
         [SerializeField] private int vSyncCount = 3;
-        [Tooltip("DWM 帧对齐（2026-08-27 根治匀速动画 judder）：每帧 DwmFlush 把主循环钉到桌面合成网格（刷新率的整数倍间隔）——等效硬件 vsync 的帧节拍整律器。分层窗口 present 不阻塞（blt 模型），vSyncCount 实际无效（Player.log 实证 min=6.05/max=13.3 混杂节拍、有效帧率 82-165 波动=匀速动画全程 judder，头部因指数阻尼免疫）——本开关是唯一有效杠杆。开=强制 vsync=0+不限帧，DwmFlush 吸收渲染方差：165Hz 屏 → 恒 12.1ms 节拍 82.5fps")]
+        [Tooltip("DWM 帧对齐（消除匀速动画 judder）：每帧 DwmFlush 把主循环钉到桌面合成网格（刷新率的整数倍间隔）——等效硬件 vsync 的帧节拍整律器。分层窗口 present 不阻塞（blt 模型），vSyncCount 实际无效（Player.log 实测 min=6.05/max=13.3 混杂节拍、有效帧率 82-165 波动=匀速动画全程 judder，头部因指数阻尼免疫）——本开关是唯一有效杠杆。开=强制 vsync=0+不限帧，DwmFlush 吸收渲染方差：165Hz 屏 → 恒 12.1ms 节拍 82.5fps")]
         [InspectorName("DWM帧对齐")]
         [SerializeField] private bool dwmFrameAlign = true;
 
@@ -55,7 +55,7 @@ namespace GIC.Pet
         [InspectorName("允许滚轮缩放")]
         [Tooltip("滚轮缩放派蒙大小（光标命中模型时生效，与拖拽一致）")] [SerializeField] private bool allowScrollZoom = true;
         [InspectorName("窗口逻辑宽")]
-        [Tooltip("窗口客户区逻辑宽度基准（96 DPI 像素；实际窗口=基准×DPI×有效缩放上限，运行期恒定不随缩放变化——缩放只改模型，杜绝逐帧改窗口的闪烁；含阴影落脚边距。2026-08-26 550→750：高度被工作区 95% 钳制已顶格，横向加宽=同尺寸派蒙两侧余量各+230px；画布像素性能实测 3.28MP≈CPU 84% 单核（--pet-canvas-px 矩阵）")] [SerializeField] private int windowLogicW = 750;
+        [Tooltip("窗口客户区逻辑宽度基准（96 DPI 像素；实际窗口=基准×DPI×有效缩放上限，运行期恒定不随缩放变化——缩放只改模型，杜绝逐帧改窗口的闪烁；含阴影落脚边距。高度被工作区 95% 钳制已顶格，横向加宽到 750=同尺寸派蒙两侧余量各+230px；画布像素性能实测 3.28MP≈CPU 84% 单核（--pet-canvas-px 矩阵）")] [SerializeField] private int windowLogicW = 750;
         [InspectorName("窗口逻辑高")]
         [Tooltip("窗口客户区逻辑高度基准（96 DPI 像素；含阴影落脚边距，与 FOV 45.27 配套保持派蒙像素尺寸——高度动不得：maxScale 由工作区高度钳定，调高基准只会压缩放上限缩小派蒙）")] [SerializeField] private int windowLogicH = 825;
 
@@ -71,10 +71,10 @@ namespace GIC.Pet
         /// <summary>是否正在拖拽派蒙（行为层打断打招呼、随机小动作等用；含收尾全程）</summary>
         public override bool IsDragging => dragging || PhysicsBusy;
 
-        // ---- IPetHost 宿主实现（其余共用成员在 PetHostBase，2026-08-28 共用化重构） ----
-        // 原为独立方法+转发包装，2026-08-31 随接口成员英文化合并：实现直接作为 override
+        // ---- IPetHost 宿主实现（其余共用成员在 PetHostBase） ----
+        // 接口成员英文化：实现直接作为 override
 
-        private PetEdgeSitController _edgeSitCtrl; // Start 缓存（场景预挂不动态增删；IsSeated/SitAnim 被行为层每帧轮询——每帧 FindObjectOfType 是全场景扫描，2026-08-31 批 6 修复）
+        private PetEdgeSitController _edgeSitCtrl; // Start 缓存（场景预挂不动态增删；IsSeated/SitAnim 被行为层每帧轮询——避免每帧 FindObjectOfType 全场景扫描）
         public override bool IsSeated => _edgeSitCtrl != null && _edgeSitCtrl.IsSeated;
         public override string SitAnim => _edgeSitCtrl != null ? _edgeSitCtrl.SitAnim : null;
         public override bool TrySnapAndSit() => _edgeSitCtrl != null && _edgeSitCtrl.EvaluateSnapAndSit();
@@ -99,12 +99,12 @@ namespace GIC.Pet
         public bool ScaleTransitioning => !Mathf.Approximately(displayScale, targetScale);
 
         /// <summary>取接触点屏幕坐标（骨盆=屁股投影，物理像素，y 向下）——边坐判定/贴合基准。
-        /// 2026-08-27 目检纠正：坐姿接触线是屁股不是脚，脚线判定会把整条腿沉入窗下。</summary>
+        /// 接触线是骨盆（屁股）不是脚：脚线判定会把整条腿沉入窗下。</summary>
         public bool TryGetContactScreenPos(out Vector2 contactScreen)
         {
             contactScreen = default;
             if (hwnd == IntPtr.Zero || cam == null) return false;
-            // 2026-08-27 目检纠正：判定/贴合基准=骨盆（屁股）不是脚（包围盒底）——坐姿时骨盆落在
+            // 判定/贴合基准=骨盆（屁股）不是脚（包围盒底）——坐姿时骨盆落在
             // 横框上、腿垂窗前才是"坐"；脚线判定会把整条腿沉入窗下。骨盆缺失时保底包围盒底中心。
             Vector3 baseWorld;
             if (_pelvis != null) baseWorld = _pelvis.position;
@@ -138,12 +138,12 @@ namespace GIC.Pet
         // 连击计次/上次单击时刻已上移 PetHostBase（_clickCount/_lastClickAt，两形态共用）
         // behaviorCtrl 已上移 PetHostBase（protected；Start 里 FindObjectOfType 赋值不变）
 
-        // ---- 对话（2026-08-29 桌面版补齐，复用游戏内形态三组件 docs/19 §6.5；_chatUI/behaviorCtrl 在 PetHostBase）----
+        // ---- 对话（复用游戏内形态三组件 docs/19 §6.5；_chatUI/behaviorCtrl 在 PetHostBase）----
         private Transform _headBone;                    // 气泡水平锚（同游戏内：包围盒顶+头骨水平位）
-        private bool _pressPending;                 // 命中模型按下但未升级为拖拽（单击判定窗口内，2026-08-29 移植游戏内单击阈值）
+        private bool _pressPending;                 // 命中模型按下但未升级为拖拽（单击判定窗口内，阈值同游戏内形态）
         private float _pressDownAt = -10f;
         private POINT _pressDownPt;
-        // 对话开着按在派蒙身上的待定按下（2026-09-13 快捷消息）：拖/按住升级=快捷气泡、
+        // 对话开着按在派蒙身上的待定按下（快捷消息）：拖/按住升级=快捷气泡、
         // 原地快速松手=单击收起——与 _pressPending 同阈值不同升级去向
         private bool _quickPressPending;
         private float _quickPressDownAt = -10f;
@@ -154,10 +154,8 @@ namespace GIC.Pet
         private int fixedWinW, fixedWinH; // 实际窗口客户区物理像素（=基准×有效缩放上限，运行期恒定不随缩放变化）
         private float dpiScale = 1f;        // GetDpiForWindow/96（exe 清单 PerMonitorV2：客户区物理像素=渲染像素）
 
-        // 统一存档（2026-08-27 用户拍板"统一 pet.json"）：桌面/游戏内形态状态共存 PetPrefs.Pet存档
-        // （v2），本控制器只读写桌面字段；旧 v1 字段由 PetPrefs 读取时迁移。锚点字段（v2 全屏体制
-        // 已废弃）的换算迁移保留在 恢复保存位置 内直接读旧文件语义已不可能（缓存统一 v2 结构）——
-        // 桌面侧迁移后的有锚点档极旧（2026-08-25 前后一周），按无位置处理=右下角停靠，可接受。
+        // 统一存档（统一 pet.json）：桌面/游戏内形态状态共存 PetPrefs.Pet存档，
+        // 本控制器只读写桌面字段；无桌面位置记录的存档按无位置处理=右下角停靠。
         private PetPrefs.PetSave loadedPrefs;
         private float dirtyUntil = -1f; // >0 = 有未落盘修改（防抖：最后一次修改后 1s 写盘）
         // WH_MOUSE_LL 钩子截 WM_MOUSEWHEEL（Input.mouseScrollDelta 在窗口穿透/无焦点时常返回 0）
@@ -170,8 +168,6 @@ namespace GIC.Pet
         private static int _pendingWheelDelta; // 钩子线程累加写入，Update 主线程取走清零（120=一格）
 
         // Win32 互操作（DllImport/结构体/常量）集中在 PetWin32 —— 见文件头 using static
-        // 已随抽取删除的死声明（2026-08-27 核验从未被引用）：MSLLHOOKSTRUCT（滚轮回调走
-        // Marshal.ReadInt32 偏移直读零封送）、GetCurrentThreadId（全局钩子线程号传 0）。
 
         private void Awake()
         {
@@ -181,21 +177,16 @@ namespace GIC.Pet
             _ = dwmFrameAlign; // 同上（DwmFlush/DWM 分支均 #if !UNITY_EDITOR）
             Application.targetFrameRate = targetFramerate;
 #else
-            // 帧节奏演化史（2026-08-26 终案=自适应分频，Player.log 实证）：
-            // v0=vsync0+30 限帧（165Hz 上 5.5 不整除→顿挫，弃）→ v1=vSyncCount=2 → v1.5=2026-08-24 改
-            // vsync=1 满刷 165fps → v2=2026-08-26 实测打回 vsync=2（满刷是零余量假象：渲染 avg≈6ms 踩线
-            // vsync 间隔 6.06ms，~73% 帧实为 12.1ms（错过刷新）+ 15-21ms 帧成片（94% 无 GC/烘焙/眨眼标记）
-            // → 匀速动画 judder；视线跟随的指数阻尼=低通滤波器对抖动免疫——"头部丝滑、动作不丝滑"的根因）
-            // → v3=**自适应**：固定 vsync=2 在 60Hz 屏=30fps 必卡（vsync 帧率=刷新率÷N）；启动时读刷新率，
+            // 帧节奏（仅宠物进程执行，不影响主游戏画质）：
+            // 默认自适应 vsync：固定 vsync=2 在 60Hz 屏=30fps 必卡（vsync 帧率=刷新率÷N）；启动时读刷新率，
             // ≥120Hz→2（165→82.5/144→72/120→60，帧预算 12.1-16.7ms 余量 100%+）、否则→1（60Hz→60fps
-            // 预算 16.7ms 余量 178%，75Hz→75）。任何屏都≥60fps 且帧预算远超渲染 6ms=节奏恒定无 judder。
-            // 官方文档：vsync=硬件同步（平滑帧节拍），targetFrameRate=软件限帧有 microstutter——勿用
-            // vsync=0+限帧替代。仅宠物进程执行，不影响主游戏画质。
-            // v4=dwmFrameAlign（2026-08-27）：vsync 上述"整律"假设在分层窗口上破产——blt 模型 present
-            // 不阻塞（canvas 矩阵实证 min=6.05ms），自适应 vsync 实为无效设置，节拍仍 6-13ms 混杂
-            // （~130fps 自由跑）→ 匀速动画全程 judder（"任何单动作期间都不丝滑"用户目检实证）。
+            // 预算 16.7ms 余量 178%，75Hz→75）。任何屏都≥60fps 且帧预算远超渲染 6ms=节奏恒定。
+            // 官方文档：vsync=硬件同步（平滑帧节拍），targetFrameRate=软件限帧有 microstutter——
+            // 不用 vsync=0+限帧替代。
+            // 分层窗口上 blt 模型 present 不阻塞（canvas 矩阵实测 min=6.05ms），自适应 vsync 实际无效，
+            // 节拍仍 6-13ms 混杂（~130fps 自由跑）→ 匀速动画全程 judder。
             // DwmFlush 每帧阻塞到下一次桌面合成=把主循环钉到刷新率网格，渲染方差被等待吸收：
-            // 165Hz 屏恒 12.1ms 节拍（82.5fps，与 vsync=2 理论值相同但真实生效）。
+            // 165Hz 屏恒 12.1ms 节拍（82.5fps）。dwmFrameAlign 为匀速动画不 judder 的唯一有效节拍器。
             int refresh = (int)Screen.currentResolution.refreshRateRatio.value;
             if (refresh <= 0) refresh = 60; // 取不到时保守按 60Hz 走 vsync=1
             if (dwmFrameAlign)
@@ -276,7 +267,7 @@ namespace GIC.Pet
 
 #endif
 
-            // 聊天接线放在窗口改造之后、且不受改造失败影响（2026-08-30 事故：句柄获取竞态 return 把
+            // 聊天接线放在窗口改造之后、且不受改造失败影响（句柄获取竞态 return 会把
 
             // WireChat() 一起吞掉=聊天 UI 无 Canvas 每帧 NRE 刷屏 9.6 万条）。聊天只依赖 Unity Canvas，
 
@@ -287,7 +278,7 @@ namespace GIC.Pet
         }
 
 
-        /// <summary>取窗口句柄并改造（2026-08-30 事故根治）：主游戏在启动期拉起桌宠时，用户焦点
+        /// <summary>取窗口句柄并改造：主游戏在启动期拉起桌宠时，用户焦点
 
         /// 常在游戏窗口（快速跳过启动动画按键时尤其）——桌宠窗口从未被激活，GetActiveWindow() 返回 0
 
@@ -391,7 +382,7 @@ namespace GIC.Pet
 
         }
 
-        // ---- 对话装配差异钩子（共用主体在 PetHostBase.WireChat，2026-08-31 批 5 下沉） ----
+        // ---- 对话装配差异钩子（共用主体在 PetHostBase.WireChat） ----
 
         /// <summary>桌面聊天画布：运行时建 Overlay 画布（客户像素系——ConstantPixelSize 与
         /// WorldToScreenPoint 同空间，锚点直通无需 RT 换算）+ EventSystem 补建（桌宠场景自带的
@@ -414,7 +405,7 @@ namespace GIC.Pet
         }
 
         /// <summary>头锚点：烘焙碰撞体包围盒顶 → 相机屏幕位（桌面无 RT 换算，屏幕像素=画布像素直通）。
-        /// 水平跟头骨（歪头/侧移气泡跟脸）；改锚包围盒顶=任意缩放恒在头顶之上（2026-08-29 教训）。</summary>
+        /// 水平跟头骨（歪头/侧移气泡跟脸）；锚定包围盒顶=任意缩放恒在头顶之上。</summary>
         protected override Vector2 ChatHeadAnchor()
         {
             if (cam == null || hitMeshCollider == null || hitMeshCollider.sharedMesh == null) return Vector2.zero;
@@ -433,7 +424,7 @@ namespace GIC.Pet
             return new Vector2(sp.x, sp.y);
         }
 
-        /// <summary>桌面聊天可见边界（2026-09-12 桌面边缘自适应）：把屏幕工作区（任务栏感知，
+        /// <summary>桌面聊天可见边界（桌面边缘自适应）：把屏幕工作区（任务栏感知，
         /// SPI_GETWORKAREA——输入条要可点，底线=任务栏顶）映射进画布坐标系并取与画布的交集。
         /// 画布=Overlay 恒铺客户区、ConstantPixelSize（画布像素=客户区物理像素）；画布 y 向上、
         /// 屏幕 y 向下：画布 y = 客户区底的屏幕 Y - 点的屏幕 Y；画布 x = 点的屏幕 X - 客户区左的屏幕 X。
@@ -461,7 +452,7 @@ namespace GIC.Pet
                 float x1 = Mathf.Min(canvasRect.width, xMax), y1 = Mathf.Min(canvasRect.height, yMax);
                 if (x1 <= x0 || y1 <= y0) return canvasRect;
 
-                // 诊断日志（2026-09-12 边缘自适应排查）：首次调用记录 Win32 原始值与映射结果
+                // 诊断日志（边缘自适应排查）：首次调用记录 Win32 原始值与映射结果
                 if (!_visibleBoundsLogged)
                 {
                     _visibleBoundsLogged = true;
@@ -480,7 +471,7 @@ namespace GIC.Pet
 
         /// <summary>Intent 工具执行分发（桌面差异）：独立进程无主进程引用——经 PetIntentIpc 文件通道
         /// 转发主游戏进程执行（主进程 PetIntentIpcHost 消费）；主游戏未运行时通道超时报错（LLM 自行解释）。
-        /// 例外（2026-09-13 快捷消息）：start_game/qm 是桌宠本地指令（主游戏没开时 IPC 无消费者，
+        /// 例外（快捷消息）：start_game/qm 是桌宠本地指令（主游戏没开时 IPC 无消费者，
         /// start_game 恰恰要在没开时才用得上）——PetLocalCommands 本地拦截，其余照旧 IPC。</summary>
         protected override string ExecuteChatTool(string toolName, string toolArgsJson)
         {
@@ -489,8 +480,8 @@ namespace GIC.Pet
             return GIC.Pet.Chat.PetIntentIpc.RequestWithWait(toolName, toolArgsJson);
         }
 
-        /// <summary>AudioListener 兜底（2026-09-16 语音说话层）：PaimonPet.unity 场景无任何音频设施
-        ///（2026-09-16 实证：全场景零 Listener/AudioSource，整个桌宠进程哑）——缺则挂相机上；
+        /// <summary>AudioListener 兜底（语音说话层）：PaimonPet.unity 场景无任何音频设施
+        ///（全场景零 Listener/AudioSource，整个桌宠进程哑）——缺则挂相机上；
         /// 已有（未来场景改动）不重复挂（双 Listener 会炸音频）。</summary>
         protected override void EnsureAudioListener()
         {
@@ -514,7 +505,7 @@ namespace GIC.Pet
             {
                 // DWM 逐像素 alpha：玻璃框架扩展到整个客户区，像素按 swapchain alpha 混合桌面。
                 // 必须同时挂 WS_EX_LAYERED（原漏挂）：无 LAYERED 的 DWM 窗口逐像素 alpha 行为不可靠
-                //（可能整窗"玻璃"或矩形不裁剪），穿透/双击因此失效——2026-08-23 实测踩坑。
+                //（可能整窗"玻璃"或矩形不裁剪），穿透/双击因此失效。
                 ex |= WS_EX_LAYERED;
                 SetWindowLong(hwnd, GWL_EXSTYLE, ex);
                 var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
@@ -551,10 +542,10 @@ namespace GIC.Pet
             // 钳制后重放模型缩放（极端小屏：初始倍率超上限时保持模型与窗口同步）
             ApplyModelScale();
 
-            // 固定窗口（2026-08-24 闪烁根治）：客户区尺寸恒=基准×有效缩放上限，运行期不随缩放变化——
-            // 滚轮平滑过渡只改模型 localScale，不再逐帧 SetWindowPos 改窗口（逐帧 resize 令 swapchain/DWM
+            // 固定窗口（消除闪烁）：客户区尺寸恒=基准×有效缩放上限，运行期不随缩放变化——
+            // 滚轮平滑过渡只改模型 localScale，不逐帧 SetWindowPos 改窗口（逐帧 resize 令 swapchain/DWM
             // 高频重建合成，派蒙肉眼高频闪烁）。窗口 oversized 部分全透明+穿透，无视觉/交互代价。
-            // 2026-08-26 固定画布体制：窗口 move-only 仍只发生在拖拽物理（绝对定位），动画期间窗口
+            // 固定画布体制：窗口 move-only 只发生在拖拽物理（绝对定位），动画期间窗口
             // 完全静止（VPet 哲学：动画只在画布内演，绝无"播动画的副作用"移动窗口）。
             fixedWinW = Mathf.RoundToInt(baseWinW * effectiveMaxScale);
             fixedWinH = Mathf.RoundToInt(baseWinH * effectiveMaxScale);
@@ -567,7 +558,7 @@ namespace GIC.Pet
                 DockBottomRight();
             }
 
-            // 画布性能测试钩子（2026-08-26）：--pet-canvas-px=WxH 直接覆盖客户区物理像素尺寸，
+            // 画布性能测试钩子：--pet-canvas-px=WxH 直接覆盖客户区物理像素尺寸，
             // 绕过工作区 95% 钳制（模型缩放不变——同一模型不同画布像素量，隔离 GPU 填充成本）。
             // 以当前窗口中心为锚重设尺寸，防止大窗出屏。无参数时零作用。
 #if !UNITY_EDITOR
@@ -591,7 +582,7 @@ namespace GIC.Pet
             }
 #endif
 
-            // 鼠标钩子不在此常驻安装——UpdateHookForHit 按命中状态挂/摘（2026-08-24 顿挫优化：
+            // 鼠标钩子不在此常驻安装——UpdateHookForHit 按命中状态挂/摘（顿挫优化：
             // 常驻钩子对全系统鼠标消息做封送分配+主线程回调，鼠标移动时灌爆主线程）
 
             restyled = true;
@@ -599,7 +590,7 @@ namespace GIC.Pet
         }
 
         /// <summary>恢复存档窗口位置（客户区原点，钳制到虚拟屏幕防显示器拔掉后找不到派蒙）。成功=true。
-        /// v2 锚点档（全屏体制遗留）已随统一存档（PetPrefs v2）退役：桌面位置只认 桌面客户区X/Y。</summary>
+        /// 桌面位置只认 桌面客户区X/Y（PetPrefs 统一存档）。</summary>
         private bool RestoreSavedPos()
         {
             if (hwnd == IntPtr.Zero) return false;
@@ -643,7 +634,7 @@ namespace GIC.Pet
         }
 
         /// <summary>拖拽松手防丢：窗口与虚拟屏完全无交集时拉回屏内（贴最近边，VPet CheckCurrentScreen
-        /// 同款）。拖拽/动作移动本身无屏边钳制（2026-08-25 拍板，为边缘交互铺路）——仅松手时兜底。</summary>
+        /// 同款）。拖拽/动作移动本身无屏边钳制（为边缘交互铺路）——仅松手时兜底。</summary>
         private void PostDragReelIn()
         {
             if (hwnd == IntPtr.Zero) return;
@@ -661,7 +652,7 @@ namespace GIC.Pet
 
         #region dragPhysics（docs/19 §6.1 rigidFollow+limbSwing：窗口定位/rootRotationApply，pureSimIn PetDragPhysicsController）
 
-        /// <summary>拖拽起手（2026-08-26 定案刚体跟随）：快照骨盆屏幕位与光标交给物理组件——
+        /// <summary>拖拽起手（刚体跟随）：快照骨盆屏幕位与光标交给物理组件——
         /// 骨盆目标=骨盆基准+光标位移（1:1 直跟零摆动），四肢摆动弹簧由光标速度驱动。
         /// 根旋转基准仅在从静止起手时快照（收尾中被再抓不叠加）。</summary>
         private void BeginPhysicalDrag(POINT pt)
@@ -677,11 +668,11 @@ namespace GIC.Pet
                 Debug.Log($"[PetWindow] 物理拖拽起手 骨盆屏幕=({pelvisScreen.x:F0},{pelvisScreen.y:F0}) 四肢骨={(_limbBones != null ? System.Linq.Enumerable.Count(_limbBones, b => b != null) : 0)}/{(_limbBones != null ? _limbBones.Length : 0)}");
         }
 
-        /// <summary>DWM 帧对齐（2026-08-27）：阻塞到下一次桌面合成完成——主循环钉到合成网格，渲染方差
+        /// <summary>DWM 帧对齐：阻塞到下一次桌面合成完成——主循环钉到合成网格，渲染方差
         /// 被 flush 等待吸收 → 帧节拍恒为刷新间隔整数倍（165Hz 屏=12.1ms）。分层窗口 present
-        /// 不阻塞、vSyncCount 无效（canvas 矩阵 min=6.05 实证），这是匀速动画不 judder 的唯一
-        /// 有效节拍器（问题①"任何单动作全程不丝滑"根治）。置于本方法一切早退之前=每帧必执行。
-        /// 四肢摆动叠加走共用基类（PetHostBase.四肢摆动应用帧，2026-08-28 合一）。</summary>
+        /// 不阻塞、vSyncCount 无效（canvas 矩阵 min=6.05 实测），这是匀速动画不 judder 的唯一
+        /// 有效节拍器（消除"任何单动作全程不丝滑"）。置于本方法一切早退之前=每帧必执行。
+        /// 四肢摆动叠加走共用基类（PetHostBase.四肢摆动应用帧）。</summary>
         void LateUpdate()
         {
 #if !UNITY_EDITOR
@@ -692,7 +683,7 @@ namespace GIC.Pet
 
         /// <summary>窗口定位：客户区原点 = 骨盆屏幕目标 - 本帧骨盆客户区偏移（旋转后动态投影——根平移
         /// 全程不动，旋转/动画致骨盆在窗内位移由窗口位置吸收，骨盆屏幕位恒钉物理目标）。
-        /// 拎起姿势旋转（含挣扎+绕骨盆枢轴补偿）已合一进 PetHostBase.拎起姿势角帧（2026-08-28 共用化）。</summary>
+        /// 拎起姿势旋转（含挣扎+绕骨盆枢轴补偿）由 PetHostBase.拎起姿势角帧 统一处理（两形态共用）。</summary>
         private void PositionWindowByPelvis()
         {
             if (dragPhysics == null || !WorldToClientPixel(_pelvis.position, out Vector2 pelvisClient)) return;
@@ -764,11 +755,10 @@ namespace GIC.Pet
 
         /// <summary>
         /// WH_MOUSE_LL 回调：截 WM_MOUSEWHEEL 的 delta（高位 short），写入待消费队列。
-        /// 2026-08-24 零分配重写：原 Marshal.PtrToStructure(lParam, typeof(...)) 对每条鼠标消息
-        /// 装箱分配+封送（回调又跑在主线程消息泵）——鼠标移动时分配风暴+主线程灌爆，
-        /// 是顿挫元凶之一（Player.log HITCH 实测）。改为直接 ReadInt32 读
-        /// MSLLHOOKSTRUCT.mouseData（偏移 8），全程零分配零封送。钩子改为"命中模型时才挂"
-        /// （滚轮缩放只在命中时消费，光标不在模型上时钩子毫无用途）——平时零开销。
+        /// 零分配：直接 ReadInt32 读 MSLLHOOKSTRUCT.mouseData（偏移 8），
+        /// 避免 Marshal.PtrToStructure(lParam, typeof(...)) 对每条鼠标消息装箱分配+封送
+        /// （回调跑在主线程消息泵，鼠标移动时分配风暴+主线程灌爆=顿挫元凶之一，Player.log HITCH 实测）。
+        /// 钩子只在"命中模型时才挂"（滚轮缩放只在命中时消费，光标不在模型上时钩子毫无用途）——平时零开销。
         /// </summary>
         private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
         {
@@ -888,18 +878,18 @@ namespace GIC.Pet
 #endif
         }
 
-        // 找本体骨/找拖拽骨骼已上移 PetHostBase（两形态同款，2026-08-28 共用化）
+        // 找本体骨/找拖拽骨骼由 PetHostBase 统一提供（两形态同款）
 
         private void Update()
         {
             if (!restyled) return;
 
-            // 置顶守卫（2026-08-28）：点击任务栏等 shell 窗口激活会被抬到 topmost 链内我们之上——
+            // 置顶守卫：点击任务栏等 shell 窗口激活会被抬到 topmost 链内我们之上——
             // 坐任务栏时派蒙下半身被任务栏遮挡的根因。退场动画期间同样守卫（Disappear 被
             // 任务栏盖住半截更难看），故置于 已请求退出 早退之前
             TopmostGuardFrame();
 
-            // 退出请求检测（2026-08-28：热切换→游戏内形态时主进程写 quit_request 文件，
+            // 退出请求检测（热切换→游戏内形态时主进程写 quit_request 文件，
             // 桌宠进程检测到后播 Disappear 退场动画再退出，非硬杀）
             if (!exitRequested && PetSingleInstance.HasQuitRequest())
             {
@@ -919,7 +909,7 @@ namespace GIC.Pet
             WindowHealthCheckFrame();
             bool modelHit = GetHitState(out POINT pt);
             RebakeHitMeshFrame();
-            // 钩子按需挂/摘（2026-08-24：滚轮缩放只在命中模型时消费，常驻钩子平白吃全系统鼠标消息）
+            // 钩子按需挂/摘（滚轮缩放只在命中模型时消费，常驻钩子平白吃全系统鼠标消息）
             UpdateHookForHit(modelHit && allowScrollZoom);
             DragAndClickFrame(pt, modelHit);
             ScrollZoomFrame(modelHit);
@@ -928,8 +918,7 @@ namespace GIC.Pet
             SaveDebounceFrame();
         }
 
-        /// <summary>光标是否在聊天对话元素（输入条/气泡/快捷气泡）上（2026-08-29 桌面对话补齐；
-        /// 2026-09-13 快捷气泡加入）：这些区域必须非穿透（uGUI 要吃到点击/聚焦输入框；快捷气泡
+        /// <summary>光标是否在聊天对话元素（输入条/气泡/快捷气泡）上：这些区域必须非穿透（uGUI 要吃到点击/聚焦输入框；快捷气泡
         /// 拖拽持有期窗口保持实体，免得下层应用抢走光标交互）；输入条未开且无快捷气泡时恒 false。</summary>
         private bool ChatUiHitFrame()
         {
@@ -940,7 +929,7 @@ namespace GIC.Pet
                 || (_chatUI.QuickBubblesActive && _chatUI.IsPointOnQuickBubble(cursor));
         }
 
-        /// <summary>置顶守卫（2026-08-28）：点击任务栏/开始菜单等 shell 激活时，Windows 会把任务栏
+        /// <summary>置顶守卫：点击任务栏/开始菜单等 shell 激活时，Windows 会把任务栏
         /// 抬到 topmost 链内我们之上（同为 WS_EX_TOPMOST 的窗口间 Z 序重排，EXSTYLE 位不变）——
         /// 派蒙坐任务栏时下半身被任务栏遮挡的根因（用户实测报障）。0.5s 低频检测：沿 Z 序向上走
         /// 几步查有没有 Shell_TrayWnd/Shell_SecondaryTrayWnd 插进来，有→重设 HWND_TOPMOST 挂回
@@ -970,11 +959,11 @@ namespace GIC.Pet
             }
         }
 
-        /// <summary>防隐形守卫（2026-08-26）：Win+D/显示桌面/显示器休眠重排等系统事件会把窗口停靠到
+        /// <summary>防隐形守卫：Win+D/显示桌面/显示器休眠重排等系统事件会把窗口停靠到
         /// 屏外停车位（实测 -16384,-16384，IsIconic=False——不是真最小化，SW_RESTORE 拉不回），
         /// 桌宠置顶常驻"看不见=死亡"。0.5s 低频体检：iconic→复活（不抢焦点）；整窗与虚拟屏
         /// 零交集且非用户主动拖拽/物理收尾→拉回屏内（复用松手防丢）。用户交互期不干预
-        /// （拖拽无屏边钳制是 2026-08-25 拍板）。</summary>
+        /// （拖拽无屏边钳制，为边缘交互铺路）。</summary>
         private void WindowHealthCheckFrame()
         {
             if (Time.unscaledTime - _lastHealthCheckAt < 0.5f) return;
@@ -1017,12 +1006,12 @@ namespace GIC.Pet
             return hitMeshCollider.Raycast(ray, out _, 100f);
         }
 
-        /// <summary>一次性补烘与烘焙暂停机制已上移 PetHostBase（两形态同款，2026-08-28 共用化）。</summary>
+        /// <summary>一次性补烘与烘焙暂停机制由 PetHostBase 统一提供（两形态同款）。</summary>
 
         /// <summary>拖拽与双击交互帧：全局轮询左键（不依赖窗口焦点）——双击退出、单击开对话
-        /// （2026-08-29：过 0.4s 双击窗口才开，不与双击退出互抢）、拖拽起手/每帧/松手、拎起姿势基准
+        /// （过 0.4s 双击窗口才开，不与双击退出互抢）、拖拽起手/每帧/松手、拎起姿势基准
         /// 角平滑。抓住模型后由物理组件接管窗口定位。
-        /// 帧序铁律（2026-08-29 游戏内形态双报障教训）：物理推进（含收尾）**不受聊天输入门控**——
+        /// 帧序铁律：物理推进（含收尾）**不受聊天输入门控**——
         /// 输入期停摆收尾=dragPhysics.IsActive 永真→行为层卡 Drag01 循环+视线静默=永久拎起姿势+
         /// 头不跟踪鼠标。聊天门控只拦"新拖拽起手/单击判定"。</summary>
         private void DragAndClickFrame(POINT pt, bool modelHit)
@@ -1030,11 +1019,11 @@ namespace GIC.Pet
             bool lmbDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
             bool lmbPressed = lmbDown && !prevLmbDown;
 
-            // 三连击派蒙（2026-09-01，原双击退出；连击状态机在 PetHostBase.CountClickChain 共用）：
+            // 三连击派蒙（连击状态机在 PetHostBase.CountClickChain 共用）：
             // 0.4s 内第 3 次命中单击触发——游戏在运行→发 IPC 让主进程切换为游戏内形态（PetInGameHost
             // 等本进程退出后才创建实例=游戏运行时恒只有 1 个派蒙）；游戏不在运行→请求 3s 后陈旧丢弃，
             // 本进程照常退出=关闭。
-            // 启动冷却 1s：防进程启动瞬间误吞"上一次三连击退出旧进程"的残余按键状态（2026-08-23 实测）
+            // 启动冷却 1s：防进程启动瞬间误吞上一次三连击退出的残余按键状态
             if (lmbPressed && modelHit && Time.unscaledTime > 1f)
             {
                 dragStartCursor = new Vector2Int(pt.X, pt.Y);
@@ -1045,7 +1034,7 @@ namespace GIC.Pet
                     Debug.Log("[PetWindow] 三连击：通知主游戏接管（若在运行）后退出");
                     Chat.PetIntentIpc.RequestFireAndForget("pet_go_ingame", "{}");
                     exitRequested = true;
-                    // 退场动画（2026-08-24）：先播退场动画再真正退出；无动画可用则立即退出
+                    // 退场动画：先播退场动画再真正退出；无动画可用则立即退出
                     bool exitTakeover = behaviorCtrl != null && behaviorCtrl.RequestExit(Application.Quit);
                     if (!exitTakeover) Application.Quit();
                 }
@@ -1088,10 +1077,10 @@ namespace GIC.Pet
                 else PhysicsSettle();
             }
 
-            // ---- 聊天输入期（2026-08-29 用户拍板"点对话元素以外=关闭对话"；2026-09-13 快捷消息改造）：
+            // ---- 聊天输入期（"点对话元素以外=关闭对话"；含快捷消息改造）：
             // 点"对话元素（输入条/气泡）以外"且不在派蒙身上=立即关闭；按在派蒙身上=延后——
             // 过阈值（位移 8px/按住 0.15s）升级为快捷消息气泡、原地快速松手=单击收起（三连击
-            // 计数≥2 的第 3 击豁免收起）。快捷气泡进行中：悬停喂数+松手提交，不再判新按下/收起。
+            // 计数≥2 的第 3 击豁免收起）。快捷气泡进行中：悬停喂数+松手提交，不判新按下/收起。
             // 全局轮询看得见穿透到别处的点击——点其它应用同样收对话（原语义保持）。
             // 物理收尾已在上方无条件推进（勿挪进门控内）。
             if (_chatUI != null && _chatUI.IsInputVisible)
@@ -1154,11 +1143,11 @@ namespace GIC.Pet
                 return;
             }
 
-            // ---- 按下待定（2026-08-29 移植游戏内单击阈值）：命中模型按下不立刻起手——按住超时
+            // ---- 按下待定（单击阈值同游戏内形态）：命中模型按下不立刻起手——按住超时
             //（0.15s）或位移超阈值（8px）才升级为真拖拽；期间松手且几乎没动=单击→**立即**开对话
-            //（2026-09-01 与游戏内形态同步，用户拍板"对话框立刻出现"；三连击兼容见聊天门控——
+            //（"对话框立刻出现"；三连击兼容见聊天门控——
             // 第 1 击开输入条后，连击的第 2 击命中模型不收起，第 3 击触发切换）。
-            // 单击全程零姿势零物理（旧版按下即抓=每次单击闪拎起姿势，开对话高频后不可接受）。
+            // 单击全程零姿势零物理（按下即抓会让每次单击闪拎起姿势，开对话高频后不可接受）。
             if (_pressPending)
             {
                 if (!lmbDown)

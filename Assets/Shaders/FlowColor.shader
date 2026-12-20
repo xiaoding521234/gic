@@ -25,7 +25,7 @@ Shader "Custom/FlowColor"
         Cull Off
         Lighting Off
         ZWrite Off
-        Blend SrcAlpha OneMinusSrcAlpha  // ← 改这里：标准Alpha混合
+        Blend SrcAlpha OneMinusSrcAlpha  // ← 标准 Alpha 混合
 
         Pass
         {

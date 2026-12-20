@@ -13,10 +13,10 @@ namespace GIC.Battle
     /// <summary>
     /// 单位立牌表现（双端同构表现层：Snapshot 建场、Segment 驱动动画，不持逻辑状态）。
     /// 风格参考饥荒：2D 立牌 + 底座投影；格子表现尺寸明显大于单位立牌。
-    /// 立牌朝向 = 饥荒式"斜插卡片"：yaw 跟随相机（root，billboard），绕底边固定后倾（2026-09-18 拍板，
+    /// 立牌朝向 = 饥荒式"斜插卡片"：yaw 跟随相机（root，billboard），绕底边固定后倾（
     /// 35°=90°−55°俯角，立牌面正对相机视线——完全垂直会被俯角透视压扁，与饥荒观感差异大的根因）。
-    /// 头顶血条/元能条/命座徽章/Buff 图标=屏幕空间层 BattleOverheadBars 显示（2026-09-24 拍板原神式
-    /// +2026-10-06 拍板「血条上名字改命座数字、能量条下方 Buff 图标」——名字与旧世界空间 Buff 徽章
+    /// 头顶血条/元能条/命座徽章/Buff 图标=屏幕空间层 BattleOverheadBars 显示（原神式
+    /// +「血条上名字改命座数字、能量条下方 Buff 图标」——名字与旧世界空间 Buff 徽章
     /// 行随本批退役），本组件只持数据（Hp/MaxHp/Energy/命座/眷属/Buffs/AttachedElement/
     /// OverheadBarAnchor）；Buff 变更经 BuffRevision 版本号驱动层侧重建。
     /// </summary>
@@ -31,16 +31,16 @@ namespace GIC.Battle
         private Renderer _avatarRenderer;
         private BuildingModelView _buildingModel;
         private Transform _baseDisc;
-        private Transform _baseDiscOutline; // 底座盘不透明黑描边环（2026-10-06 拍板；尸体压扁随盘同步）
+        private Transform _baseDiscOutline; // 底座盘不透明黑描边环（尸体压扁随盘同步）
 
-        // 迷雾批（2026-10-17）：渲染器引用缓存 + **意图态**——迷雾隐藏是覆盖层（intent && !IsFogHidden）
+        //：渲染器引用缓存 + **意图态**——迷雾隐藏是覆盖层（intent && !IsFogHidden）
         private MeshRenderer _videoRenderer;
         private MeshRenderer _baseDiscRenderer;
         private MeshRenderer _baseDiscOutlineRenderer;
         private bool _spriteVisible = true; // 没有可用视频帧或快照时显示静态立牌。
         private bool _videoVisible;         // 仅首帧确认后或存在有效快照时显示。
 
-        /// <summary>迷雾隐藏态（迷雾批 2026-10-17）：所在格未探索的敌方单位=渲染件全禁
+        /// <summary>迷雾隐藏态：所在格未探索的敌方单位=渲染件全禁
         /// （立牌 sprite/视频 quad/底座盘/描边环——MeshRenderer.enabled 先例=部署过渡，**勿动
         /// GameObject 激活态**防 VideoPlayer 停摆）；头顶条/选中标记等屏幕件由消费方按本态自隐。
         /// 我方/队友单位恒不隐藏。隐藏期间保留播放进度、释放画面与解码器，重新可见时按当前动作恢复。</summary>
@@ -55,21 +55,21 @@ namespace GIC.Battle
             UpdateVideoPlayback();
         }
 
-        // ==================== 地脉灵魂形态 + 维度视角（决策九十一，2026-10-25） ====================
+        // ==================== 地脉灵魂形态 + 维度视角（决策九十一） ====================
 
         /// <summary>灵魂视图标记（BattlePlayer.CreateView 按 UnitState.isSoul 调 SetSoulVisual 落地）：
         /// 幽灵立牌=冰蓝半透明 tint（RefreshTint 单源链最高优先级，ChromaKey _Color 同语义）+倾斜组正弦
-        /// 幽浮+柔光晕；无底座盘/描边环（幽灵不落地）；待机动画视频与活体同享（2026-10-26 拍板——
+        /// 幽浮+柔光晕；无底座盘/描边环（幽灵不落地）；待机动画视频与活体同享（——
         /// 曾「静态立牌省解码器」已废）。与 IsFogHidden 同为渲染件意图覆盖层</summary>
         public bool IsSoulView { get; private set; }
 
-        /// <summary>单位所在维度视图（2026-10-26 fix-batch2 ②a 泛化：灵魂=LeyLine、其余=MainWorld；
+        /// <summary>单位所在维度视图（泛化：灵魂=LeyLine、其余=MainWorld；
         /// 未来霜月相位单位随 SetSoulVisual 同族入口落值。维度视角门/渲染层/头顶条门全按本属性判定
         /// （替代 IsSoulView 二元判——灵魂语义仍由 IsSoulView 承载）</summary>
         public BattleDimension DimensionView { get; private set; } = BattleDimension.MainWorld;
 
         /// <summary>维度视角隐藏态（决策九十一）：**灵魂=主世界视角隐藏、主世界单位=地脉视角隐藏**
-        /// （BattlePlayer.SetDimensionView 切换写入——「地脉视角只显示灵魂+地形」拍板）。与
+        /// （BattlePlayer.SetDimensionView 切换写入——「地脉视角只显示灵魂+地形」）。与
         /// IsFogHidden 同为覆盖层（ApplyRenderables 单出口 && 语义）；头顶条/弹字等屏幕件由
         /// 消费方按本态自隐（BattleOverheadBars L243 同款门）</summary>
         public bool IsDimensionHidden { get; private set; }
@@ -88,7 +88,7 @@ namespace GIC.Battle
         {
             if (IsSoulView) return;
             IsSoulView = true;
-            DimensionView = BattleDimension.LeyLine; // 维度视图泛化（②a）：灵魂恒地脉
+            DimensionView = BattleDimension.LeyLine; // 维度视图泛化：灵魂恒地脉
             _soulBobAmplitude = bobAmplitude;
             _soulBobSpeed = bobSpeed;
             _soulTintAlpha = tintAlpha;
@@ -124,7 +124,7 @@ namespace GIC.Battle
             UpdateVideoPlayback();
         }
 
-        /// <summary>渲染件统一落地单出口（迷雾批+维度批）：sprite/视频按意图态、盘/环恒意图真——
+        /// <summary>渲染件统一落地单出口（+维度批）：sprite/视频按意图态、盘/环恒意图真——
         /// 全部「&& !IsFogHidden && !IsDimensionHidden」双覆盖（迷雾=敌方探索态、维度=视角切换）；
         /// 灵魂的盘/环恒禁（幽灵不落地）；光晕随灵魂意图。重新可见时先显示可用兜底，再等待视频首帧。</summary>
         private void ApplyRenderables()
@@ -164,7 +164,7 @@ namespace GIC.Battle
         /// <summary>底座和血条「玩家色」模式使用的归属玩家色。</summary>
         public Color OwnerColor => _baseColor;
 
-        /// <summary>归属玩家 Id / 队伍（2026-10-15 血条三色批：血条颜色「三色模式」需按
+        /// <summary>归属玩家 Id / 队伍（血条三色批：血条颜色「三色模式」需按
         /// 自己/队友/敌三档分色——本端视角判定需单位身份；CreateView 建场时由 BattlePlayer 填写）</summary>
         public string OwnerPlayerId;
         public TeamType OwnerTeam;
@@ -179,7 +179,7 @@ namespace GIC.Battle
             : _tiltGroup != null ? _tiltGroup.TransformPoint(new Vector3(0f, OverheadRowY(HpBarY), 0f)) : transform.position;
 
         // Buff 状态（快照权威 + ApplyBuff/RemoveBuff 命令增量；**数据载体**——视觉归 BattleOverheadBars
-        // 屏幕空间层〔能量条下方图标行，2026-10-06 拍板〕，本类不再建世界空间徽章〔旧名字/Buff 徽章行
+        // 屏幕空间层〔能量条下方图标行，〕，本类不建世界空间徽章〔旧名字/Buff 徽章行
         // 随命座徽章批退役〕；BuffRevision 每次变更递增=层侧重建触发器）
         private readonly List<BuffState> _buffs = new List<BuffState>();
 
@@ -189,7 +189,7 @@ namespace GIC.Battle
         /// <summary>Buff 数据版本号（每次变更递增——BattleOverheadBars 比对后重建图标行，零签名拼串）</summary>
         public int BuffRevision { get; private set; }
 
-        // 装备状态（装备批 2026-10-18：快照权威 + EquipItem/UnequipItem 命令增量——**数据载体**，
+        // 装备状态（装备批：快照权威 + EquipItem/UnequipItem 命令增量——**数据载体**，
         // 视觉归 BattleOverheadBars〔血条右侧图标行，同 Buff 图标行模式〕；EquipRevision 递增=重建触发器）
         private readonly List<EquipBadgeState> _equips = new List<EquipBadgeState>();
 
@@ -199,15 +199,15 @@ namespace GIC.Battle
         /// <summary>装备数据版本号（每次变更递增——BattleOverheadBars 比对后重建装备图标行）</summary>
         public int EquipRevision { get; private set; }
 
-        // 元素附着（快照权威 + ElementAttach 命令增量，2022-09-22 接线）；视觉归 BattleOverheadBars（血条左缘，
-        // 2026-09-24 随血条同改屏幕空间），此处只存状态
+        // 元素附着（快照权威 + ElementAttach 命令增量，接线）；视觉归 BattleOverheadBars（血条左缘，
+        // 随血条同改屏幕空间），此处只存状态
         private ElementType _attachedElement = ElementType.Physical;
 
         /// <summary>当前附着元素（Physical=无附着；BattleOverheadBars 每帧拉取）</summary>
         public ElementType AttachedElement => _attachedElement;
 
         /// <summary>立牌倾斜组（AvatarTilt：原点=格面底边，绕底边后仰）——血条/名字/Buff 行全部挂入，
-        /// 与立牌同一平面同一旋转轴（2026-09-18 用户拍板：头顶信息一律随立牌倾斜）</summary>
+        /// 与立牌同一平面同一旋转轴（头顶信息一律随立牌倾斜）</summary>
         private Transform _tiltGroup;
 
         /// <summary>立牌后倾角缓存</summary>
@@ -215,13 +215,13 @@ namespace GIC.Battle
 
         /// <summary>立牌底世界高度（含悬浮离地——AvatarTilt 世界 y；无倾斜组回落根 y）：箭矢等贴牌
         /// 视觉件的起算基准——投射物箭高从立牌底起算=预览贴地坐标系校准值实战直接复用
-        /// （2026-10-05 箭高校准悬浮锚定：UnitView 根只到格面，悬浮在 AvatarTilt 子物体上）</summary>
+        /// （箭高校准悬浮锚定：UnitView 根只到格面，悬浮在 AvatarTilt 子物体上）</summary>
         public float AvatarBaseWorldY => _tiltGroup != null ? _tiltGroup.position.y : transform.position.y;
 
-        /// <summary>投射物发射弓位锚点（2026-10-05 十轮定案「箭和立牌同一平面」）：把「箭高」（**面内语义**=
+        /// <summary>投射物发射弓位锚点（十轮定案「箭和立牌同一平面」）：把「箭高」（**面内语义**=
         /// tiltGroup 局部 y，时轮预览贴弓直读）沿面片取世界点=**箭矢飞行起点本体**；BattlePlayer 终点 z
         /// 同加面前伸量→两端同面同深=东西向屏幕水平直线且与立牌共面（六报「斜着飞」根因=当年终点落
-        /// 格心、两端深度差所致；八轮「格心起飞+屏幕解算」案被「箭不在立牌平面上」报障推翻——教训=
+        /// 格心、两端深度差所致；避免「格心起飞+屏幕解算」方案（会被判「箭不在立牌平面上」）——教训=
         /// 两端必须同面同深勿混合）</summary>
         public Vector3 ProjectileOriginWorld(float facialHeight)
         {
@@ -238,7 +238,7 @@ namespace GIC.Battle
         internal static float StandeeCanvasHeight(float avatarScale, float contentRatio)
             => AvatarHeight * avatarScale / (contentRatio > 0.05f ? Mathf.Min(contentRatio, 1.2f) : 1f);
 
-        // ==================== 立牌朝向（B-S4a 方向镜像，2026-09-29 拍板③：素材统一朝右单份复用） ====================
+        // ==================== 立牌朝向（B-S4a 方向镜像，③：素材统一朝右单份复用） ====================
         // 行动方向 ∈ {上,左上,左,左下} → 朝左（水平镜像），其余 → 朝右；行动后保持（待机延续朝向）；
         // 只翻立牌本体（sprite+视频 quad），名字/Buff 行/底座盘不翻；后续背后刺杀技能可读 FaceLeft
         private bool _faceLeft;
@@ -247,21 +247,21 @@ namespace GIC.Battle
         private Transform _avatarVideoFlip;       // AvatarVideo quad
         private Vector3 _avatarVideoFlipBaseScale;
         private Vector3 _avatarVideoFlipBasePosition; // 视频 quad 基准位（B-S4c 校准：动作片位置偏移的回退锚点）
-        // 当前在显视频面（quad 比例/位置的唯一真源，2026-11-09 修「移动片被左右压扁」）：
-        // ApplyFacing 旧版翻朝向时直接写回 baseScale（=待机片 448×1074 比例），而移动循环态
-        // SetMoveAnimation 幂等早退（同片）不再重设 → 624×954 的跑步片被按待机片比例压到 63.8% 宽。
+        // 当前在显视频面（quad 比例/位置的唯一真源，修「移动片被左右压扁」）：
+        // ApplyFacing 翻朝向时直接写回 baseScale（=待机片 448×1074 比例），而移动循环态
+        // SetMoveAnimation 幂等早退（同片）不重设 → 624×954 的跑步片被按待机片比例压到 63.8% 宽。
         // 换片/朝向/回待机三条写 quad 的路径统一改走 ApplyVideoQuadSurface()。
         private VideoClip _surfaceClip;           // null=待机片（用 baseScale 原始比例）
         private float _surfaceScaleComp = 1f;
         private Vector2 _surfaceOffset;
         private bool _surfacePacked;
 
-        // ==================== 程序化立牌动作（2026-11-09 低成本眷属表现，用户拍板） ====================
+        // ==================== 程序化立牌动作（低成本眷属表现） ====================
         // 「对于眷属单位，不需要为每个动作制作视频，只要一个待机静态立牌即可；移动时让立牌上下跳动，
-        //  攻击时让立牌旋转一点向前突进又收回，攻击时需要一个新的立牌」——无待机视频的静态立牌单位
+        // 攻击时让立牌旋转一点向前突进又收回，攻击时需要一个新的立牌」——无待机视频的静态立牌单位
         // 启用：移动=正弦跳动、攻击=微倾+突进+换 攻击立牌图。素材统一朝右单份+运行时镜像，突进方向=当前朝向；
         // 位姿只经 ApplyPaperdollPose 一个出口写 Avatar 子物体（跳动与突进合成，互不覆盖）
-        [Header("程序化立牌动作（低成本眷属表现，2026-11-09）")]
+        [Header("程序化立牌动作（低成本眷属表现）")]
         [Tooltip("移动时立牌上下跳动的幅度（格；约 0.06=6cm，随单位身高观感微调）")]
         [SerializeField] private float 跳动幅度 = 0.06f;
 
@@ -310,7 +310,7 @@ namespace GIC.Battle
         }
 
 
-        // ==================== 程序化立牌动作（2026-11-09 低成本眷属表现） ====================
+        // ==================== 程序化立牌动作（低成本眷属表现） ====================
 
         /// <summary>启用程序化立牌动作（BattlePlayer 建场按 UnitData.立牌程序化动作 调用）：
         /// 移动=立牌上下跳动、攻击=微倾+向前突进再收回（配了 攻击立牌图 则攻击瞬间换姿势）。
@@ -422,10 +422,10 @@ namespace GIC.Battle
         }
 
 
-        /// <summary>视频 quad 比例/位置单出口（2026-11-09 修「芭芭拉移动片被左右压扁」）：
+        /// <summary>视频 quad 比例/位置单出口（修「芭芭拉移动片被左右压扁」）：
         /// 按「当前在显片」（_surfaceClip，null=待机片）重算宽高比、comp 补偿与位置偏移，朝向翻转只改符号。
-        /// 旧版 ApplyFacing 直接写 baseScale（待机片比例）——移动循环态 SetMoveAnimation 幂等早退（同片）
-        /// 不再重设，624×954 的跑步片被按 448×1074 的比例显示，横向压到 63.8%。
+        /// ApplyFacing 直接写 baseScale（待机片比例）——移动循环态 SetMoveAnimation 幂等早退（同片）
+        /// 不重设，624×954 的跑步片被按 448×1074 的比例显示，横向压到 63.8%。
         /// 首帧确认后换片/朝向翻转/回待机统一走此方法，准备期间保持旧画面的比例。</summary>
         private void ApplyVideoQuadSurface()
         {
@@ -442,7 +442,7 @@ namespace GIC.Battle
                     _avatarVideoFlipBaseScale.y * comp,
                     _avatarVideoFlipBaseScale.z);
                 // 位置微调（B-S4c 校准）：播放期间偏移基准位，新待机帧确认后才恢复基准位。
-                // x 分量随朝向 sign（2026-10-11 凯亚霜袭向左刺报障）：宽幅动作片画布内主体常不居中，
+                // x 分量随朝向 sign（凯亚霜袭向左刺报障）：宽幅动作片画布内主体常不居中，
                 // 位置偏移本质=把画布内偏置的主体拉回单位锚点——镜像（localScale.x 翻负）沿画布中心轴
                 // 翻转，主体偏置随之换侧，补偿方向必须同步翻转。
                 _avatarVideoFlip.localPosition = new Vector3(
@@ -461,12 +461,12 @@ namespace GIC.Battle
             ApplyVideoOutlineCanvas();
         }
 
-        // ==================== 立牌朝向（拍板③：方向镜像） ====================
+        // ==================== 立牌朝向（③：方向镜像） ====================
 
         /// <summary>当前立牌朝向（朝左=素材水平镜像态；后续背后刺杀等方向判定技能读此值，权威态届时随 B7 进快照）</summary>
         public bool FaceLeft => _faceLeft;
 
-        /// <summary>设置立牌朝向（2026-09-29 拍板③）：faceLeft=true 立牌本体水平镜像（素材统一朝右，反方向不生成第二份）；
+        /// <summary>设置立牌朝向（③）：faceLeft=true 立牌本体水平镜像（素材统一朝右，反方向不生成第二份）；
         /// 幂等；只翻 sprite 与视频 quad（负 localScale.x——视频 shader 已 Cull Off 防翻面剔除），
         /// 名字/Buff 行/底座盘不动；行动后保持=待机延续朝向</summary>
         public void SetFacing(bool faceLeft)
@@ -482,8 +482,8 @@ namespace GIC.Battle
             if (_avatarSpriteFlip != null)
                 _avatarSpriteFlip.localScale = new Vector3(
                     sign * _avatarSpriteFlipBaseScale.x, _avatarSpriteFlipBaseScale.y, _avatarSpriteFlipBaseScale.z);
-            // 视频 quad 走「当前在显片」单出口（2026-11-09）：旧版直接写 baseScale=待机片比例，
-            // 移动循环态翻朝向后 SetMoveAnimation 幂等早退不再重设 → 跑步片被压扁到 63.8% 宽
+            // 视频 quad 走「当前在显片」单出口：直接写 baseScale=待机片比例，
+            // 移动循环态翻朝向后 SetMoveAnimation 幂等早退不重设 → 跑步片被压扁到 63.8% 宽
             ApplyVideoQuadSurface();
         }
 
@@ -492,8 +492,8 @@ namespace GIC.Battle
         // Buff 图标行整簇（屏幕空间层）以此为投影基准；旧名字/Buff 徽章世界空间行随命座徽章批退役）
         private const float HpBarY = 0.66f;
 
-        /// <summary>底座盘不透明度（2026-09-27 拍板半透明投影感：实体色板读作「坑/板」，脚站盘心显陷地
-        /// ——主因归圆盘（用户目检）；受击圆柱判定语义不变仅观感透明化。调 0=隐藏盘）</summary>
+        /// <summary>底座盘不透明度（半透明投影感：实体色板读作「坑/板」，脚站盘心显陷地
+        /// ——主因归圆盘（用户）；受击圆柱判定语义不变仅观感透明化。调 0=隐藏盘）</summary>
         private const float 底座盘不透明度 = 0.7f;
 
         /// <summary>底座盘颜色写入单出口（alpha 恒=底座盘不透明度——冻结/常态回写防满 alpha 复辟实体观感）</summary>
@@ -502,7 +502,7 @@ namespace GIC.Battle
         /// <summary>头顶行面内 Y：立牌顶 + 与原 0.55 高版本相同的间隙（全身放大仅抬高位置）</summary>
         private float OverheadRowY(float baseY) => _avatarDisplayHeight + (baseY - AvatarHeight);
 
-        // 配色统一走 BattlePalette 配置资产（2026-09-18 统一化批次；原 static 字面量收口，同语义不同值已对齐）
+        // 配色统一走 BattlePalette 配置资产（原 static 字面量收口，同语义不同值已对齐）
         private static BattlePalette Palette => BattlePalette.Instance;
 
         // 世界层运行时材质（工厂出品由本组件持有，OnDestroy 释放——Destroy 物体不销材质，docs/14 §63①）
@@ -516,14 +516,14 @@ namespace GIC.Battle
             if (_videoMaterial != null) Destroy(_videoMaterial); // ChromaKey 材质（调用方持有纪律，docs/14 §63①）
         }
 
-        /// <summary>单位销毁通知（ResidentVideoBudget 注销挂载用，2026-10-16 常驻批）</summary>
+        /// <summary>单位销毁通知（ResidentVideoBudget 注销挂载用，常驻批）</summary>
         public event Action<UnitView> Destroyed;
 
         /// <summary>
         /// 创建立牌（纸片面和玩家色底座；头顶条/命座徽章/Buff 图标归屏幕空间层 BattleOverheadBars）
         /// </summary>
         /// <param name="tiltDegrees">立牌后仰角（饥荒式"斜插卡片"：相机固定俯角 55°，立牌向后仰倾角=俯角时
-        /// 立牌面恰好正对视线（完全消俯视压扁），与地面夹角=90°−倾角；2026-09-18 两轮目检修正：方向=顶部
+        /// 立牌面恰好正对视线（完全消俯视压扁），与地面夹角=90°−倾角；两轮修正：方向=顶部
         /// 远离相机后仰，正对值=55°）</param>
         /// <param name="hp">初始血量</param>
         /// <param name="maxHp">最大血量</param>
@@ -531,18 +531,18 @@ namespace GIC.Battle
         /// 头像版人物观感——底边原点贴地不漂移；头顶条锚点随立牌顶同步抬高、条自身尺寸不变；
         /// B5 判定圆柱与底座不受视觉放大影响</param>
         /// <param name="idleVideo">立牌循环动画视频（B-S3 视频路线：绿幕 mp4+运行时 ChromaKey 抠色；
-        /// null=静态立牌兜底；ChromaKey shader 缺失时回落静态立牌。序列帧路线已退役〔2026-10-05 拍板全库移除〕；
-        /// 移动循环片不再经此参数（决策四十四：per-skill 登记 SetMoveVideo）</param>
-        /// <param name="hoverHeight">立牌离地高度（世界单位=格；UnitData.离地高度，2026-09-27 拍板新增）：
+        /// null=静态立牌兜底；ChromaKey shader 缺失时回落静态立牌。序列帧路线〔全库移除〕；
+        /// 移动循环片不经此参数（决策四十四：per-skill 登记 SetMoveVideo）</param>
+        /// <param name="hoverHeight">立牌离地高度（世界单位=格；UnitData.离地高度，新增）：
         /// 纸片人整体上浮——飞行/悬浮单位；底座圆盘留地面（受击圆柱可视化=视觉即判定不随浮空）；
         /// 头顶条锚点挂倾斜组随浮空同步抬高</param>
-        /// <param name="standForward">立牌前移（格；UnitData.立牌前移，2026-10-14 拍板新增）：倾斜组沿
+        /// <param name="standForward">立牌前移（格；UnitData.立牌前移，新增）：倾斜组沿
         /// billboard local -z（朝相机方向）平移——俯视视角立牌（协议核心塔）画面重心偏画布上部，
         /// 格心摆放时俯角观察视觉偏格深处，正值拉近相机补偿；底座圆盘/判定恒留格心不动</param>
-        /// <param name="idleContentRatio">待机片主体占比（UnitData.立牌主体占比，2026-11-09 新增）：
+        /// <param name="idleContentRatio">待机片主体占比（UnitData.立牌主体占比，新增）：
         /// 人物主体像素高 ÷ 片高；视频 quad 高按它折算放大（底边仍贴地），把画布留白折掉——
         /// 各角色主体真实同高；0/1=不折算（旧行为）；头顶条锚点不受影响（恒=0.55×额外缩放）</param>
-        /// <param name="attackSprite">攻击姿态立牌（UnitData.攻击立牌图，2026-11-09 低成本眷属表现）：
+        /// <param name="attackSprite">攻击姿态立牌（UnitData.攻击立牌图，低成本眷属表现）：
         /// 仅 paperdollAction 生效时用于攻击瞬间换姿势；null=攻击只倾身突进不换图</param>
         /// <param name="paperdollAction">程序化立牌动作（UnitData.立牌程序化动作）：无待机视频的静态立牌
         /// 单位启用「移动上下跳动 + 攻击倾身突进」——视频单位/3D 建筑模型路径自动忽略</param>
@@ -565,10 +565,10 @@ namespace GIC.Battle
             // 头像立牌：
             // 外层 AvatarTilt 原点=格面底边（旋转轴=底边），内层挂 sprite 居于半高处——
             // 后仰时立牌绕底边倒（底边保持贴地），非绕中心转（那会让底边翘起/插地）。
-            // 血条/名字/Buff 行同挂此倾斜组（用户拍板：头顶信息随立牌同平面后仰）。
-            // 离地高度（2026-09-27 拍板）：倾斜组整体上浮 hoverHeight——飞行/悬浮单位（安柏=0.5），
+            // 血条/名字/Buff 行同挂此倾斜组（头顶信息随立牌同平面后仰）。
+            // 离地高度：倾斜组整体上浮 hoverHeight——飞行/悬浮单位（安柏=0.5），
             // 底座圆盘是 root 子级不随浮空（受击圆柱可视化=视觉即判定，判定恒在地面格）
-            // 立牌前移（2026-10-14 拍板）：倾斜组沿 billboard local -z（朝相机）平移 standForward——
+            // 立牌前移：倾斜组沿 billboard local -z（朝相机）平移 standForward——
             // 只动立牌体与头顶行，底座圆盘（受击圆柱可视化）恒留格心
             var avatarGo = new GameObject("AvatarTilt");
             avatarGo.transform.SetParent(root.transform, false);
@@ -576,7 +576,7 @@ namespace GIC.Battle
             avatarGo.transform.localRotation = Quaternion.Euler(tiltDegrees, 0f, 0f);
             view._tiltGroup = avatarGo.transform;
 
-            // 建筑 3D 模型分支（2026-10-28 骑士团总部接入）：模型本体挂 root（不随 55° 倾斜组），
+            // 建筑 3D 模型分支（骑士团总部接入）：模型本体挂 root（不随 55° 倾斜组），
             // 仍保留隐藏的 sprite/视频状态链（RefreshTint/冻结/描边/拾取继续单源驱动）——模型只承接
             // 可见性、着色与消散；头顶行高度改按模型实际显示高（OverheadBarAnchor 建筑分支）
             if (buildingModel != null)
@@ -589,13 +589,13 @@ namespace GIC.Battle
             var spriteGo = new GameObject("Avatar");
             spriteGo.transform.SetParent(avatarGo.transform, false);
             // 基准 sprite=立牌图/头像（缩放/贴地/头顶行都按它算；格底贴地 → 飞行单位悬停属正确语义）；
-            // 缺图兜底（2026-10-06 拍板全位点接入）：立牌图/头像都缺失时=missing_image 占位
+            // 缺图兜底（全位点接入）：立牌图/头像都缺失时=missing_image 占位
             // （bounds 换算按占位图实际尺寸拉伸到标准立牌显示高——强制拉伸语义）
             var baseSprite = MissingImageGuard.Ensure(avatar);
 
             if (baseSprite != null)
             {
-                // 主体占比折算（2026-11-09 尺寸归一化，视频/静态两路同口径）：画布高按「人物主体像素高 ÷
+                // 主体占比折算（尺寸归一化，视频/静态两路同口径）：画布高按「人物主体像素高 ÷
                 // 画布高」放大（底边仍贴地），把立牌图里的空白留白折掉——静态立牌单位才能和视频单位
                 // 主体真正同高（西风骑士立牌留白 4.4% → 不折算就白白矮一截）。0/1=不折算（旧行为）。
                 // 注意：_avatarDisplayHeight 恒=主体真实显示高（头顶条锚点=0.55×额外缩放，不随留白飘高），
@@ -607,7 +607,7 @@ namespace GIC.Battle
                 // sprite 中心置于半高处（外层原点=底边 → 底边贴地、立牌居中于半高）
                 spriteGo.transform.localPosition = new Vector3(0f, displayHeight * 0.5f, 0f);
                 view._avatarDisplayHeight = AvatarHeight * avatarScale;
-                // 朝向镜像锚点（拍板③）：记 base scale 供 SetFacing 翻 x（默认朝右=base 不动）
+                // 朝向镜像锚点（③）：记 base scale 供 SetFacing 翻 x（默认朝右=base 不动）
                 view._avatarSpriteFlip = spriteGo.transform;
                 view._avatarSpriteFlipBaseScale = spriteGo.transform.localScale;
             }
@@ -621,8 +621,8 @@ namespace GIC.Battle
             if (videoShader != null && videoShader.isSupported)
             {
                 view._spriteVisible = true; // 当前解码器首帧落地前保持静态立牌。
-                // 主体占比折算（2026-11-09 尺寸归一化）：quad 高按「人物主体像素高 ÷ 片高」放大、底边仍贴地——
-                // 画布里的空白留白不再让角色白矮（安柏待机片留白 0.759 vs 凯亚/芭芭拉 0.973）；
+                // 主体占比折算（尺寸归一化）：quad 高按「人物主体像素高 ÷ 片高」放大、底边仍贴地——
+                // 画布里的空白留白不让角色白矮（安柏待机片留白 0.759 vs 凯亚/芭芭拉 0.973）；
                 // 折算后各片主体屏上高 = AvatarHeight×avatarScale×（该片主体占片比 ÷ comp 归一），
                 // 头顶条锚点仍用 0.55×额外缩放（=真实身高），色条不随留白飘高
                 float videoDisplayHeight = StandeeCanvasHeight(avatarScale, idleContentRatio);
@@ -648,14 +648,14 @@ namespace GIC.Battle
             }
             else if (paperdollAction && buildingModel == null)
             {
-                // 程序化立牌动作（2026-11-09）：静态立牌单位零素材成本的移动/攻击表现
+                // 程序化立牌动作：静态立牌单位零素材成本的移动/攻击表现
                 view.EnablePaperdollAction(attackSprite);
             }
 
             // 玩家色底座圆盘直接显示单位受击圆柱直径。
-            // 半透明投影感（2026-09-27 拍板：实体色板读作「坑/板」，
-            // 脚站盘心显陷地——主因归圆盘，用户目检归因）；sortingOrder=-1 恒先画于一切 ≥0 透明件
-            // （瞄准贴片 0/立牌 10/箭矢 12）之下、焊接水面（-2）之上——**2026-10-06 实证勘正**
+            // 半透明投影感（实体色板读作「坑/板」，
+            // 脚站盘心显陷地——主因归圆盘，用户归因）；sortingOrder=-1 恒先画于一切 ≥0 透明件
+            // （瞄准贴片 0/立牌 10/箭矢 12）之下、焊接水面（-2）之上——**勘正**
             // （sortingOrder 支配 renderQueue：旧「盘 queue3000>水 2999 故盘在水面之上」认知错误，
             // 水面 order 0 时整片盖盘=「圆盘沉水」报障根因，水面已改 -2 收口，docs/14 §123）；
             // 深度上盘=视觉表面（水格含波峰带）+0.02 恒高出波峰——盘沉水观感恒=排序问题非几何
@@ -667,9 +667,9 @@ namespace GIC.Battle
             baseGo.transform.localScale = new Vector3(view._cylinderDiameter, view._cylinderDiameter, 1f);
             baseGo.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.BaseDiscSortingOrder;
             view._baseDisc = baseGo.transform;
-            view._baseDiscRenderer = baseGo.GetComponent<MeshRenderer>(); // 迷雾批：渲染器缓存（SetFogHidden）
+            view._baseDiscRenderer = baseGo.GetComponent<MeshRenderer>(); //：渲染器缓存（SetFogHidden）
 
-            // 不透明黑描边环（2026-10-06 拍板「底部圆盘加不透明黑色描边」；同日追拍「太粗了，砍一半」
+            // 不透明黑描边环（「底部圆盘加不透明黑色描边」；同日「太粗了，砍一半」
             // =外露 7%→3.5%）：垫在盘缘正下方 0.001——环内半（46.5%~50%）被半透明盘压暗成自然过渡、
             // 外半（50%~53.5%）露出纯黑实心描边（外露宽=盘径 3.5%，大盘自动加粗）；
             // opaque 队列+深度写入=天然画于水面/透明件之上（环更近相机，透明件在其像素处 ZTest 淘汰），
@@ -680,7 +680,7 @@ namespace GIC.Battle
             outlineGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             outlineGo.transform.localScale = new Vector3(view._cylinderDiameter, view._cylinderDiameter, 1f);
             view._baseDiscOutline = outlineGo.transform;
-            view._baseDiscOutlineRenderer = outlineGo.GetComponent<MeshRenderer>(); // 迷雾批：渲染器缓存
+            view._baseDiscOutlineRenderer = outlineGo.GetComponent<MeshRenderer>(); //：渲染器缓存
 
             view.ApplyRenderables(); // 建筑模型路径在此落地隐藏兜底立牌；常规路径幂等直通
             view.RefreshTint();
@@ -690,17 +690,17 @@ namespace GIC.Battle
         }
 
         /// <summary>同步已结算的附着元素。
-        /// 视觉归 BattleOverheadBars（血条左缘图标，2026-09-24 随血条同改屏幕空间），此处只存状态</summary>
+        /// 视觉归 BattleOverheadBars（血条左缘图标，随血条同改屏幕空间），此处只存状态</summary>
         public void SetAttachedElement(ElementType element)
         {
             _attachedElement = element;
         }
 
-        // （单位名世界空间文本已随 2026-10-06 拍板「血条上不再需要显示名字，改为显示命座数字」退役
+        // （单位名世界空间文本已随 「血条上不需要显示名字，使用显示命座数字」退役
         // ——命座徽章归 BattleOverheadBars 屏幕空间层；本地化单位名仍见技能详情/快捷面板等 UGUI 消费方）
 
         /// <summary>权威世界位（最近一次 ApplyPosition）——连续空间下单位可停在任意 cm 点，
-        /// 队形偏移必须以此锚点叠加，不得回落到格心（2026-11-05 闪烁修复）</summary>
+        /// 队形偏移必须以此锚点叠加，不得回落到格心（闪烁修复）</summary>
         public Vector3 FormationAnchor { get; private set; }
         private BattleBoard _groundBoard;
         private bool _followsSurface;
@@ -752,7 +752,7 @@ namespace GIC.Battle
                 _baseDisc.localScale = corpse
                     ? new Vector3(_cylinderDiameter, 0.28f, 1f) // 尸体底座压扁（压扁值沿用旧观感）
                     : new Vector3(_cylinderDiameter, _cylinderDiameter, 1f);
-            if (_baseDiscOutline != null) // 描边环随盘同形（2026-10-06；非均匀缩放出椭圆=同款压扁观感）
+            if (_baseDiscOutline != null) // 描边环随盘同形（非均匀缩放出椭圆=同款压扁观感）
                 _baseDiscOutline.localScale = corpse
                     ? new Vector3(_cylinderDiameter, _cylinderDiameter * 0.28f, 1f)
                     : new Vector3(_cylinderDiameter, _cylinderDiameter, 1f);
@@ -866,11 +866,11 @@ namespace GIC.Battle
         }
 
         /// <summary>立牌倾斜组（AvatarTilt）——立牌面平面真源（billboard yaw+后倾+悬浮+立牌前移全在此层）。
-        /// 消费方=预计命中竖线（2026-10-15 三轮拍板「光柱应当和立牌面平行，而不是垂直地面」）：
+        /// 消费方=预计命中竖线（三轮「光柱应当和立牌面平行，而不是垂直地面」）：
         /// 竖线姿态/底边锚点/面内向上都取本组（rotation/up/position），勿自行算倾斜</summary>
         public Transform TiltGroup => _tiltGroup;
 
-        // ==================== 立牌面片世界拾取（2026-10-05 拍板「点击立牌也能选中」） ====================
+        // ==================== 立牌面片世界拾取（「点击立牌也能选中」） ====================
         // BattleHud 点击拾取消费：立牌是 55° 后仰的悬空面片，平面取格会把立牌上的点击解析到
         // 身后格（视差 docs/14 §86 同族）——按当前激活面片（视频 quad / 静态 sprite）的世界四角
         // 做屏幕空间命中。视频 quad 宽幅动作片时 scale/偏移实时变，取当前 transform 即自动适配
@@ -954,7 +954,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>消散透明度（0=原样，1=全透明；决策八十六批B docs/45 §4——建筑+眷属死亡
+        /// <summary>消散透明度（0=原样，1=全透明；决策八十六 docs/45 §4——建筑+眷属死亡
         /// 不留尸体）：BattlePlayer.PlayDissolveCoroutine 逐帧驱动；素材批的消散特效落地后由特效
         /// 接管本表现。写后即时刷新（RefreshTint 单源叠加）</summary>
         public void SetDissolveAlpha(float alpha01)
@@ -1095,7 +1095,7 @@ namespace GIC.Battle
     }
 
     /// <summary>
-    /// 装备图标行条目状态（装备批 2026-10-18，UnitView 数据载体——BattleOverheadBars 血条右侧图标行消费）：
+    /// 装备图标行条目状态（装备批，UnitView 数据载体——BattleOverheadBars 血条右侧图标行消费）：
     /// item=ItemName 枚举值（图标解析 ItemConfig）、slotKind=BattleCommand.EquipKindWeapon/Accessory、
     /// slotIndex=配件槽序、durability=剩余耐久（0=无耐久概念不显角标）
     /// </summary>

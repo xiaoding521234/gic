@@ -12,15 +12,15 @@ using GIC.Data;
 namespace GIC.Tool
 {
     /// <summary>
-    /// 祈愿命运之缘物品化配套（2026-09-06）：
+    /// 祈愿命运之缘物品化配套：
     /// ① ItemConfig.asset：纠缠之缘(1002) countPerServing 10→1；新增相遇之缘(1004) 条目
     ///    （镜像纠缠之缘配置，icon=acquaint_fate.png，countPerServing=1）；
-    ///    星辉/相遇之缘/纠缠之缘 maxPrepareCount=0（不可入卡组，2026-09-06 拍板）；
-    /// ② 所有 WishPoolConfig：纠缠之线升级权重落盘（必升 1-4 次 = 10/40/40/10，2026-09-07 拍板调整）；
+    ///    星辉/相遇之缘/纠缠之缘 maxPrepareCount=0（不可入卡组）；
+    /// ② 所有 WishPoolConfig：纠缠之线升级权重落盘（必升 1-4 次 = 10/40/40/10）；
     /// ③ ItemName/ItemDescription 本地化表补 AcquaintFate 键（Id 对齐枚举值 1004，走 AddKey→RemapId 三步绕行）；
     /// ④ 遗留 Id 错位全链归位（docs/14 §28，RemapId+语言表搬家三步法）；
     /// ⑤ 语言表标准值校对修复（WishFateCanonicalValues，源自 git 1129959）；
-    /// ⑥ InitialSaveConfig 命运之缘清零+清卡组成员资格（2026-09-06 拍板：新档 0/0、不可入卡组）；
+    /// ⑥ InitialSaveConfig 命运之缘清零+清卡组成员资格（新档 0/0、不可入卡组）；
     /// ⑦ 重导出 ItemName/ItemDescription CSV（格式与 LocalizationCsvTool.ExportTable 完全一致）。
     /// 全部幂等（资产/键已存在则跳过）。自动执行协议：项目根存在
     /// .codely-cli/tmp/WishFateItemsSetup.run.flag 时自动执行一次并写 result.txt，然后删除 flag。
@@ -120,7 +120,7 @@ namespace GIC.Tool
                 }
             }
 
-            // 货币类物品不可入卡组（2026-09-06 拍板）：星辉/相遇之缘/纠缠之缘 maxPrepareCount=0
+            // 货币类物品不可入卡组：星辉/相遇之缘/纠缠之缘 maxPrepareCount=0
             // （maxPrepareCount=0 在卡组编辑模式触发遮罩锁定，见 ItemCardViewStrategy）
             foreach (var d in cfg.itemDataList)
             {
@@ -137,7 +137,7 @@ namespace GIC.Tool
                 EditorUtility.SetDirty(cfg);
             }
 
-            // 体力(1003) 最大备战数 → 60（2026-09-06 拍板；可入卡组不受遮罩限制）
+            // 体力(1003) 最大备战数 → 60（可入卡组不受遮罩限制）
             var stamina = cfg.itemDataList.FirstOrDefault(d => d != null && d.itemID == ItemName.Stamina);
             if (stamina == null)
                 sb.AppendLine("Stamina(1003): NOT FOUND in itemDataList");
@@ -151,7 +151,7 @@ namespace GIC.Tool
             }
         }
 
-        // ── ② 纠缠之线升级权重落盘（必升 1-4 次 = 10/40/40/10，2026-09-07 拍板） ──
+        // ── ② 纠缠之线升级权重落盘（必升 1-4 次 = 10/40/40/10） ──
 
         /// <summary>把纠缠之线升级权重显式写入所有 WishPoolConfig 资产
         /// （新字段反序列化本就取代码默认 10/40/40/10，此步为把值固化进 YAML——Inspector 可见可改、不随代码默认漂移）</summary>
@@ -356,7 +356,7 @@ namespace GIC.Tool
 
             // 校验：shared 无重复 Id；各语言表条目数报告。
             // 注：不做孤儿扫描——真孤儿条目（SharedEntry 引用断裂）访问 KeyId 会递归崩栈，
-            // 本次搬家步骤本身即条目跟移（不产生孤儿），孤儿仅可能来自历史 RemoveKey 半执行，风险大于收益。
+            // 本次搬家步骤本身即条目跟移（不产生孤儿），孤儿仅可能来自 RemoveKey 半执行失败，风险大于收益。
             var dupes = sharedData.Entries.GroupBy(e => e.Id).Where(g => g.Count() > 1).ToList();
             if (dupes.Count > 0)
                 sb.AppendLine($"AlignIds {tableName}: WARN duplicate ids {string.Join(",", dupes.Select(g => g.Key))}");
@@ -367,9 +367,9 @@ namespace GIC.Tool
         // ── ⑤ 语言表标准值校对修复（WishFateCanonicalValues，源自 git 1129959） ──
 
         /// <summary>
-        /// 2026-07-31 提交 06b8b5e 曾把语言表值挪到枚举位但 Shared 层未同步（三个物品名错挂、
+        /// 语言表若出现值挪到枚举位而 Shared 层未同步（三个物品名错挂、
         /// 火/水晶体值丢失、ru 描述表整表被日语覆盖）。今天 Id 归位后按最后已知正确值
-        /// （git 1129959，2026-07-29）逐键校对：值不一致的写入标准值。幂等：全对时零改动。
+        /// 逐键校对：值不一致的写入标准值。幂等：全对时零改动。
         /// </summary>
         private static void RestoreCanonicalValues(StringBuilder sb)
         {
@@ -426,10 +426,10 @@ namespace GIC.Tool
             }
         }
 
-        // ── ⑥ 初始存货命运之缘清零（2026-09-06 拍板：新档不赠送，全靠星辉里程碑获得） ──
+        // ── ⑥ 初始存货命运之缘清零（新档不赠送，全靠星辉里程碑获得） ──
 
         /// <summary>InitialSaveConfig 中相遇之缘/纠缠之缘条目 count 清零 + 清除卡组成员资格
-        /// （2026-09-06 拍板：命运之缘不可入卡组；幂等，无条目=天然 0 不动）</summary>
+        /// （命运之缘不可入卡组；幂等，无条目=天然 0 不动）</summary>
         private static void FixInitialSaveFates(StringBuilder sb)
         {
             var cfg = AssetDatabase.LoadAssetAtPath<InitialSaveConfig>("Assets/Resources/Configs/InitialSaveConfig.asset");

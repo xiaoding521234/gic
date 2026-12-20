@@ -33,12 +33,12 @@ namespace GIC.UI
 
         /// <summary>标签芯片容器宿主回填（只读模式用）：Init(Card) 路径标签容器随 Card 自带，
         /// Init(SaveCardData) 只读路径拿不到 Card——由 CardDetailView.Init(SaveCardData) 把自身
-        /// tagContainer 注入此处（2026-10-10 战斗手牌详情接入；关联面板卡模式同路径受益）</summary>
+        /// tagContainer 注入此处（战斗手牌详情接入；关联面板卡模式同路径受益）</summary>
         public Transform TagContainer { private get; set; }
 
         private UnitConfig.UnitData _lastRaw;
 
-        // ===== 技能行 tag 标签规格（2026-10-11 决策六十四「卡片详情里也需要显示」）=====
+        // ===== 技能行 tag 标签规格（「卡片详情里也需要显示」）=====
         // SkillPanel 行内 Skill 实例=115×115（烘焙基准）——标签为战斗被动盘 154 基准的同比例缩放
         //（被动字号 42×115/154≈31；宽 180×0.747≈134、高 27×0.747≈20、底距 38×0.747≈28）
         private const float 详情标签宽 = 134f;
@@ -53,7 +53,7 @@ namespace GIC.UI
         private TextCombiner _cardName;
         private TextCombiner _tags;
         private TextCombiner _description;
-        private TextCombiner _buildingEffect; // 建筑效果块（tag 后、数据面板前——2026-10-24 追拍结构性上移）
+        private TextCombiner _buildingEffect; // 建筑效果块（tag 后、数据面板前—— 结构性上移）
 
         /// <summary>
         /// 注入 CardDetailView 的公用字段引用
@@ -68,7 +68,7 @@ namespace GIC.UI
             _cardName = cardName;
             _tags = tags;
             _description = description;
-            _buildingEffect = buildingEffect; // 建筑效果块（tag 后、数据面板前——2026-10-24 追拍结构性上移）
+            _buildingEffect = buildingEffect; // 建筑效果块（tag 后、数据面板前—— 结构性上移）
         }
 
         private void Awake()
@@ -77,7 +77,7 @@ namespace GIC.UI
                 数据小面板.点击按钮.onClick.AddListener(OpenFullStatsPanel);
         }
 
-        /// <summary>点击小数据面板 → 打开全部数据面板（未接线宿主为空操作）；诊断日志用于点击链定位（2026-10-07 报障排查）</summary>
+        /// <summary>点击小数据面板 → 打开全部数据面板（未接线宿主为空操作）；诊断日志用于点击链定位（排查）</summary>
         public void OpenFullStatsPanel()
         {
             if (_lastRaw == null)
@@ -118,7 +118,7 @@ namespace GIC.UI
             // 星级
             RefreshStars(raw.starLevel);
 
-            // 名称（建筑无称号——2026-10-13 拍板「建筑不需要称号」，只显示名称，unitType 单一判据同口径）
+            // 名称（建筑无称号—— 「建筑不需要称号」，只显示名称，unitType 单一判据同口径）
             _cardName.ClearAllEntries();
             if (raw.unitType != UnitType.Building)
             {
@@ -136,14 +136,14 @@ namespace GIC.UI
             element.ClearAllEntries();
             element.AddEntry(raw.selfElement.GetEntry());
 
-            // 武器/移动行：**武器行建筑显示**（决策八十六批F 拍板 #2 推翻 2026-10-13 隐藏拍板武器
+            // 武器/移动行：**武器行建筑显示**（F #2 推翻 隐藏武器
             // 部分——建筑统一臂铠图标）；移动行维持隐藏（建筑不移动）；势力/元素行保留——
             // 建筑可有势力（如西风大教堂=蒙德），协议核心无势力自然留空
             bool isBuilding = raw.unitType == UnitType.Building;
             if (weapon != null) weapon.gameObject.SetActive(true);
             if (move != null) move.gameObject.SetActive(!isBuilding);
 
-            // 武器（建筑=臂铠，拍板 #2 统一）
+            // 武器（建筑=臂铠， #2 统一）
             weapon.ClearAllEntries();
             weapon.AddEntry(raw.weaponType.GetEntry());
 
@@ -159,7 +159,7 @@ namespace GIC.UI
             // 标签
             RefreshTagChips(raw, tagContainerFromCard);
 
-            // 技能面板（只读模式看宿主接线：已接 skillDetailView（如战斗手牌详情，2026-10-10 追拍
+            // 技能面板（只读模式看宿主接线：已接 skillDetailView（如战斗手牌详情， 
             // 「应当和背包里一样可以点击」）=Display 可点选开详情同背包；未接宿主=OnlyDisplay 纯展示
             // ——Display 态点选会空引用开面板，无接线宿主必须降级防 NPE）
             RefreshSkillsPanel(raw, isReadOnly && skillDetailView == null);
@@ -171,9 +171,9 @@ namespace GIC.UI
                 数据小面板.Init(raw);
             }
 
-            // 建筑效果块（2026-10-24 追拍「效果描述位于数据面板前面、即 tag 后面」：结构性上移出介绍区——
+            // 建筑效果块（「效果描述位于数据面板前面、即 tag 后面」：结构性上移出介绍区——
             // 节点位=Content 下 Tags 与 SkillPanel 之间（建筑无技能行，效果块顶技能区视觉位）；占位符渲染
-            // 数据源与口径同追记三（UnitData 建筑段字段单源金色）；非建筑/无效果/缺模板=隐藏节点）
+            // 数据源与口径同（UnitData 建筑段字段单源金色）；非建筑/无效果/缺模板=隐藏节点）
             if (_buildingEffect != null)
             {
                 string effectText = null;
@@ -190,7 +190,7 @@ namespace GIC.UI
                     _buildingEffect.AddStaticEntry(effectText);
             }
 
-            // 描述（2026-10-24 建筑描述参数化：介绍区=纯风味（UnitDescription 分表惯例）；
+            // 描述（建筑描述参数化：介绍区=纯风味（UnitDescription 分表惯例）；
             // 效果段已上移 _buildingEffect 节点）
             _description.ClearAllEntries();
             _description.AddEntry(raw.GetDescriptionEntry());
@@ -265,7 +265,7 @@ namespace GIC.UI
                     if (skillIconView.selectButton != null && selectionGroup != null)
                         skillIconView.selectButton.Group = selectionGroup;
                 }
-                // 2026-10-11 决策六十四追拍「卡片详情里也需要显示」：技能行图标挂技能 tag 标签
+                // 「卡片详情里也需要显示」：技能行图标挂技能 tag 标签
                 // （战斗被动盘同款共享建件；None=回落技能名；字体走项目 TMP 默认 zh-cn SDF）
                 SkillTagLabelBuilder.Build(skillViewObj.transform, skillData,
                     详情标签宽, 详情标签高, 详情标签底距, 详情标签字号);

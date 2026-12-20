@@ -1,6 +1,6 @@
 // 战场草地小草摆动 shader（B1 战场格子草簇交叉面）
 // 自包含无场景灯依赖；顶点 sin 摆动，根锚定（uv.y=0 为根部），世界坐标相位打散同步感
-// Tuanjie ShaderLab 注意：属性默认值不得带引号，Header 只能 ASCII 无引号（docs/19 实证）
+// Tuanjie ShaderLab 注意：属性默认值不得带引号，Header 只能 ASCII 无引号（docs/19）
 Shader "GIC/Battle/GrassSway"
 {
     Properties

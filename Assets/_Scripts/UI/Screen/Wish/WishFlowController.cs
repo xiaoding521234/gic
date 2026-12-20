@@ -91,7 +91,7 @@ namespace GIC.UI
             _shotsCompleted++;
 
             int starLevel = trackCard.saveCardData.StarLevel;
-            // 命运之缘物品化（2026-09-06）：消耗 1 个命运之缘（纠缠之缘优先），射出对应升级线
+            // 命运之缘物品化：消耗 1 个命运之缘（纠缠之缘优先），射出对应升级线
             WishLineType lineType = _wishManager.ConsumeFateForShot();
 
             WishShotResult result;

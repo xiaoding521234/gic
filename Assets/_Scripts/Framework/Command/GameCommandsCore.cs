@@ -14,7 +14,7 @@ namespace GIC.Framework
     /// 界面导航 open、自动抽卡 wish、快捷消息 qm、启动游戏 start_game 是 Pet 域指令，
     /// 在 GameCommands.Pet.cs（依赖方向：Pet→Framework/Data/UI）。
     /// 存档变更一律走 SaveManager.ModifyNow（货币/进度=丢了会疼的数据，立即落盘）。
-    /// 文案基调=开发者向（2026-09-13 用户拍板）：短、干、事实化——派蒙的口吻由 LLM 层转述时自加，回执只给原始事实。
+    /// 文案基调=开发者向：短、干、事实化——派蒙的口吻由 LLM 层转述时自加，回执只给原始事实。
     /// </summary>
     public static class GameCommandsCore
     {
@@ -185,7 +185,7 @@ namespace GIC.Framework
             return list;
         }
 
-        // ==================== quit（退出游戏，2026-09-13 快捷消息"关闭游戏"预设） ====================
+        // ==================== quit（退出游戏，快捷消息"关闭游戏"预设） ====================
 
         [GameCommand("quit", "关闭游戏", "quit", "退出游戏（自动存档）", null)]
         private static CommandResult Quit(CommandArgs args)

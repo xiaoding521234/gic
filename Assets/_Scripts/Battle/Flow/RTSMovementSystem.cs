@@ -75,12 +75,12 @@ namespace GIC.Battle
                 RouteFogRevision = sim.FogFor(sim.TeamOfUnit(unit))?.OpenRevision ?? 0,
             };
 
-            // 启动 Move 命令（旧协议格式：格路径+方向——客户端按实际移速逐段补间〔P4-E：speedCm 载荷，
-            // 斜向段时长=距离/速度，修旧 1s/格恒速误差〕；blocked=0）
+            // 启动 Move 命令（格路径+方向格式——客户端按实际移速逐段补间〔speedCm 载荷，
+            // 斜向段时长=距离/速度〕；blocked=0）
             moveCommand = BattleCommand.Move(action.unitId, 0, 0, mover.PathCells, 0,
                 (int)DirectionOfSegment(posCm.x, posCm.y, waypoints[0].x, waypoints[0].z),
                 mover.SpeedCmPerSecond);
-            // 精确落点 cm（连续空间，2026-11-05 移动抖动修复）：格路径只表达「经过哪些格」，
+            // 精确落点 cm（连续空间）：格路径只表达「经过哪些格」，
             // 客户端若按格心收尾会与 Host 的真实停点差最多半格，随后又被每秒快照自愈拉回=瞬移；
             // 末 waypoint=精确目标（不可达时=钳制落点），与 Host 推进终点同源
             var lastWp = waypoints[waypoints.Count - 1];
@@ -416,7 +416,7 @@ namespace GIC.Battle
                 var other = kv.Value;
                 if (other == null) continue;
 
-                // 硬挡域（2026-11-08「真·皇室战争」）：尸体/建筑恒挡；敌方存活单位**只有推不动时才挡**
+                // 硬挡域（皇室战争语义）：尸体/建筑恒挡；敌方存活单位**只有推不动时才挡**
                 // （重量 ≥ 自身）——更重的一方推开轻的（IsHardBlockerForMover）；友军零阻挡
                 if (!IsHardBlockerForMover(mover.Unit, other)) continue;
 
@@ -439,9 +439,9 @@ namespace GIC.Battle
             return (toX, toZ, false);
         }
 
-        /// <summary>空中单位（ForceType.Fly）——2026-11-08 空/地碰撞分层：**飞行与地面单位互不碰撞**
+        /// <summary>空中单位（ForceType.Fly）——空/地碰撞分层：**飞行与地面单位互不碰撞**
         /// （皇室战争语义：飞行从头顶飞过），飞行×飞行照常推挤；Amphibious=地面（可走水面但不是空中）。
-        /// **建筑只挡地面层**（追拍：飞行直接越过建筑/塔）。</summary>
+        /// **建筑只挡地面层**（飞行直接越过建筑/塔）。</summary>
         public static bool IsAirborne(Unit unit)
         {
             var moveable = unit != null ? unit.GetUnitComponent<UnitMoveable>() : null;
@@ -452,7 +452,7 @@ namespace GIC.Battle
         public static bool SharesCollisionPlane(Unit a, Unit b) => IsAirborne(a) == IsAirborne(b);
 
         /// <summary>硬墙（对**同一碰撞层**的单位而言）：尸体（静态硬挡圆）、建筑含核心。
-        /// 2026-11-08 追拍：**建筑只挡地面层**——飞行单位可越过建筑（塔顶飞过）；
+        /// **建筑只挡地面层**——飞行单位可越过建筑（塔顶飞过）；
         /// 尸体同样按自身碰撞层挡；敌方存活单位从来不是硬墙（轻重决定谁被推开，见 IsHardBlockerForMover）。</summary>
         public static bool IsHardBlocker(Unit self, Unit other)
         {
@@ -488,15 +488,14 @@ namespace GIC.Battle
         }
 
         /// <summary>该点是否被硬挡圆压住（弹性分离落点守卫）。圆距口径=受击圆柱半径真值
-        /// （直径 0.5 格 → 半径 25cm，两圆接触=50cm；2026-11-08 修正：原把直径当半径用，
-        /// 接触距离曾为 100cm=1 格）</summary>
+        /// （直径 0.5 格 → 半径 25cm，两圆接触=50cm）</summary>
         public static bool HardBlockedAt(BattleSimState sim, Unit self, int xCm, int zCm)
             => HardPenetrationCm(sim, self, xCm, zCm) > 0;
 
         /// <summary>硬挡圆最大穿透深度（cm；0=不接触）——弹性分离守卫用「不许比现在更深」而不是
         /// 「绝对不许碰」：自由落点/召唤常把单位放在建筑 65cm 接触距之内（既成事实），若按绝对规则
-        /// 判非法，该单位任何方向都动不了、会被永久锁死（2026-11-08 观测局实锤：双静止重叠 74/74
-        /// 样本零收敛，根因就是贴建筑的单位被拒）。</summary>
+        /// 判非法，该单位任何方向都动不了、会被永久锁死（观测现象：双静止重叠零收敛，
+        /// 根因就是贴建筑的单位被拒）。</summary>
         public static int HardPenetrationCm(BattleSimState sim, Unit self, int xCm, int zCm)
         {
             if (sim == null || self == null) return 0;
@@ -524,8 +523,7 @@ namespace GIC.Battle
         }
 
         /// <summary>单位碰撞圆半径（厘米）=受击圆柱直径 × 格宽 ÷ 2（直径 0.5 格 → 半径 25cm，
-        /// 两圆接触=50cm）。2026-11-08 修正：原漏 ÷2 把直径当半径用，接触距离曾达 100cm=1 格
-        /// （与 docs/05 §5.3、部署校验、投射物判定三处口径不符）。</summary>
+        /// 两圆接触=50cm）。与 docs/05 §5.3、部署校验、投射物判定口径一致。</summary>
         internal static int RadiusCmOf(Unit unit)
             => Mathf.RoundToInt(BattleMetrics.CylinderDiameterOf(unit) * CellMetrics.CellSizeCm * 0.5f);
 

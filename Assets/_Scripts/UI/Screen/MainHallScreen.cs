@@ -51,7 +51,7 @@ namespace GIC.UI
         private Coroutine exitAnimationCoroutine;
         private bool isExiting = false;
 
-        /// <summary>P2 面板分支标记：按钮已滑出待复位（面板关→OnGoBackEvent 复位；场景路径 OnSceneActivated 复位，标志互斥防双动画）</summary>
+        /// <summary> 面板分支标记：按钮已滑出待复位（面板关→OnGoBackEvent 复位；场景路径 OnSceneActivated 复位，标志互斥防双动画）</summary>
         private bool _buttonsOut = false;
 
         private Wargame wargame;
@@ -150,7 +150,7 @@ namespace GIC.UI
             }
         }
 
-        /// <summary>游戏内时间变更（派蒙对话 set_game_time 工具，2026-08-29）：重载背景——
+        /// <summary>游戏内时间变更（派蒙对话 set_game_time 工具）：重载背景——
         /// 时段切换立即生效（白天↔夜晚换图/换视频）；同时段内调时间同地址自动跳过重载</summary>
         private class GameTimeChangedHandler : IEventHandler<OnGameTimeChangedEvent>
         {
@@ -206,7 +206,7 @@ namespace GIC.UI
         private void OnReturnedFromScene(string fromScene)
         {
             GICLog.Info($"从 {fromScene} 返回到大厅");
-            // P2 面板分支：面板关闭不切换场景（OnSceneActivated 不触发），
+            // 面板分支：面板关闭不切换场景（OnSceneActivated 不触发），
             // 按钮复位由本钩子驱动；_buttonsOut 标志与场景路径互斥（防双动画）
             if (_buttonsOut)
             {
@@ -240,8 +240,8 @@ namespace GIC.UI
         {
             if (isExiting) return;
 
-            // P2 面板分支（docs/23 §3.5）：先播完按钮退场动画，再开面板——
-            // 与场景制（背包/地图）节奏一致（2026-09-12 用户拍板：勿瞬间开门）
+            // 面板分支（docs/23 §3.5）：先播完按钮退场动画，再开面板——
+            // 与场景制（背包/地图）节奏一致（勿瞬间开门）
             var id = Screens.FromSceneName(scene.SceneName);
             if (id != null && id.Host == ScreenHostKind.Prefab)
             {
@@ -262,7 +262,7 @@ namespace GIC.UI
 
             AsyncOperation asyncLoad = null;
 
-            //  启动预加载协程
+            // 启动预加载协程
             yield return StartCoroutine(GameScene.Instance.PreloadScene(scene, op => asyncLoad = op));
 
             if (asyncLoad == null)
@@ -287,7 +287,7 @@ namespace GIC.UI
             isExiting = false;
         }
 
-        /// <summary>P2 面板分支：先播完按钮退场交错动画，再 Open 面板（场景制同节奏，用户拍板）；
+        /// <summary> 面板分支：先播完按钮退场交错动画，再 Open 面板（场景制同节奏）；
         /// 面板关闭后按钮复位由 OnGoBackEvent 钩子负责</summary>
         private IEnumerator ExitThenOpenPanelCoroutine(ScreenId id)
         {

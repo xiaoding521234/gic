@@ -5,10 +5,10 @@ using System.Text;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 桌宠 Win32 互操作集中声明（2026-08-27 从 PetWindowController/PetEdgeSitController 抽取去重）：
-    /// 两控制器原本各自维护一套 user32/dwmapi 声明，POINT/RECT/MONITORINFO 与 GetWindowRect/IsIconic/
+    /// 桌宠 Win32 互操作集中声明（PetWindowController 与 PetEdgeSitController 共用）：
+    /// 两控制器共用同一套 user32/dwmapi 声明（POINT/RECT/MONITORINFO 与 GetWindowRect/IsIconic/
     /// GetWindowLong/MonitorFromPoint/GetMonitorInfoW 等完全重复。集中后各文件经 using static 引入，
-    /// 调用点零改动。新增窗口级子系统（边缘探头等）一律从这里取声明，勿再复制。
+    /// 调用点免限定。新增窗口级子系统（边缘探头等）一律从这里取声明。
     /// 声明本身全平台可编译；调用侧属 Windows 桌宠形态，平台守卫在调用方（PetProcessLauncher 同例）。
     /// </summary>
     internal static class PetWin32

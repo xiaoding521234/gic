@@ -7,7 +7,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// AI 决策共享工具（B6b；2026-09-25 v2 强化；D 批次术语迁移）：配额脑（PlayerQuotaBrain）与
+    /// AI 决策共享工具：配额脑（PlayerQuotaBrain）与
     /// 眷属脑（FamiliarBrain）、伙伴脑（CompanionBrain）共用的敌人查找/距离/技能查询/命中预判
     /// 启发式原语。全部纯读 BattleSimState/BattleSnapshot，不改状态（docs/18 决策一）。
     /// **P5 连续空间移植（决策九十五，蓝图 §6）**：格固有原语全退役——十字 BFS（FindApproachFirstStep/
@@ -20,7 +20,7 @@ namespace GIC.Battle
     /// </summary>
     public static class BattleHeuristics
     {
-        /// <summary>十字四向（P5 注记：AI 移动/瞄准方向域已退役——本表仅剩 DeployUnitExecutor
+        /// <summary>十字四向（AI 移动/瞄准方向域不再使用——本表仅剩 DeployUnitExecutor
         /// 召唤落格 BFS 的展开序消费〔执行层非脑层〕；枚举值序遍历=决策确定性语义保持）</summary>
         public static readonly Direction2D[] CrossDirections =
         {
@@ -32,9 +32,9 @@ namespace GIC.Battle
 
         // ==================== 单位分拣 ====================
 
-        /// <summary>单位层级（D 批次操控分层，docs/32 §2）：星级→UnitTier 单一换算出口，
+        /// <summary>单位层级（docs/32 §2）：星级→UnitTier 单一换算出口，
         /// 全部层级门控/豁免/分拣逻辑只看此枚举——禁止散落星级区间判断。
-        /// TierOverrideStars 覆盖（-1=无）：试招沙盒把编辑单位置 5=魔神档玩家全手操（2026-10-05）</summary>
+        /// TierOverrideStars 覆盖（-1=无）：试招沙盒把编辑单位置 5=魔神档玩家全手操</summary>
         public static UnitTier TierOf(Unit unit)
         {
             if (unit == null) return UnitTier.Familiar;
@@ -53,13 +53,13 @@ namespace GIC.Battle
         /// <summary>是否魔神（5 星：玩家全手操，无 AI 兜底——不操=站桩）</summary>
         public static bool IsArchon(Unit unit) => TierOf(unit) == UnitTier.Archon;
 
-        /// <summary>是否建筑（协议核心批 2026-09-29 拍板「建筑不参与任何行动」——单一判据 unitType，
+        /// <summary>是否建筑（「建筑不参与任何行动」——单一判据 unitType，
         /// 与星级/层级无关：协议核心是 5★ 勿落进魔神操档，未来低星建筑也勿落眷属/伙伴档）。
         /// 三脑分拣、玩家上交校验、即时通道、技能盘全按此排除</summary>
         public static bool IsBuilding(Unit unit)
             => unit != null && unit.RawData != null && unit.RawData.unitType == UnitType.Building;
 
-        /// <summary>是否核心（2026-10-13 拍板「核心身份 tag 化」：所有持 核心 标签的单位=胜负判据
+        /// <summary>是否核心（核心身份 tag 化：所有持 核心 标签的单位=胜负判据
         /// 单位——**同一玩家全部核心单位被击倒才判战败**；眷属/伙伴攻城目标、AI 守护与终局判据、
         /// 核心摧毁记账全按此识别——未来世界树等新核心单位=UnitConfig 配 [核心] tag 零代码加入；
         /// 与「建筑不参与行动」的 IsBuilding 判据正交（核心必是建筑、建筑未必是核心）</summary>
@@ -67,7 +67,7 @@ namespace GIC.Battle
             => unit?.RawData?.tags != null
                && System.Array.IndexOf(unit.RawData.tags, GIC.Data.UnitTag.Core) >= 0;
 
-        /// <summary>是否消散单位（决策八十六批B，docs/45 §4 拍板 #5「建筑被摧毁与眷属死亡
+        /// <summary>是否消散单位（决策八十六，docs/45 §4「建筑被摧毁与眷属死亡
         /// 不留尸体」）：建筑全部（含协议核心——核心摧毁由胜负判据接管）+ 眷属层级角色（1~2★：
         /// 丘丘人/西风骑士）。死亡后走移除链（Buff 注销+Units 移除+GO 销毁）而非转尸体——
         /// 「死亡不清理」通则对消散单位作废；伙伴/魔神尸体维持。单一判据源，勿散写</summary>
@@ -76,7 +76,7 @@ namespace GIC.Battle
                || (unit != null && unit.RawData != null
                    && unit.RawData.unitType == UnitType.Character && IsFamiliar(unit));
 
-        /// <summary>是否采集型单位（docs/47 拍板⑦，2026-10-27「有特别采集能力或有采集tag的角色，
+        /// <summary>是否采集型单位（docs/47「有特别采集能力或有采集tag的角色，
         /// 相比于攻击敌人，更主动采集资源点」——双判据任一即采集型）：①UnitConfig.tags 含
         /// Gathering（采集 tag——安柏等身份标识）；②任一移动技能 CollectCount&gt;0（安柏飞行冠军
         /// 「沿途采集」——特别采集能力）。数据驱动：将来自创采集单位配 tag 或给移动技能配参数
@@ -92,13 +92,13 @@ namespace GIC.Battle
 
         // ==================== 敌人查找 ====================
 
-        /// <summary>决策单位对敌单位的战术感知（2026-10-23 实战报障「敌方凯亚无视距离更近的
+        /// <summary>决策单位对敌单位的战术感知（「敌方凯亚无视距离更近的
         /// 我方凯亚、直奔协议核心」修复）：=队伍迷雾可见（IsUnitVisibleTo 单出口——探索账本/核心
         /// 透视/视野暴露）**或**目标处于自身攻击视野（GetEffectiveAttackVision，决策三十一既定
         /// 「追击感知半径」）切比雪夫半径内。Why：迷雾批把 AI 感知唯一入口收在探索账本（探索视野
         /// 仅 1~2 格），低于决策三十一眷属 v7「攻击视野内才追」与伙伴 J-4「自身攻击视野内无普通敌
         /// 才推核心」的既定语义——雾局下近处敌（2~5 格、所在格未探索）对 AI 完全不存在=J-4 每回合
-        /// 判「无视野敌」直奔核心、v7 追击域被账本架空（2026-10-23 观察局实锤：d=3 敌不在锚集）。
+        /// 判「无视野敌」直奔核心、v7 追击域被账本架空（d=3 敌不在锚集）。
         /// 雾只压**战略情报**（远端敌情——威胁图/AIStrategist/OpponentProfiler 仍走 IsUnitVisibleTo
         /// 团队账本口径，勿混用本口），不夺单位自己的武器视距。敌我/存活过滤由调用方负责（本判定
         /// 只管「看得见」）；本口为 Host 决策侧专用，结算域禁入</summary>
@@ -118,13 +118,13 @@ namespace GIC.Battle
             return DistanceCm(sim, enemy, self) <= TacticalSightOf(self);
         }
 
-        /// <summary>战术视距单源（2026-10-25 复审批 T5 下沉：攻击视野回落此前在眷属脑/伙伴脑多处
+        /// <summary>战术视距单源（攻击视野回落集中在眷属脑/伙伴脑多处
         /// 手抄——「Unspecified 回落」语义一处维护；与 IsEnemyInTacticalSight/J-4/H-3 同口径。
         /// P5 视野 cm 化：**值域=厘米**（回落 500=5 格、安柏 800=8 格）</summary>
         public static int TacticalSightOf(Unit self)
             => self != null && self.RawData != null ? self.RawData.GetEffectiveAttackVision() : 500;
 
-        /// <summary>可见敌集单源（2026-10-25 复审批 T5 下沉：CompanionBrain 敌集枚举三连抄收口）——
+        /// <summary>可见敌集单源（CompanionBrain 敌集枚举三处收口）——
         /// 敌我（TeamType）/存活/PerceivesEnemy（雾账本+战术视距）过滤后按 (id, 单位) 返回；
         /// 距离/光环/视野内筛选由调用方按需附加（NearestEnemyDistance/EnemiesInAuraAt/
         /// CollectVisionEnemies 三消费方同口径，勿再手抄循环）</summary>
@@ -147,11 +147,11 @@ namespace GIC.Battle
 
         /// <summary>全部存活敌方单位按欧氏 cm 距离升序（等距平局 unitId 升序=枚举序铁律；P5 度量迁移：
         /// 切比雪夫格→欧氏厘米，蓝图 §3.1）——
-        /// 低级单位换目标巡逻用（2026-09-26 拍板「当自己的任何攻击都无法打到时，换目标巡逻」：
+        /// 低级单位换目标巡逻用（「当自己的任何攻击都无法打到时，换目标巡逻」：
         /// 逐敌试逼近步，贴身打不了/不可达的自动换下一个）；纯读不改状态。
-        /// **AI 迷雾收口（2026-10-17 追拍三「AI 也受雾限」）**：雾内敌方不入列（敌方核心恒可见=
+        /// **AI 迷雾收口（「AI 也受雾限」）**：雾内敌方不入列（敌方核心恒可见=
         /// 攻城锚零回归）——眷属目标序/伙伴敌锚/FindAttackAim 三消费方一处收口；结算域勿走此口。
-        /// **战术视距（2026-10-23 报障修复）**：判定走 PerceivesEnemy（雾账本可见或自身攻击视野内）
+        /// **战术视距**：判定走 PerceivesEnemy（雾账本可见或自身攻击视野内）
         /// ——探索账本未覆盖的近处敌（≤自身攻击视野）照常入列，v7/J-4 语义在雾局恢复成立</summary>
         public static List<Unit> FindEnemiesByDistance(BattleSimState sim, Unit self, bool includeCorpses = false)
         {
@@ -163,14 +163,14 @@ namespace GIC.Battle
             {
                 var unit = kv.Value;
                 var id = unit.GetUnitComponent<UnitIdentity>();
-                if (id == null || id.Team == selfId.Team) continue; // 敌我=TeamType 口径（2026-09-25 三轮审查 C2）
+                if (id == null || id.Team == selfId.Team) continue; // 敌我=TeamType 口径
                 if (BattleSimState.IsDead(unit) && (!includeCorpses || !sim.IsUnitVisibleTo(selfId.Team, unit))) continue;
-                if (!PerceivesEnemy(sim, self, unit)) continue; // AI 雾限（追拍三）+战术视距（2026-10-23）：账本外近敌（≤自身攻击视野）照常入列
+                if (!PerceivesEnemy(sim, self, unit)) continue; // AI 雾限+战术视距：账本外近敌（≤自身攻击视野）照常入列
                 result.Add(unit);
             }
             var distOf = new Dictionary<Unit, int>();
             foreach (var unit in result)
-                distOf[unit] = DistanceCm(sim, unit, self); // 欧氏 cm 单源（P5 迁移）；顺删零消费的 posOf（2026-10-02 复审）与零消费的 FindNearestEnemy（P5 退役）
+                distOf[unit] = DistanceCm(sim, unit, self); // 欧氏 cm 单源
             result.Sort((a, b) =>
             {
                 int da = distOf[a], db = distOf[b];
@@ -182,7 +182,7 @@ namespace GIC.Battle
             return result;
         }
 
-        // ==================== 连续空间原语与技能查询（P5：方向与技能段头——方向域已退役） ====================
+        // ==================== 连续空间原语与技能查询 ====================
         // ==================== 连续空间原语（决策九十五 P5，蓝图 §6：tile A* + 向量瞄准 + 驻位点） ====================
 
         /// <summary>两单位欧氏距离（厘米，整数截断——牛顿迭代平方根，零浮点纪律与
@@ -309,8 +309,8 @@ namespace GIC.Battle
             // 预判器和可见碰撞体列表在同一单位的多次试瞄中复用。
             var preview = PrepareAim(sim, snapshot, identity.Team, data);
             var targets = new List<UnitState>();
-            // 可见敌集可由调用方传入复用（2026-11-06 后期卡顿修复）：眷属脑单次决策内爆发/战技/移动
-            // 三处需要同一份「距离序可见敌」，旧实现各算一遍（每次新建 SortedUnits+全量距离+排序）
+            // 可见敌集可由调用方传入复用：眷属脑单次决策内爆发/战技/移动
+            // 三处需要同一份「距离序可见敌」（每次新建 SortedUnits+全量距离+排序开销大）
             foreach (var enemy in enemiesIn ?? FindEnemiesByDistance(sim, self))
             {
                 var enemyPos = sim.GetPosCm(enemy);
@@ -373,7 +373,7 @@ namespace GIC.Battle
                     RTSMovementSystem.RadiusCmOf(self), sim.TeamOfUnit(self));
             if (pos.x == toXCm && pos.y == toZCm) return true; // 已到=可达
 
-            // 同 tick 结果缓存（2026-11-07 后期卡顿 A 批）：位置与占位只在该 tick 开头推进
+            // 同 tick 结果缓存：位置与占位只在该 tick 开头推进
             // （RTSMovementSystem.AdvanceTick），决策期只读——同 tick 内同 (unitId, 起点, 终点)
             // 的可达性恒定，可安全复用。病灶=伙伴脑申报遍/执行遍 + 配额脑候选 + 威胁图
             // 「对手如我」预测三处对同一 (单位,目标) 反复问，每次一条完整 A*（0.1~0.3ms），
@@ -391,7 +391,7 @@ namespace GIC.Battle
                 if (_reachCache.TryGetValue(key, out var cached)) return cached;
             }
 
-            // 2026-11-07 三轮：可达性从「每次跑完整 A*」改为查按 tick 构建的连通域（O(1)）——
+            // 可达性查按 tick 构建的连通域（O(1)）——
             // RTSPathfinder.IsReachable 与 FindPath 同口径（钳制/防穿角/尸体阻塞全同源），
             // 「同连通域 ⇔ A* 能到」严格成立，决策结果逐条一致。
             bool reachable = RTSPathfinder.IsReachable(sim, pos.x, pos.y, toXCm, toZCm, forceType);
@@ -434,7 +434,7 @@ namespace GIC.Battle
         /// <summary>
         /// 技能对单个目标的预估伤害（AI 评分用；口径=Damage×DamageCount 按基准换算——
         /// BasedOnMaxHealth=施法者最大生命（芭芭拉水之浅唱类，与 EffectCompiler.Damage 同语义）、
-        /// 其余=施法者攻击 ×暴击期望乘区 1+(幸运/100)×(理智/100)（2026-10-02 幸运暴击批接入
+        /// 其余=施法者攻击 ×暴击期望乘区 1+(幸运/100)×(理智/100)（幸运暴击接入
         /// AI 估值，docs/18 决策二十七——确定性期望值非 roll、模拟核心随机纪律不破；全员幸运 0
         /// 时恒等零行为变化；斩杀判定随之由保守口径转为期望口径=幸运高的单位更倾向预判暴击斩杀）。
         /// 未计防御/反应乘区=启发式估值
@@ -469,7 +469,7 @@ namespace GIC.Battle
             return IsMondstadtUnitName(id != null ? id.UnitName.ToString() : "");
         }
 
-        /// <summary>单位名是否蒙德角色（2026-09-25 三轮审查 S8 单出口：蒙德判定全项目唯一实现——
+        /// <summary>单位名是否蒙德角色（蒙德判定全项目唯一实现——
         /// 数据源=UnitConfig.factions（与 RawData 同源）；消费方=AI 估值+EffectCompiler 协奏筛选）</summary>
         public static bool IsMondstadtUnitName(string unitName)
         {
@@ -490,9 +490,9 @@ namespace GIC.Battle
             return null;
         }
 
-        /// <summary>单位支援半径（F-1 支援锚驻位分流，docs/archive/34 §5.1）——**厘米**（P3 资产迁移后
-        /// 治疗半径参数=cm 本口直读；P5 拆「格消费方」错配：此前消费方按切比雪夫格比较 100cm 值=
-        /// 恒在奶程内的站桩错配随 P5-C 欧氏化修复）：技能集内全部施放/命中/接触治疗原子的半径参数最大值；
+        /// <summary>单位支援半径（F-1 支援锚驻位分流）——**厘米**（资产迁移后
+        /// 治疗半径参数=cm 本口直读；消费方按切比雪夫格比较 100cm 值=
+        /// 恒在奶程内的错配随欧氏化修复）：技能集内全部施放/命中/接触治疗原子的半径参数最大值；
         /// 无治疗原子=0（非支援型天然不消费）。伤员锚驻位距离=此值（贴身奶），敌锚仍=AttackRangeCmOf</summary>
         public static int SupportRadiusOf(Unit unit)
         {

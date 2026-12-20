@@ -76,7 +76,7 @@ namespace GIC.Framework
             }
             catch (Exception ex)
             {
-                // 47777 绑定失败此前会炸断 StartHost 整链（TryStartHostOnPort 吞掉后端口连跳），
+                // 47777 绑定失败会炸断 StartHost 整链（TryStartHostOnPort 吞掉后端口连跳），
                 // 而 ServerListenAsync 又静默吞错——结果=房间建起来了但发现服务死亡，外部全搜不到且零日志。
                 // 自愈：清掉残留监听再试一次；仍失败则记日志保命（房间可用，仅不可发现）。
                 GICLog.Error($"[MyNetworkDiscovery] 发现服务绑定失败: {ex.Message}——清残留后重试");
@@ -125,10 +125,10 @@ namespace GIC.Framework
         }
 
         /// <summary>
-    /// 获取本机可扫描的局域网 IPv4（2026-10-13 LAN 双机复测修复：手机开热点+蜂窝时笔记本建房
-    /// 手机搜不到——根因=旧 Dns.GetHostEntry(Dns.GetHostName()) 在 Android 上不可靠，常只回
-    /// 127.0.0.1 或蜂窝内网 IP（10.x）或直接抛异常→手机扫错网段/零扫描，笔记本收不到任何发现请求）。
-    /// 改用 NetworkInterface 枚举：up+IPv4+非回环，排除蜂窝/VPN/虚拟网卡（接口名与描述匹配
+    /// 获取本机可扫描的局域网 IPv4：手机开热点+蜂窝时笔记本建房可能被手机搜不到——
+    /// 根因=Dns.GetHostEntry(Dns.GetHostName) 在 Android 上不可靠，常只回
+    /// 127.0.0.1 或蜂窝内网 IP（10.x）或直接抛异常→手机扫错网段/零扫描，笔记本收不到任何发现请求。
+    /// 使用 NetworkInterface 枚举：up+IPv4+非回环，排除蜂窝/VPN/虚拟网卡（接口名与描述匹配
     /// rmnet/ccmni/clat/tun/ppp/dummy/vmware/wsl 等——Windows 系统无此类名零影响；Android
     /// 热点接口 ap0/swlan0/wlan1 与 STA wlan0 天然保留），全空时回落全量非回环 IPv4 保底再
     /// 回落 Dns 法。热点主机与 STA 两形态同源覆盖。
@@ -275,7 +275,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 获取本机局域网 IP（建房后 UI 显示给玩家抄 IP 用）——复用 GetAllLocalIPs 单源：
-        /// 旧 Dns 法在 Android 上可能显示蜂窝 IP，别人照抄连不上（同取址修复，2026-10-13）
+        /// Dns 法在 Android 上可能显示蜂窝 IP，别人照抄连不上
         /// </summary>
         public string GetLocalIPAddress()
         {
@@ -350,7 +350,7 @@ namespace GIC.Framework
             }
             catch (Exception ex)
             {
-                // 2026-10-13：上游 ServerListenAsync 只吞不记——这里不记的话，响应链任何异常
+                // 上游 ServerListenAsync 只吞不记——这里不记的话，响应链任何异常
                 // 都表现为「房间静默不可见」（手机端实测整段零日志），排障无从下手。
                 GICLog.Error($"[MyNetworkDiscovery] 处理发现请求异常（本条不回包，继续监听）: {ex}");
                 throw;

@@ -7,7 +7,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 确定性的八向 A*。现行图检查固定圆体、地形和格心之间的线段；旧格图只供旧版回放。
+    /// 确定性的八向 A*。现行图检查固定圆体、地形和格心之间的线段；未启用扫掠移动时走格图路径（供兼容回放）。
     /// </summary>
     public static class RTSPathfinder
     {
@@ -74,10 +74,8 @@ namespace GIC.Battle
                 }
             }
 
-            // 尸体格阻塞集（确定性：unitId 升序收集）——按 tick 缓存（2026-11-06 后期卡顿修复）：
-            // 旧实现每次寻路都「复制全单位 id + 排序 + 逐单位拼 "x,y" 字符串」重建集合；后期 AI
-            // 每拍上千次寻路（AI 预判 + 执行层 A*）= 纯分配风暴（实测每帧数百 KB 分配的主源之一）
-            // 2026-11-07：改用按格索引的 bool 掩码——A* 里「每节点 8 邻居各查一次」不再触发字符串插值
+            // 尸体格阻塞集（确定性：unitId 升序收集）——按 tick 缓存：
+            // 按格索引的 bool 掩码——A* 里「每节点 8 邻居各查一次」不触发字符串插值
             int goalNode = Search(map, forceType, start, goal, sim.CorpseMaskOfTick(), null);
             if (goalNode < 0) return new List<Vector2IntCm> { new Vector2IntCm(fromXCm, fromZCm) };
             var waypoints = Reconstruct(goalNode);
@@ -104,8 +102,8 @@ namespace GIC.Battle
             int goalIdx = goal.y * w + goal.x;
 
             // A*（open=列表线性取最小——单位量级小，勿造堆；tie=g 最小→确定性）
-            // 语义与旧字符串键实现逐条等价：格可重复入 open（旧 Node 对象多条）、闭集只作剪枝
-            // 不阻止重开（旧代码 Add 的返回值被忽略）——勿顺手改成标准 A*，那会改变路径、
+            // 语义：格可重复入 open、闭集只作剪枝
+            // 不阻止重开（Add 的返回值忽略）——勿顺手替换为标准 A*，那会改变路径、
             // 破坏行为/回放基线。
             int rootNode = NewNode(startIdx, start.x, start.y, 0, Heuristic(start, goal), -1);
             _bestG[startIdx] = 0;
@@ -115,9 +113,9 @@ namespace GIC.Battle
             int guard = 0;
             while (_open.Count > 0 && (checkedEdges != null || guard++ < 10000))
             {
-                // 取 f 最小（tie=g 最小→再 tie=先入 open 者）——保持与旧实现的线性扫描逐条等价
-                //（曾试过二叉堆：无论比较键怎么设都出现路径差异，判断踩到「同格多次入 open、
-                // 堆序与插入序不可交换」的边界，故放弃；本表规模小、O(n²) 代价可接受）
+                // 取 f 最小（tie=g 最小→再 tie=先入 open 者）——线性扫描。
+                // 勿改用二叉堆：同格多次入 open 时堆序与插入序不可交换，会产生路径差异；
+                // 本表规模小、O(n²) 代价可接受。
                 int minOpenIndex = 0;
                 int bestNode = _open[0];
                 int bestF = _nodes[bestNode].g + _nodes[bestNode].h;
@@ -210,11 +208,10 @@ namespace GIC.Battle
         }
 
         // ==================== 连通域可达性（决策期 O(1)） ====================
-        // 2026-11-07 三轮：决策期每个眷属/伙伴都要问「这个驻位点能走到吗」，旧实现对每次询问跑
-        // 一条**完整 A***（实测 0.45ms，后期每秒数百次 = 100ms/s 的主项）。地形与尸体在同一 tick
-        // 内静态，故按 (tick, ForceType) 惰性构建一次连通域标号，之后 O(1) 查表。
+        // 决策期每个眷属/伙伴都要问「这个驻位点能走到吗」——对每次询问跑一条完整 A* 代价过高。
+        // 地形与尸体在同一 tick 内静态，故按 (tick, ForceType) 惰性构建一次连通域标号，之后 O(1) 查表。
         // 通行规则与 FindPath 完全同源（8 向 + 斜向需至少一个直邻可走 + 尸体硬阻塞）——
-        // 「同连通域 ⇔ A* 能到」严格成立，决策结果与旧实现逐条一致。
+        // 「同连通域 ⇔ A* 能到」严格成立，决策结果一致。
         private static readonly Dictionary<ForceType, int[]> _compCache = new Dictionary<ForceType, int[]>();
         private static int[] _compQueue;
         private static int _compSim = int.MinValue;
@@ -247,7 +244,7 @@ namespace GIC.Battle
 
             // 起点格本身不可走（站在尸体格/不可走地形上）——A* 对起点有豁免：它不检查起点自身的
             // 通行性，直接从起点展开合法邻居。这里的等价形态=「目标与起点的任一合法邻居同连通域」。
-            // （2026-11-07 一致性断言抓到的唯一差异族：U61 站尸体格，旧实现可达、连通域版恒不可达）
+            // （差异族：起点站在尸体格时，A* 可达、纯连通域判定不可达）
             if (cg == 0) return false;
             var corpse = sim.CorpseMaskOfTick();
             int sx = start.x, sy = start.y;
@@ -345,21 +342,18 @@ namespace GIC.Battle
             return dx > dy ? 10 * dx + 4 * dy : 10 * dy + 4 * dx;
         }
 
-        // ==================== A* 复用缓冲（2026-11-07 去分配改造） ====================
-        // 旧实现每次寻路 new List<Node>+HashSet<string>+Dictionary<string,Node>，且每个节点/每个
-        // 邻居都做 $"x,y" 字符串插值——A* 展开数百节点 = 数千次字符串分配，实测单次寻路 0.5ms、
-        // 后期 AI 每秒数百次 = 分配风暴主力。现把键换成格索引（y*width+x）、Node 换进池化数组。
-        // 2026-11-07 二轮：①坐标与 h 预存进节点（旧线性取最小每轮比较都在算 x=idx%w 除法 + 启发式）；
-        // ②open 由「List 线性取最小」改二叉堆（O(n²)→O(n log n)）——比较键 (F, g, nodeIndex)，
-        // nodeIndex 单调递增=插入序，与旧「取第一个最小 (F,g)」逐条等价（决定性不变）。
-        // 搜索顺序/闭集语义保持旧行为（含「允许重开已闭合格」——勿顺手改成标准 A*，那会改变路径）。
+        // ==================== A* 复用缓冲 ====================
+        // 键用格索引（y*width+x），节点存进池化数组，避免每次寻路创建集合并做字符串插值。
+        // 坐标与 h 预存进节点（避免每轮比较时算除法与启发式）。
+        // open 用 List 线性取最小——比较键 (F, g) 与「取第一个最小」等价（决定性不变）。
+        // 搜索顺序/闭集语义保持既有行为（含「允许重开已闭合格」——勿替换为标准 A*，那会改变路径）。
         // 单线程主线程使用，静态复用安全（跨战斗/跨地图按尺寸重建）。
         private struct PNode
         {
             public int cell;        // 格索引（closed/corpse 查表用）
             public int x, y;        // 格坐标（避免每轮除法）
             public int g;
-            public int h;           // 启发式（构造时算好，同旧实现）
+            public int h;           // 启发式（构造时算好）
             public int parentIndex; // _nodes 下标（-1=根）
         }
 
@@ -369,7 +363,7 @@ namespace GIC.Battle
         private static int _nodeCount;
         private static int _buffSize = -1;
 
-        // open（存 _nodes 下标）——复用 List，线性取最小（与旧实现同口径）
+        // open（存 _nodes 下标）——复用 List，线性取最小
         private static readonly List<int> _open = new List<int>(128);
 
         private static void EnsureBuffers(int size)
@@ -390,7 +384,7 @@ namespace GIC.Battle
         }
     }
 
-    /// <summary>厘米坐标点（XZ 平面，决策九十五 P2——避免与 UnityEngine.Vector2Int 语义混淆的轻量载体）</summary>
+    /// <summary>厘米坐标点（XZ 平面，决策九十五——避免与 UnityEngine.Vector2Int 语义混淆的轻量载体）</summary>
     public struct Vector2IntCm
     {
         public int x;

@@ -3,31 +3,31 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
-using static GIC.Pet.PetWin32; // Win32 声明集中在 PetWin32（2026-08-27 抽取去重），调用点免限定
+using static GIC.Pet.PetWin32; // Win32 声明集中在 PetWin32，调用点免限定
 
 namespace GIC.Pet
 {
     /// <summary>
-    /// 边缘坐控制器（2026-08-27，用户需求"派蒙坐在屏幕或窗口的横框上"；2026-08-28 补窗口下边框）：
+    /// 边缘坐控制器（派蒙坐在屏幕或窗口的横框上，支持窗口顶边/底边与任务栏顶）：
     /// 拖拽松手时探测附近"横框"（窗口顶边=标题栏上沿 / 窗口底边=坐下沿身体在窗前腿垂窗下 /
     /// 任务栏顶=workAreaBottom）→ 磁吸贴合播坐姿动画
-    /// （SitUpright 合成直坐；SitLoop 原版定性"生病坐姿"已弃用，2026-08-27）；
+    /// （SitUpright 合成直坐）；
     /// 坐定后跟随锚定窗口移动（窗口拖走/改尺寸她贴着走）；锚定窗口最小化/关闭/隐藏 → 沿 eSheep 语义
     /// 重力掉落，途中可落在更低窗口顶边，兜底落任务栏顶，全程无缝衔接回坐姿。
     ///
-    /// 机制源流（2026-08-27 网检一手源码，gic-pet skill 铁律 11）：
+    /// 机制来源（网检一手源码，gic-pet skill 铁律 11）：
     /// - eSheep FormPet.cs（Adrianotiger/desktopPet，C#）：FallDetect=EnumWindows 遍历可见+有标题栏窗口，
     ///   落点判定"精灵底边自上而下跨越窗口顶边且水平在窗口范围（半宽容差）"；FollowWindow=窗口矩形
     ///   变化时按水平比例重定位、垂直直跟；窗口失效（GetWindowRect 失败/归零）→ 掉落。
     /// - 本实现按固定画布体制重写：移动的是窗口本身（SetWindowPos），模型在画布内照常演——与
     ///   PetWindowController"窗口唯一移动源"清单一致（本组件=第④个显式移动源：边缘坐交互，
-    ///   非动画副作用）。接触基准=骨盆投影（TryGetContactScreenPos，2026-08-27 目检纠正：坐姿接触线
+    ///   非动画副作用）。接触基准=骨盆投影（TryGetContactScreenPos：坐姿接触线
     ///   是屁股不是脚），贴合目标=可见帧顶边。
     ///
-    /// 设计决策（2026-08-27 V1）：
-    /// ①松手触发采用"磁吸窗"而非 Shimeji 式"必掉落"——VPet（无重力派）松手即停 + 本项目已拍板
-    ///   "松手即停原地"（2026-08-26 拖拽终案）不能推翻：仅在松手位置落在横框附近（上 120px/下 60px，
-    ///   2026-08-27 目检调大后终值）时磁吸落座，其余位置维持原地站立（既有行为零变化）。
+    /// 设计决策：
+    /// ①松手触发采用"磁吸窗"而非 Shimeji 式"必掉落"——VPet（无重力派）松手即停 + 本项目
+    ///   "松手即停原地"语义：仅在松手位置落在横框附近（上 120px/下 60px，目检终值）时磁吸落座，
+    ///   其余位置维持原地站立。
     /// ②窗口消失的掉落是 eSheep 语义（她坐着的东西没了必然下落）：重力加速+逐帧跨越检测+途中窗口
     ///   顶边可接住+任务栏顶兜底，永不无限下落（workAreaBottom恒存在）。
     /// ③窗口顶边取 DWM 可见帧（DWMWA_EXTENDED_FRAME_BOUNDS）而非 GetWindowRect——Win10/11 DWM 窗口
@@ -39,8 +39,8 @@ namespace GIC.Pet
     ///
     /// 行为层接线：PetBehaviorController 物理收口（无放下反应档）先问 评估吸附并坐()，true=本组件接管
     /// （播坐姿动画），false=原逻辑回待机；坐定中行为层的"待机动作"动态切换为坐姿；坐定期间
-    /// 打招呼/随机小动作一切单次触发全压制（2026-08-27 用户拍板：坐下就纯坐）。被拖拽=立即解除坐定。
-    /// 判定/贴合基准=骨盆（屁股）投影（2026-08-27 目检纠正：脚线判定腿沉入窗下）；松手时是站立/
+    /// 打招呼/随机小动作一切单次触发全压制（坐下就纯坐）。被拖拽=立即解除坐定。
+    /// 判定/贴合基准=骨盆（屁股）投影（脚线判定腿沉入窗下）；松手时是站立/
     /// Drag01 姿势、骨盆高于坐姿——落座后 坐定贴正秒 内逐帧把骨盆钉在窗顶（姿势过渡中骨盆渐降=
     /// 平滑落座观感；坐姿动画骨盆曲线近恒定（范围&lt;0.05），钉住后窗口稳定不抖）。
     /// </summary>
@@ -62,11 +62,11 @@ namespace GIC.Pet
 
         [Header("磁吸判定（松手位置探测）")]
         [InspectorName("上吸附范围像素")]
-        [Tooltip("横框上方多少物理像素内松手算坐得上（从上往下掉几个像素落座，磁吸直落；120=2026-08-27 目检终值）")] [SerializeField] private float snapRangeTopPx = 120f;
+        [Tooltip("横框上方多少物理像素内松手算坐得上（从上往下掉几个像素落座，磁吸直落；120=目检终值）")] [SerializeField] private float snapRangeTopPx = 120f;
         [InspectorName("下吸附范围像素")]
-        [Tooltip("横框下方多少物理像素内松手算坐得上（拖到横框下方区域如标题栏内松手即落座；60=2026-08-27 目检终值）")] [SerializeField] private float snapRangeBottomPx = 60f;
+        [Tooltip("横框下方多少物理像素内松手算坐得上（拖到横框下方区域如标题栏内松手即落座；60=目检终值）")] [SerializeField] private float snapRangeBottomPx = 60f;
         [InspectorName("水平容差像素")]
-        [Tooltip("水平容差：接触点超出窗口左右边多少物理像素内仍算坐得上（≈模型半宽+余量；160=2026-08-27 目检终值）")] [SerializeField] private float hTolerancePx = 160f;
+        [Tooltip("水平容差：接触点超出窗口左右边多少物理像素内仍算坐得上（≈模型半宽+余量；160=目检终值）")] [SerializeField] private float hTolerancePx = 160f;
         [InspectorName("最小窗口尺寸")]
         [Tooltip("可坐窗口的最小宽高（物理像素），滤掉小悬浮窗/提示条")] [SerializeField] private Vector2 minWinSize = new Vector2(240f, 160f);
 
@@ -85,7 +85,7 @@ namespace GIC.Pet
 
         /// <summary>坐定中的锚定窗口句柄；IntPtr.Zero=屏幕锚定（任务栏顶/workAreaBottom，永不失效）</summary>
         private IntPtr anchorHwnd = IntPtr.Zero;
-        private bool anchoredBottom;             // true=锚定窗口底边（坐下沿：跟随/贴正取 r.Bottom）；false=顶边（取 r.Top）——2026-08-28 补
+        private bool anchoredBottom;             // true=锚定窗口底边（坐下沿：跟随/贴正取 r.Bottom）；false=顶边（取 r.Top）
         private RECT anchorRect;              // 坐定时的锚定窗口可见帧（跟随变化检测）
         private float anchorRatioX;           // 接触x相对窗口宽的比例（eSheep FollowWindow 同款）
         private float contactX, contactY;         // 接触线屏幕坐标（物理像素，虚拟桌面系）
@@ -128,7 +128,7 @@ namespace GIC.Pet
                 found = true;
                 best = new CandidateEdge { hwnd = IntPtr.Zero, rect = new RECT { Left = int.MinValue, Top = workAreaBottom, Right = int.MaxValue, Bottom = int.MaxValue } };
             }
-            // 每个候选窗口两条横框参评（2026-08-28 补下边框）：顶边（坐上沿，腿垂窗前）与底边
+            // 每个候选窗口两条横框参评：顶边（坐上沿，腿垂窗前）与底边
             // （坐下沿，身体在窗前、腿垂窗下）；磁吸窗=边线上 120px / 下 60px（终值，与 Inspector
             // 默认一致），全体横框（含任务栏顶）里最近者胜
             foreach (var c in candidates)
@@ -173,7 +173,7 @@ namespace GIC.Pet
                     break;
                 case EdgeSitState.Sit:
                 {
-                    // 缩放露馅修正（2026-08-27 用户拍板）：模型绕脚底长高而窗口不动，坐姿骨盆会浮离窗沿
+                    // 缩放露馅修正：模型绕脚底长高而窗口不动，坐姿骨盆会浮离窗沿
                     // （放大上浮/缩小下沉）。坐姿下滚轮改缩放=先切回站立待机，缩放稳定后按锚点重新落座。
                     float scale = winController.TargetScaleValue;
                     if (!Mathf.Approximately(scale, _lastScale))
@@ -306,7 +306,7 @@ namespace GIC.Pet
         }
 
         /// <summary>落座：贴合横框+播坐姿+登记锚点。hwnd=Zero 是屏幕锚定（任务栏顶，恒顶边）；
-        /// 下边=true 锚定窗口底边（坐下沿：身体在窗前、腿垂窗下——2026-08-28 补）。</summary>
+        /// 下边=true 锚定窗口底边（坐下沿：身体在窗前、腿垂窗下）。</summary>
         private void Sit(IntPtr hwnd, RECT rect, bool bottom)
         {
             state = EdgeSitState.Sit;

@@ -6,12 +6,12 @@ using GIC.UI;
 namespace GIC.Editor
 {
     /// <summary>
-    /// 背包系面板源 prefab 自含化一次性迁移（2026-10-10 架构收口批，用户拍板「开始」——提案三步之 1+2 的最终可落地面）。
+    /// 背包系面板源 prefab 自含化迁移：
     ///
     /// 目标：源 CardDetailPanel.prefab 自含（UDP/IDP/TagContainer 等实例级覆写全部烘焙进源）——
     /// 战斗侧直接 Resources.Load 源实例化+宿主回填（快照资产退役、源改动自动传播）。
     ///
-    /// 最终形态（v6，2026-10-10 凌晨五轮引擎 SIGSEGV 实证后收缩；dump 存档=
+    /// 最终形态（多轮引擎 SIGSEGV 后收缩；dump 存档=
     /// .codely-cli/tmp/crash-1010-unloadcontents/，BugHunter 候选）：
     /// · 崩法一：LoadPrefabContents 内复合手术后 UnloadPrefabContents→ClosePreviewScene 必 SIGSEGV；
     /// · 崩法二：场景工作台（Unpack OutermostRoot）对嵌套实例 ApplyPrefabInstance 必 SIGSEGV；
@@ -19,13 +19,13 @@ namespace GIC.Editor
     /// · 崩法四：编辑态脚本 DestroyImmediate 删 Canvas 层级必 SIGSEGV；
     /// · 崩法五：编辑态脚本对 Canvas 层级 SetActive(false) 同必 SIGSEGV（CanvasRenderer 悬空被删）。
     /// 故 v6=**对 BackpackScreen 零改动**：只做「实例根展平烘焙进源」一项（=快照管线同型操作，
-    /// 项目内数百次实证安全）——若烘焙保持源内 fileID，背包既有覆写全部转为冗余但有效（值与新源一致），
+    /// 项目内数百次实测安全）——若烘焙保持源内 fileID，背包既有覆写全部转为冗余但有效（值与新源一致），
     /// 背包无需任何写入；迁移后立即回读校验 fileID 存活，漂移则 git checkout 源文件当场回退。
     /// 统计面板（提案②）因触碰 Canvas 层级必崩而**放弃背包侧换嵌套实例**：BackpackScreen 保留烘焙节点，
     /// 战斗侧用独立资产 Resources/Prefabs/UI/UnitStatsPanel.prefab（本工具「同步统计面板资产」菜单
     /// 从背包烘焙节点一键重生成——内容拷贝、背包容后续改动后重跑即同步）。
     ///
-    /// 快照退役：BattleCardDetailPanel.prefab（被源直载取代）、BattleStatsPanel.prefab（被 UI 资产取代）。
+    /// 相关快照（BattleCardDetailPanel.prefab、BattleStatsPanel.prefab）不再使用，内容由源 prefab 承载。
     /// </summary>
     public static class BackpackPanelSourceMigration
     {
@@ -58,7 +58,7 @@ namespace GIC.Editor
             string bpGuidBefore = AssetDatabase.AssetPathToGUID(BackpackPrefabPath);
             string srcGuidBefore = AssetDatabase.AssetPathToGUID(CardDetailSourcePath);
 
-            // —— 唯一写操作：卡详情实例根展平烘焙进源（快照管线同型：load→save→unload 实证安全；
+            // —— 唯一写操作：卡详情实例根展平烘焙进源（快照管线同型：load→save→unload 实测安全；
             //    会话内零结构手术/零 Apply/零 Destroy/零 SetActive——崩法一~五全规避）——
             var bpRoot = PrefabUtility.LoadPrefabContents(BackpackPrefabPath);
             try
@@ -74,7 +74,7 @@ namespace GIC.Editor
                 PrefabUtility.UnloadPrefabContents(bpRoot);
             }
 
-            // —— 源宿主字段核空（展平烘焙时会话外对象引用自动断空；幂等兜底置空——纯字段小会话实证安全）——
+            // —— 源宿主字段核空（展平烘焙时会话外对象引用自动断空；幂等兜底置空——纯字段小会话实测安全）——
             var srcRoot = PrefabUtility.LoadPrefabContents(CardDetailSourcePath);
             try
             {
@@ -109,7 +109,7 @@ namespace GIC.Editor
         }
 
         /// <summary>统计面板资产同步（战斗消费 Resources/Prefabs/UI/UnitStatsPanel.prefab——内容拷贝自
-        /// BackpackScreen 烘焙节点；背包容统计面板改动后重跑本菜单即同步；load→save→unload 实证安全管线）</summary>
+        /// BackpackScreen 烘焙节点；背包容统计面板改动后重跑本菜单即同步；load→save→unload 实测安全管线）</summary>
         [MenuItem("Tools/TG/同步统计面板资产（BackpackScreen→战斗 UI/UnitStatsPanel）")]
         public static void SyncStatsPanel()
         {

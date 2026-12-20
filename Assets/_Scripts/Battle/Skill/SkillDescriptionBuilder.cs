@@ -13,13 +13,13 @@ namespace GIC.Battle
     public static class SkillDescriptionBuilder
     {
         /// <summary>
-        /// 关联面板描述构建（2026-10-07 决策五十六）：Buff/Concept 类 link 的 RelatedDescription 模板替换——
+        /// 关联面板描述构建（决策五十六）：Buff/Concept 类 link 的 RelatedDescription 模板替换——
         /// 先走技能参数通道（Build 同链：{SkillParamKey} 占位+永久声明渲染），残余 {Key} 再按
         /// BuffConfig.关联名 反查资产解析——延奏类与行为族 buff 数值均=BuffConfig 单源
-        /// （2026-10-07 返修三：延奏技能资产已剥离 buff 参数，{BonusPerStack}/{StackLimit}/{DurationSeconds}
+        /// （延奏技能资产不携带 buff 参数，{BonusPerStack}/{StackLimit}/{DurationSeconds}
         /// 由 StatBuffConfig 供值），数值统一金色高亮，与技能描述同观感。
-        /// 2026-10-07 返修四：占位符与技能参数**同构渲染**（value+baseType 二元组）——%与基底名随数值
-        /// **整体金色**（如「100%攻击力」全金），模板不再自带 %/基底名措辞；baseType 由家族覆写
+        /// 占位符与技能参数**同构渲染**（value+baseType 二元组）——%与基底名随数值
+        /// **整体金色**（如「100%攻击力」全金），模板不自带 %/基底名措辞；baseType 由家族覆写
         /// RelatedPlaceholderBaseType 提供（null=纯数字、Percent=N%、BasedOnX=N%基底名——与
         /// GetColoredValue 同口径，基底名按当前语言本地化）。
         /// </summary>
@@ -175,7 +175,7 @@ namespace GIC.Battle
             return sb.ToString();
         }
 
-        /// <summary>物品描述构建（2026-10-16 首个可打出物品批·描述对齐返修）：物品 customParams
+        /// <summary>物品描述构建：物品 customParams
         ///（ItemParam 字符串键）占位符替换——{Key}→金色数值（物品参数全 Fixed 语义纯数字，与技能
         /// 描述同观感；键名=SkillParamKey 枚举名同构，customParams=描述占位符/参数表显示/效果值
         /// 三方单源）。调用方=ItemDetailPanel（背包+战斗卡详情共链 CardDetailView）。</summary>
@@ -200,11 +200,10 @@ namespace GIC.Battle
             return sb.ToString();
         }
 
-        /// <summary>建筑效果描述构建（2026-10-24 建筑描述参数化批——审查维度 J 收口，docs/45 §194/§209、
-        /// docs/11 挂账③销案）：建筑无技能描述表，效果模板存 BuildingEffectDescription 表按 unitName 键，
+        /// <summary>建筑效果描述构建（docs/45 §194/§209）：建筑无技能描述表，效果模板存 BuildingEffectDescription 表按 unitName 键，
         /// 占位符从 UnitData 建筑段字段单源取值（改 Inspector 数值描述自动跟随——BuildItem 同构闭环）：
         /// {Radius}=效果半径、{Value}=效果数值、{Period}=独立配置的效果/召唤间隔秒、{Threshold}=效果阈值、
-        /// {InitEnergy}=初始元能（2026-10-24 追记四·元能引擎）、
+        /// {InitEnergy}=初始元能（元能引擎）、
         /// {SummonUnit}=召唤单位本地化名（UnitName 表同步读）。数值统一金色高亮。
         /// 调用方=UnitDetailPanel（背包+战斗卡详情共链 CardDetailView）。</summary>
         public static string BuildBuilding(string template, UnitConfig.UnitData raw)
@@ -251,7 +250,7 @@ namespace GIC.Battle
         /// </summary>
         private static string GetColoredValue(SkillParam param)
         {
-            // 永久声明（Duration<0，2026-10-07 拍板「持续时间改为无限」）：占位符渲染本地化「永久」
+            // 永久声明（Duration<0=持续时间无限）：占位符渲染本地化「永久」
             // （金色）而非 -1——与参数表右侧展示同口径单源（SkillParam.LocalizedPermanentDisplay）
             if (param.key == SkillParamKey.Duration && param.baseType == SkillBaseType.Fixed && param.value < 0)
                 return $"<color={ValueColor}>{SkillParam.LocalizedPermanentDisplay()}</color>";

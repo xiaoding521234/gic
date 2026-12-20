@@ -4,17 +4,14 @@ using UnityEngine;
 namespace GIC.Framework
 {
     /// <summary>
-    /// 双指捏合识别器（连续；MaxPointers=2）。第二指落下即宣胜起手（hub 先已按"双指取代单指"
-    /// 取消同面单指识别器——Map/桌宠现有语义）；比例式回调 startDist/当前距离（消费者做
-    /// pinchStartSize * ratio，Map 现公式），附双指中点屏幕位（消费者做锚定缩放）。
-    /// **纯触屏手势**（PointerKind.Touch 才追踪——原 Map/pet 语义：鼠标不参与捏合；2026-09-13
-    /// P2 回归修复：曾把鼠标追踪为第一指+晚起手用未初始化 _p1=(0,0) 算基准距离，单鼠标拖拽被
-    /// 误判为捏合缩放，docs/14 §41）。
-    /// 起手门槛=两指都不在 UI 上（hub 门2 在双指 Began 时按位置式兼查既有指，Map L470 实证教训）。
-    /// 两指同点（距离 ≤1px 无比例基准）不起手，**两指齐备后**分开可晚起手（Map 现行为：每帧重试起手判定）。
-    /// 注意：第二指起手瞬间在 UI 上则本识别器不追踪它——比旧实现略收紧（旧=两指都离开 UI 后还能
-    /// 补起手）；"手指先按在按钮上再拖出"的补起手路径视为按钮意图，目检若异议再放宽。
-    /// 一指抬起 → Ended；剩余指不自动续拖（Map 现语义；消费者可自行接管，libGDX 无缝转拖见 docs/24 §8）。
+    /// 双指捏合识别器（连续；MaxPointers=2）。第二指落下即宣胜起手（hub 先已按"双指替代单指"
+    /// 取消同面单指识别器——Map/桌宠语义）；比例式回调 startDist/当前距离（消费者做
+    /// pinchStartSize * ratio，Map 公式），附双指中点屏幕位（消费者做锚定缩放）。
+    /// **纯触屏手势**（PointerKind.Touch 才追踪——鼠标不参与捏合，docs/14 §41）。
+    /// 起手门槛=两指都不在 UI 上（hub 门2 在双指 Began 时按位置式兼查既有指）。
+    /// 两指同点（距离 ≤1px 无比例基准）不起手，**两指齐备后**分开可晚起手（Map 行为：每帧重试起手判定）。
+    /// 注意：第二指起手瞬间在 UI 上则本识别器不追踪它（"手指先按在按钮上再拖出"的补起手路径视为按钮意图）。
+    /// 一指抬起 → Ended；剩余指不自动续拖（Map 语义；消费者可自行接管，libGDX 无缝转拖见 docs/24 §8）。
     /// </summary>
     public class PinchRecognizer : GestureRecognizer
     {
@@ -72,7 +69,7 @@ namespace GIC.Framework
                     }
                     else if (State == GestureState.Possible && _id1 != int.MinValue)
                     {
-                        TryBegin(); // 晚起手：两指齐备前提下，从同点分开时补起手（单指在屏期间绝不自起手——P2 回归教训）
+                        TryBegin(); // 晚起手：两指齐备前提下，从同点分开时补起手（单指在屏期间绝不自起手）
                     }
                     return;
 

@@ -3,7 +3,7 @@ using GIC.Battle;
 
 /// <summary>
 /// 冻结霜化测试面板（Assets/Scenes/FrozenTest.unity）：F 键或屏幕按钮切换冻结↔解冻——直接验证
-/// 霜化 shader 表现（2026-10-02 拍板「像真的结冰」）。Play 起始重播一次上冻蔓延；编辑模式下
+/// 霜化 shader 表现（预期观感：像真的结冰）。Play 起始重播一次上冻蔓延；编辑模式下
 /// 立牌由场景内静态霜化材质（FrozenSpriteTest.mat，_FrozenAmount=1）直接显示结冰态，无需 Play。
 /// </summary>
 public class FrozenTestPanel : MonoBehaviour

@@ -1,11 +1,11 @@
 // ==================== SceneFadeOverlay.cs（根场景转场加载页门面） ====================
 // 联机开局→战斗场景加载等根转场的"盖场"原语：把同步尖峰（StopHost/场景激活帧）藏进
 // 加载页里，新场景就绪后由调用方 Reveal 揭幕。
-// 原神式加载页 prefab（用户拍板参考原神截图）——白底+势力徽标缓转（Cover 按所选地图
+// 原神式加载页 prefab——白底+势力徽标缓转（Cover 按所选地图
 // 换标）+词条文案（多条随机，点击换条）+元素图标点亮，布局见 Resources/Prefabs/LoadingOverlay.prefab。
-// 填充三段制（2026-09-13）：正常段 0→85% 卡点承载旋律 → 加载未完卡住（Reveal=真实加载完成
+// 填充三段制：正常段 0→85% 卡点承载旋律 → 加载未完卡住（Reveal=真实加载完成
 // 放行）→ 扫尾 100% → 揭幕；保底≈旋律时长 ≤3s。
-// 淡入淡出时长统一 0.2s（2026-09-13 用户拍板）。
+// 淡入淡出时长统一 0.2s。
 using System.Collections;
 using UnityEngine;
 using GIC.Framework;
@@ -78,8 +78,8 @@ namespace GIC.UI
 
         /// <summary>
         /// 预热加载页：提前实例化 prefab 并激活两帧再隐藏——把首次 Cover 的 ~0.5s 同步开销
-        /// （prefab 实例化+TMP 字体初始化等，2026-09-13 帧实测）挪到无感时机（建房等待期），
-        /// 转场淡入帧不再尖峰。同时预热战斗工厂（UnitFactory：Resources.Load prefab），
+        /// （prefab 实例化+TMP 字体初始化等）挪到无感时机（建房等待期），
+        /// 转场淡入帧不尖峰。同时预热战斗工厂（UnitFactory：Resources.Load prefab），
         /// 开局装配帧的同步成本进一步缩水。幂等。
         /// </summary>
         public static void PreWarm()
@@ -89,9 +89,9 @@ namespace GIC.UI
             d.gameObject.SetActive(true); // 先激活（Awake/TMP 初始化同步发生；inactive 对象无法 StartCoroutine）
             d.StartCoroutine(PreWarmRoutine(d));
 
-            // 战斗工厂预热：装配帧不再付 Resources.Load+首枚单位实例化
+            // 战斗工厂预热：装配帧付 Resources.Load+首枚单位实例化
             // 的首次成本（UnitFactory.PreWarm 实例化一枚立牌再销毁，依赖资产进缓存）。
-            // SkillFactory 反射注册预热已随技能类旧轨退役删除（2026-09-30——工厂零反射零注册态）
+            // 技能工厂为零反射零注册态，无需预热
             GIC.Battle.UnitFactory.PreWarm();
         }
 

@@ -8,7 +8,7 @@ namespace GIC.Editor
     /// <summary>
     /// 桌宠 spike 构建工具：构建 Windows 测试包（含 PaimonPet 场景），同 exe 支持 --pet-mode 双形态。
     /// 构建经 EditorApplication.update 调度且同步执行（会阻塞主线程数分钟），期间禁止走 Codely 桥——只能从 Editor.log 轮询 [PetSpikeBuild] 标记。
-    /// 调度勿用 delayCall（2026-08-27 实证根因）：delayCall 挂在 inspector/repaint 循环——编辑器后台空闲时
+    /// 调度勿用 delayCall：delayCall 挂在 inspector/repaint 循环——编辑器后台空闲时
     /// 不 repaint，delayCall 永不 flush，构建要等用户点开编辑器才弹窗（数分钟延迟全源于此）；
     /// EditorApplication.update 挂 editor tick，空闲节流下照常执行（探针实测后台 30s 内触发）。
     /// </summary>
@@ -30,9 +30,9 @@ namespace GIC.Editor
             BuildInternal();
         }
 
-        /// <summary>异步调度入口（2026-08-26 终案，供 execute_csharp_script 调用）：毫秒级返回，构建经
+        /// <summary>异步调度入口（供 execute_csharp_script 调用）：毫秒级返回，构建经
         /// EditorApplication.update 在编辑器下个 tick 执行——根治 BuildImmediate 同步阻塞桥 → 超时 → 自动重试
-        /// → 串行叠构建的顽疾（2026-08-26 三次实证，用户被迫手动中断）；2026-08-27 delayCall→update：
+        /// → 串行叠构建（用户被迫手动中断）；delayCall→update：
         /// 后台空闲编辑器 delayCall 永不执行（用户被迫手动点开编辑器弹窗才构建），update 空闲照常跑。
         /// 构建期间禁止任何桥调用（主线程忙 → TCP 断连×10 报错）；判建成只信 Editor.log 的
         /// [PetSpikeBuild] RESULT 行（PowerShell 后台轮询，基线计数+1）。排队守卫防重复叠场。</summary>
@@ -91,7 +91,7 @@ namespace GIC.Editor
                     return;
                 }
 
-                // 知识库保鲜（2026-09-12）：构建前自动重烘焙 pet_knowledge.json（幂等全量重写）。
+                // 知识库保鲜：构建前自动重烘焙 pet_knowledge.json（幂等全量重写）。
                 // 失败不阻断构建——桌宠只是知识可能过期，聊天其余功能不受影响（文档化降级）。
                 try { PetKnowledgeBaker.Bake(); }
                 catch (System.Exception ex) { Debug.LogWarning($"[PetSpikeBuild] 知识库烘焙失败（构建继续）: {ex.Message}"); }

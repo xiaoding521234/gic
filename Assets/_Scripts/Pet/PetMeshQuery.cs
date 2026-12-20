@@ -3,9 +3,9 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 桌宠模型网格查询小工具（2026-08-27 抽取去重）：眨眼/情绪两控制器各自复制过
-    /// "取 morph 最多的蒙皮渲染器"循环——多 SMR 模型下 Face 网格持有全部 BlendShape，
-    /// 按 morph 数取最大者即取到脸网格；MMD 单 SMR 时代亦兼容。
+    /// 桌宠模型网格查询小工具：眨眼/情绪两控制器共用
+    /// "取 morph 最多的蒙皮渲染器"逻辑——多 SMR 模型下 Face 网格持有全部 BlendShape，
+    /// 按 morph 数取最大者即取到脸网格；MMD 单 SMR 模型亦兼容。
     /// </summary>
     internal static class PetMeshQuery
     {

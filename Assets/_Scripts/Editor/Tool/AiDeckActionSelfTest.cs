@@ -12,7 +12,7 @@ using GIC.Framework;
 namespace GIC.Editor
 {
     /// <summary>
-    /// 2026-12-20 AI 翻新自检（编辑器域，无 Play）：验证配额脑在循环牌库/商店区/物品/炼金/
+    /// AI 翻新自检（编辑器域，无 Play）：验证配额脑在循环牌库/商店区/物品/炼金/
     /// 角色切换延奏下的决策输出是否合法且符合预期优先级。
     /// </summary>
     public static class AiDeckActionSelfTest
@@ -26,7 +26,7 @@ namespace GIC.Editor
             public TeamType Team = TeamType.A;
         }
 
-        [MenuItem("Tools/TG/AI 牌库经济自检（2026-12-20 翻新）")]
+        [MenuItem("Tools/TG/AI 牌库经济自检")]
         public static void MenuRun()
         {
             var summary = Run();

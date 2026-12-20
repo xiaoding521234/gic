@@ -8,8 +8,8 @@ namespace GIC.Framework
     /// <summary>
     /// 卡组密语编解码（分享码）：卡组名 + 有序卡牌列表 → "GIC1." + Base64URL 紧凑串。
     /// 供卡组管理面板导出/导入（复制分享、一键配置卡组）。
-    /// 编码格式（LEB128 varint）：
-    ///   [名称字节数 varint][名称 UTF8][卡牌数 varint]{ [卡牌类型 byte 0=Item 1=Unit][卡牌值 varint] }*
+    /// 编码格式（LE varint）：
+    /// [名称字节数 varint][名称 UTF8][卡牌数 varint]{ [卡牌类型 byte 0=Item 1=Unit][卡牌值 varint] }*
     /// Base64URL（+→-，/→_，去填充）保证密语可安全粘贴进聊天软件不换行断字。
     /// </summary>
     public static class DeckCodeCodec

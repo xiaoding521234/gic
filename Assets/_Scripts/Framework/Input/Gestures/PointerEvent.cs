@@ -42,8 +42,8 @@ namespace GIC.Framework
 
         /// <summary>
         /// 本事件位置是否落在 UI 上（hub 门2 计算；仅 Began/Ended 帧保证新鲜）：
-        /// 单指 Began=id 式（Began 帧可靠）；双指 Began=位置式兼查既有指（Map L470 实证教训）；
-        /// Ended=tap 判定用（"按下在地图、滑到按钮上抬起"不判点击——Map 现规则）。
+        /// 单指 Began=id 式（Began 帧可靠）；双指 Began=位置式兼查既有指；
+        /// Ended=tap 判定用（"按下在地图、滑到按钮上抬起"不判点击——Map 规则）。
         /// </summary>
         public bool OverUI;
     }

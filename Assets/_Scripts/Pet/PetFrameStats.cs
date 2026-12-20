@@ -13,9 +13,9 @@ namespace GIC.Pet
     }
 
     /// <summary>
-    /// 顿挫诊断遥测 v4（2026-08-24）：v1-v3 已证实——稳态 6ms/165fps 干净（钩子/重烘已修），
+    /// 顿挫诊断遥测：稳态 6ms/165fps 干净（钩子/重烘已修），
     /// 但"动作播放期间"出现 0.3-0.5s 的 15-35ms 掉帧串（用户目检：大摆动一顿一顿）。
-    /// v4 = 针对性实验：逐阶段循环播放 Greet（大摆动）/Standby（微动）/Nod（小动作），
+    /// 实验方式：逐阶段循环播放 Greet（大摆动）/Standby（微动）/Nod（小动作），
     /// 关掉其余全部子系统，直接测每档动画的每帧成本；再关动画采样、再空渲染，分层定位
     /// 成本在"曲线采样/CrossFade/蒙皮/渲染"哪一层。诊断完成后删除本组件即可。
     /// </summary>
@@ -46,8 +46,7 @@ namespace GIC.Pet
         private Camera _cam;
         private int _camMaskBackup;
 
-        // 2026-08-27 对齐 GI 直读路线：clip 名无 _MMD 后缀（旧 _MMD 名随 MMD 动画退出使用已不存在，
-        // 按旧名播放会静默失败=实验组无效）。原 NodName 常量从未被引用，删。
+        // 对齐 GI 直读路线：clip 名无 _MMD 后缀（按 _MMD 旧名播放会静默失败=实验组无效）。
         private static readonly string[] Phases =
         {
             "0基线全开(自然)",

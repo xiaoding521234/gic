@@ -28,7 +28,7 @@ namespace GIC.UI
         private CanvasGroup logoCanvasGroup;
         private bool isSkipped = false;
 
-        // ── 大厅背景视频预热（2026-10-11 方案 A）：Preload 只读资产不碰解码器，此协程补预解码首帧 ──
+        // ── 大厅背景视频预热：Preload 只读资产不碰解码器，此协程补预解码首帧 ──
         private string _prewarmBgAddress;
         private RenderTexture _prewarmRt;   // 未移交的预热 RT（协程被跳过/场景切换打断时兜底销毁）
         private bool _prewarmRefHeld;       // LoadAsync 引用计数是否已归还（打断路径由 OnDestroy 补还）
@@ -135,7 +135,7 @@ namespace GIC.UI
 
         /// <summary>大厅背景视频解码预热：等资产进缓存 → 临时 VideoPlayer Prepare → 首帧渲入 RT
         /// → 移交 HallBackgroundPrewarm（MainHall 认领后开播近零黑窗）。
-        /// 全程超时兜底回落「进大厅现建 RT」旧行为——预热失败零回归；被跳过/切场景打断则由 OnDestroy 清理。</summary>
+        /// 全程超时兜底回落「进大厅现建 RT」——预热失败零回归；被跳过/切场景打断则由 OnDestroy 清理。</summary>
         private IEnumerator PrewarmHallBackgroundVideo(string address)
         {
             _prewarmBgAddress = address;
@@ -157,7 +157,7 @@ namespace GIC.UI
                 yield break;
             }
 
-            // 3. 临时播放器 Prepare → 首帧渲入 RT（照抄战斗立牌 PrewarmClipRoutine 模式，决策四十五同款根因）
+            // 3. 临时播放器 Prepare → 首帧渲入 RT（同战斗立牌 PrewarmClipRoutine 模式）
             _prewarmRt = new RenderTexture((int)clip.width, (int)clip.height, 0);
             var host = new GameObject("HallBgVideoPrewarm");
             host.transform.SetParent(transform, false); // 随 Splash 场景销毁，无残留

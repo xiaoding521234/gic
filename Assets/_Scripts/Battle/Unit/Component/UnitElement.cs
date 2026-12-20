@@ -17,12 +17,11 @@ namespace GIC.Battle
         [Header("染色元素")]
         [SerializeField] private ElementType _dyedElement = ElementType.Physical;
 
-        [Header("染色层数（docs/06 §6.2 多层附着，决策七十四铺路：默认1；0=无附着）")]
+        [Header("染色层数（docs/06 §6.2 多层附着，决策七十四：默认1；0=无附着）")]
         [SerializeField] private int _dyedLayers;
 
         // ==================== 属性 ====================
-        // 修改器系统已随死路径删除（2026-09-29 批3⑤裁决：ElementModifier 全库零构造点零消费，
-        // 活路径=SetSelfElement/Dye 直写 base——此前 getter 经修改器遍历恒空回退 base，删后语义等价）
+        // 元素属性无修改器层：SetSelfElement/Dye 直写 base，getter 直接返回
         public ElementType SelfElement => _selfElement;
         public ElementType DyedElement => _dyedElement;
 
@@ -34,8 +33,8 @@ namespace GIC.Battle
         {
             _owner = owner;
             _selfElement = owner.RawData.selfElement;
-            // 登场无附着（2026-09-25 拍板 4A：对齐原神+docs/06——附着只来自元素伤害命中；
-            // 首版 Dyed=SelfElement 会让元素角色登场常驻附着、第一击即触发反应）
+            // 登场无附着（对齐原神+docs/06——附着只来自元素伤害命中；
+            // 若 Dyed=SelfElement 会让元素角色登场常驻附着、第一击即触发反应）
             _dyedElement = ElementType.Physical;
             _dyedLayers = 0;
         }

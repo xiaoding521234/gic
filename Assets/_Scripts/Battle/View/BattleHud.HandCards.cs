@@ -25,7 +25,7 @@ namespace GIC.Battle
         [SerializeField] private float 手牌拖拽缩放 = 1.045f;
         [Tooltip("拖入出牌区时卡的追加缩放（相对原尺寸）")]
         [SerializeField] private float 出牌区命中缩放 = 1.075f;
-        [Tooltip("出牌区下界（屏幕高度比例；上侧为出牌区=拍板「上方 75%」）")]
+        [Tooltip("出牌区下界（屏幕高度比例；上侧为出牌区=上方 75%）")]
         [SerializeField] private float 出牌区下界比例 = 0.25f;
         [Tooltip("拖拽时出牌边界的亮度")]
         [SerializeField, Range(0f, 1f)] private float 出牌区不透明度 = 0.32f;
@@ -48,13 +48,13 @@ namespace GIC.Battle
         [Tooltip("自动滚动触发余量（屏幕像素）")]
         [SerializeField] private float 手牌拖拽滚动余量 = 60f;
 
-        [Header("手牌悬停（灵动视效 2026-10-21）")]
+        [Header("手牌悬停（灵动视效）")]
         [Tooltip("手牌卡悬停倾斜最大角（度）——卡内 raycast 全关收不到事件，悬停动效挂在 wrapper 命中层")]
         [SerializeField] private float 手牌悬停倾角 = 8f;
         [Tooltip("手牌卡覆膜反光强度（0=关光泽）")]
         [SerializeField, Range(0f, 1f)] private float 手牌悬停光泽 = 0.31f;
 
-        [Header("手牌卡详情弹窗（2026-10-10 决策六十+架构收口批：直接实例化源 CardDetailPanel.prefab，宿主持摆位）")]
+        [Header("手牌卡详情弹窗（直接实例化源 CardDetailPanel.prefab，宿主持摆位）")]
         [Tooltip("卡牌详情面板中心位（画布坐标，相对画布中心）")]
         [SerializeField] private Vector2 卡牌详情摆位 = new Vector2(0f, 70f);
         [Tooltip("卡牌详情面板尺寸（画布单位）")]
@@ -70,7 +70,7 @@ namespace GIC.Battle
             public GIC.UI.HoverTiltEffect hover; // 灵动悬停（wrapper 层——拖拽让位协议见 HoverTiltEffect.Suspend/Resume）
             public CanvasGroup group;
             public bool isUnit;
-            public int unitValue;     // 卡枚举值：isUnit=UnitName；物品卡=ItemName（2026-10-16 可打出物品批——打出路由消费）
+            public int unitValue;     // 卡枚举值：isUnit=UnitName；物品卡=ItemName（可打出物品——打出路由消费）
             public int instanceId;
             public int dealGroup;
             public RectTransform visual;
@@ -141,9 +141,9 @@ namespace GIC.Battle
         private Color _handBoundaryTint;
         private float _handPlayZoneAlpha;
         private bool _handSlotsNeedSettle;
-        private GIC.UI.CardDetailView _handCardDetailView; // 手牌卡详情面板（懒加载实例，2026-10-10 点击手牌开详情）
+        private GIC.UI.CardDetailView _handCardDetailView; // 手牌卡详情面板（懒加载实例，点击手牌开详情）
         private HandCardSlot _handCardDetailSource;   // 详情面板当前展示的手牌槽（同卡再点=收起）
-        private GIC.UI.UnitStatsPanel _handStatsPanel;  // 手牌卡详情的统计面板快照实例（懒加载，2026-10-10 追拍点小数据面板可开）
+        private GIC.UI.UnitStatsPanel _handStatsPanel;  // 手牌卡详情的统计面板快照实例（懒加载，点小数据面板可开）
         private Coroutine _handFlyRoutine;            // 回槽飞行（同刻至多一段）
         private HandCardSlot _handFlySlot;            // 飞行中的卡（rebuild/打断收口用）
 
@@ -151,13 +151,13 @@ namespace GIC.Battle
         private const float 手牌卡宽 = 160f;
         private const float 手牌卡间距 = 18f;
 
-        /// <summary>手牌行顶距（wrapper 顶距 HandContent 顶的 y 偏移，行 y 基准单源——2026-10-19
-        /// 复测追拍：部署费角标跨卡角外探 31px，原 −10 时角标顶被 HandViewport 裁断；窗口顶加高
-        /// 手牌窗口顶余量（卡行屏幕位不变）后行同步下移至 −60；五处行 y 字面量全归本常量）</summary>
+        /// <summary>手牌行顶距（wrapper 顶距 HandContent 顶的 y 偏移，行 y 基准单源——部署费角标跨卡角外探 31px，
+        /// 行顶为 −10 时角标顶会被 HandViewport 裁断；窗口顶加高（卡行屏幕位不变）后行同步下移至 −60；
+        /// 五处行 y 字面量全归本常量）</summary>
         private const float 手牌行顶距 = 60f;
 
-        /// <summary>手牌窗口顶余量（2026-10-19 追拍「手牌区加大显示窗口顶部」）：HandCards sizeDelta.y
-        /// 250→300（pivot(0.5,0) 顶向加高，卡底线不动）；内容高=窗口+底裕 10</summary>
+        /// <summary>手牌窗口顶余量（「手牌区加大显示窗口顶部」）：HandCards sizeDelta.y=300
+        /// （pivot(0.5,0) 顶向加高，卡底线不动）；内容高=窗口+底裕 10</summary>
         private const float 手牌窗口高 = 300f;
         private const float 手牌内容底裕量 = 10f;
 
@@ -166,7 +166,7 @@ namespace GIC.Battle
         private static float HandSlotX(int i, int count) => (i - (count - 1) * 0.5f) * (手牌卡宽 + 手牌卡间距);
 
         /// <summary>条目键（与手牌签名同形：cardType:value——**装备类物品追加 :耐久**（决策八十一：
-        /// 装备条目按耐久分实例，同物异耐久=不同卡不同键；非装备零追加保持旧键形态）</summary>
+        /// 装备条目按耐久分实例，同物异耐久=不同卡不同键；非装备零追加，不含耐久段）</summary>
         private string HandEntryKey(HandCard h)
         {
             if (h.instanceId != 0) return h.instanceId.ToString();
@@ -258,8 +258,8 @@ namespace GIC.Battle
             fwd.onEndDrag = e => OnHandCardEndDrag(slot, e);
         }
 
-        /// <summary>点击卡（2026-10-10 拍板「点击手牌时，应当弹出卡牌详情面板」——原点击弹跳反馈随
-        /// 语义换代退役）：同卡再点=收起、异卡=换内容；打出仍=拖拽专属（决策五十五）</summary>
+        /// <summary>点击卡（「点击手牌时，应当弹出卡牌详情面板」）：同卡再点=收起、异卡=换内容；
+        /// 打出仍=拖拽专属（决策五十五）</summary>
         private void OnHandCardClicked(string key)
         {
             HandCardSlot slot = null;
@@ -274,9 +274,9 @@ namespace GIC.Battle
         /// <summary>卡牌详情面板是否开着（OnBoardTap 点外收口用）</summary>
         private bool HandCardDetailOpen => _handCardDetailView != null && _handCardDetailView.gameObject.activeSelf;
 
-        /// <summary>手牌详情面板懒加载（2026-10-10 架构收口批：直接实例化**源** CardDetailPanel.prefab
-        /// ——源自含化后（Tools/TG/BackpackPanelSourceMigration 一次性迁移，UDP/IDP/TagContainer 已烘焙
-        /// 进源）源改动自动传播、快照资产退役；宿主持有摆位与宿主引用，Inspector 可调）</summary>
+        /// <summary>手牌详情面板懒加载（直接实例化**源** CardDetailPanel.prefab
+        /// ——源自含化后（Tools/TG/BackpackPanelSourceMigration 迁移，UDP/IDP/TagContainer 已烘焙
+        /// 进源）源改动自动传播；宿主持有摆位与宿主引用，Inspector 可调）</summary>
         private GIC.UI.CardDetailView EnsureHandCardDetail()
         {
             if (_handCardDetailView != null) return _handCardDetailView;
@@ -300,7 +300,7 @@ namespace GIC.Battle
             inst.SetActive(false);
             _handCardDetailView = inst.GetComponent<GIC.UI.CardDetailView>();
 
-            // 宿主接线（2026-10-10 追拍「应当和背包里一样可以点击」）：角色子面板接战斗技能详情
+            // 宿主接线（「应当和背包里一样可以点击」）：角色子面板接战斗技能详情
             // 面板（点技能图标开详情同背包——UnitDetailPanel 只读分支按本接线自动回 Display 可点态）
             // +全部数据面板接共享统计面板实例（点小数据面板开全屏统计）；两宿主字段在源内为空、
             // 由宿主在实例化后回填
@@ -315,7 +315,7 @@ namespace GIC.Battle
         }
 
         /// <summary>统计面板懒加载（Resources/Prefabs/UI/UnitStatsPanel——背包/战斗双端共享的独立
-        /// prefab，2026-10-10 架构收口批从 BackpackScreen 抽出：全屏遮罩件，组件宿主无关，只依赖
+        /// prefab，从 BackpackScreen 抽出：全屏遮罩件，组件宿主无关，只依赖
         /// Wargame 注入的 InputManager〔IClosable 栈〕与 InputLocks——战斗语境即插即用，
         /// 点外/右键/ESC 三路关闭自带；激活态由 Open/Close 自管理，实例化后保持烘焙隐藏态）</summary>
         private GIC.UI.UnitStatsPanel EnsureHandStatsPanel()
@@ -569,7 +569,7 @@ namespace GIC.Battle
             if (PopupOpen) ClosePopup(); // 卡详情内点技能图标开的技能详情一并收口（悬浮面板让位拖拽视线）
             ShowHandPlayZone();
             UiSfx.Play(UiSfxKind.Pickup, 0.46f);
-            if (_handScroll != null) _handScroll.StopMovement(); // 提起即断惯性（滚动壳不再处理本手势）
+            if (_handScroll != null) _handScroll.StopMovement(); // 提起即断惯性（滚动壳不处理本手势）
         }
 
         private void PlaceHandCardAtPointer(HandCardDragState st)
@@ -769,7 +769,7 @@ namespace GIC.Battle
             }
         }
 
-        // ==================== 打出条件预检（2026-10-23 拍板：变暗/红出牌区/松手报原因弹回） ====================
+        // ==================== 打出条件预检（变暗/红出牌区/松手报原因弹回） ====================
 
         /// <summary>手牌卡打出条件判定结果</summary>
         private enum HandPlayBlockReason
@@ -851,7 +851,7 @@ namespace GIC.Battle
             {
                 if (s == null || s.rt == null || s.dealing) continue;
                 var reason = GetHandPlayBlockReason(s);
-                // 角色 CD 由竖向遮罩表达，不再叠加整卡透明度，避免双层变暗。
+                // 角色 CD 由竖向遮罩表达，不叠加整卡透明度，避免双层变暗。
                 s.group.alpha = s.isUnit && reason != HandPlayBlockReason.None
                     && reason != HandPlayBlockReason.CharacterCooldown ? 出牌不可用卡暗度 : 1f;
             }
@@ -1030,7 +1030,7 @@ namespace GIC.Battle
         }
 
         /// <summary>升命待确认=确认上交（OnConfirmButtonClicked 调）：消费当前确认并 ExitAiming
-        /// 统一收口态机——打出卡随收口飞回手牌槽（**卡不消耗**，2026-10-07 返拍「不应该把我的卡销毁」）</summary>
+        /// 统一收口态机——打出卡随收口飞回手牌槽（**卡不消耗**，「不应该把我的卡销毁」）</summary>
         private void SubmitPlayedUpgrade()
         {
             var data = _unitConfig?.GetUnitData((UnitName)_deployAimUnit);

@@ -7,9 +7,9 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 玩家出生区（3x3 石路区域）。2026-10-11 联机房间正式化批重键：
-    /// zoneIndex=出生区序号（1 起，列表序即序号）——房间内「出生位置」下拉按此序选点（RA2 式），
-    /// 退役旧 playerId 字符串匹配键（P1/P2 写死两方，无法承载多点与 N 玩家）。
+    /// 玩家出生区（3x3 石路区域）。
+    /// zoneIndex=出生区序号（1 起，列表序即序号）——房间内「出生位置」下拉按此序选点（RA2 式）；
+    /// 以序号匹配而非 playerId 字符串，可承载多点与 N 玩家。
     /// </summary>
     [Serializable]
     public class SpawnZone
@@ -35,7 +35,7 @@ namespace GIC.Data
     /// <summary>
     /// 战场地图配置（字符行布局，可读可手编）
     /// 字符约定：G=草地 W=水 S=石路 P=平原 D=土地 C=圆石 .=虚空（无地形）
-    /// $=摩拉堆（docs/47 资源点批，2026-10-27：该格地形回落草地 + 开局摩拉堆
+    /// $=摩拉堆（docs/47：该格地形回落草地 + 开局摩拉堆
     /// 〔ResourceNodeMetrics.MoraPileMaxCharges 次可采〕——非地形非单位不占体积）
     /// </summary>
     [CreateAssetMenu(fileName = "BattleMapConfig", menuName = "Game/BattleMapConfig")]
@@ -125,7 +125,7 @@ namespace GIC.Data
             foreach (var zone in spawnZones)
                 data.spawnCenters.Add(zone.center);
 
-            data.faction = (int)faction; // 协议携带势力：客户端 HUD 徽标等表现层取用（B7 客户端无 mapConfig 资产）
+            data.faction = (int)faction; // 协议携带势力：客户端 HUD 徽标等表现层取用（客户端无 mapConfig 资产）
 
             return data;
         }

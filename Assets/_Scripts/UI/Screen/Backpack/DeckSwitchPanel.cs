@@ -15,10 +15,10 @@ namespace GIC.UI
     /// 卡组管理面板（王者荣耀式，v4）：背包长条卡组按钮点击后弹出。
     /// · 行由 rowPrefab 运行时实例化（卡组数量动态：1~30），ScrollView 支持滚动；打开时行逐个淡入上滑（同背包卡片节奏）；
     /// · 点行切换当前卡组（面板保持打开）、点名称改名、拖把手排序——拖动中的行挂到 dragLayer（面板最顶层、不受滚动/遮罩影响），
-    ///   位置全程跟随指针（屏幕位移→画布单位换算），指针接近列表边缘自动滚动；
+    /// 位置全程跟随指针（屏幕位移→画布单位换算），指针接近列表边缘自动滚动；
     /// · 商业级实时让位（v4）：拖拽期间禁用行布局并快照基准槽位——目标插入位按"指针越过基准槽中心"判定（不随让位动画
-    ///   振荡），其余行指数趋近"插入后自己所在槽"的布局位平滑让出/回填；松手后拖动行留在 dragLayer 平滑飞向目标槽
-    ///   （不受视口裁剪、保持拖拽浮层），到位后回容器精确落槽并提交——全程零跳变；拖拽中关闭面板=取消回原位不提交；
+    /// 振荡），其余行指数趋近"插入后自己所在槽"的布局位平滑让出/回填；松手后拖动行留在 dragLayer 平滑飞向目标槽
+    /// （不受视口裁剪、保持拖拽浮层），到位后回容器精确落槽并提交——全程零跳变；拖拽中关闭面板=取消回原位不提交；
     /// · 复制/粘贴卡组、导出密语到剪贴板分享、输入密语一键配置当前卡组（剪贴板已有密语时自动预填）、新增/删除卡组；
     /// · 预览为完整卡牌（共享 CardPool 实例化 Card 预制体，OnlyDisplay 缩放 0.6，同编辑卡组小卡）。
     /// 关闭路径：关闭按钮 / 点遮罩 / ESC（IClosable 栈，优先于背包界面自身关闭）。
@@ -70,7 +70,7 @@ namespace GIC.UI
 
         [Header("高亮切换")]
         [InspectorName("切换卡组高亮过渡时长（秒）")]
-        [Tooltip("新行金色从左往右填充、旧行金色从左往右退去的时长（shader 噪声边界+扫光，docs/18 决策五十二）")]
+        [Tooltip("新行金色从左往右填充、旧行金色从左往右退去的时长（shader 噪声边界+扫光）")]
         [SerializeField] private float highlightSwitchDuration = 0.3f;
 
         [Autowired] private CardManager cardManager;
@@ -564,7 +564,7 @@ namespace GIC.UI
 
             if (_rowsLayout != null) _rowsLayout.enabled = false;
             // CSF 必须一并禁用：VLG 禁用后 CSF 的 PreferredSize 高度来源消失，content 高度会坍缩为 0——
-            // ScrollRect 检测 content 尺寸骤变把滚动位置钳回顶=「拖底行瞬间跳顶」根因（2026-10-07 实测报障）
+            // ScrollRect 检测 content 尺寸骤变把滚动位置钳回顶=「拖底行瞬间跳顶」根因（实测）
             if (_rowsCsf == null) _rowsCsf = _rowsRt.GetComponent<ContentSizeFitter>();
             if (_rowsCsf != null) _rowsCsf.enabled = false;
             _reorderActive = true;

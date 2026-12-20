@@ -16,7 +16,7 @@ namespace GIC.Pet
     /// 鼠标来源：PetWindowController.TryGetCursorUnityScreenPos（Win32 全局轮询，窗口无焦点/
     /// 穿透也能追踪；光标在窗口外同样有效，派蒙可追到屏幕任意角落）。
     ///
-    /// 角度映射（v5，2026-08-23）：
+    /// 角度映射：
     ///   偏转量 = 光标相对屏幕中心的归一化偏移 × 最大角，绕世界 up/right 轴叠加到骨骼世界旋转上。
     ///   全屏线性跟随（光标远近连续变化）；yaw/pitch 独立映射但同源于连续屏幕坐标，头顶无翻转奇点。
     ///   相机须在派蒙正面（-Z 侧看 +Z），派蒙面向相机——对齐主流桌宠（DesktopMate/Shimeji）。
@@ -31,7 +31,7 @@ namespace GIC.Pet
     public class PetLookAtController : MonoBehaviour
     {
         [Header("引用")]
-        [Tooltip("光标来源（PetWindow 上的宿主控制器）。2026-08-28 类型放宽为 PetHostBase 共用基类——场景引用按字段名保留不变")]
+        [Tooltip("光标来源（PetWindow 上的宿主控制器）。类型为 PetHostBase 共用基类——场景引用按字段名保留不变")]
         [InspectorName("窗口控制器")]
         [SerializeField] private PetHostBase winController;
         [InspectorName("相机")]
@@ -68,7 +68,7 @@ namespace GIC.Pet
         [InspectorName("启用")]
         [Tooltip("关闭 = 完全走 clip 曲线")] [SerializeField] private bool enableLookAt = true;
 
-        [Header("骨骼名（2026-08-29 默认值对齐 GI 官方模型骨架——模型基底已是 GI（Bip001/+EyeBone），旧 MMD 日文名默认值是遗留；曾致命名迁移丢场景值后查骨必失败、视线跟随全灭）")]
+        [Header("骨骼名（默认值对齐 GI 官方模型骨架（Bip001/+EyeBone）；MMD 日文骨名不在本骨架中，改名后查骨会失败、视线跟随失效）")]
         [InspectorName("颈骨名")]
         [SerializeField] private string neckBoneName = "Bip001 Neck";
         [InspectorName("头骨名")]
@@ -78,16 +78,16 @@ namespace GIC.Pet
         [InspectorName("右眼球骨名")]
         [SerializeField] private string rightEyeBoneName = "+EyeBone R A01";
 
-        // 视线静默（出场/退场等仪式动作期间，2026-08-24）：头链完全交给 clip。
+        // 视线静默（出场/退场等仪式动作期间）：头链完全交给 clip。
         // 恢复时平滑值可能已偏离——首帧先同步到当前骨骼姿态再叠加，防视线"瞬移归位"
         private bool _silent;
         private bool _justResumed; // 静默→恢复的过渡帧标记：重置平滑基准（动画动过头链，旧值失义），本帧不叠加
         private float _silenceFadeWeight;
         // 淡出速率（指数）：7/s ≈ 0.3s 收敛到 5% 以下——与头平滑速度同量级，读作"目光自然收回"
         private const float silenceFadeRate = 7f;
-        // 静默进入淡出（2026-08-27）：进入静默≠瞬停——头链正带着最多水平30°+垂直22°的视线偏转，
+        // 静默进入淡出：进入静默≠瞬停——头链正带着最多水平30°+垂直22°的视线偏转，
         // 硬停写=单帧弹回（抓起/退场瞬间头部"啪"地跳变；惯性化让其余骨全平滑后这一下格外扎眼，
-        // 2026-08-27 目检"一些切换像瞬移"的第二根因）。淡出期间冻结目标=零增量继续写骨
+        // 是"一些切换像瞬移"的第二根因）。淡出期间冻结目标=零增量继续写骨
         // （平滑值向"无偏转的动画姿态"收敛，与惯性化过渡叠加仍然平滑），权重耗尽才真正交还 clip。
 
         /// <summary>仪式动作（出场/退场/拎起）期间暂停视线跟随：头/颈/眼球全部交给动画曲线。
@@ -144,8 +144,8 @@ namespace GIC.Pet
 
             // 静默淡出期（进入静默后的短过渡）：输出 = Slerp(动画姿态, 平滑值, 权重)——
             // 权重 1 起步=纯平滑输出（与抓取前视线连续），权重→0=纯动画姿态；权重耗尽停写时
-            // 输出已恒等于动画姿态，结构上无跳变（v1 绝对覆写平滑值：追赶滞后在停写瞬间一次性
-            // 释放=目检"转身完成瞬间头角度突变"的根因，2026-08-27）
+            // 输出已恒等于动画姿态，结构上无跳变（绝对覆写平滑值：追赶滞后在停写瞬间一次性
+            // 释放=目检"转身完成瞬间头角度突变"的根因）
             if (_silent)
             {
                 if (!_initialized || _silenceFadeWeight <= 0.01f) return; // 淡出完毕：头链完全交给 clip
@@ -186,11 +186,11 @@ namespace GIC.Pet
                 return;
             }
 
-            // 宿主分发（IPetHost，2026-08-27 批次 B）：桌面=窗口控制器字段（PetHostBase）；游戏内=PetInGameHost 注入
+            // 宿主分发（IPetHost）：桌面=窗口控制器字段（PetHostBase）；游戏内=PetInGameHost 注入
             var host = winController != null ? winController : (IPetHost)PetInGameHost.HostInterface;
             if (host == null || !host.TryGetCursorUnityScreenPos(out Vector2 sp)) return;
 
-            // 归一化偏移（-1..1）基准=头骨屏幕投影（2026-08-25 修复：原以屏幕中心为基准——
+            // 归一化偏移（-1..1）基准=头骨屏幕投影（不以屏幕中心为基准——
             // 派蒙不在窗口中心（缩放改变屏幕占比+构图本就偏置），鼠标与眼睛水平时
             // sp.y-Screen.height*0.5≠0 → 恒定抬头/低头偏差。以头部实际屏幕位置为基准后
             // "看着眼睛"=零偏转，缩放/窗口位置无关）
@@ -241,7 +241,7 @@ namespace GIC.Pet
             applyBoneDelta(bone, ref smooth, delta, smoothVel);
         }
 
-        /// <summary>静默淡出写骨（2026-08-27 v2 无跳变版）：淡出终点=本帧动画姿态（含惯性化输出，
+        /// <summary>静默淡出写骨（无跳变版）：淡出终点=本帧动画姿态（含惯性化输出，
         /// 本层 LateUpdate 在其之后执行）——平滑值向它追赶（保留旧视线偏转的衰减惯性），但**输出
         /// 权重混合**：Slerp(动画姿态, 平滑, w)。w=1=纯平滑（抓取瞬间与视线输出连续）；w→0=纯动画
         /// 姿态——停写时输出已恒等于动画姿态，追赶滞后被权重缩到 1% 以下，结构上无跳变。

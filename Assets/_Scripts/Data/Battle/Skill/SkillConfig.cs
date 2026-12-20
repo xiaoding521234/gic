@@ -8,7 +8,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 技能配置资产（2026-09-23 起独立化：每技能一个 SO，不再内嵌 UnitConfig）。
+    /// 技能配置资产（每技能一个 SO，不内嵌 UnitConfig）。
     /// 资产路径约定：Assets/Resources/Configs/Skills/{SkillName 枚举名}.asset；
     /// UnitConfig.unitDataList[].skills = List&lt;SkillConfig&gt; 引用列表（顺序=skillIndex 语义，勿重排）；
     /// 通用技能（Common_Walk 等）多角色共享同一资产——一处改全处生效。
@@ -17,7 +17,7 @@ namespace GIC.Data
     [CreateAssetMenu(fileName = "SkillConfig", menuName = "Game/SkillConfig")]
     public class SkillConfig : ScriptableObject
     {
-        [Header("技能数据（旧内嵌结构原样迁移；时轮编辑器/UnitData 编辑窗按此编辑）")]
+        [Header("技能数据（时轮编辑器/UnitData 编辑窗按此编辑）")]
         public SkillData data = new SkillData();
 
         [Serializable]
@@ -36,25 +36,25 @@ namespace GIC.Data
             [Tooltip("仅战技/爆发生效；0=沿用技能类型默认冷却，大于0=该技能的完整冷却秒数")]
             public int cooldownSeconds = 0;
 
-            [Header("技能标签（2026-10-11 决策六十四：技能盘按钮显示的功能标签——战斗 HUD 四键与被动盘显示此标签而非技能名；None=回落技能名；调标签改此下拉零代码）")]
+            [Header("技能标签（技能盘按钮显示的功能标签——战斗 HUD 四键与被动盘显示此标签而非技能名；None=回落技能名；调标签改此下拉零代码）")]
             public SkillTag 技能标签 = SkillTag.None;
 
             [Header("自定义参数")]
             [SerializeField] public SkillParam[] customParams;
 
-            [Header("时轮时间轴（B-S1；null=无时轮兜底=旧即时行为）")]
+            [Header("时轮时间轴（null=无时轮兜底=既有即时行为）")]
             public SkillTimelineAsset timeline;
 
-            [Header("动作视频（B-S4c 战技/爆发动作轨，2026-10-04；2026-10-05 决策四十四扩到 Move 型=循环态移动片）：绿幕 mp4 动作片")]
+            [Header("动作视频（战技/爆发动作轨；Move 型=循环态移动片）：绿幕 mp4 动作片")]
             [Header("（战技/爆发=一次性：时长≈timeline.totalTime——拉弓/释放/收势整段，发射时刻由裁剪对齐时轮 startTime；")]
             [Header("SkillCast 片头从头播、播完自动回待机循环。Move 型=循环态：SkillCast 登记+Move 命令片起止，")]
             [Header("行走期间循环、片末回待机、速度乘回放速度（快进不脚滑）。null=无动作视频=待机照播）")]
             public VideoClip 动作视频;
 
-            [Tooltip("手机端动作视频（可选回退片；null=直接用 动作视频）：高分辨率动作片（如超分 4K 级）在安卓硬解启动慢，视频钟会落后于伤害事件钟（2026-10-11 实测凯亚霜袭=伤害先于动画到点）；手机端回退轻量片，画布比例须与 动作视频 一致（校准三值共用，零额外配置）")]
+            [Tooltip("手机端动作视频（可选回退片；null=直接用 动作视频）：高分辨率动作片（如超分 4K 级）在安卓硬解启动慢，视频钟会落后于伤害事件钟（实测凯亚霜袭=伤害先于动画到点）；手机端回退轻量片，画布比例须与 动作视频 一致（校准三值共用，零额外配置）")]
             public VideoClip 手机端动作视频;
 
-            [Tooltip("动作片Alpha打包（2026-10-16 离线抠绿批）：勾选=动作视频 为离线抠好的打包片（上下分区：色彩区占打包高 2/3、alpha 区下半灰度 ½ 分辨率）——运行时跳过抠色直读 alpha（边缘质量免再量化漂移+转码降档免疫）；打包管线=gic-paperdoll skill 离线抠绿节。未勾=绿幕运行时抠色")]
+            [Tooltip("动作片Alpha打包（离线抠绿）：勾选=动作视频 为离线抠好的打包片（上下分区：色彩区占打包高 2/3、alpha 区下半灰度 ½ 分辨率）——运行时跳过抠色直读 alpha（边缘质量免再量化漂移+转码降档免疫）；打包管线=gic-paperdoll skill 离线抠绿节。未勾=绿幕运行时抠色")]
             public bool 动作片Alpha打包;
 
             [Tooltip("手机端动作片Alpha打包：同 动作片Alpha打包，作用于 手机端动作视频 回退片")]
@@ -75,7 +75,7 @@ namespace GIC.Data
             [Tooltip("动作片位置微调（世界单位=格；X=水平、Y=垂直，相对待机 quad 基准位）：校准宽幅动作片构图主体与待机片主体视觉重合（观感统一）；播放期间偏移、播完/被打断随 RestoreIdleVideoSurface 恢复基准位。时轮编辑器「动作片校准」区实时预览所见即所得")]
             public Vector2 动作片位置偏移;
 
-            [Header("效果原子列表（B-1，docs/29：空=走旧技能类兜底；非空=数据驱动管线——")]
+            [Header("效果原子列表（docs/29：空=走旧技能类兜底；非空=数据驱动管线——")]
             [Header("加/改效果=编辑此列表零代码；无注册类且非空→ConfiguredSkill 通用类，docs/18 决策九 D5）")]
             public System.Collections.Generic.List<SkillEffectConfig> effects;
 
@@ -89,11 +89,11 @@ namespace GIC.Data
             /// <summary>是否声明了消耗条目（非空=走 ResourceGate 统一管道）</summary>
             public bool HasCosts => costs != null && costs.Count > 0;
 
-            /// <summary>是否有数据驱动效果（非空=走 EffectCompiler 新管线）</summary>
+            /// <summary>是否有数据驱动效果（非空=走 EffectCompiler 管线）</summary>
             public bool HasEffects => effects != null && effects.Count > 0;
 
             /// <summary>是否单位指向型技能（延奏/契约=类型固有；爆发=时轮 aimMode 声明——
-            /// B-3 ② 芭芭拉闪耀奇迹首个消费者，docs/11「方向模式数据驱动化」在爆发档的落地）：
+            /// 如芭芭拉闪耀奇迹，docs/11「方向模式数据驱动化」在爆发档的落地）：
             /// 三消费方=Host EffectCompiler.CompileSkill（目标校验+OnCast，无判定轨）、
             /// HUD（IsLineSkill 判定与瞄准格域）、AI 脑（无方向域的目标估值档）。</summary>
             public bool IsUnitTargeted()
@@ -114,8 +114,8 @@ namespace GIC.Data
                 => target != null && AllowsUnitTarget(casterTeam, (TeamType)target.team, target.isCorpse != 0,
                     target.isSoul == 0 && target.dimension == (int)BattleDimension.MainWorld);
 
-            /// <summary>是否无目标自施放爆发（时轮 aimMode=None 声明——首个=凯亚凛冽轮舞 buff 型爆发，
-            /// 2026-10-01 拍板「凯亚爆发实际并不是召唤，与歌声之环类似，都是buff」）：无判定轨、
+            /// <summary>是否无目标自施放爆发（时轮 aimMode=None 声明——如凯亚凛冽轮舞 buff 型爆发，
+            /// 凯亚爆发实际并不是召唤，与歌声之环类似，都是buff）：无判定轨、
             /// 无方向/目标域，OnCast 效果（filter=Caster=自身）直接产出。
             /// 三消费方=Host EffectCompiler.CompileSkill（跳过判定编译）、HUD（IsLineSkill 排除+
             /// 瞄准域=自身格）、AI 脑（自身增益估值档）。</summary>
@@ -127,7 +127,7 @@ namespace GIC.Data
             }
 
             /// <summary>
-            /// 移动距离换算（2026-09-23 用户拍板：「配置文件里的10，还要看基于类型。拼接后为10%移速」）——
+            /// 移动距离换算（「配置文件里的10，还要看基于类型。拼接后为10%移速」）——
             /// MoveDistance 参数按 baseType 解释：BasedOnMoveSpeed=百分比×移速（10%×50=5 格）、
             /// Fixed=直读格数；缺参数默认按 10%移速换算（与全员配置一致）。
             /// 即时制中只供 AI 站位搜索，不限制玩家移动距离。
@@ -181,7 +181,7 @@ namespace GIC.Data
             }
 
             /// <summary>
-            /// 获取技能标签的 Entry（用于 TextCombiner；技能盘按钮显示用，2026-10-11 决策六十四。
+            /// 获取技能标签的 Entry（用于 TextCombiner；技能盘按钮显示用。
             /// None 由调用方判空回落技能名——本方法不做回落）
             /// </summary>
             public TextEntry GetTagEntry()
@@ -239,7 +239,7 @@ namespace GIC.Data
             return language is "en" or "ru" ? " " : "";
         }
 
-        /// <summary>永久声明展示文本（2026-10-07 拍板「加攻/减防持续时间改为无限」：Duration&lt;0 =
+        /// <summary>永久声明展示文本（加攻/减防持续时间可为无限：Duration&lt;0 =
         /// 永久——展示=本地化「永久」而非负数；SkillParamName 表 Permanent 键，表未加载/缺条目回落
         /// 中文）。GetDisplayValueText 与 SkillDescriptionBuilder 占位符渲染共用单源</summary>
         public static string LocalizedPermanentDisplay()

@@ -5,17 +5,17 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// Buff 工厂（单一 switch 分发，2026-10-02 执行阶段复审收口：原双 Create 重载合一——
-    /// 封闭枚举 switch 即定式，不再挂「扩为注册表」的旧承诺）。
+    /// Buff 工厂（单一 switch 分发，Create 重载合一——
+    /// 封闭枚举 switch 即定式，无需注册表）。
     /// value 通道（B-S1b）：技能参数经 ApplyBuffEffect.BuffValue 单源传入（寒冰之棱的初始层数），
     /// 与技能配置同源、勿在各 Buff 内硬编码默认值以外的取值来源。
-    /// 参数型 Buff（StatBuff 族，2026-10-07 返修三 决策五十六「技能资产剥离 buff 配置」）：
+    /// 参数型 Buff（StatBuff 族，决策五十六「技能资产剥离 buff 配置」）：
     /// 数值单源=StatBuffConfig 资产（每层加成/叠层上限/持续秒数）——零注入（延奏 ApplyBuff
-    /// paramKey 已剥离；冰棱减防 2026-10-08 同步剥离）合法走资产默认；注入通道非零仍覆写
+    /// paramKey 已剥离；冰棱减防同样剥离）合法走资产默认；注入通道非零仍覆写
     /// （「技能实参＞模板」保留）；注入与资产双零才 Warn+null。
-    /// 2026-10-08 决策五十七「资产即身份」：Create 优先按 buffKey（BuffConfig 资产名）查具名资产
+    /// 决策五十七「资产即身份」：Create 优先按 buffKey（BuffConfig 资产名）查具名资产
     /// 构造——同资产叠层合并、**异资产同族共存**（安柏加攻「百发百中」+班尼特加攻可同时存在，
-    /// 用户拍板「不同名即可叠加」）；buffKey 空/未命中=旧路径按 BuffType 查同族首资产（旧回放兼容）。
+    /// 「不同名即可叠加」）；buffKey 空/未命中=按 BuffType 查同族首资产（旧回放兼容）。
     /// switch 分发键=资产的 buffType（族），同族具名资产共用构造分支——新增同类 buff 零工厂代码。
     /// </summary>
     public static class BuffFactory
@@ -68,7 +68,7 @@ namespace GIC.Battle
                 case BuffType.MoveSpeedUp:
                 case BuffType.DefenseDown:
                     // StatBuff 族数值单源=StatBuffConfig 资产（每层加成/叠层上限/持续秒数）——
-                    // 延奏与冰棱减防（2026-10-08 C2 注入退役）全零注入走资产默认；注入通道非零
+                    // 延奏与冰棱减防（C2 注入通道已移除）全零注入走资产默认；注入通道非零
                     // 仍覆写优先（「技能实参＞模板」决策五十四语义保留——将来技能需覆盖时用）；
                     // -1=永久声明（决策五十），注入与资产双零才是配置错误。
                     // 具名共存（决策五十七）：同族异资产经 buffKey 命中各自 cfg——此处构造分支共用

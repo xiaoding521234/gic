@@ -13,7 +13,7 @@ namespace GIC.Editor
     /// 母版 21900px 无法整体导入编辑器（>16384 上限，导入 OOM），高清目测改用瓦片层实现：
     /// 取点器打开时在场景铺全部瓦片（瓦片即母版原生像素切片，与运行时同源同精度），
     /// 关闭取点器 / 进 Play / 切场景时销毁。瓦片对象 HideFlags.DontSave，永不落入场景 YAML。
-    /// MapPlane 底图恒为预览图（不再换 16384 全图副本——瓦片全覆盖后底图不可见；
+    /// MapPlane 底图恒为预览图（不换 16384 全图副本——瓦片全覆盖后底图不可见；
     /// 全图副本仅作 MapTileBakeTool 无母版时的回退源）。
     /// 瓦片几何 = MapTileLayer.GetTileWorldRect（唯一公式），Z 用场景瓦片层的 瓦片前移 序列化值。
     /// </summary>

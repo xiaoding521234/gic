@@ -18,7 +18,7 @@ namespace GIC.Battle
         /// <summary>附着层数（默认 1——docs/06 §6.2；0=编译层已保证不产本效应）</summary>
         public int Layers = 1;
 
-        /// <summary>命中时刻（秒，相对片播放起点；0=立即）——WYSIWYG（决策七十六复测返修：
+        /// <summary>命中时刻（秒，相对片播放起点；0=立即）——WYSIWYG（决策七十六：
         /// 箭矢飞行中目标不提前挂附着图标；OnCast 施放/效果拍末泡湿类=0 立即）</summary>
         public float HitSeconds;
 

@@ -74,7 +74,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 将最终卡写入存档，但不再判重发星辉。
+        /// 将最终卡写入存档，但判重发星辉。
         /// 相遇之线流程中，每张展示卡（含最终卡）的星辉已在展示阶段通过 AwardDuplicateStarglitter 发放，
         /// 这里只负责把最终卡加入背包（新建 count / 堆叠物品），避免重复发放。
         /// </summary>
@@ -99,7 +99,7 @@ namespace GIC.UI
             };
         }
 
-        // ── 命运之缘（2026-09-06 物品化改版：相遇之缘/纠缠之缘为背包物品，射击自动消耗） ──
+        // ── 命运之缘（物品化改版：相遇之缘/纠缠之缘为背包物品，射击自动消耗） ──
 
         /// <summary>累计获取的星辉总量（只增不减，与可消费的星辉余额解耦）——命运之缘里程碑的计数源</summary>
         public int GetStarglitterEarned() => _saveManager.CurrentSave.progress.starglitterEarned;
@@ -136,7 +136,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 升级次数 Roll：相遇之线用 0-4 档权重表，纠缠之线用必升 1-4 档权重表（2026-09-06 拍板差异化）
+        /// 升级次数 Roll：相遇之线用 0-4 档权重表，纠缠之线用必升 1-4 档权重表（差异化）
         /// </summary>
         public int RollUpgradeCount(WishPoolConfig pool, WishLineType lineType)
         {
@@ -253,7 +253,7 @@ namespace GIC.UI
                     }
                     else
                     {
-                        // 统一入口：内部按 ItemConfig.maxStack 钳制持有上限（2026-09-13 启用）
+                        // 统一入口：内部按 ItemConfig.maxStack 钳制持有上限（启用）
                         save.AddItemCount(cardId.AsItemName(), addCount);
                     }
                     save.RebuildOwnedCards();
@@ -277,7 +277,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 向存档中添加星辉：累加余额与累计获取量，并结算命运之缘里程碑——
-        /// 每满 20 累计星辉赠 1 个相遇之缘、每满 200 累计星辉赠 1 个纠缠之缘（2026-09-06 改版）。
+        /// 每满 20 累计星辉赠 1 个相遇之缘、每满 200 累计星辉赠 1 个纠缠之缘（改版）。
         /// starglitterEarned 只增不减，按跨越档位的差值发放即可精确记账，无需额外 granted 计数
         /// （v11 旧档的一次性补偿见 PlayerSaveData.MigrateFateItems）。
         /// </summary>

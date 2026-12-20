@@ -3,7 +3,7 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 派蒙宿主接口（docs/19 §6.4，2026-08-27 批次 B）：行为层/视线层对"窗口控制器"的依赖抽象——
+    /// 派蒙宿主接口（docs/19 §6.4）：行为层/视线层对"窗口控制器"的依赖抽象——
     /// 桌面形态由 PetWindowController 实现，游戏画面内形态由 PetInGameHostController 实现。
     /// 现有组件的序列化字段（窗口控制器）类型不变（场景引用零风险），运行时经 宿主 属性分发：
     /// 字段已接线（桌面场景）用之，否则回落 PetInGameHost.宿主（游戏内实例）。
@@ -35,7 +35,7 @@ namespace GIC.Pet
         /// <summary>坐姿动作名（行为层据此选 clip 播放）。桌面版=PetEdgeSitController.坐姿动作；游戏内版=Inspector 配置。</summary>
         string SitAnim { get; }
 
-        /// <summary>松手时尝试边缘坐接管（2026-08-31 批 7 解耦：行为层原直接引用桌面专属 PetEdgeSitController）。
+        /// <summary>松手时尝试边缘坐接管（经 IPetHost 分发，行为层不直接引用桌面专属 PetEdgeSitController）。
         /// 桌面形态=边坐控制器磁吸探测；游戏内=恒 false（屏幕坐已在宿主物理收口评估）。
         /// 返回 true=已接管播坐姿，行为层跳过回待机。</summary>
         bool TrySnapAndSit();

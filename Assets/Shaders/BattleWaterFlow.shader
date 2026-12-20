@@ -1,6 +1,6 @@
 // 战场水面流动 shader（B1 战场格子水面）
 // 半透明 + 双层 UV 反向滚动（流动感）+ 顶点起伏波纹；水下深色底面由网格提供（不透明）
-// 自包含无场景灯依赖；URP 单 Pass（多 Pass 在 URP 下只执行第一个，docs/19 实证）
+// 自包含无场景灯依赖；URP 单 Pass（多 Pass 在 URP 下只执行第一个，docs/19）
 Shader "GIC/Battle/WaterFlow"
 {
     Properties
@@ -29,7 +29,7 @@ Shader "GIC/Battle/WaterFlow"
         Tags
         {
             // Transparent-1=2999：整片水面单 Mesh 的透明排序按物体包围盒中心算——远端小贴片（瞄准高亮/
-            // 选中标记）比湖心远时被水面后画盖过「贴片到水面下」（2026-09-26 报障实锤，docs/14 §89 第六轮）。
+            // 选中标记）比湖心远时会被水面后画盖过「贴片到水面下」（docs/14 §89）。
             // 降到标准透明件之下：一切 3000 件（贴片/立牌/箭矢）恒后画于水面；水下无其它透明物（湖床 2000 不透明）。
             "Queue"="Transparent-1"
             "RenderType"="Transparent"
@@ -106,7 +106,7 @@ Shader "GIC/Battle/WaterFlow"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                // 双层反向滚动 → 持续流动感（pattern=亮度：AI 水面贴图为蓝调，.r 通道对比不足，2026-09-27 地形批次）
+                // 双层反向滚动 → 持续流动感（pattern=亮度：AI 水面贴图为蓝调，.r 通道对比不足）
                 half4 layerA = tex2D(_MainTex, i.uvBase + _Time.y * _FlowSpeed * _FlowDirA.xy);
                 half4 layerB = tex2D(_MainTex, i.uvBase + _Time.y * _FlowSpeed * _FlowDirB.xy);
                 half lumaA = dot(layerA.rgb, half3(0.299, 0.587, 0.114));

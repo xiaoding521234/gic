@@ -3,10 +3,10 @@
 // ============================================
 // UnitDataEditorWindow 布局（与 IMGUI 版一致）：
 //   左=单位属性字段（排除 skills）；右=技能 ListView + 选中技能字段编辑区；
-//   左右分栏可拖拽。旧版 customParamsListWithMenu 从未被渲染（死 UI），不再重建，
+//   左右分栏可拖拽。customParamsListWithMenu 从不渲染（死 UI），不重建，
 //   选中技能的 customParams 由默认数组 PropertyField 绘制。
 // 保存语义：绑定后修改即时写入 SerializedObject（可 Ctrl+Z 撤销），
-// "保存到磁盘"负责落盘；不再有"未保存更改"拦截弹窗。
+// "保存到磁盘"负责落盘；无"未保存更改"拦截弹窗。
 
 using System;
 using System.Collections.Generic;
@@ -691,7 +691,7 @@ namespace GIC.Editor
                 return;
             }
 
-            // 技能独立化（2026-09-23）：编辑对象=SkillConfig 资产本体（独立 SerializedObject，
+            // 技能独立化：编辑对象=SkillConfig 资产本体（独立 SerializedObject，
             // 修改直写资产；通用技能共享资产——改一处全角色生效）
             var scSo = new SerializedObject(sc);
             var dataProp = scSo.FindProperty("data");
@@ -908,7 +908,7 @@ namespace GIC.Editor
                     issues.Add("声明了命中或接触效果，但判定轨无 clip——走无时轮合并兜底（单发/单段）");
             }
 
-            // 参数引用完整性（2026-09-27 复审批2 修复）：原子引用的参数键不在参数表=运行时静默按
+            // 参数引用完整性：原子引用的参数键不在参数表=运行时静默按
             // 缺省值 0 处理（治疗/获能变 0、群体半径 0 跳过）——编辑期暴露（每原子报首缺）
             if (data != null && data.effects != null)
             {
@@ -945,7 +945,7 @@ namespace GIC.Editor
                             issues.Add("AnyItem 配了 Currency 子类型——货币不经物品消耗链（恒不可匹配）");
                         if (cost.kind == CostKind.Item && cost.item == ItemName.None)
                             issues.Add("Item 消耗未指定物品");
-                        // 体力声明=基准值校验（D 批次操控分层，docs/32 §5.2）：Stamina 实际扣值按施法者
+                        // 体力声明=基准值校验（操控分层，docs/32 §5.2）：Stamina 实际扣值按施法者
                         // 层级强制换算（眷属0/伙伴10/魔神10，AI与手操同价），声明值仅作基准/校验。
                         int staminaBaseline = UnitTierHelper.StaminaCostOf(UnitTier.Companion);
                         if (cost.kind == CostKind.Stamina && cost.amount != staminaBaseline)
@@ -964,7 +964,7 @@ namespace GIC.Editor
             return box;
         }
 
-        /// <summary>参数键引用完整性（2026-09-27 复审批2）：键非 None 且参数表缺该键 → 返回 issue 文案
+        /// <summary>参数键引用完整性：键非 None 且参数表缺该键 → 返回 issue 文案
         /// （null=通过）——运行时 GetInt 缺键按缺省 0 静默处理的配置错误源头，编辑期拦截</summary>
         private static string MissingParamRefIssue(SkillConfig.SkillData data, SkillParamKey key, string label)
         {

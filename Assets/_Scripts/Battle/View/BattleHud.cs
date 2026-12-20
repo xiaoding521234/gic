@@ -15,18 +15,18 @@ namespace GIC.Battle
 {
     /// <summary>
     /// 正式战斗 HUD（B6 提前启动；docs/18 决策六 + docs/22 §13 + docs/designs/battle-hud-v1.html）。
-    /// 2026-09-22 全项目统一批次：结构装配=Resources/Prefabs/Battle/BattleHud.prefab（编辑器维护，
+    ///：结构装配=Resources/Prefabs/Battle/BattleHud.prefab（编辑器维护，
     /// 一次性迁移工具 BattleHudPrefabMigration 从旧程序化构建烘焙）；运行时按契约名寻址+接线+Palette 活色。
     /// partial 分件：本文件=字段/数据回调/状态机/瞄准/技能按钮交互/数据链/高亮；
     /// BattleHud.TopBar.cs=顶栏寻址+刷新；BattleHud.Build.cs=寻址接线总装；BattleHud.Layout.cs=布局系统。
     /// 技能键由 SkillButtonDef 表驱动，布局默认位由 prefab 决定；延奏归入被动技能盘。
-    /// 2026-09-21 自定义布局系统：HUD 控件全量可拖可缩（LayoutSlot 归一锚点），方案存主存档 settings 分区。
-    /// 单位选择交互（2026-09-18 拍板）：点立牌选中 → 技能盘现+手牌藏（选中态/手牌态互斥），
+    /// 自定义布局系统：HUD 控件全量可拖可缩（LayoutSlot 归一锚点），方案存主存档 settings 分区。
+    /// 单位选择交互：点立牌选中 → 技能盘现+手牌藏（选中态/手牌态互斥），
     /// 点空白取消选中；技能瞄准 = 可选格推荐分色高亮（推荐/不推荐=BattlePalette 瞄准推荐色/瞄准
-    /// 不推荐色，色相勿写死在此处——2026-09-23 拍板分色、09-24 白改金；推荐=该方向能命中敌人/
+    /// 不推荐色，色相勿写死在此处——分色、白改金；推荐=该方向能命中敌人/
     /// 该格实际能走到；不可选=无提示）+ 右上取消按钮 + 选中单位脚下与描边同色的环绕光束。
-    /// 选中/瞄准提示特效（2026-09-27 拍板）：技能按钮瞄准态=两束元素色光环绕飞行（旧打钩图
-    /// skillSelect 退役不再点亮）；立牌选中=底座圆盘两束同色光环绕（OrbitBeams.cs 两驱动）。
+    /// 选中/瞄准提示特效：技能按钮瞄准态=两束元素色光环绕飞行（旧打钩图
+    /// skillSelect 退役不点亮）；立牌选中=底座圆盘两束同色光环绕（OrbitBeams.cs 两驱动）。
     /// 技能点选目标或松手时确认。前后摇不拦瞄准；已确认的下一招在恢复首拍施放，不取消当前招式。
     /// 主动技能点按自动释放、长按一秒查看详情；拖动使用真圆摇杆手动瞄准，松手释放。
     /// PC 战技/爆发快捷键接统一输入系统：点按自动释放，按住瞄准光标，松手释放（不进摇杆或详情）。
@@ -37,24 +37,24 @@ namespace GIC.Battle
     /// （轮心→小圆盘位移定方向与距离，与指针落点无关）→实时预览→松手确认。
     /// 拖回盘心或取消钮松手取消；小圆盘在大盘内径向移动，摇杆行程满时对应最远距离。
     /// ——见 OnSkillButtonDragBegin/ShowDragWheel）；拖动时被拖技能键**临时挪到盘心**作摇杆底座、
-    /// 松手/会话收口还原回槽（2026-09-27 拍板）；协议核心=场上单位（2026-09-29 拍板「核心不需要
+    /// 松手/会话收口还原回槽；协议核心=场上单位（「核心不需要
     /// 额外显示」——顶栏不加核心血条、myinfo 徽标移除，核心血量读场上头顶条 BattleOverheadBars）。
     /// </summary>
     public partial class BattleHud : MonoBehaviour
     {
-        // ==================== 可调参数（编辑器直改；位置/尺寸类随 2026-09-22 prefab 化退役进 prefab） ====================
+        // ==================== 可调参数（编辑器直改；位置/尺寸类随 prefab 化退役进 prefab） ====================
 
-        // 配色统一走 BattlePalette 配置资产（2026-09-18 统一化批次；接线时活色覆盖烘焙兜底色）
+        // 配色统一走 BattlePalette 配置资产（接线时活色覆盖烘焙兜底色）
         private static BattlePalette Palette => BattlePalette.Instance;
 
-        [Header("手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移；2026-10-04 拍板「不需要自动降下了，暂时移除这个功能」=总开关默认关）")]
-        [Tooltip("手牌下沉热区总开关——false=手牌恒升起态完全可见（2026-10-04 拍板「暂时移除」）；true=恢复自动下沉/接近上移（下列热区/升降参数随之生效，链路全保留）")]
+        [Header("手牌下沉（默认沉半张避让视野，鼠标接近热区才上移；「不需要自动降下了，暂时移除这个功能」=总开关默认关）")]
+        [Tooltip("手牌下沉热区总开关——false=手牌恒升起态完全可见（「暂时移除」）；true=恢复自动下沉/接近上移（下列热区/升降参数随之生效，链路全保留）")]
         [SerializeField] private bool 手牌自动下沉 = false;
         [Tooltip("默认下沉藏量=半张卡（卡高 240 之半，按手牌槽缩放×手牌壳缩放自动换算画布量）")]
         [SerializeField] private float 手牌下沉半卡 = 120f;
-        [Tooltip("接近热区：手牌矩形左右外扩余量（画布单位）——2026-10-04 拍板「再收：都改为30」（原 60）")]
+        [Tooltip("接近热区：手牌矩形左右外扩余量（画布单位）——「再收：都使用30」（原 60）")]
         [SerializeField] private float 手牌热区侧探 = 30f;
-        [Tooltip("接近热区：手牌矩形向上外扩余量（画布单位）——接近主方向探测带；2026-10-04 拍板「再收：都改为30」（原 100）")]
+        [Tooltip("接近热区：手牌矩形向上外扩余量（画布单位）——接近主方向探测带；「再收：都使用30」（原 100）")]
         [SerializeField] private float 手牌热区上探 = 30f;
         [Tooltip("升/降指数趋近系数（1/s，12≈0.25s 到位）")]
         [SerializeField] private float 手牌升降速度 = 12f;
@@ -66,13 +66,13 @@ namespace GIC.Battle
         [Header("拖动瞄准圆盘")]
         [Tooltip("大圆盘半径（画布单位）；摇杆拖至边缘对应最远距离")]
         [UnityEngine.Serialization.FormerlySerializedAs("拖动瞄准大圆盘半径")]
-        [SerializeField] private float 拖动瞄准大盘半边 = 238f; // 2026-10-04 拍板「矩形盘缩小30%」：340→238
+        [SerializeField] private float 拖动瞄准大盘半边 = 238f; // 「矩形盘缩小30%」：340→238
         [Tooltip("小圆盘半径（画布单位），也是放手取消的盘心死区半径")]
         [SerializeField] private float 拖动瞄准小圆盘半径 = 56f;
         [Tooltip("小圆盘屏幕边距（画布单位）——盘缘距屏幕边缘的最小留白（轮盘靠屏角时屏幕边界优先于轮盘界）")]
         [SerializeField] private float 拖动瞄准圆盘屏幕边距 = 16f;
 
-        [Header("拖动瞄准头像盘（2026-10-05 拍板：指定单位型拖动瞄准，盘内出现可选角色头像——复用 QueueSlot 头像牌；从左往右、从上往下每行每列 4 个（4×4），超 16 缩头像变 5×5 以此类推；头像上松手=指定该角色，悬停保持该角色所在格高亮）")]
+        [Header("拖动瞄准头像盘（指定单位型拖动瞄准，盘内出现可选角色头像——复用 QueueSlot 头像牌；从左往右、从上往下每行每列 4 个（4×4），超 16 缩头像变 5×5 以此类推；头像上松手=指定该角色，悬停保持该角色所在格高亮）")]
         [Tooltip("头像阵列区自盘缘的内缩边距（画布单位）——头像不压盘描环")]
         [SerializeField] private float 拖动瞄准头像盘边距 = 24f;
         [Tooltip("悬停头像放大倍率（悬停反馈——格金高亮与目标描边之外的轻量确认）")]
@@ -84,12 +84,12 @@ namespace GIC.Battle
         [Tooltip("面板距屏幕边缘的最小留白（画布单位）")]
         [SerializeField] private float 详情面板屏幕边距 = 16f;
 
-        [Header("技能键置灰（2026-10-04 拍板：AI 自主键不透明度 45%；使用条件不足整键变暗——不止图标，含底面/圆环；两源同键可叠加）")]
+        [Header("技能键置灰（AI 自主键不透明度 45%；使用条件不足整键变暗——不止图标，含底面/圆环；两源同键可叠加）")]
         [Tooltip("使用条件不足（资源不够等）时整键置暗系数——图标/底板/色环基准色统一乘该值（RGB 乘、alpha 不动=变暗非变透明）；与 AI 自主键 45% 半透明为正交机制，同键命中时视觉叠加")]
-        [SerializeField, Range(0f, 1f)] private float 资源不足变暗系数 = 0.6f; // 首版 0.45 目检「太暗」调亮（2026-10-04）
+        [SerializeField, Range(0f, 1f)] private float 资源不足变暗系数 = 0.6f; // 首版 0.45 「太暗」调亮
 
         [Header("瞄准预览：额外命中竖线")]
-        [Tooltip("预计命中竖线显示总开关——2026-10-15 四轮拍板「暂时移除竖线（不删除）」：false=不建竖线（链路/材质/重建逻辑全保留，勾选即复原）")]
+        [Tooltip("预计命中竖线显示总开关——四轮「暂时移除竖线（不删除）」：false=不建竖线（链路/材质/重建逻辑全保留，勾选即复原）")]
         [SerializeField] private bool 显示命中竖线 = false;
         [Tooltip("预计命中竖线宽度（世界单位）——每个预判命中单位各一条的软渐变竖线（实心亮芯+光肩，非生硬直线）")]
         [SerializeField] private float 命中竖线宽度 = 0.2f;
@@ -112,9 +112,9 @@ namespace GIC.Battle
         private Action _onCloseBattle;
         private string _myPlayerId;
 
-        /// <summary>本端玩家队伍（2026-09-25 三轮审查 C2：敌我判定统一 TeamType 口径——
+        /// <summary>本端玩家队伍（三轮审查 C2：敌我判定统一 TeamType 口径——
         /// 操控权/资源归属=playerId，阵营判定=TeamType，两个语义勿再混用）。
-        /// 2026-10-11 联机批：改走 BattleSession 门面（Roster 优先——LAN 客户端无 Sim 也成立；
+        /// 联机批：改走 BattleSession 门面（Roster 优先——LAN 客户端无 Sim 也成立；
         /// 调试直开无 Roster 回落 Sim）</summary>
         private TeamType MyTeam => _session != null
             ? _session.GetTeamOf(_myPlayerId)
@@ -132,24 +132,24 @@ namespace GIC.Battle
         /// <summary>技能详情面板烘焙停泊位（右侧，ResolveSkillPopup 读回）：非摆位开面板
         /// （卡牌详情内点技能图标——SkillIconView 直连 OpenPanel 无摆位链）的确定性落点，
         /// ClosePopup 收口复位——技能键/被动盘路径每次开面板都显式重摆不受影响
-        /// （2026-10-10 追拍「和背包里一样可以点击」）</summary>
+        /// （「和背包里一样可以点击」）</summary>
         private Vector2 _skillPopupDockedPos;
 
-        // 行动区（技能盘三键/移动/手牌/取消均为布局件——显隐走 ApplyStateVisibility，_skillZone 容器 2026-09-21 退役）
+        // 行动区（技能盘三键/移动/手牌/取消均为布局件——显隐走 ApplyStateVisibility，_skillZone 容器 退役）
         private RectTransform _handZone;
         private RectTransform _cancelButton;
         private TextCombiner _handTextCombiner;
-        // 完成选择按钮（2026-09-26：顶部阶段级按钮，样式=祈愿 Marketplace 同款 prefab 烘焙；
+        // 完成选择按钮（顶部阶段级按钮，样式=祈愿 Marketplace 同款 prefab 烘焙；
         // 瞄准待定确认/无待定 Pass 双语义，显隐随选择阶段——Update 轮询同进度线/confirm）
         private Button _confirmButton;
 
         // 技能盘按钮（表驱动四键；现成 Skill.prefab/SkillIconView 视觉填充走 InitWithData 现有链。
-        // 移动=特殊技能同款建法+同款交互（2026-09-18 拍板"技能按钮统一，移动是特殊的技能"）：
+        // 移动=特殊技能同款建法+同款交互（"技能按钮统一，移动是特殊的技能"）：
         // 专位左下，点击式三情况与其余三键全同）
         private readonly List<SkillButtonDef> _skillButtons = new List<SkillButtonDef>();
         private SkillButtonDef _moveDef; // 移动键（SelectUnit/DeselectUnit 的专位显示控制）
 
-        /// <summary>技能盘按钮定义（表驱动，2026-09-18 统一化 A 案）：key=日志标识，type=数据分拣
+        /// <summary>技能盘按钮定义（表驱动，统一化 A 案）：key=日志标识，type=数据分拣
         /// （UnitConfig.skills 按 SkillType）+ 瞄准语义（IsMove=移动瞄准，其余按 SkillData 分档）</summary>
         private class SkillButtonDef
         {
@@ -162,7 +162,7 @@ namespace GIC.Battle
             public SkillDragForwarder gesture;
             public Image bufferedMark;
             public TextCombiner nameText;
-            public OrbitBeamsUi orbitFx; // 瞄准态环绕光束（2026-09-27 选中提示特效，懒建随键存留）
+            public OrbitBeamsUi orbitFx; // 瞄准态环绕光束（选中提示特效，懒建随键存留）
             public CanvasGroup tierGateGroup; // 层级门控置灰组（D-5：眷属/伙伴 AI 域键半透明——懒建）
             public bool IsMove => type == SkillType.Move;
             /// <summary>势力技能键（号令入口，D-5 层级门控豁免——伙伴选中可点=号令；docs/32 §8）</summary>
@@ -171,16 +171,16 @@ namespace GIC.Battle
 
         // 高亮（世界层）+ 选中标记
         private Transform _highlightRoot;
-        private OrbitBeamsWorld _discOrbit; // 底座圆盘环绕光束（2026-09-27 选中提示特效；金盘同日退役，选中仅此弧光）
+        private OrbitBeamsWorld _discOrbit; // 底座圆盘环绕光束（选中提示特效；金盘同日退役，选中仅此弧光）
         private readonly List<GameObject> _highlightQuads = new List<GameObject>();
         // 世界层运行时材质（单实例缓存，OnDestroy 释放——Destroy 物体不销材质，逐次 new 会累积泄漏）
         private Material _aimRecommendedMaterial;    // 可选且推荐（色=BattlePalette.瞄准推荐色）
         private Material _aimNotRecommendedMaterial; // 可选但不推荐（色=BattlePalette.瞄准不推荐色）
-        private Material _aimPendingMaterial;       // 待定金格（色=BattlePalette.瞄准已选色，2026-09-26）
+        private Material _aimPendingMaterial;       // 待定金格（色=BattlePalette.瞄准已选色）
         // 高亮 quad 按格索引（待定金格材质换装用——sharedMaterial 换装不产副本，还原回共享单实例）
         private readonly Dictionary<BattleCell, MeshRenderer> _aimQuadByCell = new Dictionary<BattleCell, MeshRenderer>();
 
-        // 状态机（AimMode 枚举已并表——瞄准语义由 _aimDef.type 承载，2026-09-18 A 案）
+        // 状态机（AimMode 枚举已并表——瞄准语义由 _aimDef.type 承载，A 案）
         private enum HudState { Idle, UnitSelected, Aiming }
         private HudState _state = HudState.Idle;
 
@@ -189,11 +189,11 @@ namespace GIC.Battle
         /// <summary>部署瞄准中的角色（UnitName 枚举值；0=非部署瞄准态）</summary>
         private int _deployAimUnit;
 
-        /// <summary>使用物品瞄准会话载体（ItemName 枚举值；0=非会话）——2026-10-16 首个可打出物品批，
+        /// <summary>使用物品瞄准会话载体（ItemName 枚举值；0=非会话）——首个可打出物品批，
         /// 部署会话同构（打出态悬浮+待定金格+完成选择确认；ExitAiming 统一收口飞回打出卡）</summary>
         private int _itemUseAimItem;
 
-        /// <summary>装备物品瞄准会话载体（ItemName 枚举值；0=非会话）——装备批 2026-10-18：武器/配件
+        /// <summary>装备物品瞄准会话载体（ItemName 枚举值；0=非会话）——装备批：武器/配件
         /// 打出=使用物品同构精确选人（目标=有空槽∨已装备该物品且耐久未满的我方存活非建筑单位
         /// 〔决策八十一补充耐久语义〕；ExitAiming 统一收口飞回）</summary>
         private int _equipAimItem;
@@ -218,7 +218,7 @@ namespace GIC.Battle
             = new Dictionary<(ItemName, int, int, int), Card>();
         private int _shownHandCount = -1;
 
-        // 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移）：
+        // 手牌下沉（默认沉半张避让视野，鼠标接近热区才上移）：
         // 只动 HandCards.anchoredPosition（槽内件）——hand 槽锚点/布局方案数据零接触
         private RectTransform _handCardsRect;
         /// <summary>当前下沉量（画布单位；-1=未初始化，首帧直接落沉态不播动画）</summary>
@@ -226,13 +226,13 @@ namespace GIC.Battle
         private readonly Vector3[] _handCornersBuffer = new Vector3[4];
 
         private string _selectedUnitId;
-        private SkillButtonDef _aimDef;    // 瞄准中的键（同键点击循环/异键换技能的判定源，2026-09-27）
+        private SkillButtonDef _aimDef;    // 瞄准中的键（同键点击循环/异键换技能的判定源）
         private UnitView _skillVideoWarmView;
         private readonly HashSet<BattleCell> _aimCells = new HashSet<BattleCell>();
 
-        /// <summary>可选且推荐的格（_aimCells 差集=可选但不推荐；2026-09-23 拍板瞄准分色数据源：
+        /// <summary>可选且推荐的格（_aimCells 差集=可选但不推荐；瞄准分色数据源：
         /// 推荐与否见 BattlePalette 瞄准推荐色/瞄准不推荐色，不可选=无提示。推荐口径=直线技能该方向
-        /// 能命中敌人 / 移动该格实际能走到 / 单位指向全推荐 / 部署=碰撞判定链镜像（2026-09-25 拍板）</summary>
+        /// 能命中敌人 / 移动该格实际能走到 / 单位指向全推荐 / 部署=碰撞判定链镜像</summary>
         private readonly HashSet<BattleCell> _aimRecommendedCells = new HashSet<BattleCell>();
 
         // 自由角判定来源与预计命中结果；美术消费见 BattleHud.AimPresentation。
@@ -240,14 +240,14 @@ namespace GIC.Battle
         private (Vector2Int Start, Vector2Int End, Vector2Int Impact, bool HasContact) _aimLineTrace;
         private int _lineAimRevision = -1;
 
-        /// <summary>P4-C 待定落点连续位置（cm）——拖拽=盘解析落点、点击=射程钳边落点；
+        /// <summary>-C 待定落点连续位置（cm）——拖拽=盘解析落点、点击=射程钳边落点；
         /// FillAimVector/指示器优先消费（格=其含格近似）</summary>
         private Vector2Int? _pendingAimCm;
 
-        /// <summary>P4-C 点击式方向型悬停落点（cm）——方向线/落点圈跟随鼠标（钳边后）</summary>
+        /// <summary>-C 点击式方向型悬停落点（cm）——方向线/落点圈跟随鼠标（钳边后）</summary>
         private Vector2Int? _hoverAimCm;
 
-        /// <summary>预计命中竖线（2026-10-15 二轮拍板「每个预计命中单位各一条竖线」取代首版单条落点
+        /// <summary>预计命中竖线（二轮「每个预计命中单位各一条竖线」取代首版单条落点
         /// 光柱）：每命中单位一条软渐变竖光，色=该单位归属玩家色（与描边成对同色）；
         /// 集合变化时重建（RebuildAimHitLines）、ClearHighlights 销毁</summary>
         private readonly List<GameObject> _aimHitLines = new List<GameObject>();
@@ -257,18 +257,18 @@ namespace GIC.Battle
         private readonly HashSet<string> _aimHitUnitIds = new HashSet<string>();
         private readonly List<string> _aimHitIdsScratch = new List<string>();
 
-        /// <summary>瞄准待定格（2026-09-26 拍板：点可选格不再立即提交——格子变金待定、
+        /// <summary>瞄准待定格（点可选格不立即提交——格子变金待定、
         /// 可点其它可选格变更、点空白=取消技能回选中态；确认提交=顶部「完成选择」按钮）。
         /// null=无待定</summary>
         private BattleCell? _pendingAimCell;
 
-        /// <summary>瞄准待定目标单位（2026-10-05 拍板「指定单位型瞄准同格多候选重复点击轮换」+
+        /// <summary>瞄准待定目标单位（「指定单位型瞄准同格多候选重复点击轮换」+
         /// 拖动瞄准头像盘）：指定单位型技能（延奏/契约/单位指向型爆发）点格/拖动时记录具体目标，
         /// 重复点击同格轮换、头像盘悬停/松手指定；提交时优先消费（目标消失/换格残留回落
         /// FindUnitAt 旧行为）。非指定单位型恒 null（方向语义）</summary>
         private string _pendingTargetUnitId;
 
-        // ==================== 格线可读性（2026-11-10 画面增强批 A 组） ====================
+        // ==================== 格线可读性 ====================
 
         /// <summary>格线强调过渡时长（秒）：瞄准/拖动/悬停/出牌进入与退出操作态时的平滑时间。
         /// prefab 未序列化=脚本默认生效（Inspector 可调）</summary>
@@ -280,7 +280,7 @@ namespace GIC.Battle
 
 
 
-        /// <summary>拖拽自由角瞄准向量 X（千分定点——盘心→小盘位移归一；决策九十五 P4 蓝图 §4.1
+        /// <summary>拖拽自由角瞄准向量 X（千分定点——盘心→小盘位移归一；决策九十五 蓝图 §4.1
         /// 「任意角度」：取代旧十字轴量化；0=非拖拽会话/点击式——上交时 FillAimVector 回落
         /// 施法者→落点推导）</summary>
         private int _dragAimVecX;
@@ -294,14 +294,14 @@ namespace GIC.Battle
         private Vector2 _dragWheelCenterLocal;    // 大盘中心（自适应位：键心沿两轴夹进画布内，画布局部）——格子判定基准/转盘原点
         private Vector2 _dragDiscLocal;           // 小圆盘画布局部（指针贴身、夹在盘内）——瞄准解析唯一输入（对盘心取差=盘上位置）
 
-        // 拖动时临时挪到盘心的技能键（2026-09-27 拍板「拖动式使用技能时，临时把技能按钮移动到新出现的
+        // 拖动时临时挪到盘心的技能键（「拖动式使用技能时，临时把技能按钮移动到新出现的
         // 大圆盘中间位置」）：键心≠盘心（盘心自适应夹取后偏移可达百像素）——拖动会话中把控件临时挪到
         // 盘心作摇杆底座，松手/会话收口经 HideDragWheel 单点还原回槽（还原守卫幂等，只动控件不动槽——
         // 布局方案数据/槽锚点零接触）
         private RectTransform _dragMovedRect;
         private Vector2 _dragMovedOriginalPos;
 
-        // ==================== 拖动瞄准头像盘（2026-10-05 拍板：指定单位型拖动瞄准，盘内可选角色头像阵列） ====================
+        // ==================== 拖动瞄准头像盘（指定单位型拖动瞄准，盘内可选角色头像阵列） ====================
         // 候选目标头像=复用 QueueSlot 头像牌 prefab（Plate/AvatarMask/Ring 结构、raycastTarget 全关——
         // 命中测试走手动 rect 包含：拖拽中指针被 UGUI 捕获，不派发 Enter/Exit 事件）。从左往右、
         // 从上往下排列，每行每列 4 个（4×4=16）；候选超 16 缩头像变 5×5（cols=4 起、cols*cols&lt;n 递增）。
@@ -314,14 +314,14 @@ namespace GIC.Battle
         private float _dragAvatarBaseScale = 1f; // 阵列基准缩放（悬停放大除数/复位基准）
         private GameObject _avatarTilePrefab;    // QueueSlot（Resources/Prefabs/Battle/，懒加载）
 
-        // 立牌点击拾取缓冲（2026-10-05 拍板「点击立牌也能选中」——屏幕空间面片命中）
+        // 立牌点击拾取缓冲（「点击立牌也能选中」——屏幕空间面片命中）
         private readonly Vector3[] _paperdollCorners = new Vector3[4];
         private readonly Vector2[] _paperdollScreen = new Vector2[4];
 
         /// <summary>HUD 画布 RectTransform（盘位换算用；Overlay 画布世界坐标=屏幕像素）</summary>
         private RectTransform CanvasRect => _canvas != null ? (RectTransform)_canvas.transform : null;
 
-        /// <summary>P6 残留审计（docs/active/49 A1）：即时制下 RTSFlowController 每 0.5 秒广播
+        /// <summary> 残留审计（docs/active/49 A1）：即时制下 RTSFlowController 每 0.5 秒广播
         /// OnPhaseChanged(Selecting, second) 作 AI 节拍兼容事件——HUD 只在相位**真变化**时执行
         /// 提示与手牌显隐更新。</summary>
         private BattlePhase _lastHudPhase = BattlePhase.Idle;
@@ -339,7 +339,7 @@ namespace GIC.Battle
         private bool PopupOpen => _skillDetailView != null && _skillDetailView.IsOpen;
         private bool ConstellationOpen => _skillDetailView != null && _skillDetailView.IsConstellationOpen;
 
-        // ==================== N0 单人局浏览 UI 自动暂停（2026-10-13 决策六十七，docs/active/43 §10）====================
+        // ==================== N0 单人局浏览 UI 自动暂停（决策六十七，docs/active/43 §10）====================
 
         // 宿主（BattleScreen）登记的外部浏览源——战斗内「设置/退出」确认弹窗由宿主持有实例，开态经回调供本件聚合
         private Func<bool> _externalBrowseOpen;
@@ -347,7 +347,7 @@ namespace GIC.Battle
         /// <summary>登记宿主侧浏览源开态（BattleScreen.BindHud 接线：退出确认弹窗）</summary>
         internal void RegisterExternalBrowseSource(Func<bool> isOpen) => _externalBrowseOpen = isOpen;
 
-        /// <summary>浏览型 UI 聚合开态（自动暂停源）：布局编辑/退出确认（退出）/设置界面（2026-10-15
+        /// <summary>浏览型 UI 聚合开态（自动暂停源）：布局编辑/退出确认（退出）/设置界面（
         /// 战斗内设置钮批——UIManager 池化面板开态）/手牌卡详情（含全部
         /// 数据面板）/技能详情弹窗——Update 每帧重估写入 session.SelectTimerPaused，打开期间持续保持
         /// （跨阶段边界自洽：设置开着进选择阶段=倒计时冻结不偷跑）；单人局门控在 BattleSession 侧</summary>
@@ -368,13 +368,13 @@ namespace GIC.Battle
             _board = board;
             _camera = camera;
             _onCloseBattle = onCloseBattle;
-            // 本端玩家身份（2026-10-11 联机批）：联机=房间分配的 PlayerID（connectionId）；
-            // 本地双开/调试直开（无房间名册）回落 P1
+            // 本端玩家身份（联机批）：联机=房间分配的 PlayerID（connectionId）；
+            // 本地双开/调试直开（无房间名册）回落 
             _myPlayerId = session.LocalPlayerId;
 
-            ResolveHudReferences(); // prefab 寻址接线（结构=BattleHud.prefab，2026-09-22 prefab 化）
+            ResolveHudReferences(); // prefab 寻址接线（结构=BattleHud.prefab，prefab 化）
 
-            // 布局系统（2026-09-21）：运行时 AddComponent 不走场景注入扫描——手动注入取 SaveManager；
+            // 布局系统：运行时 AddComponent 不走场景注入扫描——手动注入取 SaveManager；
             // 建盘完成后按存档激活方案应用布局（-1/空槽=默认）
             Wargame.Instance.Context.Inject(this);
             InitMyResourceChipIcons(); // B6d：chip 图标走 [Autowired] ItemConfig——必须在注入后初始化（寻址阶段为 null）
@@ -386,14 +386,14 @@ namespace GIC.Battle
             _session.Player.SetPlayerColorOf(pid => BattlePlayerColors.Resolve(_session, _myPlayerId, pid));
             // 建场前注入：血条、立牌外纸边和脚下选中弧光共用底色；底座本身不变。
             _session.Player.SetHpBarColorOf(HpBarColorOf);
-            // 相位/计时经 BattleSession 门面（2026-10-11 联机批）：host/本地=RTSFlowController、
-            // LAN client=消息派生——HUD 不再直接触 Flow（客户端 Flow=null）。
-            // P4 即时制（2026-11-04）：选择倒计时已退役（RTSFlowController 无倒计时语义）——
+            // 相位/计时经 BattleSession 门面（联机批）：host/本地=RTSFlowController、
+            // LAN client=消息派生——HUD 不直接触 Flow（客户端 Flow=null）。
+            // 即时制：选择倒计时（RTSFlowController 无倒计时语义）——
             // OnSelectTimerExpired 订阅随超时自动确认链一并退役
             _session.OnPhaseChanged += OnPhaseChanged;
             if (_session.Flow != null) _session.Flow.OnPointDeploymentResolved += OnPointDeploymentResolved;
 
-            // 头顶 Buff 图标批（2026-10-06）接线：来源玩家色解析器（本端视角单源）+ 相机缩放源
+            // 头顶 Buff 图标批接线：来源玩家色解析器（本端视角单源）+ 相机缩放源
             // （放大=半速率跟随、缩小=下限不缩）——层侧每帧/重建时消费；Bind 先于建场亦安全（懒取值）
             var bars = _session.Player.OverheadBars;
             if (bars != null)
@@ -428,7 +428,7 @@ namespace GIC.Battle
             return view.OwnerTeam == MyTeam ? Palette.血条三色_队友 : Palette.血条三色_敌方;
         }
 
-        /// <summary>头顶 Buff 图标描环=来源单位所属玩家色（2026-10-06 拍板「框的颜色采用来源单位所属
+        /// <summary>头顶 Buff 图标描环=来源单位所属玩家色（「框的颜色采用来源单位所属
         /// 玩家色」）：unitId→快照 playerId→BattlePlayerColors 本端视角解析——与快捷面板/执行预览
         /// 头像描环同口径单源；来源单位不在快照（理论不可达）回落敌方主色（Resolve 空参语义）</summary>
         private Color OverheadBuffSourceColor(string unitId)
@@ -475,8 +475,8 @@ namespace GIC.Battle
             if (_aimRecommendedMaterial != null) Destroy(_aimRecommendedMaterial);
             if (_aimNotRecommendedMaterial != null) Destroy(_aimNotRecommendedMaterial);
             if (_aimPendingMaterial != null) Destroy(_aimPendingMaterial);
-            if (_aimHoverMaterial != null) Destroy(_aimHoverMaterial); // 悬停提亮材质（2026-10-06）
-            foreach (var kv in _aimHitLineMats)                        // 命中竖线材质（2026-10-15 二轮；单光柱方案已废随字段删除）
+            if (_aimHoverMaterial != null) Destroy(_aimHoverMaterial); // 悬停提亮材质
+            foreach (var kv in _aimHitLineMats)                        // 命中竖线材质（二轮；单光柱方案已废随字段删除）
                 if (kv.Value != null) Destroy(kv.Value);
             _aimHitLineMats.Clear();
             _aimIndicator?.Dispose();
@@ -497,7 +497,7 @@ namespace GIC.Battle
 
         private void OnPhaseChanged(BattlePhase phase, int turn)
         {
-            // P6 残留审计（docs/active/49 A1）：即时制复用相位事件承载 AI 节拍（每 0.5 秒一次），
+            // 残留审计（docs/active/49 A1）：即时制复用相位事件承载 AI 节拍（每 0.5 秒一次），
             // 同一相位会被重复广播——副作用只在相位真变化时执行一次。
             if (phase == _lastHudPhase) return;
             _lastHudPhase = phase;
@@ -541,12 +541,12 @@ namespace GIC.Battle
 
         private Coroutine _handFadeRoutine;
 
-        /// <summary>执行预览组件（2026-10-04 下移贴底+自定义布局批起=Slots/preview 槽内烘焙实例；
+        /// <summary>执行预览组件（下移贴底+自定义布局批起=Slots/preview 槽内烘焙实例；
         /// 布局编辑模式占位行=BattleExecutionPreview.Show/HideLayoutPlaceholder）</summary>
         private void Update()
         {
             // 防快捷键双触发：UGUI 选中件把 Space/Enter 当 Submit 重发 onClick（KeyBindingSettingItem 同款坑）——
-            // 战斗 HUD 无键盘导航、选中态无用途，每帧清空（2026-09-26 空格快捷键接线）
+            // 战斗 HUD 无键盘导航、选中态无用途，每帧清空（空格快捷键接线）
             if (EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null && !TextEntryFocused())
                 EventSystem.current.SetSelectedGameObject(null);
 
@@ -576,9 +576,9 @@ namespace GIC.Battle
                     && _lineAimRevision != _session.Flow.ConfirmedRevision)
                     UpdateAimPreviewFx();
             }
-            UpdateGridEmphasis(); // 2026-11-10 画面增强批：格线常态极弱、操作期提亮
+            UpdateGridEmphasis(); //：格线常态极弱、操作期提亮
             UpdateAimHitLineAnimation();
-            UpdateSelectMarkerFog(); // 迷雾批 2026-10-17：选中的敌方单位走进迷雾——选中弧光随隐
+            UpdateSelectMarkerFog(); //：选中的敌方单位走进迷雾——选中弧光随隐
 
             // 命座选择期间才显示完成按钮；进入部署选点后仍由棋盘确定落点。
             if (_session == null) return;
@@ -625,7 +625,7 @@ namespace GIC.Battle
                 && view != null && view.isActiveAndEnabled && !view.IsFogHidden && !view.IsDimensionHidden ? view : null;
         }
 
-        // ==================== P4-D 技能 CD 转圈（决策九十五蓝图 §7「CD 转圈+剩余秒数」） ====================
+        // ==================== -D 技能 CD 转圈（决策九十五蓝图 §7「CD 转圈+剩余秒数」） ====================
 
         private void UpdateSkillCooldowns()
         {
@@ -746,14 +746,14 @@ namespace GIC.Battle
             return rotated && rebuild;
         }
 
-        // PhaseKey 已退役（2026-11-04 决策九十五 P4：回合中枢/阶段徽章随回合数显示退役）
+        // PhaseKey （决策九十五：回合中枢/阶段徽章随回合数显示退役）
 
         // ==================== 手牌与部署瞄准（B6c） ====================
 
         /// <summary>重建手牌卡（B6c：复用项目唯一卡牌形态 Card.prefab——策略链渲染卡面/名/星；
         /// 外层 wrapper 承点击（卡内 raycast 全关防拦截），费用角标为手牌语义叠加层。
         /// 每选择阶段头随快照重建（Card 淡入被 OnlyDisplay 跳过，无闪烁）。
-        /// 2026-09-23 审查 R1：滚动壳（HandCards→HandScroll→HandViewport→HandContent 四层）上移
+        /// 审查 R1：滚动壳（HandCards→HandScroll→HandViewport→HandContent 四层）上移
         /// BattleHud.prefab 的 hand 槽内——本方法只建卡条目；壳寻址=ResolveMiscWidgets，缺失已 Warn</summary>
         private void RebuildHandCards(IReadOnlyList<HandCard> hand, bool rotated, PendingPurchaseFlight pendingPurchase)
         {
@@ -811,13 +811,13 @@ namespace GIC.Battle
                 return;
             }
 
-            // 单位配置=[Autowired] 注入（Y10），不再 Resources.Load
+            // 单位配置=[Autowired] 注入（Y10），不 Resources.Load
             // 手牌规格=Card.prefab 原生 160×240（保持收藏卡原比例，与背包同款）
             float cardWidth = 手牌卡宽, gap = 手牌卡间距; // 规格常量归手牌拖拽分件单源（决策五十四）
             float rowWidth = Mathf.Max(0, count * cardWidth + (count - 1) * gap);
             // content 宽恒=行宽+左右边距 60（**勿夹到视口宽**——窄于视口才有 Elastic 拖程，
             // "1 张卡也能滑动"；宽于视口=正常滚动），卡排相对 content 中心对称排；
-            // 高=手牌窗口高+底裕（2026-10-19 窗口顶加高防裁角标，行顶距=手牌行顶距单源）
+            // 高=手牌窗口高+底裕（窗口顶加高防裁角标，行顶距=手牌行顶距单源）
             _handContent.sizeDelta = new Vector2(rowWidth + 120f, 手牌窗口高 + 手牌内容底裕量);
             _handContent.anchoredPosition = Vector2.zero; // 手牌行在槽内居中（槽宽=行宽，右缘由布局组锚定在炼金台左侧）
             if (_handCardsRect != null) _handCardsRect.sizeDelta = new Vector2(rowWidth, 手牌窗口高);
@@ -825,7 +825,7 @@ namespace GIC.Battle
             int builtIndex = 0; // 实铺序（无配置条目跳过不留洞——拖拽槽位公式同源，决策五十四）
             for (int i = 0; i < count; i++)
             {
-                // 手牌条目（2026-09-25 拍板「获得卡片」统一）：卡+持有数量一等属性——
+                // 手牌条目（「获得卡片」统一）：卡+持有数量一等属性——
                 // 普通/角色卡 count=局内真源（开局=备战数）；货币物品牌 count=资源池镜像
                 // （发放/消耗经资源命令链即刷角标，RefreshHandCurrencyCards）
                 var handEntry = orderedEntries[i];
@@ -868,7 +868,7 @@ namespace GIC.Battle
                 hit.color = Color.clear;
                 hit.raycastTarget = true;
 
-                // 卡牌本体（唯一形态复用；保持 prefab 原生 160×240 居中——勿 stretch 压扁，2026-09-22 目检实证）
+                // 卡牌本体（唯一形态复用；保持 prefab 原生 160×240 居中——勿 stretch 压扁）
                 var cardGo = Instantiate(_handCardPrefab, wrapperGo.transform, false);
                 var cardRt = cardGo.GetComponent<RectTransform>();
                 cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -919,13 +919,13 @@ namespace GIC.Battle
                     durText.text = handEntry.durability.ToString();
                 }
 
-                // 部署费角标已并入 Card.prefab 卡面（2026-10-19：左上角摩拉币外探+白字，
-                // UnitCardViewStrategy 统一填值——手牌不再叠加运行时右下金数字，三端观感一致）
+                // 部署费角标已并入 Card.prefab 卡面（左上角摩拉币外探+白字，
+                // UnitCardViewStrategy 统一填值——手牌不叠加运行时右下金数字，三端观感一致）
 
                 var btn = wrapperGo.AddComponent<UnityEngine.UI.Button>();
                 btn.targetGraphic = hit;
-                // 打出=拖拽专属（决策五十四，拍板「当前只是点一下就算打出，非常low」）：点击=开卡牌详情
-                // 面板（2026-10-10 拍板「点击手牌时，应当弹出卡牌详情面板」，分件 OnHandCardClicked）
+                // 打出=拖拽专属（决策五十四，「当前只是点一下就算打出，非常low」）：点击=开卡牌详情
+                // 面板（「点击手牌时，应当弹出卡牌详情面板」，分件 OnHandCardClicked）
                 var capturedKey = HandEntryKey(handEntry); // 装备条目键含实例耐久（决策八十一）
                 btn.onClick.AddListener(() => OnHandCardClicked(capturedKey));
                 AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value,
@@ -943,7 +943,7 @@ namespace GIC.Battle
             if (oldCount == 0) ApplyBottomLayoutNow();
             else RebuildBottomLayout();
             WriteBackHandDisplayOrder(); // 显示序缓存=本次实铺序（剪除已不存在的键；拖拽重排经此跨重建保持）
-            RefreshHandCardPlayStates(); // 打出条件变暗初刷（后续随资源链/快照刷新，2026-10-23）
+            RefreshHandCardPlayStates(); // 打出条件变暗初刷（后续随资源链/快照刷新）
         }
 
         /// <summary>通过手牌预检后，升命等待确认，其他角色和建筑进入部署瞄准。</summary>
@@ -983,9 +983,9 @@ namespace GIC.Battle
             if (entry.HasFreeDeploy || !entry.IsUnit) card.部署费角标.SetActive(false);
         }
 
-        // ==================== 手牌下沉（2026-09-26 拍板：默认沉半张避让视野，鼠标接近热区才上移） ====================
+        // ==================== 手牌下沉（默认沉半张避让视野，鼠标接近热区才上移） ====================
 
-        /// <summary>手牌下沉热区轮询+升降动画（每帧 Update 顶部调用）——**2026-10-04 拍板「不需要
+        /// <summary>手牌下沉热区轮询+升降动画（每帧 Update 顶部调用）——**「不需要
         /// 自动降下了，暂时移除这个功能」：手牌自动下沉开关默认关=手牌恒升起态**（开关在「手牌下沉」
         /// 段首位，恢复勾选即复原，本方法其余链路原样保留）：
         /// 指针入热区（HandCards 矩形四向外扩）=全升，出区=沉「半张卡到画布底缘下」；
@@ -997,7 +997,7 @@ namespace GIC.Battle
             if (_handCardsRect == null || _canvas == null) return;
             if (!手牌自动下沉)
             {
-                // 功能暂停（2026-10-04 拍板「暂时移除」）：手牌恒升起态。
+                // 功能暂停（「暂时移除」）：手牌恒升起态。
                 // 注意：HandCards 位置现由 HandCluster 布局组驱动，此处不得写 anchoredPosition（会与布局组打架）。
                 _handSinkCanvas = 0f;
                 return;
@@ -1009,12 +1009,12 @@ namespace GIC.Battle
             if (_layoutByKey.TryGetValue("hand", out var handDef) && handDef.slot != null)
                 slotScale = Mathf.Max(0.01f, Mathf.Abs(handDef.slot.localScale.y));
 
-            // 手牌壳缩放（2026-10-04 拍板「手牌的大小，缩小30%」：HandCards 烘焙 0.7——卡牌/间距/
+            // 手牌壳缩放（「手牌的大小，缩小30%」：HandCards 烘焙 0.7——卡牌/间距/
             // 字体/点击区整壳等比缩小，pivot 底边=卡底线不动；下沉换算须乘壳缩放，半卡=局部量）
             float handScale = Mathf.Max(0.01f, Mathf.Abs(_handCardsRect.localScale.y));
 
             // 升起态底缘（距画布底缘，画布单位）：现底缘＋已应用的下沉量（首帧 anchoredPosition 尚为 0
-            // 即升起位，恒等式自然成立）；半卡视觉量=120×槽缩放×壳缩放（HandCards 壳 0.7，2026-10-04 手牌缩小批）
+            // 即升起位，恒等式自然成立）；半卡视觉量=120×槽缩放×壳缩放（HandCards 壳 0.7，手牌缩小批）
             float currentBottom = HandCardsBottomFromCanvasBottom(canvasRt);
             float risenBottom = currentBottom + Mathf.Max(0f, _handSinkCanvas);
 
@@ -1056,9 +1056,9 @@ namespace GIC.Battle
             return local.x >= min.x && local.x <= max.x && local.y >= min.y && local.y <= max.y;
         }
 
-        /// <summary>进入使用物品瞄准（拖出可打出物品牌，2026-10-16 首个可打出物品批）：可选格=我方
+        /// <summary>进入使用物品瞄准（拖出可打出物品牌，首个可打出物品批）：可选格=我方
         /// 存活**非建筑**单位所在格（TeamType 口径同延奏域与 Host UseItemExecutor 校验——2v2 含队友
-        /// 单位、尸体不可饮用、建筑不可饮用——2026-10-16 报障修复「不可为建筑单位」；同格建筑+角色
+        /// 单位、尸体不可饮用、建筑不可饮用——报障修复「不可为建筑单位」；同格建筑+角色
         /// 共存时该格仍可选，域按单位收非按格收）。交互复用延奏精确选人（IsCurrentAimUnitTargeted
         /// 物品分支）：点格=同格多候选轮换+precise 立牌直选、待定目标描边、「完成选择」=确认提交
         /// （SubmitAim 物品分支单出口）、拖回手牌区/点非可选格/取消钮/阶段切换=反悔弹回（ExitAiming
@@ -1081,7 +1081,7 @@ namespace GIC.Battle
             SetTip("Battle_TipAimItemUse"); // 饮用瞄准专属提示
         }
 
-        /// <summary>进入装备物品瞄准（装备批 2026-10-18 拍板「和打出食物一样，需要精确指定」）：武器/
+        /// <summary>进入装备物品瞄准（装备批 「和打出食物一样，需要精确指定」）：武器/
         /// 配件拖出出牌区进本会话。可选格=**可装备**的我方存活非建筑单位所在格（**决策八十一补充耐久
         /// 语义**：有空槽〔武器=weaponItem==0、配件=槽位表含零位〕∨ 已装备该物品且耐久未满〔补充
         /// 耐久目标——满耐久持有者不入选〕；快照槽位表单源；TeamType 口径同饮用域〔2v2 含队友单位；
@@ -1108,7 +1108,7 @@ namespace GIC.Battle
             SetTip("Battle_TipAimEquip"); // 装备瞄准专属提示
         }
 
-        /// <summary>我方核心位置（部署半径圆心）。协议核心 Unit 化（2026-09-29 拍板）：真源=快照里的
+        /// <summary>我方核心位置（部署半径圆心）。协议核心 Unit 化：真源=快照里的
         /// 我方核心单位位置（与 Host GetCorePosition 同源语义）；防御回落=出生区中心代理→我方任一单位位</summary>
         private BattleCell FindMyCorePosition(BattleSnapshot snapshot)
         {
@@ -1120,7 +1120,7 @@ namespace GIC.Battle
             var centers = AimMap.spawnCenters;
             if (centers != null && centers.Count > 0)
             {
-                // 我方=P1（本地 1v1 惯例，BattleScreen 装配 i==0→TeamType.A 同序）
+                // 我方=（本地 1v1 惯例，BattleScreen 装配 i==0→TeamType.A 同序）
                 return centers[0];
             }
             return snapshot?.units.FirstOrDefault(u => u.playerId == _myPlayerId)?.position ?? BattleCell.zero;
@@ -1152,13 +1152,13 @@ namespace GIC.Battle
                 return;
             }
 
-            // 点击拾取升级（2026-10-05 拍板「点立牌也能选中，点击立牌/所在地面/底座圆盘同规」）：
+            // 点击拾取升级（「点立牌也能选中，点击立牌/所在地面/底座圆盘同规」）：
             // 立牌=55° 后仰的悬空面片，平面取格会把立牌上的点击解析到身后格（视差 §86 同族）——
             // 先做屏幕空间面片命中（多立牌重叠取离相机最近者），命中则点击目标=该单位及其所在格；
-            // 未命中回落地面取格（底座圆盘/地面=原路径，选中开放任意单位语义不变——2026-09-26 拍板：
+            // 未命中回落地面取格（底座圆盘/地面=原路径，选中开放任意单位语义不变——：
             // 含敌人/低级单位，行动拦截在提交时轻提示；同格多单位己方优先）。
             // 尸体立牌同样参与命中（悬空面片必须命中其格——复苏瞄准点尸体立牌的精确指定）。
-            // 2026-10-06 追拍「尸体也能点选查看」：选中态尸体 precise 不再落空——尸体可选中
+            // 「尸体也能点选查看」：选中态尸体 precise 不落空——尸体可选中
             // （技能盘/详情/描边全开=查看语义，提交防线 toast+Host 权威校验照旧兜底，同敌方查看态）；
             // 瞄准态 precise 由 HandleAimTap 候选域校验收编（复苏型爆发含尸体、延奏/契约域外 precise
             // 视同未点）
@@ -1171,14 +1171,14 @@ namespace GIC.Battle
             switch (_state)
             {
                 case HudState.Aiming:
-                    // P4-C 自由角域放开（决策九十五蓝图 §4.1）：方向型/移动=点板内任意格即放
+                    // -C 自由角域放开（决策九十五蓝图 §4.1）：方向型/移动=点板内任意格即放
                     //（技能射程外钳到射程圆边、移动不限距走点）；其余域=原可选格判定
                     //（单位指向/自施放/部署/物品/装备）
                     bool freeDomain = IsFreeAngleAim();
                     RefreshLiveAimCells(snapshot);
                     if (targetInBounds && (freeDomain || _aimCells.Contains(targetCell)))
                     {
-                        // P4-C 自由角：方向型/移动的点击落点=板面精确 cm（射程钳边；移动不限距）——
+                        // -C 自由角：方向型/移动的点击落点=板面精确 cm（射程钳边；移动不限距）——
                         // 立牌命中（precise）保持格语义（点敌立牌=朝该向）；钳边落点含格无 tile=回落原格
                         if (_aimLinePreview != null)
                         {
@@ -1205,7 +1205,7 @@ namespace GIC.Battle
                             else _pendingAimCm = null;
                         }
                         HandleAimTap(targetCell, precise, snapshot);
-                        // 落格轻提示（2026-09-29 追拍）：不可操作技能（敌方/眷属）、已定死或资源
+                        // 落格轻提示：不可操作技能（敌方/眷属）、已定死或资源
                         // 不足时立即提示「不会执行」，防玩家选了却不知为何没被执行；金格照常显示
                         NotifySelectionBlocked();
                         return;
@@ -1216,7 +1216,7 @@ namespace GIC.Battle
 
                 case HudState.UnitSelected:
                     if (PopupOpen) { ClosePopup(); return; }          // 情况②：面板开着点外部=收面板（选中保持）
-                    // 2026-10-05 拍板：同格多单位重复点击轮换下一个；精确点到非当前选中的立牌直接选它；
+                    //：同格多单位重复点击轮换下一个；精确点到非当前选中的立牌直接选它；
                     // 点空白=取消选中
                     HandleSelectionTap(targetCell, precise, snapshot, deselectOnEmpty: true);
                     return;
@@ -1227,7 +1227,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>屏幕空间立牌命中（2026-10-05 拍板「点击立牌也能选中」）：遍历全部立牌视图，
+        /// <summary>屏幕空间立牌命中（「点击立牌也能选中」）：遍历全部立牌视图，
         /// 当前激活面片四角投影成屏幕四边形、指针在内=命中；多立牌重叠取离相机最近者
         /// （前排先被点中）。**尸体立牌同参与命中**（悬空面片必须命中其格——复苏瞄准点尸体立牌
         /// 的精确指定；尸体可不可选由消费方按状态分流，见 OnBoardTap）</summary>
@@ -1287,10 +1287,10 @@ namespace GIC.Battle
             return minC >= -1f || maxC <= 1f;
         }
 
-        /// <summary>选中态点击（2026-10-05 拍板：立牌/地面/底座圆盘同规+同格轮换；2026-10-06 追拍
+        /// <summary>选中态点击（立牌/地面/底座圆盘同规+同格轮换；
         /// 「尸体也能点选查看」）。precise=立牌精确指到的单位（可空，含尸体）。序=己方活体 → 队友
         /// 活体 → 敌方活体 → 尸体垫底（己方优先与旧 FindUnitAt(Mine) 兼容，队友插入使 2v2 队友
-        /// 单位可选中——2026-09-26 拍板「任意单位可选中」补全）：
+        /// 单位可选中——「任意单位可选中」补全）：
         /// ① 精确点到其它立牌 → 直接选它；重复点当前可操控角色的立牌 → 尝试自延奏；
         /// ② 其余重复点格 → 轮换到该格下一个单位（活体轮尽轮到尸体）；
         /// ③ 其余 → 按序选首个。格上无单位：deselectOnEmpty 决定点空白=取消选中（UnitSelected）或无操作（Idle）</summary>
@@ -1325,7 +1325,7 @@ namespace GIC.Battle
         }
 
         /// <summary>该格的可选中单位，序=己方活体 → 队友活体 → 敌方活体 → 尸体垫底（各段快照序内
-        /// 保序）。2026-10-06 追拍「尸体也能点选查看」：尸体入轮换序（点尸体格不再=取消选中）；
+        /// 保序）。「尸体也能点选查看」：尸体入轮换序（点尸体格不=取消选中）；
         /// 垫底=活体优先（默认选中目标仍是活体），精确点尸体立牌则直接选尸体（HandleSelectionTap
         /// precise 优先）。瞄准候选域（CollectAimTargets）与本序独立——延奏/契约仍只活体</summary>
         private List<UnitState> UnitsAtCellOrdered(BattleSnapshot snapshot, BattleCell cell)
@@ -1333,7 +1333,7 @@ namespace GIC.Battle
             var result = new List<UnitState>();
             foreach (var side in new[] { UnitSide.Mine, UnitSide.MyTeam, UnitSide.Enemy })
             {
-                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移）
+                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（迁移）
                 {
                     if (u.isCorpse != 0) continue; // 灵魂不可选不可查看（决策九十一：已随 MainWorldUnits 收口）
                     if (u.position.x != cell.x || u.position.y != cell.y) continue;
@@ -1341,12 +1341,12 @@ namespace GIC.Battle
                         : side == UnitSide.MyTeam ? ((TeamType)u.team == MyTeam && u.playerId != _myPlayerId)
                         : (TeamType)u.team != MyTeam;
                     if (!pick) continue;
-                    // 迷雾批（2026-10-17）：同格查看列表滤迷雾内敌方（立牌已隐，点格不应还能翻到）
+                    //：同格查看列表滤迷雾内敌方（立牌已隐，点格不应还能翻到）
                     if (!FogVisible(u)) continue;
                     result.Add(u);
                 }
             }
-            foreach (var u in snapshot.MainWorldUnits()) // 尸体垫底段（不分敌我——查看语义无优先级需求；②④迁移）
+            foreach (var u in snapshot.MainWorldUnits()) // 尸体垫底段（不分敌我——查看语义无优先级需求；迁移）
             {
                 if (u.isCorpse == 0) continue; // 灵魂永不入查看域=维度隔离收口（决策九十一）
                 if (u.position.x != cell.x || u.position.y != cell.y) continue;
@@ -1356,10 +1356,10 @@ namespace GIC.Battle
             return result;
         }
 
-        // ==================== 指定单位型瞄准目标（2026-10-05 拍板：同格多候选重复点击轮换+拖动瞄准头像盘） ====================
+        // ==================== 指定单位型瞄准目标（同格多候选重复点击轮换+拖动瞄准头像盘） ====================
 
         /// <summary>当前瞄准是否指定单位型（延奏/契约/单位指向型爆发——IsUnitTargeted 单源；
-        /// 使用物品会话=同构精确选人——2026-10-16 报障修复「打出物品需要和延奏一样精确的选择某个
+        /// 使用物品会话=同构精确选人——报障修复「打出物品需要和延奏一样精确的选择某个
         /// 角色」：同格多候选点击轮换+立牌 precise 直选+待定目标描边全链复用，域=CollectAimTargets
         /// 物品分支）；部署瞄准（_aimDef=null 且 _itemUseAimItem=0）与方向型/自施放恒 false</summary>
         private bool IsCurrentAimUnitTargeted()
@@ -1372,18 +1372,18 @@ namespace GIC.Battle
         }
 
         /// <summary>瞄准目标域枚举（与 ComputeAimCells 同域同序单源——caster 队伍口径；查看敌方单位时
-        /// 目标域随施法者视角，2026-09-26 拍板）：延奏=施法者队伍存活；契约=敌队存活；
+        /// 目标域随施法者视角）：延奏=施法者队伍存活；契约=敌队存活；
         /// 单位指向型爆发=施法者队伍**含尸体**（复苏目标，docs/05 §5.4 例外条款）。
         /// cell=null 全域（头像盘/高亮格生成）；非空=该格候选（点格轮换）。序=快照序（轮换确定性）</summary>
         private void CollectAimTargets(BattleSnapshot snapshot, BattleCell? cell, List<UnitState> into)
         {
-            // 使用物品分支（2026-10-16 报障修复）：目标域=我方存活**非建筑**单位（用户拍板「不可为
+            // 使用物品分支（报障修复）：目标域=我方存活**非建筑**单位（「不可为
             // 建筑单位」——给建筑喂物品无意义；TeamType 口径同延奏域——2v2 含队友单位；尸体不可饮用）。
             // 独立于下方技能 caster 域（物品无施法者）。precise 域校验随域自动排除建筑——点建筑立牌
             // 视同未点，同延奏点尸体立牌先例。
             if (_itemUseAimItem != 0)
             {
-                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移）
+                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（迁移）
                 {
                     if (u.isCorpse != 0) continue; // 灵魂不可饮用（决策九十一：已随 MainWorldUnits 收口）
                     if ((TeamType)u.team != MyTeam) continue;
@@ -1394,15 +1394,15 @@ namespace GIC.Battle
                 }
                 return;
             }
-            // 装备物品分支（装备批 2026-10-18；决策八十一补充耐久域）：目标域=**可装备**的我方存活
+            // 装备物品分支（装备批；决策八十一补充耐久域）：目标域=**可装备**的我方存活
             // 非建筑单位——有空槽 ∨ 已装备该物品且耐久未满（补充耐久目标；同物永不双槽=持有恒走
             // 补充路径，满耐久/持有他物槽满不入选=不可点的空反馈，免提交后被 Host 拒）。物品种类经
             // _itemConfig 单源判定（EquipTargetQualifies 单出口）
             if (_equipAimItem != 0)
             {
-                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移）
+                foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（迁移）
                 {
-                    if (u.isCorpse != 0) continue; // 灵魂不可装备（决策九十一：已随 MainWorldUnits 收口+无装备拍板）
+                    if (u.isCorpse != 0) continue; // 灵魂不可装备（决策九十一：已随 MainWorldUnits 收口+无装备）
                     if ((TeamType)u.team != MyTeam) continue;
                     if (IsBuildingUnitState(u)) continue;
                     if (!EquipTargetQualifies(u, _equipAimItem)) continue;
@@ -1416,17 +1416,17 @@ namespace GIC.Battle
             if (skillData?.IsUnitTargeted() != true) return;
             var sel = snapshot.units.FirstOrDefault(u => u.unitId == _selectedUnitId);
             if (sel == null) return;
-            foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移：灵魂排除=维度隔离，延奏/契约全拒）
+            foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（迁移：灵魂排除=维度隔离，延奏/契约全拒）
             {
                 if (cell.HasValue && (u.position.x != cell.Value.x || u.position.y != cell.Value.y)) continue;
                 if (IsSkillAimTarget(skillData, sel, u)) into.Add(u);
             }
         }
 
-        /// <summary>瞄准态点击可选格——**P4 点击即放**（决策九十五，蓝图 §4.1「点击式=英雄联盟：点
-        /// 目标点/目标单位即放」——取代 2026-09-26 待定制；**同格多候选轮换交互退役**，精确指定=
+        /// <summary>瞄准态点击可选格——** 点击即放**（决策九十五，蓝图 §4.1「点击式=英雄联盟：点
+        /// 目标点/目标单位即放」——取代 待定制；**同格多候选轮换交互退役**，精确指定=
         /// 点立牌 precise 直选〔复苏爆发点尸体立牌=直选尸体〕；防线/资源拦截=SubmitAim false 保持
-        /// 瞄准态可再点）。装备瞄准点空域反馈（决策八十一追拍）保留在拦截路径</summary>
+        /// 瞄准态可再点）。装备瞄准点空域反馈（决策八十一）保留在拦截路径</summary>
         private void HandleAimTap(BattleCell cell, UnitState precise, BattleSnapshot snapshot)
         {
             if (IsCurrentAimUnitTargeted())
@@ -1496,7 +1496,7 @@ namespace GIC.Battle
             RefreshOutlines();
         }
 
-        /// <summary>提交时刻待定目标解析（2026-10-05）：_pendingTargetUnitId 仍在待定格上才有效
+        /// <summary>提交时刻待定目标解析：_pendingTargetUnitId 仍在待定格上才有效
         /// （目标当拍死亡/换格残留由快照对账拦下），有效则优先于格上按域找（FindUnitAt 旧行为回落）</summary>
         private UnitState ResolvePendingTarget(BattleSnapshot snapshot, BattleCell cell)
         {
@@ -1510,11 +1510,11 @@ namespace GIC.Battle
             return u;
         }
 
-        // ==================== 选中/待定目标描边（2026-10-05 拍板「选中时立牌加描边，颜色=所属玩家色」） ====================
+        // ==================== 选中/待定目标描边（「选中时立牌加描边，颜色=所属玩家色」） ====================
 
         /// <summary>描边统一收口（全量遍历按幂等开关写，≤70 单位低频调用）：三个槽各至多一组——
         /// ① 选中单位（瞄准态选中仍在=描边保持）；② 指定单位型瞄准的待定目标（点击轮换/头像盘悬停
-        /// 的目标反馈）；③ 直线技能活动方向的预计命中单位（2026-10-15 拍板「对预计有效单位高亮
+        /// 的目标反馈）；③ 直线技能活动方向的预计命中单位（「对预计有效单位高亮
         /// 描边，复用现有描边」——数据源=_aimHitUnitIds，UpdateAimHitPreview 单点维护）。
         /// 只提亮现有外纸边；不换色相、不改线宽。</summary>
         private void RefreshOutlines()
@@ -1553,14 +1553,14 @@ namespace GIC.Battle
             return true;
         }
 
-        /// <summary>单位侧向（2026-09-25 三轮审查 C2）：Mine=操控权归属（playerId）、
+        /// <summary>单位侧向（三轮审查 C2）：Mine=操控权归属（playerId）、
         /// MyTeam/Enemy=阵营判定（TeamType）——三个语义勿再用 playerId 比较敌我</summary>
         private enum UnitSide { Mine, MyTeam, Enemy }
 
         private UnitState FindUnitAt(BattleSnapshot snapshot, BattleCell cell, UnitSide side,
             bool includeCorpses = false)
         {
-            foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（②④迁移）
+            foreach (var u in snapshot.MainWorldUnits()) // 主世界域单源（迁移）
             {
                 if (u.isCorpse != 0 && !includeCorpses) continue; // 尸体默认不可选（单位指向型爆发例外——复苏目标）；灵魂排除=维度隔离收口
                 if (u.position.x != cell.x || u.position.y != cell.y) continue;
@@ -1569,7 +1569,7 @@ namespace GIC.Battle
                 else if (side == UnitSide.MyTeam) pick = (TeamType)u.team == MyTeam;  // 我军（2v2 含队友单位）
                 else pick = (TeamType)u.team != MyTeam;                               // 敌军
                 if (!pick) continue;
-                // 迷雾批（2026-10-17，拍板 D4 单位类零泄露）：点格选敌——迷雾内敌方不可中
+                // （D4 单位类零泄露）：点格选敌——迷雾内敌方不可中
                 //（渲染器已禁=立牌 precise 直选天然失效，此处补点格路径）
                 if (!FogVisible(u)) continue;
                 return u;
@@ -1595,7 +1595,7 @@ namespace GIC.Battle
             RefreshSkillButtons();
             ShowSelectMarker(unitId);
             RefreshOutlines(); // 提亮选中描边（ExitAiming 已随收口刷过一次）
-            UpdateQuickSelectionHighlight(); // 快捷面板行高亮随选中即时刷新（2026-10-06）
+            UpdateQuickSelectionHighlight(); // 快捷面板行高亮随选中即时刷新
             SetTip("Battle_TipUnitSelected");
             SubmitCharacterSwitch(unitId);
         }
@@ -1611,8 +1611,8 @@ namespace GIC.Battle
             ClosePopup();
             HideSelectMarker();
             ApplyStateVisibility();
-            RefreshOutlines(); // 选中/目标描边随选中一并清（2026-10-05）
-            UpdateQuickSelectionHighlight(); // 快捷面板行高亮随取消选中即时清（2026-10-06）
+            RefreshOutlines(); // 选中/目标描边随选中一并清
+            UpdateQuickSelectionHighlight(); // 快捷面板行高亮随取消选中即时清
             SetTip("Battle_TipSelect");
         }
 
@@ -1623,8 +1623,8 @@ namespace GIC.Battle
             _aimDef = def;
             _state = HudState.Aiming;
             _pendingAimCell = null; // 新瞄准会话待定清零
-            _pendingTargetUnitId = null; // 待定目标随会话清零（2026-10-05 指定单位型轮换）
-            _pendingAimCm = null; // P4-C 连续落点随会话清（新会话无落点）
+            _pendingTargetUnitId = null; // 待定目标随会话清零（指定单位型轮换）
+            _pendingAimCm = null; // -C 连续落点随会话清（新会话无落点）
             SetAimSelectRing(def, true);
             ClosePopup();
             CloseHandCardDetail(); // 手牌卡详情让位瞄准视线
@@ -1668,7 +1668,7 @@ namespace GIC.Battle
                 && !data.IsSelfCast();
         }
 
-        /// <summary>地脉视角=纯观察（决策九十一，2026-10-25）：一切瞄准/打出交互入口先自动切回
+        /// <summary>地脉视角=纯观察（决策九十一）：一切瞄准/打出交互入口先自动切回
         /// 主世界视角（主世界单位在地脉视角隐藏——不切回=瞄空板）。与维度切换钮的「先收瞄准再切」
         /// 互不冲突：本守卫先行时无在途瞄准</summary>
         private void ReturnToMainWorldForAim()
@@ -1698,19 +1698,19 @@ namespace GIC.Battle
             EndSkillVideoWarmup(false);
             HideConstellationOptions();
             _aimPointer.Clear(); // 仅结束右手瞄准；移动意图不经这里收口。
-            _dragAimVecX = 0; // P4 自由角向量随会话清（防陈旧向量污染下一次上交）
+            _dragAimVecX = 0; // 自由角向量随会话清（防陈旧向量污染下一次上交）
             _dragAimVecZ = 0;
-            _pendingAimCm = null; // P4-C 连续落点随会话清（防陈旧落点污染下一次上交/指示器）
+            _pendingAimCm = null; // -C 连续落点随会话清（防陈旧落点污染下一次上交/指示器）
             _hoverAimCm = null;
             HideDragWheel();      // 圆盘随会话收口（EndDrag 已隐藏，此处=外部退出安全网，幂等）
-            ClosePopup();         // 详情面板随会话收口（2026-09-27 点击循环：详情模式=瞄准+面板并开，
+            ClosePopup();         // 详情面板随会话收口（点击循环：详情模式=瞄准+面板并开，
                                   // 任何瞄准退出路径——点非可选格/取消钮/确认提交/阶段切换——面板一并收）
             // 待定金格随高亮 quad 一并消失（ClearHighlights 销 quad），字段清零防陈旧提交
             _pendingAimCell = null;
-            _pendingTargetUnitId = null; // 待定目标随会话收口（2026-10-05）
+            _pendingTargetUnitId = null; // 待定目标随会话收口
             _hoverAimCell = null; // 悬停态随高亮层同清（quad 已销，残留引用无意义）
             // 部署/使用物品瞄准：回手牌态（无选中单位；_aimDef=null 时 SetAimSelectRing 安全跳过）——
-            // 物品会话同构收口（2026-10-16 首个可打出物品批：提交成功/反悔弹回后，数量扣减由
+            // 物品会话同构收口（首个可打出物品批：提交成功/反悔弹回后，数量扣减由
             // ItemConsume 命令镜像驱动——卡本体恒飞回不销毁）
             bool wasDeployAim = _deployAimUnit != 0;
             if (wasDeployAim)
@@ -1721,7 +1721,7 @@ namespace GIC.Battle
                 ClearDeployGhost();
             }
             bool wasItemUseAim = _itemUseAimItem != 0;
-            bool wasEquipAim = _equipAimItem != 0; // 装备会话同构收口（装备批 2026-10-18）
+            bool wasEquipAim = _equipAimItem != 0; // 装备会话同构收口（装备批）
             _deployAimUnit = 0;
             _itemUseAimItem = 0;
             _itemUseAimSource = 0;
@@ -1736,8 +1736,8 @@ namespace GIC.Battle
                 _aimRecommendedCells.Clear();
                 ClearHighlights();
                 ApplyStateVisibility();
-                RefreshOutlines(); // 目标描边随会话收口（2026-10-05；部署路径无选中=全灭）
-                // 打出卡飞回手牌槽（2026-10-07 返拍「不应该把我的卡销毁」：卡不消耗可重复出战——
+                RefreshOutlines(); // 目标描边随会话收口（部署路径无选中=全灭）
+                // 打出卡飞回手牌槽（「不应该把我的卡销毁」：卡不消耗可重复出战——
                 // 提交成功/拖回反悔/取消钮/超时/阶段切换全部同一收口飞回，无消耗销毁路径）
                 if (_playedHandCard != null) FlyHandCardToSlot(_playedHandCard);
                 SetTip(_selectedUnitId == null ? "Battle_TipSelect" : "Battle_TipUnitSelected");
@@ -1750,12 +1750,12 @@ namespace GIC.Battle
             _aimRecommendedCells.Clear();
             ClearHighlights();
             ApplyStateVisibility();
-            RefreshOutlines(); // 目标描边随会话收口、选中描边保持（2026-10-05）
+            RefreshOutlines(); // 目标描边随会话收口、选中描边保持
             SetTip("Battle_TipUnitSelected");
         }
 
-        /// <summary>瞄准态视觉反馈：亮/灭对应技能按钮的两束环绕光束（2026-09-27 拍板「让两束光，
-        /// 环绕飞行选中的技能按钮」——色=选中单位元素色；旧打钩图 skillSelect 不再点亮，
+        /// <summary>瞄准态视觉反馈：亮/灭对应技能按钮的两束环绕光束（「让两束光，
+        /// 环绕飞行选中的技能按钮」——色=选中单位元素色；旧打钩图 skillSelect 不点亮，
         /// prefab 节点保留仅供非战斗屏复用）</summary>
         private void SetAimSelectRing(SkillButtonDef def, bool on)
         {
@@ -1845,7 +1845,7 @@ namespace GIC.Battle
             return data != null && data.unitType == UnitType.Building;
         }
 
-        /// <summary>快照单位是否有空配件槽（装备批 2026-10-18）：accessoryItems 槽位表（0=空槽）含零位
+        /// <summary>快照单位是否有空配件槽（装备批）：accessoryItems 槽位表（0=空槽）含零位
         /// 即有空——与 Host UnitEquipment.HasFreeAccessorySlot 同构（快照真源，长度=层级槽位数）</summary>
         private static bool HasFreeAccessorySlot(UnitState u)
         {
@@ -1889,7 +1889,7 @@ namespace GIC.Battle
             return hasEmptySlot;
         }
 
-        /// <summary>装备「已满」提示键分流（决策八十一追记——点选满持有者/提交防线共用）：
+        /// <summary>装备「已满」提示键分流（决策八十一——点选满持有者/提交防线共用）：
         /// 堆叠配件=Battle_EquipStackFull（已叠满）、耐久配件=Battle_EquipDurabilityFull（耐久已满）</summary>
         private string EquipFullToastKey(int itemNameValue)
         {
@@ -1910,7 +1910,7 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>移动推荐预判的落点合法性（P6 残留审计 B4，docs/active/49）：与 Host 连续空间
+        /// <summary>移动推荐预判的落点合法性（残留审计 B4，docs/active/49）：与 Host 连续空间
         /// 同口径——地形可走 + 碰撞圆不重叠（旧「格体积上限 3 + blockAllies 格内判定」已随
         /// 即时制退役）。属提示非校验——Host 结算兜底不变；运行时 Buff 修改不可见。</summary>
         private bool CanMoveEnterPreview(BattleCell cell, UnitState self, UnitConfig.UnitData selfData,
@@ -1942,7 +1942,7 @@ namespace GIC.Battle
         /// <summary>提交物品、装备、移动或技能瞄准；部署使用独立的厘米坐标入口。</summary>
         private bool SubmitAim(BattleCell cell)
         {
-            // 使用物品分支（2026-10-16 首个可打出物品批；报障修复精确选人）：点我方单位格=使用上交
+            // 使用物品分支（首个可打出物品批；报障修复精确选人）：点我方单位格=使用上交
             //（玩家级行动占配额、不耗体力——docs/05 §5.0）；目标=延奏同构精确选择——ResolvePendingTarget
             //（点格轮换/precise 立牌直选的待定目标）优先，FindUnitAt 按域找仅作残留回落；建筑不可饮用
             //（兜底防线——域已排除，回落残留态再拦一次）；Host UseItemExecutor 手牌持有/目标/建筑校验兜底
@@ -1974,7 +1974,7 @@ namespace GIC.Battle
                 return true;
             }
 
-            // 装备物品分支（装备批 2026-10-18；决策八十一补充耐久）：点可装备的我方单位格=装备/补充
+            // 装备物品分支（装备批；决策八十一补充耐久）：点可装备的我方单位格=装备/补充
             // 耐久上交（玩家级行动占配额、不耗体力——装备即消耗 docs/01）；目标=饮用同构精确选择
             //（ResolvePendingTarget 优先，FindUnitAt 回落残留态再核合格性——满耐久/槽满/建筑=拦截
             // 不提交保持瞄准态）；**equipDurability=拖出卡的实例耐久**（装备条目按耐久分实例）；
@@ -2056,7 +2056,7 @@ namespace GIC.Battle
             return true;
         }
 
-        /// <summary>待定瞄准统一提交出口（P4 即放，决策九十五蓝图 §4.1）：拖拽松手/点击可选格两路共用——
+        /// <summary>待定瞄准统一提交出口（即放，决策九十五蓝图 §4.1）：拖拽松手/点击可选格两路共用——
         /// 提交成功由 SubmitAim 内 ExitAiming 收口。防线/资源拦截=false 保持瞄准态可再拖/再点
         ///（轻提示已由 NotifySelectionBlocked 先行）。无待定=无操作</summary>
         private bool TrySubmitPendingAim()
@@ -2072,14 +2072,14 @@ namespace GIC.Battle
                 ? new Vector2Int(_dragAimVecX, _dragAimVecZ)
                 : SkillHitResolver.NormalizePerMille(landing.x - origin.x, landing.y - origin.y);
 
-        /// <summary>操控防线判定单出口（2026-09-29 追拍：点格/拖拽落格/提交三触点同判定同文案；
-        /// 2026-10-12 拍板伙伴技能解锁——伙伴不再拦截）：
+        /// <summary>操控防线判定单出口（点格/拖拽落格/提交三触点同判定同文案；
+        /// 伙伴技能解锁——伙伴不拦截）：
         /// 返回 null=玩家可操作上交（己方魔神全键/己方伙伴全键/己方伙伴势力技能键=号令入口）；否则返回拦截
         /// toast 键——敌方（含队友）Battle_NotYourUnit / 眷属 Battle_MinorUnit（键均在 PopupText 表）</summary>
         private string GetSelectionBlockToastKey(UnitState sel)
         {
             if (sel.playerId != _myPlayerId) return "Battle_NotYourUnit";
-            // 层级=快照 tier 优先（TierOverrideStars 覆盖同源——沙盒层级覆盖经此生效，2026-10-05）；
+            // 层级=快照 tier 优先（TierOverrideStars 覆盖同源——沙盒层级覆盖经此生效）；
             // 0=未填回落原星级换算
             var selTier = sel.tier != 0 ? (UnitTier)sel.tier
                 : UnitTierHelper.FromStars(TryGetUnitData(sel.unitName)?.starLevel ?? 1);
@@ -2133,7 +2133,7 @@ namespace GIC.Battle
             else ShowSkillPopup(def);
         }
 
-        // ==================== 拖动式瞄准（B4，2026-09-26 落地；王者荣耀式手势+待定制：docs/18 决策六两方式之拖动） ====================
+        // ==================== 拖动式瞄准（B4，落地；王者荣耀式手势+待定制：docs/18 决策六两方式之拖动） ====================
 
         /// <summary>各自捕获一根手指：移动不占用技能会话，其他触点不能改向或放招。</summary>
         private void OnSkillButtonDragBegin(SkillButtonDef def, PointerEventData eventData)
@@ -2212,8 +2212,8 @@ namespace GIC.Battle
             UnitState targetUnit = null;
             if (!directionSkill && IsCurrentAimUnitTargeted())
             {
-                // 指定单位型：头像阵列命中=唯一选择途径（2026-10-06 追拍「松手没在头像上=视为取消」
-                // ——锥角锁定回落已按拍板移除，头像盘=精确选择器非模糊吸附；盘外拖动金格即隐、松手取消）
+                // 指定单位型：头像阵列命中=唯一选择途径（「松手没在头像上=视为取消」
+                // ——锥角锁定回落已按移除，头像盘=精确选择器非模糊吸附；盘外拖动金格即隐、松手取消）
                 int hit = AvatarIndexAtScreenPos(screen);
                 SetDragAvatarHover(hit);
                 if (hit >= 0)
@@ -2228,7 +2228,7 @@ namespace GIC.Battle
             }
             else
             {
-                // 自施放（2026-10-15 拍板「对于凯亚爆发这样的无需任何瞄准，应当不管拖到矩形盘哪都算，
+                // 自施放（「对于凯亚爆发这样的无需任何瞄准，应当不管拖到矩形盘哪都算，
                 // 除了中心那块（已经有）视为取消」）：盘心死区外任意位置=锁定自身格；死区内=null
                 // （松手取消走既有链）。取代旧指向锥角锁定——单格候选+锥角语义对自施放别扭
                 var selfCastData = _aimDef != null ? GetSelectedSkillData(_aimDef) : null;
@@ -2259,7 +2259,7 @@ namespace GIC.Battle
         {
             _pendingAimCm = null;
             _dragAimVecX = _dragAimVecZ = 0;
-            // P4 自由角（决策九十五，蓝图 §4.1「拖拽=王者荣耀：方向+距离→松手即放、超圆钳边、拖回取消」
+            // 自由角（决策九十五，蓝图 §4.1「拖拽=王者荣耀：方向+距离→松手即放、超圆钳边、拖回取消」
             // ——取代旧十字轴量化）：盘心→小盘位移=瞄准真值——方向=位移归一（任意角）、
             // 距离=盘距比例×臂长（死区缘=最近、盘缘=臂满；比例钳 0..1=超圆钳边）
             Vector2 d = discLocal - _dragWheelCenterLocal;
@@ -2295,7 +2295,7 @@ namespace GIC.Battle
 
         /// <summary>指向锥角锁定（兜底保留）：候选目标格的屏幕方向（相对**盘心**——与拖向同基准）与
         /// 「盘心→小盘」拖向夹角最小者锁定，夹角须≤「拖动瞄准指向锥角」（默认 60°）；
-        /// 无匹配=无锁定（松手取消）。**自施放已改直锁**（2026-10-15 拍板「不管拖到矩形盘哪都算
+        /// 无匹配=无锁定（松手取消）。**自施放已改直锁**（「不管拖到矩形盘哪都算
         /// 除中心死区」——UpdateDragAimPreview 自施放分支不进此）；现役消费=非方向非指向形态兜底
         /// （Interact 类/未来瞄准形态），预留勿删</summary>
         private BattleCell? FindNearestAimCellByWheelDirection(Vector2 discLocal)
@@ -2303,7 +2303,7 @@ namespace GIC.Battle
             var canvasRt = CanvasRect;
             if (canvasRt == null || _camera == null) return null;
             Vector2 dir = discLocal - _dragWheelCenterLocal;
-            if (dir.sqrMagnitude < 拖动瞄准小圆盘半径 * 拖动瞄准小圆盘半径) return null; // 盘心死区（同方向型，2026-09-26 返修）
+            if (dir.sqrMagnitude < 拖动瞄准小圆盘半径 * 拖动瞄准小圆盘半径) return null; // 盘心死区（同方向型）
             dir.Normalize();
 
             float minCos = Mathf.Cos(拖动瞄准指向锥角 * Mathf.Deg2Rad);
@@ -2323,18 +2323,18 @@ namespace GIC.Battle
             return best;
         }
 
-        /// <summary>松手是否落在取消钮上（2026-09-26 报障返修：原「技能盘任一键矩形」取消区已删——
+        /// <summary>松手是否落在取消钮上（报障：原「技能盘任一键矩形」取消区——
         /// 键槽 220×220 矩形（半宽 110）几何上盖住「第 1 格」整条盘距带（1 格带 0~102px），右侧键簇
         /// （skill↔burst 仅隔 39.6px）连 2 格带也被盖，短拖松手必判「拖回键区」空放。「拖回取消」
         /// 语义收窄为：键心死区（小圆盘半径内=解析返回 null 走 !pending 取消）+ 取消钮。
-        /// 批7 复审改名 ReleaseOverDiscOrCancel→ReleaseOverCancelButton（名实对齐——盘不再参与判定）</summary>
+        /// 批7 复审改名 ReleaseOverDiscOrCancel→ReleaseOverCancelButton（名实对齐——盘不参与判定）</summary>
         private bool ReleaseOverCancelButton(Vector2 screenPos)
         {
             return _cancelButton != null
                 && RectTransformUtility.RectangleContainsScreenPoint(_cancelButton, screenPos, null);
         }
 
-        // ==================== 拖动瞄准圆盘（2026-09-26 拍板：王者荣耀式大圆盘+小圆盘） ====================
+        // ==================== 拖动瞄准圆盘（王者荣耀式大圆盘+小圆盘） ====================
 
         private float AimWheelTravelRadius => Mathf.Max(0f, 拖动瞄准大盘半边 - 拖动瞄准小圆盘半径);
 
@@ -2357,7 +2357,7 @@ namespace GIC.Battle
                 _dragWheelCenterLocal = new Vector2(
                     hiX > loX ? Mathf.Clamp(keyCenter.x, loX, hiX) : (rect.xMin + rect.xMax) * 0.5f,
                     hiY > loY ? Mathf.Clamp(keyCenter.y, loY, hiY) : (rect.yMin + rect.yMax) * 0.5f);
-                MoveDragButtonToWheelCenter(def); // 技能键临时挪到盘心作摇杆底座（2026-09-27 拍板）
+                MoveDragButtonToWheelCenter(def); // 技能键临时挪到盘心作摇杆底座
             }
             _dragDiscLocal = _dragWheelCenterLocal;
             var face = _dragCompass.rectTransform;
@@ -2370,7 +2370,7 @@ namespace GIC.Battle
             RectTransformUtility.ScreenPointToLocalPointInRectangle(CanvasRect, pointerScreen, null, out _dragPressLocal);
         }
 
-        /// <summary>被拖技能键临时挪到大盘中心（2026-09-27 拍板「临时把技能按钮移动到新出现的大圆盘
+        /// <summary>被拖技能键临时挪到大盘中心（「临时把技能按钮移动到新出现的大圆盘
         /// 中间位置」）：盘心先按键心算好并夹进画布（ShowDragWheel 主体），再把键控件中心对齐盘心——
         /// 键与盘同心=王者式摇杆底座（环绕光束挂键上随动、小盘贴指针绕键转）。只写控件 anchoredPosition
         /// （父级=布局槽，位移经坐标系两跳换算，槽缩放无关）；还原守卫=HideDragWheel 单点收口</summary>
@@ -2411,7 +2411,7 @@ namespace GIC.Battle
         }
 
         /// <summary>圆盘隐藏（松手/会话收口；幂等）——临时挪到盘心的技能键随盘一并还原回槽；
-        /// 头像阵列随盘销（2026-10-05）</summary>
+        /// 头像阵列随盘销</summary>
         private void HideDragWheel()
         {
             if (_dragWheelRoot != null) _dragWheelRoot.SetActive(false);
@@ -2420,7 +2420,7 @@ namespace GIC.Battle
             RestoreDragMovedButton();
         }
 
-        // ==================== 拖动瞄准头像阵列盘（2026-10-05 拍板「拖动瞄准矩形盘里出现可选角色的头像，
+        // ==================== 拖动瞄准头像阵列盘（「拖动瞄准矩形盘里出现可选角色的头像，
         // 从左往右从上往下每行每列 4 个；超 16 缩头像变 5×5 以此类推；头像上松手=指定该角色」） ====================
         // 头像牌=复用 QueueSlot.prefab（Plate/AvatarMask/Avatar/Ring 结构，raycastTarget 全关——
         // 命中测试走手动 rect 包含：拖拽中指针被 UGUI 拖拽捕获，不派发 hover 事件）。描环=归属玩家色
@@ -2483,7 +2483,7 @@ namespace GIC.Battle
                 var data = TryGetUnitData(u.unitName);
                 if (avatar != null)
                 {
-                    MissingImageGuard.Assign(avatar, data != null ? data.avatar : null); // 头像缺失兜底（2026-10-06 全位点接入）
+                    MissingImageGuard.Assign(avatar, data != null ? data.avatar : null); // 头像缺失兜底（全位点接入）
                     avatar.color = u.isCorpse != 0 ? Palette.立牌尸体灰 : Color.white; // 尸体候选（复苏）灰染
                 }
                 if (ring != null) // 描环=归属玩家色（执行预览同款：直观看出这个单位是谁的）
@@ -2561,7 +2561,7 @@ namespace GIC.Battle
             return rt;
         }
 
-        /// <summary>开详情面板（详情模式，2026-09-27 点击循环二击）：InitWithData 先行（RefreshLayout
+        /// <summary>开详情面板（详情模式，点击循环二击）：InitWithData 先行（RefreshLayout
         /// 后面板尺寸=内容终态）→ 自适应摆到技能键旁 → OpenPanel 滑入（滑入目标已随摆位重定）</summary>
         private void ShowSkillPopup(SkillButtonDef def)
         {
@@ -2586,15 +2586,15 @@ namespace GIC.Battle
         }
 
         /// <summary>详情面板自适应摆位（技能键入口——键矩形版核心 PositionSkillPopupBesideKey 共用，
-        /// 被动图标详情同链，2026-10-07）</summary>
+        /// 被动图标详情同链）</summary>
         private void PositionSkillPopupBesideButton(SkillButtonDef def)
         {
             if (def == null || def.rect == null) return;
             PositionSkillPopupBesideKey(def.rect);
         }
 
-        /// <summary>详情面板自适应摆位核心（2026-09-27 拍板「弹出的详情面板应当出现在该技能的旁边——
-        /// 不得遮挡该技能按钮、不得超出屏幕、需要灵活的自适应位置」；2026-10-07 抽出键矩形版：
+        /// <summary>详情面板自适应摆位核心（「弹出的详情面板应当出现在该技能的旁边——
+        /// 不得遮挡该技能按钮、不得超出屏幕、需要灵活的自适应位置」；抽出键矩形版：
         /// 主动技能键/被动图标两入口共用）：候选=键四侧（上下左右按键位定偏好序：键在下半=上侧优先、
         /// 在右半=左侧优先）×三种横轴对齐（键心/键近缘/键远缘），逐候选夹进画布 → 源键交叠=硬否决
         /// （键必须保持可点——点击循环依赖它）、其余可见件（技能键/被动图标/取消/完成选择）计软交叠；
@@ -2690,7 +2690,7 @@ namespace GIC.Battle
             _skillDetailView.RepositionPanel(panelRect.anchoredPosition + parentDelta);
         }
 
-        /// <summary>关联面板摆位（2026-10-10 关联面板半遮主面板修复——SkillDetailView.onRelatedPanelOpening
+        /// <summary>关联面板摆位（关联面板半遮主面板修复——SkillDetailView.onRelatedPanelOpening
         /// 宿主回调，link 命中即将滑入时调）：候选=技能面板左侧（同高轴对齐、留按钮间距）；左侧出画布→
         /// 右侧；画布两侧都放不下→夹画布兜底（窄屏允许与面板交叠但保完整可见）。烘焙位（-55 偏移）仅
         /// 兜底，战斗内每次开关联面板都按当前面板实际位重摆——面板本身是自适应摆键旁的，关联面板必须
@@ -2764,7 +2764,7 @@ namespace GIC.Battle
         /// <summary>技能详情面板打开回调（onPanelOpened 订阅，Build 分件接线）：卡牌详情内点
         /// 技能图标开的详情面板须抬到卡详情之上——BattleCardDetail 为运行时实例挂画布最顶、
         /// 烘焙的 BattleSkillDetail 默认 sibling 在其下，不抬升面板会被卡详情盖住半边
-        /// （2026-10-10 追拍「应当和背包里一样可以点击」）；技能键/被动盘路径卡详情必已收，
+        /// （「应当和背包里一样可以点击」）；技能键/被动盘路径卡详情必已收，
         /// 抬升为无害空操作</summary>
         private void OnSkillPopupOpened()
         {
@@ -2806,7 +2806,7 @@ namespace GIC.Battle
             if (_highlightRoot == null) return;
             foreach (var cell in _aimCells)
             {
-                // 分色（2026-09-23 拍板）：推荐/不推荐（推荐集差集；色值=BattlePalette 两字段）
+                // 分色：推荐/不推荐（推荐集差集；色值=BattlePalette 两字段）
                 var material = _aimRecommendedCells.Contains(cell)
                     ? GetAimRecommendedMaterial()
                     : GetAimNotRecommendedMaterial();
@@ -2818,7 +2818,7 @@ namespace GIC.Battle
                     _board.CellToWorld(cell).z);
                 quad.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 quad.transform.localScale = new Vector3(0.92f, 0.92f, 1f);
-                // 瞄准层显式化（2026-10-15 四轮拍板：层号入 BattleMetrics 单源，消费方勿写字面量）
+                // 瞄准层显式化（四轮：层号入 BattleMetrics 单源，消费方勿写字面量）
                 quad.GetComponent<MeshRenderer>().sortingOrder = BattleMetrics.AimOverlaySortingOrder;
                 _highlightQuads.Add(quad);
                 _aimQuadByCell[cell] = quad.GetComponent<MeshRenderer>(); // 待定金格材质换装索引
@@ -2849,7 +2849,7 @@ namespace GIC.Battle
             => _aimDef != null && (_aimDef.IsMove || IsLineSkill(_aimDef));
 
         /// <summary>cm 连续位置→世界坐标（与 BattleBoard.CellToWorld 同基准：BattleCell.zero 格心
-        /// 为原点——P4-C 指示器/相机跟随的连续落点消费）</summary>
+        /// 为原点——-C 指示器/相机跟随的连续落点消费）</summary>
         private Vector3 CmToWorld(int xCm, int zCm)
         {
             var o = _board.CellToWorld(BattleCell.zero);
@@ -2956,7 +2956,7 @@ namespace GIC.Battle
             return m;
         }
 
-        /// <summary>重建预计命中竖线（每命中单位一条，集合变化时调）。**2026-10-15 三轮拍板「光柱
+        /// <summary>重建预计命中竖线（每命中单位一条，集合变化时调）。**三轮「光柱
         /// 应当和立牌面平行，而不是垂直地面」**：竖线姿态/底边锚/面内向上全部取单位立牌倾斜组
         /// （UnitView.TiltGroup=立牌面真源——billboard yaw+55° 后倾+悬浮离地+立牌前移全继承，
         /// 竖线躺进立牌平面像贴着单位的光带）；倾斜组缺失（理论不可达）回落垂直地面+格心</summary>
@@ -2965,7 +2965,7 @@ namespace GIC.Battle
             foreach (var line in _aimHitLines)
                 if (line != null) Destroy(line);
             _aimHitLines.Clear();
-            if (!显示命中竖线) return; // 2026-10-15 四轮拍板「暂时移除竖线（不删除）」——链路全保留，勾选即复原
+            if (!显示命中竖线) return; // 四轮「暂时移除竖线（不删除）」——链路全保留，勾选即复原
             if (_highlightRoot == null || _aimHitUnitIds.Count == 0) return;
             var snapshot = _session?.Player?.LiveUnitSnapshot;
             if (snapshot == null || _board == null || _board.Map == null) return;
@@ -3031,7 +3031,7 @@ namespace GIC.Battle
             {
                 _aimHitUnitIds.Clear();
                 foreach (var id in _aimHitIdsScratch) _aimHitUnitIds.Add(id);
-                RebuildAimHitLines(); // 每命中单位一条竖线随集合重建（2026-10-15 二轮拍板）
+                RebuildAimHitLines(); // 每命中单位一条竖线随集合重建（二轮）
                 RefreshOutlines();
             }
         }
@@ -3093,7 +3093,7 @@ namespace GIC.Battle
             return slot;
         }
 
-        // ==================== 瞄准待定金格（2026-09-26 拍板：点格待定+完成选择确认） ====================
+        // ==================== 瞄准待定金格（点格待定+完成选择确认） ====================
 
         /// <summary>点可选格=金色待定（不立即提交）：旧待定格还原推荐/不推荐色、新格换金色；
         /// 重复点同格=保持不变。换装走 sharedMaterial（换 renderer.material 会产副本泄漏，docs/14 §63）</summary>
@@ -3104,27 +3104,27 @@ namespace GIC.Battle
             _pendingAimCell = cell;
             if (old.HasValue) RefreshCellVisual(old.Value); // 旧待定格还原（悬停中则转悬停态）
             RefreshCellVisual(cell);
-            UpdateAimPreviewFx(); // 待定变化驱动光柱/预计命中描边/箭头态（2026-10-15；同格幂等早退不进此）
+            UpdateAimPreviewFx(); // 待定变化驱动光柱/预计命中描边/箭头态（同格幂等早退不进此）
         }
 
         /// <summary>清待定格并还原材质（拖动瞄准用：拖向移出有效区/无有效瞄准时调用——松手即"无待定=取消"）；
-        /// 待定目标随格一并清（2026-10-05）</summary>
+        /// 待定目标随格一并清</summary>
         private void ClearPendingAimCell()
         {
             if (!_pendingAimCell.HasValue) return;
             var old = _pendingAimCell;
             _pendingAimCell = null;
-            _pendingAimCm = null; // P4-C 连续落点随待定清（方向型指示器随隐）
+            _pendingAimCm = null; // -C 连续落点随待定清（方向型指示器随隐）
             RefreshCellVisual(old.Value);
             if (_pendingTargetUnitId != null)
             {
                 _pendingTargetUnitId = null;
                 RefreshOutlines();
             }
-            UpdateAimPreviewFx(); // 待定清零回落悬停驱动（2026-10-15 瞄准预览批；拖动无悬停=光柱随清）
+            UpdateAimPreviewFx(); // 待定清零回落悬停驱动（瞄准预览批；拖动无悬停=光柱随清）
         }
 
-        // ==================== 瞄准格材质三态单点（2026-10-06 拍板「点击式瞄准悬停格高亮」） ====================
+        // ==================== 瞄准格材质三态单点（「点击式瞄准悬停格高亮」） ====================
         // 优先级：待定金格 > 悬停提亮 > 推荐/不推荐——任何格的材质变化（待定变更/悬停进出/还原）
         // 一律走 RefreshCellVisual 单点重算，勿再散写 sharedMaterial 直赋
 
@@ -3132,7 +3132,7 @@ namespace GIC.Battle
         private Material _aimHoverMaterial; // 悬停提亮（色=BattlePalette.瞄准悬停色）
 
         /// <summary>点击式瞄准悬停轮询（Update 调）：Aiming 态且非拖动会话时鼠标所在可选格=悬停提亮；
-        /// 拖动会话中恒无悬停（拖动有金格/头像反馈，指针语义不同）。P4-C 自由角（方向型/移动）：
+        /// 拖动会话中恒无悬停（拖动有金格/头像反馈，指针语义不同）。-C 自由角（方向型/移动）：
         /// 悬停=板面精确 cm 落点（射程钳边；移动不限距）——指示器三件跟随鼠标，无格高亮</summary>
         private void UpdateAimHover()
         {
@@ -3142,7 +3142,7 @@ namespace GIC.Battle
             {
                 if (IsFreeAngleAim())
                 {
-                    // P4-C 自由角点击式悬停：cm 落点跟随鼠标（钳边）——方向线/落点金圈/预计命中随动
+                    // -C 自由角点击式悬停：cm 落点跟随鼠标（钳边）——方向线/落点金圈/预计命中随动
                     if (TryPickBoardCm(Input.mousePosition, out var freeCm, out bool cmInBounds) && cmInBounds)
                         hoverCm = _aimLinePreview != null ? freeCm : ClampAimLanding(freeCm);
                 }
@@ -3161,11 +3161,11 @@ namespace GIC.Battle
             _hoverAimCm = hoverCm;
             if (old.HasValue) RefreshCellVisual(old.Value);
             if (hover.HasValue) RefreshCellVisual(hover.Value);
-            UpdateAimPreviewFx(); // 悬停变化驱动预计命中描边/自由角指示器（2026-10-15 瞄准预览批+P4-C）
+            UpdateAimPreviewFx(); // 悬停变化驱动预计命中描边/自由角指示器（瞄准预览批+-C）
         }
 
         /// <summary>
-        /// 格线可读性驱动（2026-11-10 画面增强批 A 组）：瞄准/拖动瞄准/手牌拖拽/悬停可选格=操作态，
+        /// 格线可读性驱动：瞄准/拖动瞄准/手牌拖拽/悬停可选格=操作态，
         /// 其余=常态——逐帧平滑趋近后写进棋盘（BattleBoard.SetGridEmphasis01）。纯表现层：
         /// 不进命令流、不进回放；场上有无格线层均直通（棋盘侧幂等守卫）。
         /// </summary>
@@ -3248,7 +3248,7 @@ namespace GIC.Battle
                     new Vector3(cellWorld.x, _board.GetDecalHeight(unit.position, 0.045f), cellWorld.z),
                     view.HighlightedOutlineColor,
                     unit.cylinderDiameter); // per-unit 盘径贴紧（协议核心批：0.8 大盘弧光同步外扩）
-                _discOrbit.gameObject.SetActive(true); // 复用件重显（2026-09-27 报障返修：件缓存战斗期复用，
+                _discOrbit.gameObject.SetActive(true); // 复用件重显（报障：件缓存战斗期复用，
                                                        // HideSelectMarker 收起后再次选中须重激活——原版漏此行，
                                                        // 首次选中（Create 即 active）可见、第二次起永远隐形）
             }
@@ -3259,7 +3259,7 @@ namespace GIC.Battle
             if (_discOrbit != null) _discOrbit.gameObject.SetActive(false);
         }
 
-        /// <summary>迷雾选中弧光巡检（迷雾批 2026-10-17，Update 每帧）：选中单位为迷雾内敌方
+        /// <summary>迷雾选中弧光巡检（Update 每帧）：选中单位为迷雾内敌方
         /// （我方/队友恒可见勿扰）→ 弧光随隐。重新可见不强推重显——重新选中自然恢复</summary>
         private void UpdateSelectMarkerFog()
         {
@@ -3272,15 +3272,15 @@ namespace GIC.Battle
             if (unit != null && !fog.IsUnitVisible(unit)) HideSelectMarker();
         }
 
-        /// <summary>迷雾单位可见性（迷雾批 2026-10-17，拍板 D4「单位类零泄露」单出口）：敌方单位
+        /// <summary>迷雾单位可见性（D4「单位类零泄露」单出口）：敌方单位
         /// 所在格未探索=不可见——不可瞄准/不进预判/不进同格查看列表。地形类信息（移动路径绕行/
         /// 部署落点合法性）允许泄露不在本口径。迷雾未激活恒 true（零回归）</summary>
         private bool FogVisible(UnitState u) => _session?.Player?.Fog?.IsUnitVisible(u) ?? true;
 
-        // ==================== 技能数据链（现有体系：UnitConfig.skills → SkillData；2026-09-18 复用拍板） ====================
+        // ==================== 技能数据链（现有体系：UnitConfig.skills → SkillData；复用） ====================
 
         /// <summary>单位配置（DI 容器 [Bean] 缓存——ConfigManager 产出；Bind 时 Inject 注入。
-        /// 2026-09-23 审查 Y10 收口：全 HUD 分件共用此字段，勿再 Resources.Load 旁路）</summary>
+        /// 审查 Y10 收口：全 HUD 分件共用此字段，勿再 Resources.Load 旁路）</summary>
         [Autowired] private UnitConfig _unitConfig;
 
         /// <summary>物品配置（B6d：左上角摩拉/体力物品牌计数 chip 的图标数据链——体力/摩拉=物品牌，
@@ -3316,7 +3316,7 @@ namespace GIC.Battle
 
         /// <summary>选中单位时刷新技能盘：表驱动全键统一（移动走 ApplyMoveButton，其余走 ApplySkillButton）；
         /// 图标/元素色环/主动被动色全走 SkillIconView.InitWithData 现有链。
-        /// 建筑例外（协议核心批 2026-09-29 拍板「选中=纯查看」）：建筑无任何行动——全部键隐藏
+        /// 建筑例外（协议核心批 「选中=纯查看」）：建筑无任何行动——全部键隐藏
         /// （含移动键——ApplyMoveButton 对无 Move 条目单位恒显示，建筑勿走该兜底）</summary>
         private void RefreshSkillButtons()
         {
@@ -3330,7 +3330,7 @@ namespace GIC.Battle
                     def.displayedSkill = null;
                     if (def.view != null) def.view.gameObject.SetActive(false);
                 }
-                RefreshPassivePanel(unitData); // 建筑=纯查看拍板：被动图标同样清空（空盘不可见）
+                RefreshPassivePanel(unitData); // 建筑=纯查看：被动图标同样清空（空盘不可见）
                 return;
             }
 
@@ -3339,7 +3339,7 @@ namespace GIC.Battle
                 if (def.IsMove) ApplyMoveButton(def, unitData);
                 else ApplySkillButton(def, unitData);
             }
-            RefreshPassivePanel(unitData); // 被动技能盘（2026-10-07）：签名比对防抖，选中单位变化才重建
+            RefreshPassivePanel(unitData); // 被动技能盘：签名比对防抖，选中单位变化才重建
             _skillPaymentDirty = true;
         }
 
@@ -3358,13 +3358,13 @@ namespace GIC.Battle
             if (def.nameText != null)
             {
                 def.nameText.ClearAllEntries();
-                // 2026-10-11 决策六十四：按钮文本显示技能 tag（无 tag 回落技能名——未配置/占位技能保持旧行为）
+                // 决策六十四：按钮文本显示技能 tag（无 tag 回落技能名——未配置/占位技能保持旧行为）
                 def.nameText.AddEntry(data.技能标签 != SkillTag.None ? data.GetTagEntry() : data.skillID.GetEntry());
             }
         }
 
-        /// <summary>该技能键是否受层级门控（D-5，docs/32 §8；2026-10-12 拍板伙伴技能解锁）：
-        /// 眷属的 移动/战技/爆发 键=AI 域（置灰）；**伙伴不再置灰**（玩家可直接操控，AI 与手操同价）；
+        /// <summary>该技能键是否受层级门控（D-5，docs/32 §8；伙伴技能解锁）：
+        /// 眷属的 移动/战技/爆发 键=AI 域（置灰）；**伙伴不置灰**（玩家可直接操控，AI 与手操同价）；
         /// 势力技能键（延奏/契约）豁免=号令入口对伙伴开放；魔神选中恒不门控（全亮）</summary>
         private bool IsTierGatedButton(SkillButtonDef def)
         {
@@ -3373,9 +3373,9 @@ namespace GIC.Battle
             return tier == UnitTier.Familiar;
         }
 
-        /// <summary>层级门控视觉：半透明置灰（懒建 CanvasGroup；不透明度 45%——2026-10-04 拍板
-        /// 「AI自主的技能，不透明度为45」（迭代链 0.55→0.5→0.45）；「AI 自主」文字角标已按用户拍板
-        /// 2026-09-29 移除——置灰本身+提交时轻弹窗已足够传达，prefab AutoBadge 节点同步删除）</summary>
+        /// <summary>层级门控视觉：半透明置灰（懒建 CanvasGroup；不透明度 45%——
+        /// 「AI自主的技能，不透明度为45」（迭代链 0.55→0.5→0.45）；「AI 自主」文字角标已按
+        /// 移除——置灰本身+提交时轻弹窗已足够传达，prefab AutoBadge 节点同步删除）</summary>
         private void ApplyTierGateVisual(SkillButtonDef def, bool gated)
         {
             if (def?.view == null) return;
@@ -3386,8 +3386,8 @@ namespace GIC.Battle
             def.tierGateGroup.alpha = gated ? 0.45f : 1f;
         }
 
-        /// <summary>选中单位层级（D 批次操控分层，docs/32 §2；无配置数据按眷属档=保守全门控）。
-        /// 快照 tier 优先（2026-10-05 试招沙盒：Unit.TierOverrideStars 覆盖经 BuildUnitState 进快照——
+        /// <summary>选中单位层级（D 操控分层，docs/32 §2；无配置数据按眷属档=保守全门控）。
+        /// 快照 tier 优先（试招沙盒：Unit.TierOverrideStars 覆盖经 BuildUnitState 进快照——
         /// 读原星会让沙盒的层级覆盖在客户端门控失效=战技被误拦「伙伴技能自主」）；0=未填回落原星级换算</summary>
         private UnitTier SelectedUnitTier()
         {
@@ -3449,8 +3449,8 @@ namespace GIC.Battle
 
         /// <summary>移动按钮刷新（特殊技能）：数据链走 skills[Move]（InitWithData 染角色元素色底+主动环；
         /// 无 Move 条目单位不隐藏——移动人人可用，仅跳过染色）。图标+按钮标签随单位常态切换
-        /// （walk/fly/amphibious → 步行/飞行/两栖 tag，docs/18 决策六"随单位切换与否"待拍板项的数据驱动落地；
-        /// 2026-10-11 决策六十四起标签文本=tag，同口径由 normalMoveType 驱动）</summary>
+        /// （walk/fly/amphibious → 步行/飞行/两栖 tag，docs/18 决策六"随单位切换与否"待项的数据驱动落地；
+        /// 决策六十四起标签文本=tag，同口径由 normalMoveType 驱动）</summary>
         private void ApplyMoveButton(SkillButtonDef def, UnitConfig.UnitData unitData)
         {
             if (def?.view == null || unitData == null) return;
@@ -3460,7 +3460,7 @@ namespace GIC.Battle
                 def.view.InitWithData(move, unitData, ViewType.OnlyDisplay, null);
 
             // 图标随常态切换（InitWithData 已填配置的 walk.png，飞行/两栖覆盖为对应图；
-            // 名称已随 2026-10-11 决策六十四改显 tag，走下方 normalMoveType 派生分支）
+            // 名称已随 决策六十四改显 tag，走下方 normalMoveType 派生分支）
             string iconPath = "UI/Skills/walk";
             if (unitData.normalMoveType == ForceType.Fly)
             {
@@ -3471,11 +3471,11 @@ namespace GIC.Battle
                 iconPath = "UI/Skills/amphibious";
             }
             if (def.view.skillIcon != null)
-                MissingImageGuard.Assign(def.view.skillIcon, Resources.Load<Sprite>(iconPath)); // 图标缺失兜底（2026-10-06 全位点接入）
+                MissingImageGuard.Assign(def.view.skillIcon, Resources.Load<Sprite>(iconPath)); // 图标缺失兜底（全位点接入）
             if (def.nameText != null)
             {
                 def.nameText.ClearAllEntries();
-                // 2026-10-11 决策六十四：移动键标签显示 tag；同日追拍「优先以特色当tag」——
+                // 决策六十四：移动键标签显示 tag；同日「优先以特色当tag」——
                 // 移动技能资产标签优先（安柏移动=采集这类特色语义），无标签（占位/通用 Common_Walk）
                 // 才回落 normalMoveType 派生（步行/飞行/两栖，与图标同口径兜底）
                 SkillTag moveTag = SkillTag.None;
@@ -3507,7 +3507,7 @@ namespace GIC.Battle
             _tipCombiner.SetSingleEntry(new LocalizedString("UIText", key));
         }
 
-        /// <summary>战斗轻弹窗（2026-09-26 报障修正：提交拦截等反馈走 PopupManager toast——
+        /// <summary>战斗轻弹窗（报障修正：提交拦截等反馈走 PopupManager toast——
         /// 顶部滑入、可堆叠去重，与 Wish_NoPrimogem/Deck_Full 同款；PopupManager=Boot 建立常驻设施，
         /// 战斗根场景可用。键在 PopupText 表非 UIText，勿写错表）</summary>
         private static void ShowBattleToast(string popupKey)

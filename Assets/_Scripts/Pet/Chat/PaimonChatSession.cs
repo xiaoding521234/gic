@@ -11,7 +11,7 @@ namespace GIC.Pet.Chat
     /// 派蒙对话会话（docs/19 §6.5）：人设 system prompt（稳定前缀——DeepSeek 上下文缓存命中价约为
     /// 未命中的 1/31，人设卡保持逐字节稳定）+ 滑窗对话历史 + 长期记忆（Mem0 式：LLM 经 memory_update
     /// 工具写入/更新事实条目，JSON 文件持久化，规模小到全量注入&lt;2K token——不上向量库不上摘要管线，
-    /// 2026-08-28 网检拍板）。
+    /// 网检确认）。
     /// 会话消息模型与工具定义经 PetChatClient 序列化；工具循环（收到 tool_calls→执行→append role:"tool"→
     /// 再请求）由本组件驱动。
     /// </summary>
@@ -73,7 +73,7 @@ namespace GIC.Pet.Chat
             _toolExecutor = executor;
         }
 
-        /// <summary>本地直调工具执行器（聊天框 "/" 指令模式，2026-09-13，docs/25 §8）：与 LLM 工具
+        /// <summary>本地直调工具执行器（聊天框 "/" 指令模式，docs/25 §8）：与 LLM 工具
         /// 循环同一执行路由（游戏内=主进程直调；桌面=IPC 转发主进程）——不经 LLM 请求、不进对话历史。
         /// 返回 Ok/Error JSON 原文（PetChatIntent 产出格式）。</summary>
         public string ExecuteToolDirect(string toolName, string argsJson)
@@ -91,7 +91,7 @@ namespace GIC.Pet.Chat
                 "{\"command\":" + Newtonsoft.Json.JsonConvert.SerializeObject(commandLine ?? "") + "}");
         }
 
-        /// <summary>动作播放回调（宿主接线：LLM 对话自主选动作 2026-08-31）。参数=完整 clip 名；
+        /// <summary>动作播放回调（宿主接线：LLM 对话自主选动作）。参数=完整 clip 名；
         /// 宿主接 PlayReaction（拖拽/退场中静默跳过）。null=未接线，do_action 回执错误。</summary>
         [HideInInspector] public Action<string> onPlayAction;
 
@@ -150,7 +150,7 @@ namespace GIC.Pet.Chat
             BuildMessagesAndRequest(toolDepth);
         }
 
-        /// <summary>滑窗历史物理封顶（2026-08-31 修复"只增不裁"内存缓增）：保留最近 历史轮数*4 条
+        /// <summary>滑窗历史物理封顶（防"只增不裁"内存缓增）：保留最近 历史轮数*4 条
         ///（user+assistant+工具回执轮），更旧的从 List 头部移除——与 BuildMessagesAndRequest 的
         /// 发送滑窗取值完全一致（取的就是最后 N 条），裁掉头部不改变发送内容。</summary>
         void TrimHistory()
@@ -167,10 +167,9 @@ namespace GIC.Pet.Chat
             int retainCount = Mathf.Min(_history.Count, historyRounds * 4);
             msgTable.AddRange(_history.Skip(_history.Count - retainCount));
 
-            // 事件接线（2026-08-29 修"发送后无回复无报错"）：旧版把客户端事件整体置 null 再重接——
-            // 但 UI 层（PetChatUIController.发送）先一步接了 正文增量（打字机）与 错误（气泡报错），
-            // 整体置 null 把它们一并抹掉=流式正文与错误全部静默（气泡停在"…"数秒后淡出）。
-            // 现改为只摘会话**自己**的旧处理器（防工具循环多轮堆叠），UI 层处理器不动。
+            // 事件接线：只摘会话**自己**的旧处理器（防工具循环多轮堆叠），UI 层处理器不动。
+            // 不能把客户端事件整体置 null 再重接：UI 层（PetChatUIController.发送）先一步接了
+            // 正文增量（打字机）与 错误（气泡报错），整体置 null 会把它们一并抹掉=流式正文与错误全部静默。
             if (_toolCallHandler != null) client.onToolCalls -= _toolCallHandler;
             if (_completeHandler != null) client.onComplete -= _completeHandler;
             if (_errorHandler != null) client.onError -= _errorHandler;
@@ -364,7 +363,7 @@ namespace GIC.Pet.Chat
 
         /// <summary>预热（首次打开输入条时 UI 层调用一次）：用与真实对话一致的 system 前缀发
         /// max_tokens=1 极小请求——提前建 DNS/TLS 连接与供应商前缀缓存，缓解"首次对话明显
-        /// 慢于后续"（2026-09-01 用户实测反馈）。不进历史、不触发任何回调。</summary>
+        /// 慢于后续"。不进历史、不触发任何回调。</summary>
         public void Prewarm()
         {
             if (client == null || _busy) return;
@@ -375,7 +374,7 @@ namespace GIC.Pet.Chat
             });
         }
 
-        /// <summary>后台事件注记（AI 抽卡结果等，2026-08-30）：以 system 消息进历史——
+        /// <summary>后台事件注记（AI 抽卡结果等）：以 system 消息进历史——
         /// 不触发回复，但下次对话时 LLM 可引用（用户问"刚才抽得怎么样"能答上）。
         /// 五家供应商均为 OpenAI 兼容，messages 中段 system 消息合法。</summary>
         public void AppendBackgroundNote(string note)

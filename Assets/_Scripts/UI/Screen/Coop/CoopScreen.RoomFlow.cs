@@ -22,8 +22,8 @@ namespace GIC.UI
         // 建房中标志（防重复点击+锁退出；唯一写点=SetCreatingUI，池化复位在 OnShow）
         private bool _startingHost;
 
-        // 加入中标志（2026-10-13 联机修复批）：中央「正在加入」反馈+失败自动重试——
-        // 此前加入点击零反馈且 kcp 握手丢失时静默失败，用户只见「秒退」而无从判断
+        // 加入中标志：中央「正在加入」反馈+失败自动重试——
+        // 加入点击零反馈且 kcp 握手丢失时静默失败，用户只见「秒退」而无从判断
         internal bool _joining;
         private int _joinRetries;
         private const int MAX_JOIN_RETRIES = 2;
@@ -39,7 +39,7 @@ namespace GIC.UI
             var oldState = _currentState;
 
             // 同态重复刷新：切换动画进行中直接吞掉——运行中动画的 applyState 会在正确时序收口本次
-            // 刷新（离房路径"网络回调+直调"双触达 ReturnToDiscovery 实证：直刷会中途 SetActive+
+            // 刷新（离房路径"网络回调+直调"双触达 ReturnToDiscovery ：直刷会中途 SetActive+
             // 复位半途动画=房间页退场被腰斩+列表页整屏闪现再重扫=抖动）；无动画进行时同态照常即时刷新
             if (oldState == newState && _switchRoutine != null) return;
 
@@ -77,11 +77,11 @@ namespace GIC.UI
 
             if (startButton) startButton.gameObject.SetActive(isHost);
             if (readyToggleButton) readyToggleButton.gameObject.SetActive(_currentState == RoomState.ConnectedClient);
-            if (addAIPlayerButton) addAIPlayerButton.gameObject.SetActive(isHost); // 增AI仅房主（2026-10-11 联机批）
+            if (addAIPlayerButton) addAIPlayerButton.gameObject.SetActive(isHost); // 增AI仅房主
             screenTitle.SetSingleEntry(new LocalizedString("UIText", isDisconnected ? "Coop_RoomBrowser" : "Room"));
             if (createRoomButton) createRoomButton.gameObject.SetActive(isDisconnected);
 
-            // 地图下拉权威化（2026-10-11 联机批）：仅 host 可选图；下拉选中同步权威名
+            // 地图下拉权威化：仅 host 可选图；下拉选中同步权威名
             if (boardDropdown) boardDropdown.interactable = isHost;
 
             if (!isDisconnected)
@@ -109,7 +109,7 @@ namespace GIC.UI
         #region joinFlow
 
         /// <summary>
-        /// 加入流程入口（2026-10-13 联机修复批）：列表页转等待态（隐藏列表+中央「正在加入房间…」+
+        /// 加入流程入口：列表页转等待态（隐藏列表+中央「正在加入房间…」+
         /// 禁建房；返回钮保留可点=取消加入）→ JoinRoom。失败（kcp 握手超时/丢失）经
         /// OnClientDisconnected 自动重试 MAX_JOIN_RETRIES 次，仍败回列表+Coop_JoinFailed 提示。
         /// 先清旧连接，再置加入态；清场断连回调不得误判为本次加入失败。
@@ -135,7 +135,7 @@ namespace GIC.UI
             GIC.Framework.LanDebugFileLog.WriteLine($"[JoinFlow] 加入开始 → {_joinIp}:{_joinPort}（第 {_joinRetries + 1} 次尝试）");
             _network.JoinRoom(_joinIp, _joinPort);
 
-            // 超时保险（2026-10-14 LAN 批：TCP 连接僵死/断开事件丢失时「正在加入」会永久卡死——
+            // 超时保险（TCP 连接僵死/断开事件丢失时「正在加入」会永久卡死——
             // OnClientDisconnected 驱动的重试链只在断开事件到达时才转，事件丢失=无出口）。
             // 正常 TCP 连接 <1s、15s 仍未连接完成=本次尝试判失败走重试/失败路径
             float deadline = Time.unscaledTime + JOIN_TIMEOUT_SECONDS;
@@ -207,7 +207,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 建房等待态 UI（2026-09-13 用户拍板：反馈文字上列表页中央、不上按钮；建房中不可退出界面）：
+        /// 建房等待态 UI（反馈文字上列表页中央、不上按钮；建房中不可退出界面）：
         /// 隐藏房间列表 + 中央文字（EmptyRoomHint）切 CreatingRoom ↔ SearchingServers +
         /// 返回/创建按钮禁点。OnLeaveRoomClick 以 _startingHost 拦截（覆盖 ESC/返回全路径），
         /// 本方法同时是 _startingHost 的唯一写点。
@@ -253,7 +253,7 @@ namespace GIC.UI
                 _network.StartBroadcast();
 
                 // 预热开局加载页：建房等待期吃掉首次实例化+TMP 字体初始化的 ~0.5s 同步开销，
-                // 开局转场 Cover 帧不再尖峰（2026-09-13 帧实测拍板"加载不阻塞"）
+                // 开局转场 Cover 帧尖峰（帧实测"加载不阻塞"）
                 SceneFadeOverlay.PreWarm();
             }
             else if (_hostStartRetries < MAX_HOST_START_RETRIES)
@@ -311,7 +311,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 开战广播只供远端消费；房主直接使用冻结的配置转场，不依赖事件回环。
-        /// 名册（队伍/颜色/出生点/AI 标记）随配置进局内真实生效（2026-10-11 联机批拍板）。
+        /// 名册（队伍/颜色/出生点/AI 标记）随配置进局内真实生效。
         /// </summary>
         private void OnStartBattleReceived(StartBattleEvent evt)
         {
@@ -375,7 +375,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 开局就绪校验（2026-10-11 联机批重写；B7 LAN 全员就绪门扩展，2026-09-13 用户拍板加轻提示）：
+        /// 开局就绪校验（重写； LAN 全员就绪门扩展， 加轻提示）：
         /// 人数超地图出生区上限 / 出生点冲突（Random 不参与，运行期落位不算冲突） / 颜色冲突 /
         /// 至少两支实际队伍（每名独立玩家自成一队）/ 来宾未准备（房主和 AI 不参与）——轻提示说明原因。
         /// 校验序=结构性问题（容量→出生点→颜色→队伍）先于状态问题（准备）。
@@ -393,7 +393,7 @@ namespace GIC.UI
         /// 开局转场（本机局拆线，联机保留连接）：
         /// 加载页盖住 StopHost 拆除尖峰（0.2s 淡入，按所选地图换势力徽标+随机词条）→
         /// **Additive 根切换**（GameScene.SwitchRootScene：新根 Additive 加载+旧根 UnloadAsync 分帧
-        /// 卸载，2026-09-13 用户拍板"Additive 卸载拆分"——激活帧卸载风暴根治，加载页动画全程流畅）→
+        /// 卸载， "Additive 卸载拆分"——激活帧卸载风暴根治，加载页动画全程流畅）→
         /// BattleScreen.Start 装配协程完毕 Reveal 揭幕。
         /// LAN 对局连接贯穿战斗——房间→局内的 Mirror 通道（BattleNetMessage）
         /// 与卡组/就绪交换全靠它；开局失败或战后退出均拆线（房间解散，不做重连续局）。
@@ -405,7 +405,7 @@ namespace GIC.UI
         {
             isClosing = true;
             InputLocks.Push(this, InputLockReason.Closing);
-            // 开局即淡出当前音乐（2026-09-14 用户拍板）：转场加载页只留进度旋律，位置曲链随停；
+            // 开局即淡出当前音乐：转场加载页只留进度旋律，位置曲链随停；
             // 回大厅由 PositionManager 的 MainHall 激活钩子复活位置曲。StopMusic 不动音量/状态栈
             // ——本屏 PushMusicVolume 的配对 pop 随根切换 OnDisable 自洽
             AudioManager.Instance.StopMusic(0.5f);
@@ -430,7 +430,7 @@ namespace GIC.UI
 
             if (!config.IsNetworked)
                 StopCurrentConnection();
-            // 只写开局配置（不触发加载）；BattleScreen.Start 激活后 Take() 消费
+            // 只写开局配置（不触发加载）；BattleScreen.Start 激活后 Take 消费
             BattleLaunchConfig.Prepare(config);
 
             // 主动释放 Closing 防 OnDisable 保险丝走"泄漏锁警告"噪音路径；
@@ -459,7 +459,7 @@ namespace GIC.UI
         void OnLeaveRoomClick()
         {
             if (isClosing) return;
-            if (_startingHost) return; // 建房中不可退出界面（2026-09-13 用户拍板；ESC/返回全经此路径）
+            if (_startingHost) return; // 建房中不可退出界面（ESC/返回全经此路径）
 
             switch (_currentState)
             {

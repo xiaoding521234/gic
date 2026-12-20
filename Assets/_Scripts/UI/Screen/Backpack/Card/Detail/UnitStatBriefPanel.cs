@@ -8,7 +8,7 @@ namespace GIC.UI
     /// <summary>
     /// 小数据面板 — 单位详情卡内嵌的属性摘要（原神样式：行斑马纹 + 左标签右粗值）
     /// 位于技能区块之下、介绍区块之上；点击整块由 UnitDetailPanel 转发打开全部数据面板
-    /// 背景 Image 已退役（2026-10-07 用户拍板「不需要大背景」，alpha=0 烘焙于 prefab）——仅保留组件作点击射线载体勿删
+    /// 背景 Image （「不需要大背景」，alpha=0 烘焙于 prefab）——仅保留组件作点击射线载体勿删
     /// </summary>
     public class UnitStatBriefPanel : MonoBehaviour
     {
@@ -33,7 +33,7 @@ namespace GIC.UI
             行列表[0].SetValue($"{raw.GetEffectiveHP():N0}");
             行列表[1].SetValue($"{raw.GetEffectiveAttack():N0}");
             行列表[2].SetValue($"{raw.GetEffectiveDefense():N0}");
-            行列表[3].SetValue($"{raw.GetEffectiveEnergy():N0}"); // 元能上限（2026-10-07 用户拍板入基础段+小面板同展）
+            行列表[3].SetValue($"{raw.GetEffectiveEnergy():N0}"); // 元能上限（入基础段+小面板同展）
             行列表[4].SetValue($"{raw.GetEffectiveMastery():N0}");
             行列表[5].SetValue($"{raw.GetEffectiveLuck():N0}"); // 幸运/理智=平值（非百分比）
             行列表[6].SetValue($"{raw.GetEffectiveSanity():N0}");

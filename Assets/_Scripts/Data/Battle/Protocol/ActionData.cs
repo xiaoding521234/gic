@@ -5,7 +5,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 行动类型（选择阶段上交；B1 实现 Move/Skill/Pass，其余 B6 补全）
+    /// 行动类型（选择阶段上交）
     /// </summary>
     public enum ActionType
     {
@@ -103,7 +103,7 @@ namespace GIC.Data
         /// <summary>玩家已确认的技能输入可预存；旧回放和 AI 不带此标记。</summary>
         public bool bufferSkill;
 
-        [Header("部署参数（B6c：DeployUnit 有效）")]
+        [Header("部署参数（DeployUnit 有效）")]
         /// <summary>出战角色（UnitName 枚举值）</summary>
         public int deployUnitName;
 
@@ -120,7 +120,7 @@ namespace GIC.Data
         /// <summary>部署落点</summary>
         public BattleCell deployCell;
 
-        [Header("使用物品参数（UseItem 有效，2026-10-16 首个可打出物品批）")]
+        [Header("使用物品参数（UseItem 有效）")]
         /// <summary>使用的物品（ItemName 枚举值；消耗手牌 1 张；目标饮用单位复用 targetUnitId——
         /// 玩家级行动 unitId 留空〔同 DeployUnit 口径〕）</summary>
         public int useItemId;
@@ -129,7 +129,7 @@ namespace GIC.Data
         /// 由 Host 按 Regular → InitialInfinite → PurchasedFreeDeploy 的确定顺序选择。</summary>
         public int itemCardSource;
 
-        [Header("购买参数（BuyCard 有效，决策八十六批E，docs/45 §7）")]
+        [Header("购买参数（BuyCard 有效，docs/45 §7）")]
         /// <summary>购买的卡牌类型（CardType 枚举值：Unit=1/Item=0——单位卡/物品卡统一承载）</summary>
         public int buyCardType;
 
@@ -145,25 +145,25 @@ namespace GIC.Data
         /// <summary>BuildingUpgrade 的 optionId，目标建筑复用 targetUnitId。</summary>
         public string buildingUpgradeId;
 
-        [Header("装备物品参数（EquipItem 有效，2026-10-18 装备批）")]
+        [Header("装备物品参数（EquipItem 有效）")]
         /// <summary>装备的物品（ItemName 枚举值——subType 须为 Weapon/Accessory；装备即消耗手牌 1 张
         /// docs/01 §卡牌性质；目标装备单位复用 targetUnitId——玩家级行动 unitId 留空〔同 UseItem 口径，
         /// 精确指定目标=打出食物同款交互〕）</summary>
         public int equipItemId;
 
-        /// <summary>装备的手牌条目实例耐久（决策八十一「舍弃堆叠数量，统一采用耐久方案」：装备条目按
+        /// <summary>装备的手牌条目实例耐久（「舍弃堆叠数量，统一采用耐久方案」：装备条目按
         /// 耐久分实例——客户端从拖拽的条目填充，Host 按此实例匹配消耗与安装/补充。新鲜卡=配置满值、
-        /// 掠夺物=保留耐久。默认 0 序列化兼容。**已知边界（2026-10-26 复审批 T8 登记）**：旧回放/旧客户端
-        /// 行动缺省 0——Host 按 (物品,0) 匹配可能错配到耐久 0 条目；现行「改后重录」回放纪律已覆盖，
-        /// 跨版本联机（N1 前）无此场景，暂不加防线</summary>
+        /// 掠夺物=保留耐久。默认 0 序列化兼容。**已知边界**：旧回放/旧客户端
+        /// 行动缺省 0——Host 按 (物品,0) 匹配可能错配到耐久 0 条目；回放须用同版本重录，
+        /// 跨版本联机无此场景，暂不加防线</summary>
         public int equipDurability;
 
         /// <summary>决策来源标记：伙伴由玩家/配额脑直接操控时为 true，伙伴自主行动为 false。
-        /// 仅用于输入来源记录、回放与 hash；不再影响体力价格、支付门槛或势力技能津贴。
+        /// 仅用于输入来源记录、回放与 hash；不影响体力价格、支付门槛或势力技能津贴。
         /// 默认 false，保留字段以兼容既有行动流。</summary>
         public bool isPlayerDirectControl;
 
-        /// <summary>行动产生时刻（tick 数，决策九十五即时制 docs/active/48 §8——RTSFlowController
+        /// <summary>行动产生时刻（tick 数，docs/active/48 §8——RTSFlowController
         /// 提交时写入；段命令流对齐用；0=旧回放/旧客户端兼容缺省）</summary>
         public int submitTick;
 
@@ -194,10 +194,10 @@ namespace GIC.Data
         /// <summary>部署自由落点 Z（厘米，同上）</summary>
         public int deployZ;
 
-        // ==================== 技能瞄准（决策九十五 P3，蓝图 §4.1/§8——自由角瞄准） ====================
-        // 旧 direction（Direction2D 十字）随 P3 起只作输入兜底：AI 三脑（P5 移植前）与旧 HUD
-        // 链上交的十字方向由 AimVectorOf 单源桥为轴对齐向量（十字=向量子集，判定数学天然兼容零回归）；
-        // P4 HUD 批接线后由瞄准层直接填任意角千分向量（拖拽轮盘落点/点击落点→施法者→落点方向）。
+        // ==================== 技能瞄准（蓝图 §4.1/§8——自由角瞄准） ====================
+        // direction（Direction2D 十字）只作输入兜底：AI 与旧 HUD
+        // 链上交的十字方向由 AimVectorOf 单源桥为轴对齐向量（十字=向量子集，判定数学天然兼容）；
+        // 瞄准层直接填任意角千分向量（拖拽轮盘落点/点击落点→施法者→落点方向）。
 
         /// <summary>瞄准向量 X（千分定点：轴向单位向量×1000，如 (1000,0)=东、(707,707)=东北 45°；
         /// =0 时由 AimVectorOf 按 direction/targetCell/targetUnitId 桥推导）</summary>

@@ -55,13 +55,13 @@ namespace GIC.Framework
         {
             audioManager = AudioManager.Instance;
 
-            // 游戏内时间变更（派蒙对话 set_game_time 工具，2026-08-29）：时段变了立即换当前
+            // 游戏内时间变更（派蒙对话 set_game_time 工具）：时段变了立即换当前
             // 位置的时段曲（对齐 OnPositionChanged 的立即换曲语义）。Manager 与容器同寿命，
             // 订阅常驻不退订（RoomManager 同款）。主进程形态才有意义——桌面宠进程不初始化容器。
             _gameTimeHandler = new GameTimeChangedHandler(this);
             EventBusHub.Instance.Subscribe(_gameTimeHandler, this);
 
-            // 大厅激活复活位置曲（2026-09-14 战斗音乐链路：开局淡出把位置曲链停掉后，
+            // 大厅激活复活位置曲（战斗音乐链路：开局淡出把位置曲链停掉后，
             // 退出战斗回大厅时据此复活；常驻订阅同上）
             _mainHallHandler = new MainHallActivatedHandler(this);
             EventBusHub.Instance.Subscribe(_mainHallHandler, this);
@@ -91,13 +91,13 @@ namespace GIC.Framework
             public void Handle(OnGameTimeChangedEvent evt)
             {
                 if (_manager._currentMusicPeriod == evt.NewPeriod) return;
-                // 时段跨界立即换曲：淡出旧曲+淡入新池曲（2026-09-22；自然跨界轮询与 set_game_time 两来源共用）
+                // 时段跨界立即换曲：淡出当前曲+淡入新池曲（自然跨界轮询与 set_game_time 两来源共用）
                 _manager.PlayCurrentPositionMusic(fadeSwitch: true);
             }
         }
 
         /// <summary>
-        /// 大厅激活处理器（2026-09-14 战斗音乐链路）：位置曲链可能已随战斗开局被停——
+        /// 大厅激活处理器（战斗音乐链路）：位置曲链可能已随战斗开局被停——
         /// 联机开局 StopMusic 淡出直接停链，退出战斗 pop 恢复的也只是当时快照（静默）。
         /// 回大厅激活时处于真静默（无曲在播且 musicSource 上无曲目）则复活当前位置曲链；
         /// 间隔冷却中 clip 仍挂在 source 上不算静默，不重启（防冷却期重入重选曲）。
@@ -130,7 +130,7 @@ namespace GIC.Framework
 
         public void Start() { }
 
-        // 昼夜自然跨界轮询（2026-09-22）：真实时钟跨过 DayStartHour/DayEndHour 时没有任何事件可依
+        // 昼夜自然跨界轮询：真实时钟跨过 DayStartHour/DayEndHour 时没有任何事件可依
         // （OnGameTimeChangedEvent 只在显式 set_game_time 时广播）——低频轮询时段，跨界即按
         // set_game_time 同语义广播事件：位置曲链淡切新池曲（GameTimeChangedHandler）、大厅背景
         // 刷新昼夜表现（MainHallScreen 订阅方）。用无日志版推导防轮询刷屏。战斗中广播无害：
@@ -169,7 +169,7 @@ namespace GIC.Framework
 
         /// <summary>
         /// 播放当前位置的音乐（根据白天/黑夜自动选择，播放完毕后间隔 MUSIC_INTERVAL 秒播放下一首）。
-        /// fadeSwitch=true 为昼夜跨界立即切换：旧曲淡出→新池曲淡入（2026-09-22）；冷却中/静默时
+        /// fadeSwitch=true 为昼夜跨界立即切换：当前曲淡出→新池曲淡入；冷却中/静默时
         /// 等价直接起播。传送/初始化/复活等常规入口不受影响（硬切语义不变）。
         /// </summary>
         public void PlayCurrentPositionMusic(bool fadeSwitch = false)

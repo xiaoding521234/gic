@@ -7,7 +7,7 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 桌宠进程本地指令拦截（2026-09-13 快捷消息）：run_command 的少部分指令在桌宠进程内即可——
+    /// 桌宠进程本地指令拦截（快捷消息）：run_command 的少部分指令在桌宠进程内即可——
     /// 甚至只有在此才能完成（主游戏没开时 IPC 文件通道无消费者，转发主进程是死路）：
     /// - start_game：启动主游戏（桌宠唯一"游戏没开也有效"的游戏操作）。已开判定=GameWindowState
     ///   心跳新鲜（防双开——两个游戏进程会双消费 pet_intent IPC 造成指令重复执行）；

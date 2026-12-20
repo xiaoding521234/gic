@@ -7,8 +7,8 @@ namespace GIC.Framework
     /// 消费方（MapCamera/BattleCamera/游戏内桌宠，docs/24 §5）实现本接口：
     /// · 构造识别器并订阅其回调，再 RegisterSurface 到 GestureHub（Start 注册 / OnDestroy 注销）；
     /// · Recognizers 集合注册后固定（hub 据此挂仲裁钩子），勿动态增删；
-    /// · 准入过滤只在指针 Began 时评估一次（Flutter hit 模型：按下定归属，序列内不再改判——
-    ///   "按下在模型上、快速甩出模型的拖拽也要能抓"的既有桌宠语义由绑定保持）。
+    /// · 准入过滤只在指针 Began 时评估一次（Flutter hit 模型：按下定归属，序列内改判——
+    /// "按下在模型上、快速甩出模型的拖拽也要能抓"的既有桌宠语义由绑定保持）。
     /// </summary>
     public interface IGestureSurface
     {

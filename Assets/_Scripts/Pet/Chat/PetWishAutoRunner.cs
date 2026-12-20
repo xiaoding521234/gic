@@ -9,7 +9,7 @@ using GIC.UI;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// AI 自动抽卡执行器（2026-08-30，PetChatIntent.auto_wish 的异步执行体）：主进程常驻隐藏对象。
+    /// AI 自动抽卡执行器（PetChatIntent.auto_wish 的异步执行体）：主进程常驻隐藏对象。
     /// 流程：导航到祈愿界面（PetGameBridge，与手动同路径）→ 等界面就绪（默认卡池选中）→
     /// TryStartAutoDraw（自动射击模式）→ 订阅 OnShotPlanned/OnWishComplete 监听结果 →
     /// 按"好卡/连续烂卡"规则经 PetReactionChannel 推送派蒙反应（文本+动作+LLM 注记，
@@ -18,7 +18,7 @@ namespace GIC.Pet.Chat
     /// 反应规则（阈值与动作在此一处定义，两形态共享）：
     /// - 5★（金）：Clap01 拍手庆祝；4★（紫）：Show_1 得意展示
     /// - 连续 ≤2★ 烂卡达 5/9 张：ShakeHead01 失望摇头（3★ 中性重置连击）
-    /// - 纠缠之线瞄准开始：Domagic 施法动作+话语（OnIntertwinedAimStart，2026-09-07 拍板；
+    /// - 纠缠之线瞄准开始：Domagic 施法动作+话语（OnIntertwinedAimStart；
     ///   与 WishDrawController 自动模式的"纠缠仪式 AI 多等 4 秒"配套——反应在瞄准前段播完再开火）
     /// - 结算：有金 Show_2 / 有紫无金 Nod01 / 全烂 Sneer01，附 LLM 注记（下次对话可引用结果）
     /// </summary>
@@ -69,7 +69,7 @@ namespace GIC.Pet.Chat
         }
 
         /// <summary>开始一次自动抽卡（返回 false=已有执行中）。preferUnit=按角色名指定卡池
-        /// （2026-09-13 快捷消息"抽温迪卡池10次"）；null=沿用当前/第一个可用卡池。</summary>
+        /// （快捷消息"抽温迪卡池10次"）；null=沿用当前/第一个可用卡池。</summary>
         public static bool Begin(int count, UnitName? preferUnit = null)
         {
             var runner = Ensure();
@@ -111,7 +111,7 @@ namespace GIC.Pet.Chat
             }
 
             // 3. 卡池就位：当前卡池为空/不含指定角色 → 切到目标角色的卡池（与手动点击角色按钮同路径），
-            //    等切换协程完成（含面板淡出淡入）后卡池就位。指定角色没有卡池=报错不偷换池（2026-09-13）
+            //    等切换协程完成（含面板淡出淡入）后卡池就位。指定角色没有卡池=报错不偷换池
             var poolResult = wish.EnsurePoolSelected(preferUnit);
             if (poolResult != WishScreen.PoolSelectResult.Ready)
             {

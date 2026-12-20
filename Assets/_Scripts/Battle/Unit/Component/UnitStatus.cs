@@ -76,7 +76,7 @@ namespace GIC.Battle
         {
             if (!_status.TryGetValue(statusType, out bool baseValue))
                 return false;
-            return baseValue; // 修改器系统已随死路径删除（2026-09-29 批3⑤裁决：StatusModifier 全库零构造点零消费，活路径=SetStatus 直写 base）
+            return baseValue; // 状态无修改器层：SetStatus 直写 base
         }
 
         // ==================== 基础值管理 ====================

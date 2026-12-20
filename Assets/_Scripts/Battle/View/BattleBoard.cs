@@ -38,7 +38,7 @@ namespace GIC.Battle
         [SerializeField] private Color 薄冰色 = new Color(0.76f, 0.91f, 0.98f, 0.73f);
         [SerializeField] private Color 薄冰深色 = new Color(0.29f, 0.61f, 0.76f, 1f);
 
-        [Header("岸线过渡（草地↔水面/薄冰；2026-11-10 画面增强批 A 组）")]
+        [Header("岸线过渡（草地↔水面/薄冰）")]
         [Tooltip("岸线带宽度（格；0=关闭岸线层）——沿每个「陆地格与水/沼/薄冰格共享边」在陆地格顶面内铺一条过渡带")]
         [SerializeField] private float 岸线宽度 = 0.16f;
         [Tooltip("岸线带贴地抬升（世界单位，防与地块顶面 z-fight）")]
@@ -52,7 +52,7 @@ namespace GIC.Battle
         [Tooltip("岸线边缘不规则度（0=笔直；越大泡沫/湿边越起伏）")]
         [Range(0f, 1f)] [SerializeField] private float 岸线边缘抖动 = 0.35f;
 
-        [Header("格线（操作期可读性；2026-11-10 画面增强批 A 组）")]
+        [Header("格线（操作期可读性）")]
         [Tooltip("格线宽度（格；0=关闭整个格线层）")]
         [SerializeField] private float 格线宽度 = 0.012f;
         [Tooltip("格线颜色（alpha 由常态/操作态两个不透明度驱动，本字段 alpha 只作整体缩放）")]
@@ -88,7 +88,7 @@ namespace GIC.Battle
         private Transform _tilesRoot;
 
         /// <summary>本盘运行时生成的 mesh（水面焊接面等；Build 重建/OnDestroy 显式销毁——
-        /// Destroy 物体不销 mesh，§63① mesh 条款，2026-09-28 批6）</summary>
+        /// Destroy 物体不销 mesh，§63① mesh 条款）</summary>
         private readonly List<Mesh> _runtimeMeshes = new List<Mesh>();
         private readonly List<Mesh> _terrainMeshes = new List<Mesh>();
         private Transform _terrainRoot;
@@ -112,7 +112,7 @@ namespace GIC.Battle
         private readonly List<int> _surfaceTriangles = new List<int>();
         private readonly Dictionary<long, int> _surfaceCorners = new Dictionary<long, int>();
 
-        /// <summary>迷雾面/混沌盖运行时件（探索态变化重建、OnDestroy 释放，迷雾批 2026-10-17）</summary>
+        /// <summary>迷雾面/混沌盖运行时件（探索态变化重建、OnDestroy 释放）</summary>
         private GameObject _fogOverlayGo;
         private Mesh _fogOverlayMesh;
         private Material _skirmishFogMaterial;
@@ -123,7 +123,7 @@ namespace GIC.Battle
         /// <summary>草簇装饰层引用（迷雾批：探索态过滤重建用——未探索格不生成草簇防草尖穿混沌盖）</summary>
         private BattleGrassDecor _grassDecor;
 
-        // ==================== 岸线过渡 / 格线（2026-11-10 画面增强批 A 组） ====================
+        // ==================== 岸线过渡 / 格线 ====================
 
         /// <summary>岸线带运行时件（Build 全量重建；随 Tiles 子级销毁后字段复位）</summary>
         private GameObject _shoreGo;
@@ -195,7 +195,7 @@ namespace GIC.Battle
                 rootGo.layer = gameObject.layer;
                 _tilesRoot = rootGo.transform;
             }
-            // 旧盘运行时 mesh 显式销毁（Destroy 物体不销 mesh——§63① mesh 条款，2026-09-28 批6）
+            // 旧盘运行时 mesh 显式销毁（Destroy 物体不销 mesh——§63① mesh 条款）
             ClearTerrainGeometry();
             foreach (var mesh in _runtimeMeshes)
                 DestroyBoardObject(mesh);
@@ -203,7 +203,7 @@ namespace GIC.Battle
             _waterWaveMaxHeight = null;
             _lakeIce?.Dispose();
             _lakeIce = new BattleLakeIce(map);
-            _fogOverlayGo = null;    // #1 审查批：随 Tiles 子级销毁的字段复位（EnsureFogOverlayGO 空则重建）
+            _fogOverlayGo = null;    // 随 Tiles 子级销毁的字段复位（EnsureFogOverlayGO 空则重建）
             _fogOverlayMesh = null;
             _grassDecor = null;      // 同上（草簇层随 Tiles 子级销毁）
             _shoreGo = null;         // 同上（岸线层随 Tiles 子级销毁）
@@ -314,23 +314,20 @@ namespace GIC.Battle
                     tile.name = $"Tile_{x}_{y}";
                     tile.transform.localPosition = TileBottomPosition(x, y);
                     ApplyTopVariant(tile, tileType, x, y);
-                    // 朝向默认统一（2026-09-21 用户拍板：随机 90° 旋转观感乱，全盘同向）
+                    // 朝向默认统一（随机 90° 旋转观感乱，全盘同向）
                 }
             }
         }
 
-        // ==================== 资源点表现（docs/47 资源点批，2026-10-27；同日追拍「直接用摩拉素材+
-        // 数量随采集变少」；2026-10-28 返修一=55° 平面内堆叠+迷雾隐藏；返修二=透明排序→cutout 深度管线） ====================
+        // ==================== 资源点表现（docs/47） ====================
         // 摩拉堆=官方 mora.png（ItemConfig.Mora icon[0] 同源）立式小片堆：**件数=剩余可采次数**
         //（满堆 10 件金字塔〔底 4/二 3/三 2/顶 1〕，采集 1 次=顶件隐藏，余 1 件=底排居中）——
-        // 「显示的摩拉数量也变少」拍板直译。
-        // **材质=cutout（AlphaTest 2450+ZWrite On，2026-10-28 返修二「顶件像在水下」）**：返修一的
-        // 件层序（sortingOrder=−3−index）把顶件压到水面（−2）之下——透明材质不写 Z-buffer、
+        // 「显示的摩拉数量也变少」。
+        // **材质=cutout（AlphaTest 2450+ZWrite On）**：透明材质不写 Z-buffer、
         // 透明件之间只按 sortingOrder 排（**与世界坐标高度无关**，Unity 官方 Renderer.sortingOrder
-        // 口径），水面后画半透明叠上=顶件隔水观感。**业界正解（HD-2D 路线，调研=Octopath billboard
-        // 深度管线+newarteest「hard-edged cutouts 深度排序正确」）**：硬边小件走 cutout 写深度，
+        // 口径），水面后画半透明叠上会得到顶件隔水观感。**硬边小件走 cutout 写深度**：
         // 先画并占据深度，后画的透明面（水面/雾面/立牌/瞄准贴片）depth test 自动只在无更近深度处
-        // 混合——「高于水面就盖住水面」由 Z-buffer 机制保证，不再依赖手排 order。
+        // 混合——「高于水面就盖住水面」由 Z-buffer 机制保证，不依赖手排 order。
         // 挂 BattleMain 层=地脉视角 culling mask 自动隐藏（BattleViewFactory.SetMainWorldLayer 单口）。
 
         private readonly Dictionary<BattleCell, GameObject> _resourceNodeViews = new Dictionary<BattleCell, GameObject>();
@@ -344,23 +341,21 @@ namespace GIC.Battle
         private Material _bannerChestBrass, _bannerChestIron;
 
         /// <summary>摩拉件 55° 面旋转（布局面内坐标→世界偏移的变换单源；yaw 抖动只转件自身
-        /// 不改堆叠面——「堆叠在他们自己的55度平面内」2026-10-28 返拍的本体）</summary>
+        /// 不改堆叠面——「堆叠在他们自己的55度平面内」）</summary>
         private static readonly Quaternion MoraChunkPlaneRotation = Quaternion.Euler(55f, 0f, 0f);
 
         /// <summary>摩拉件固定堆叠布局（金字塔从底到顶；件数=remainingCharges 从底部取前 N 件——
-        /// 采集从顶减=堆自然变小；余 1 件=底排居中）。**坐标=件局部系**（2026-10-28 返修一
-        /// 「应当堆叠是在他们自己的55度平面内」+返修二 z 分量语义）：x=面内横向〔世界 X〕、
+        /// 采集从顶减=堆自然变小；余 1 件=底排居中）。**坐标=件局部系**（「应当堆叠是在他们自己的55度平面内」）：
+        /// x=面内横向〔世界 X〕、
         /// y=面内高度〔沿面内向上 u=(0,cos55°,sin55°)=上+远离相机；行进 0.10/排=上排件自下排
         /// 件顶探出；底排 y=0.20=半件面内高→件底边恰触地块表面〕、**z=法向微偏移**
-        /// 〔返修二：0.0025×(9−index) 底排最朝相机逐件递减——件横距 0.17<件宽 0.40、行距 0.10
+        /// 〔0.0025×(9−index) 底排最朝相机逐件递减——件横距 0.17<件宽 0.40、行距 0.10
         /// <件高 0.40 均屏幕重叠，纯共面则 cutout ZWrite 下重叠区深度全等=z-fighting；法向逐件
         /// 错开=每件独立平行平面（深度差 0.0025 起≫深度精度），底排（近）恒盖上排（远）下缘
         /// =金字塔正确遮挡；总量 ≤0.023 视觉不可辨，法向偏移同时微沉底件=插入表面更扎实〕——
         /// 世界偏移=MoraChunkPlaneRotation×(x,y,z)。确定性写死零随机。
-        /// 旧版=世界系垂直抬升+z 朝相机倒伏（上排悬空探向镜头）——平移视角时上层件与堆体脱开
-        /// =「上面的摩拉在浮空」报障根因，勿回退。2026-10-27 二次追拍「摩拉要调大」：
-        /// 件 0.24→0.40 格+布局放大 ~1.5×（屏上约 27px/枚；首版 0.24〔约 16px/枚〕被用户目检
-        /// 「完全未看见」淘汰）</summary>
+        /// 不要使用世界系垂直抬升+z 朝相机倒伏：上排会悬空探向镜头，平移视角时上层件与堆体脱开
+        /// （「上面的摩拉在浮空」的根因）。件尺寸 0.40 格+布局放大 ~1.5×（屏上约 27px/枚，更小会看不清）</summary>
         private static readonly Vector4[] MoraChunkLayout =
         {
             // 底排 4 件（y=0.20=半件面内高，件底边触地；z 法向偏移最大=最朝相机）
@@ -429,7 +424,7 @@ namespace GIC.Battle
             DestroyBoardObject(view);
         }
 
-        /// <summary>摩拉件堆建件：件数=remainingCharges（追拍语义本体），根下 N 子件按
+        /// <summary>摩拉件堆建件：件数=remainingCharges，根下 N 子件按
         /// MoraChunkLayout 前 N 位摆（透明贴图材质=mora.png 白 tint）</summary>
         private GameObject CreateResourceNodeView(ResourceNodeState node)
         {
@@ -437,8 +432,8 @@ namespace GIC.Battle
             if (_moraPileMaterial == null)
             {
                 var tex = UnityEngine.Resources.Load<Texture2D>("UI/Items/mora"); // 官方摩拉图标（ItemConfig.Mora icon[0] 同源）
-                // cutout 材质（2026-10-28 返修二）：写深度+AlphaTest 队列——与水面等透明面由
-                // depth test 机制性正确遮挡（「高于水面=盖住水面」），透明排序病灶根治
+                // cutout 材质：写深度+AlphaTest 队列——与水面等透明面由
+                // depth test 机制性正确遮挡（「高于水面=盖住水面」）
                 _moraPileMaterial = BattleViewFactory.CreateCutoutUnlitTexturedMaterial(tex, Color.white);
             }
 
@@ -472,7 +467,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>资源点迷雾显隐（BattleFog 每帧消费，2026-10-28 返修拍板「摩拉堆在迷雾中应当
+        /// <summary>资源点迷雾显隐（BattleFog 每帧消费，「摩拉堆在迷雾中应当
         /// 隐藏」）：未探索格堆件整体隐藏（表现层镜像——探索过永久可见同单位口径；采集角色对
         /// 资源点的透视=AI 感知层豁免〔CompanionBrain 采集候选不查探索账本，核心透视 IsUnitVisibleTo
         /// 同构〕，客户端渲染无透视）。幂等：隐藏态未变零开销；写入缓存供重建路径（Create 时落地）
@@ -502,14 +497,14 @@ namespace GIC.Battle
         }
 
         /// <summary>单枚摩拉小片：Quad 0.40 立式后仰 55°（草簇同款「顶部远离相机后仰」姿态）+yaw 抖动
-        ///（布局表确定性）；**布局偏移经 55° 平面旋转变换落地**（2026-10-28 返修一「堆叠在他们自己
+        ///（布局表确定性）；**布局偏移经 55° 平面旋转变换落地**（「堆叠在他们自己
         /// 的55度平面内」——件局部系坐标含法向微偏移，见 MoraChunkLayout 注释）；材质=cutout 写深度
-        ///（返修二）——件间遮挡由 depth test 决定（法向偏移逐件分离防 z-fighting、底排近=盖上排），
+        ///——件间遮挡由 depth test 决定（法向偏移逐件分离防 z-fighting、底排近=盖上排），
         /// 与水面/雾面/立牌的遮挡同样由深度管线承载；sortingOrder 统一登记层位（cutout 队列内
         /// order 只影响绘制顺序不影响结果，留作未来查层定位）。
-        /// **角度符号=+55 勿改负**（2026-10-27 返修：-55° 把 Quad 法线转到朝下 (0,−0.819,−0.574)
-        /// =相机俯视只见背面，URP Unlit 默认 Cull Back 剔除=整堆隐形〔用户报障「怎么没看到有摩拉」
-        /// 根因〕；+55° 法线 (0,+0.819,−0.574) 朝上偏相机侧=正面可见。Quad 正面法线朝 −Z（草簇无
+        /// **角度符号=+55 勿改负**：-55° 把 Quad 法线转到朝下 (0,−0.819,−0.574)
+        /// =相机俯视只见背面，URP Unlit 默认 Cull Back 剔除=整堆隐形
+        /// （「怎么没看到有摩拉」的根因）；+55° 法线 (0,+0.819,−0.574) 朝上偏相机侧=正面可见。Quad 正面法线朝 −Z（草簇无
         /// 此坑=自建 mesh 手排法线+Cull Off；ChromaKeyVideo/FrozenSprite 同族「翻面剔除」先例）。
         /// Collider 销毁双域安全（编辑模式 Destroy 报错不销毁——RemoveUnit 同款纪律）</summary>
         private void SpawnMoraChunk(Transform parent, int layoutIndex)
@@ -523,7 +518,7 @@ namespace GIC.Battle
             var layout = MoraChunkLayout[layoutIndex];
             chunk.transform.localPosition = MoraChunkPlaneRotation * new Vector3(layout.x, layout.y, layout.z);
             chunk.transform.localRotation = Quaternion.Euler(55f, layout.w, 0f);
-            chunk.transform.localScale = Vector3.one * 0.40f; // 2026-10-27 二次追拍「摩拉要调大」：0.24→0.40（约 27px/枚）
+            chunk.transform.localScale = Vector3.one * 0.40f; // 件尺寸 0.40（约 27px/枚）
             var renderer = chunk.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = _moraPileMaterial;
             renderer.sortingOrder = BattleMetrics.MoraPileSortingOrder; // 层位登记（遮挡由深度管线决定，勿再加 −index）
@@ -618,7 +613,7 @@ namespace GIC.Battle
             _lakeIce?.Upload();
         }
 
-        // ==================== 迷雾（2026-10-17 迷雾批，docs/active/44） ====================
+        // ==================== 迷雾（docs/active/44） ====================
 
         /// <summary>清迷雾面/混沌盖（探索满格=无雾；ClearAll/重建前调用）</summary>
         public void ClearFogOverlay()
@@ -633,7 +628,7 @@ namespace GIC.Battle
             _fogOverlayIntent = false; // 决策九十一：GO 已毁，意图复位（重建后按雾格集重评）
         }
 
-        // ==================== 维度视角雾面让位（决策九十一，2026-10-25） ====================
+        // ==================== 维度视角雾面让位（决策九十一） ====================
 
         /// <summary>雾面重建的「应有」意图（探索集决定：true=有未探索格应显示）</summary>
         private bool _fogOverlayIntent;
@@ -709,7 +704,7 @@ namespace GIC.Battle
             SetFogOverlayActive(_fogOverlayIntent); // 经单出口重放当前意图（含地脉旗）
         }
 
-        // ==================== 地脉维度地形（2026-10-25 拍板追记：地脉地形独立演化）====================
+        // ==================== 地脉维度地形（地脉地形独立演化）====================
 
         private BattleMapData _openingTerrain;
 
@@ -731,8 +726,8 @@ namespace GIC.Battle
             _lakeIce.Upload();
         }
 
-        /// <summary>雾面/混沌盖共享运行时件确保（#1 审查批 mesh 复用）：首次建 GO+mesh，此后两模式
-        /// 重建均 Clear+回填本件——原每次重建 Destroy/new 全套（GO+mesh+组件）为移动期逐事件重建的
+        /// <summary>雾面/混沌盖共享运行时件确保（mesh 复用）：首次建 GO+mesh，此后两模式
+        /// 重建均 Clear+回填本件——每次重建 Destroy/new 全套（GO+mesh+组件）开销大，是移动期逐事件重建的
         /// GC/卡顿源；材质与层由各模式重建方自行刷新（两模式共用一件、切换换材质）。清盘后字段复位
         /// 由 Build 负责（fake-null 兜底）</summary>
         private void EnsureFogOverlayGO(string meshName)
@@ -752,9 +747,9 @@ namespace GIC.Battle
 
         /// <summary>对战迷雾面重建（cells=未探索格）：合并单 Mesh 半透明暗雾，每格按**视觉表面高度**
         /// +抬升（水/沼/薄冰格已含波峰带）——地形完整可见、雾面只作「没去过」标记（docs/03 §3.6
-        /// RA2 式）。虚空格不盖（对战迷雾下虚空豁口正常可见——拍板 D6）。层=-2：水面/冰面（-3）之上、
+        /// RA2 式）。虚空格不盖（对战迷雾下虚空豁口正常可见——D6）。层=-2：水面/冰面（-3）之上、
         /// 底座盘（-1，仅出现在已探索格）之下。
-        /// #1 审查批 mesh 复用：EnsureFogOverlayGO 建件一次，重建 Clear+回填（原 Destroy/new 全套）</summary>
+        /// mesh 复用：EnsureFogOverlayGO 建件一次，重建 Clear+回填（不 Destroy/new 全套）</summary>
         public void RebuildSkirmishFog(List<BattleCell> cells)
         {
             _fogCells = cells;
@@ -1042,10 +1037,10 @@ namespace GIC.Battle
 
         /// <summary>
         /// 构建整片焊接水面（所有水/沼格合并为单 Mesh，相邻格共享角点焊接，按细分格加密顶点）。
-        /// 每格自带半透明顶面的旧方案在格界必有缝：相邻面片 Alpha 双重混合 + 贴图上下缘不无缝
+        /// 每格自带半透明顶面的做法在格界必有缝：相邻面片 Alpha 双重混合 + 贴图上下缘不无缝
         /// （docs/14 §89）；合并后流动图案按世界坐标连续，格界零缝。顶点细分=波浪位移采样平滑
-        /// （每格 4 顶点时波面呈格状折痕）；水格方块墙已退役（波谷下探时墙顶穿出水面=动态缝）。
-        /// 水面材质由水地块 prefab 材质槽 1 携带（其顶面 submesh 已退役为空，槽位保留专作水面材质载体）。
+        /// （每格 4 顶点时波面呈格状折痕）；水格不使用方块墙（波谷下探时墙顶会穿出水面=动态缝）。
+        /// 水面材质由水地块 prefab 材质槽 1 携带（其顶面 submesh 不渲染，槽位专作水面材质载体）。
         /// </summary>
         private void BuildWaterSurface(BattleMapData map)
         {
@@ -1073,9 +1068,8 @@ namespace GIC.Battle
             meshFilter.sharedMesh = surfaceMesh;
             var meshRenderer = surfaceGo.AddComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = material;
-            // 透明排序实证（2026-10-06 像素回读定裁）：sortingOrder 支配 renderQueue——水面若留
-            // order 0 会整片画在底座圆盘（-1）之上=「圆盘沉到水面下」报障根因（旧认知「盘 queue3000
-            // > 水 2999 故盘在水面之上」被推翻）。2026-10-17 迷雾批自 -2 下移至 -3（BattleMetrics 常量）：
+            // 透明排序实测：sortingOrder 支配 renderQueue——水面若留
+            // order 0 会整片画在底座圆盘（-1）之上=「圆盘沉到水面下」的根因。水面层为 -3（BattleMetrics 常量）：
             // 迷雾面（-2）恒罩水面/冰面（未探索水格被雾压暗）、又在底座盘（-1，仅出现在已探索格）之下。勿"修"回 0
             meshRenderer.sortingOrder = BattleMetrics.WaterSurfaceSortingOrder;
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -1085,7 +1079,7 @@ namespace GIC.Battle
             _lakeIce.Bind(meshRenderer, pattern, 薄冰色, 薄冰深色, _paintedTerrain?.Landscape?.Clarity);
         }
 
-        /// <summary>优先战场湖水材质；旧地形回退水地块 prefab 材质槽 1。</summary>
+        /// <summary>优先战场湖水材质；无战场湖水材质时回退水地块 prefab 材质槽 1。</summary>
         private Material GetWaterSurfaceMaterial()
         {
             if (HasPaintedMaterials) return _landscapeProfile?.lake != null ? _landscapeProfile.lake : _tileVisuals.手绘湖水;
@@ -1104,7 +1098,7 @@ namespace GIC.Battle
             return _flatFallbackWater;
         }
 
-        // ==================== 岸线过渡带（2026-11-10 画面增强批 A 组） ====================
+        // ==================== 岸线过渡带 ====================
         // 目标：消除「草地块直接接到水面块」的硬拼缝——沿共享边在**陆地格顶面内**铺一条过渡带：
         // 贴水侧=泡沫亮边，向陆内渐变为湿润暗边（贴图 v 轴 0=水缘、1=陆内）。纯视觉件，
         // 不改地图真值、不影响移动/瞄准/拾取；水面仍在原高度的焊接面上（岸线带只覆盖陆地一侧）。
@@ -1266,8 +1260,8 @@ namespace GIC.Battle
                     }
                     else
                     {
-                        // 湿边段：**前段保持、末端才淡出**（fade=1−k^1.6）——旧式 (1−k)² 在带宽 60% 处
-                        // alpha 已 <0.1，实机只剩一条白泡沫线（2026-11-10 截图+探针实测返修）
+                        // 湿边段：**前段保持、末端才淡出**（fade=1−k^1.6）——(1−k)² 在带宽 60% 处
+                        // alpha 已 <0.1，只剩一条白泡沫线
                         float k = Mathf.Clamp01((vv - foamEnd) / Mathf.Max(0.001f, 1f - foamEnd));
                         c = 岸线湿边色;
                         float fade = 1f - Mathf.Pow(k, 1.6f);
@@ -1288,8 +1282,8 @@ namespace GIC.Battle
             return s - Mathf.Floor(s);
         }
 
-        // ==================== 格线层（2026-11-10 画面增强批 A 组） ====================
-        // 现状：地块是 1×1 无缝方块，项目里原本没有任何格线绘制。本层按「常态极弱、操作期提亮」
+        // ==================== 格线层 ====================
+        // 地块是 1×1 无缝方块，本身没有格线绘制。本层按「常态极弱、操作期提亮」
         // 提供格线可读性：BattleHud 每帧按 瞄准/拖动/悬停/出牌 状态驱动 SetGridEmphasis01。
         // 只画陆地格（水格自带水面与岸线的边界语言），共享边去重（每格画南/西边+最外圈补北/东）。
 
@@ -1485,7 +1479,7 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 顶面材质变体（2026-09-27 地形批次）：同型地块每格确定性随机选一变体，防整片重复。
+        /// 顶面材质变体：同型地块每格确定性随机选一变体，防整片重复。
         /// 确定性哈希（非 UnityEngine.Random）=重建稳定，编辑器建盘断言与运行时同结果。
         /// </summary>
         private void ApplyTopVariant(GameObject tile, TileType tileType, int x, int y)

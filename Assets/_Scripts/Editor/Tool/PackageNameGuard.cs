@@ -8,7 +8,7 @@ namespace GIC.Editor
     /// <summary>
     /// Android 包名守卫 — 根治"编辑器切平台后 ProjectSettings 包名被重置为模板默认值"问题。
     ///
-    /// 根因（2026-08-21 定位，docs/14 §12）：Tuanjie 包名存储两处——
+    /// 根因（docs/14 §12）：Tuanjie 包名存储两处——
     /// expectedBundleIdentifier（= PlayerSettings.bundleIdentifier，Inspector Package Name 写这里，
     /// 也是 applicationIdentifier 映射表缺条目时的回退值）+ applicationIdentifier 按平台映射表。
     /// 切平台时引擎用映射表条目同步 expectedBundleIdentifier；本项目映射表自模板时代只存着

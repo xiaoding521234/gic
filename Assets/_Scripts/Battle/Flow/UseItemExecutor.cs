@@ -5,7 +5,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 使用物品执行器（2026-10-16 首个可打出物品批，docs/05 §5.0——使用物品不消耗体力、占玩家
+    /// 使用物品执行器（docs/05 §5.0——使用物品不消耗体力、占玩家
     /// 行动配额）：校验链=物品配置存在且配了效果（可打出判定单源=ItemData.HasEffects）→ 手牌持有
     ///（Host 权威——客户端可凭空上交，同 DeployUnit 手牌校验先例）→ 饮用目标为我方存活单位
     ///（targetUnitId；TeamType 口径同延奏——2v2 含队友单位；尸体不可饮用）→ 消耗 1 张
@@ -31,11 +31,11 @@ namespace GIC.Battle
                 return false;
             }
 
-            // 手牌持有校验（Host 权威，同 DeployUnit 先例——B7 LAN 防凭空上交）。
-            // 2026-10-16 报障修复「打出后数量没扣减」：匹配口径与 LoseCard/FindHandEntry 完全同源
-            //（cardType==Item + value）——旧校验只比 value 不比 cardType，手牌条目形态异常
-            //（cardType 既非 Item 也非 Unit）时「校验通过而扣减失败」分裂=效果生效+数量不扣的
-            // 半生效态（日志实锤：两次「未足额回滚零命令」）；同口径后校验直接拒绝+手牌 dump 定位
+            // 手牌持有校验（Host 权威，同 DeployUnit 先例——LAN 防凭空上交）。
+            // 匹配口径必须与 LoseCard/FindHandEntry 完全同源（cardType==Item + value），防止
+            // 「打出后数量没扣减」：只比 value 不比 cardType 时，手牌条目形态异常
+            //（cardType 既非 Item 也非 Unit）会出现「校验通过而扣减失败」分裂=效果生效+数量不扣的
+            // 半生效态；同口径后校验直接拒绝+手牌 dump 定位
             var source = (HandCardSource)action.itemCardSource;
             var selected = sim.DeckRotationEnabled ? sim.MatchDealtCard(action, new CardId(itemName), 0, source) : null;
             bool inHand = sim.DeckRotationEnabled ? selected != null : sim.HasCard(action.playerId, new CardId(itemName), 0, source);
@@ -76,7 +76,7 @@ namespace GIC.Battle
                 return false;
             }
 
-            // 建筑不可饮用（2026-10-16 用户拍板「不可为建筑单位」）：给建筑喂物品无意义（治疗对
+            // 建筑不可饮用（物品不可为建筑单位使用）：给建筑喂物品无意义（治疗对
             // 协议核心吃治疗效率但物品定位是单位饮用）；客户端域已排除，Host 权威同口径兜底
             if (drinker.RawData != null && drinker.RawData.unitType == UnitType.Building)
             {

@@ -6,13 +6,13 @@ using GIC.Framework;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 快捷消息（2026-09-13 拖拽派蒙气泡）：对话开着时在派蒙身上拖拽弹出的快捷消息（≤5 条），
+    /// 快捷消息（拖拽派蒙气泡）：对话开着时在派蒙身上拖拽弹出的快捷消息（≤5 条），
     /// 松手在气泡上=快捷发送（与手打同链路："/"开头走本地指令模式 docs/25 §8，否则发 LLM 对话）。
     /// 持久层=pet.json quickMessages（PetPrefs v7 直读直写通道——两进程共享 persistentDataPath，
     /// 桌宠进程展开气泡时读、qm 指令编辑时写，绕缓存互相立即可见）。
     /// 编辑入口三合一（同一 Execute 实现）：设置页/游戏内聊天框 qm 指令、桌宠本地拦截 qm、
     /// 与派蒙对话（run_command 工具目录自动含 qm）。
-    /// 初始预设（用户拍板 2026-09-13）：抽温迪卡池10次 / 关闭游戏 / 启动游戏（主游戏自动记录
+    /// 初始预设：抽温迪卡池10次 / 关闭游戏 / 启动游戏（主游戏自动记录
     /// 上次窗口位置，GameWindowState）。文案=开发者基调（docs/25 §5）。
     /// </summary>
     public static class PetQuickMessages
@@ -21,7 +21,7 @@ namespace GIC.Pet
         public const int Max = 5;
 
         /// <summary>初始预设：前三条 /开头=指令行（wish 温迪 10 / quit 关闭游戏 / start_game 启动游戏）；
-        /// 第四条"你好"=纯文本消息（2026-09-13 用户拍板追加——快捷消息本质=免重复输入任意消息，
+        /// 第四条"你好"=纯文本消息（快捷消息本质=免重复输入任意消息，
         /// 非指令类松手后走 LLM 对话）</summary>
         static readonly string[] Presets = { "/wish 温迪 10", "/quit", "/start_game", "你好" };
 

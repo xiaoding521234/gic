@@ -239,8 +239,8 @@ namespace GIC.Battle
             if (!IsHost) return; // F1：AI 三脑只在 Host 跑；客户端只消费 InputBatch 里的 AI 行动
             int second = CurrentSecond;
 
-            // 眷属脑改按 tick 相位摊平（2026-11-06 后期卡顿修复）：见 RunFamiliarBrainSlice——
-            // 百余眷属同拍全量决策=单拍 0.7~0.2 秒卡顿，现每 tick 只决策 1/AiBeatTicks 的候选
+            // 眷属脑按 tick 相位摊平：见 RunFamiliarBrainWave——
+            // 百余眷属同拍全量决策=单拍卡顿，每 tick 只决策 1/FamiliarDecisionSlices 的候选
 
             // 伙伴脑（3~4★ 评分制——感知窗口内玩家上交行动）
             var actions = new List<ActionData>();
@@ -278,7 +278,7 @@ namespace GIC.Battle
         private const int FamiliarDecisionSlices = 4;
 
         /// <summary>
-        /// 眷属脑摊平波（2026-11-06 后期卡顿修复）：节拍 tick 起的 FamiliarDecisionSlices 个 tick 内，
+        /// 眷属脑摊平波：节拍 tick 起的 FamiliarDecisionSlices 个 tick 内，
         /// 每个 tick 只决策「单位注册序 % 片数 == 本 tick 偏移」的眷属——每单位仍每 0.5 秒决策一次，
         /// 只是把同拍峰值切成 4 小片。上交/录制/广播链与节拍批完全同构。
         /// </summary>
@@ -288,7 +288,7 @@ namespace GIC.Battle
             if (!IsHost) return; // 与节拍批同口径：AI 只在 Host 决策
             int beat = BattleMetrics.AiBeatTicks;
             if (beat <= 1) return;
-            // 错开节拍 tick 本身（2026-11-06）：伙伴脑/揭雾/配额脑都在节拍 tick 上跑（实测 45~65ms），
+            // 错开节拍 tick 本身：伙伴脑/揭雾/配额脑都在节拍 tick 上跑（实测 45~65ms），
             // 眷属切片若从节拍 tick 起会与之叠加成单帧峰值——故从节拍后第 1 个 tick 起算
             int slot = CurrentTick % beat - 1;
             if (slot < 0 || slot >= FamiliarDecisionSlices) return; // 只在节拍后窗口内分摊
@@ -837,13 +837,10 @@ namespace GIC.Battle
             OnPhaseChanged?.Invoke(Phase, CurrentSecond);
         }
 
-        // ==================== IBattleResolverHost（ack 门控退役——no-op 兼容层） ====================
+        // ==================== IBattleResolverHost（no-op 兼容层） ====================
 
-        /// <summary>ack 门控已随回合机退役（决策九十五）——保留接口空实现（回放宿主兼容）</summary>
+        /// <summary>接口空实现（回放宿主兼容，无等待语义）</summary>
         public void NotifySegmentPushed(int turnNumber, int sliceIndex) { }
-
-        /// <summary>ack 门控已退役——恒 true（无等待语义）</summary>
-        // P6 残留审计 D2：HasSegmentAck 随 ack 门控退役删除（IBattleResolverHost 已收窄）。
 
         // ==================== desync hash（确定性护栏四，蓝图 §2.2） ====================
 

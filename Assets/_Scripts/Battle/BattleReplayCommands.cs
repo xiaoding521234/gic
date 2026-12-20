@@ -11,10 +11,10 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战斗域指令（Replay harness 批 2026-10-20）：回放录制开关与文件查询。
+    /// 战斗域指令（Replay harness）：回放录制开关与文件查询。
     /// 录制文件=persistentDataPath/Replays/*.jsonl；回放/回归断言=编辑器菜单
     /// Tools/TG/回放回归（Editor/Tool/ReplayRunner.cs）。
-    /// 文案=开发者向（2026-09-13 拍板基调：短、干、事实化）。
+    /// 文案=开发者向（基调：短、干、事实化）。
     /// </summary>
     public static class BattleReplayCommands
     {

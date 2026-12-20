@@ -11,10 +11,10 @@ namespace GIC.Battle
     /// <summary>
     /// 即时制演算核心（决策九十五，docs/active/48 §2.5——原执行阶段片循环 tick 化）：
     /// 单行动/批行动/每秒整拍三类入口 → 片内快照结算（瞬发读片前快照）→ 移动同步逐步结算
-    /// → 效应统一应用 → 产出段命令块 → 即时推送（ack 门控随回合机退役，命令带 startTick）。
+    /// → 效应统一应用 → 产出段命令块 → 即时推送（无 ack 门控，命令带 startTick）。
     ///
     /// 驱动方=RTSFlowController tick 循环（20Hz accumulator 累加器）；攻速分桶/行动预告/
-    /// Segment+ack 门控/片边界即时队列已退役（清单见 docs/active/48 §2.4，勿再当 bug 修）。
+    /// 片边界即时队列已并入统一 tick 演算（清单见 docs/active/48 §2.4）。
     /// </summary>
     public class BattleResolver
     {
@@ -23,7 +23,7 @@ namespace GIC.Battle
         private readonly IBattleResolverHost _flow;
         internal bool RecordSegments { get; set; }
 
-        /// <summary>建筑效果系统（2026-10-26 fix-batch2 ③收口：内联建筑段迁出——效果拍效果收集/
+        /// <summary>建筑效果系统（内联建筑段迁出——效果拍效果收集/
         /// 元能引擎过阈收集与发射全走本实例；每局随 resolver 创建，无静态跨局状态）</summary>
         private readonly BuildingEffectsSystem _buildingEffects;
 
@@ -62,11 +62,11 @@ namespace GIC.Battle
         }
 
         // ==================== 演算入口（即时制，决策九十五 docs/active/48 §2.5） ====================
-        // 回合主循环/攻速分桶/行动预告/Segment+ack 门控/片边界即时队列随回合机退役（新仓拆既定清单，
-        // 勿再当 bug 修）——驱动方=RTSFlowController tick 循环；本类只提供三类演算入口：
+        // 无回合主循环/攻速分桶/行动预告/Segment+ack 门控/片边界即时队列——驱动方=RTSFlowController tick 循环；
+        // 本类只提供三类演算入口：
         // ①玩家/配额脑单行动即时结算；②眷属+伙伴脑批演算（0.5s 节拍）；③每秒整拍结算（回合末族秒化）。
 
-        /// <summary>段序计数器（每段自增——ack 键语义退役后仅作段唯一序/客户端对齐）</summary>
+        /// <summary>段序计数器（每段自增——仅作段唯一序/客户端对齐）</summary>
         private int _sliceCounter;
 
         /// <summary>
@@ -285,7 +285,7 @@ namespace GIC.Battle
 
         /// <summary>
         /// tick 移动收尾段：只处理到达/被挡的位置校正。普通读条与安柏移动快速采集统一在
-        /// ResolveHarvestTick 按逐 tick 实际位置结算，不再于移动结束时按 PathCells 补算。
+        /// ResolveHarvestTick 按逐 tick 实际位置结算，不在移动结束时按 PathCells 补算。
         /// 纯到达（无被挡校正）=零命令零段。
         /// </summary>
         public void ResolveMoveArrivals(List<RTSMoveState> arrivals)
@@ -764,7 +764,7 @@ namespace GIC.Battle
                 startTick = _sim.CurrentTick, // 决策九十五即时制：段产生时刻（客户端绝对时刻播放）
             };
 
-            // 片前快照（瞬发效应读取状态）+ 片内附着编译视图（2026-10-01 双蒸发修复）：
+            // 片前快照（瞬发效应读取状态）+ 片内附着编译视图（防双蒸发）：
             // 同片多次命中的反应消耗/新附着随编译序对后续命中可见——快照只是附着初值
             var snapshot = _sim.TakeSnapshot(turnNumber, includeDeck: false);
             var effects = new List<BattleEffect>();
@@ -819,12 +819,11 @@ namespace GIC.Battle
                             if (stop != null) casts.Add(stop);
                             break;
                         }
-                        // **2026-11-04 拍板「100 移速=走完一米要 1 秒」**：移动统一新轨——旧格式上交
+                        // **「100 移速=走完一米要 1 秒」**：移动统一新轨——兼容格式上交
                         //（AI 三脑与玩家 HUD 的 direction+magnitude）在 Host 侧桥为目标点
                         // cm（当前格+方向×步数→格心），与 targetX 直填同走 RTSMovementSystem
-                        //（100cm/s tick 推进+圆碰撞+1 米/秒节奏）。旧格轨移动执行退役（0.18s/格
-                        //≈5.5 米/秒观感被否）；MovementResolver 已随 2026-11-09 残留清理批整体删除
-                        //（部署碰撞原语由 DeployUnitExecutor 自持同构实现，移动执行早已不走它）
+                        //（100cm/s tick 推进+圆碰撞+1 米/秒节奏）。
+                        // 部署碰撞原语由 DeployUnitExecutor 自持同构实现。
                         bool explicitPoint = _sim.CombatSystemsEnabled && action.moveAtPoint;
                         if (!explicitPoint && action.targetX <= 0 && action.targetZ <= 0 && action.moveMagnitude > 0)
                         {
@@ -964,7 +963,7 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 物品行动段（2026-10-16 首个可打出物品批；2026-10-18 装备批并 EquipItem）：同秒拍部署段
+        /// 物品行动段（UseItem/EquipItem）：同秒拍部署段
         /// 之后的玩家级即时段——不进攻速分桶（UseItem/EquipItem 均无单位归属，同部署段口径）。
         /// 快照→逐行动校验+效果编译（UseItemExecutor/EquipItemExecutor：手牌持有/目标我方存活/
         /// 消耗 1 张）→效应统一应用→死亡判定→命令发射（Heal/StatChange(Sanity)/ItemConsume/
@@ -1010,14 +1009,14 @@ namespace GIC.Battle
 
         /// <summary>
         /// 每秒公共结算段：自然发放按 ResourceGainIntervalSeconds 执行，持续秒数/泡湿/灵魂等仍每秒执行；
-        /// Buff 与建筑分别读取资产的 effectIntervalSeconds，不再由全局效果拍或「1 回合=1 秒」换算。
+        /// Buff 与建筑分别读取资产的 effectIntervalSeconds，不由全局效果拍或「1 回合=1 秒」换算。
         /// ①每 2 秒自然发放 +2 摩拉/+2 体力 → ②Buff 周期效果按注册序结算 → ③持续秒数减一并移除到期项。
         /// 周期效果相位仍按整秒对齐，默认间隔 2 的资产保持原有偶数秒触发行为。
         /// 由 RTSFlowController 每秒整拍（tick%20==0）调用；胜负检查归调用方。
         /// </summary>
         public void ResolveSecondBeat(int second)
         {
-            // 逻辑秒真源写入。各系统读取自己的秒配置，BattleSecond 不再承担回合计数语义。
+            // 逻辑秒真源写入。各系统读取自己的秒配置，BattleSecond 不承担回合计数语义。
             _sim.BattleSecond = second;
             int sliceIndex = _sliceCounter++;
             var segment = new Segment
@@ -1083,7 +1082,7 @@ namespace GIC.Battle
                         lastElementHit[effect.TargetUnitId] = time;
                 }
 
-            // 泡湿附着（决策七十六拍板②「在水面上，且不为飞行或两栖移动的单位，每个回合结束时
+            // 泡湿附着（决策七十六②「在水面上，且不为飞行或两栖移动的单位，每个回合结束时
             // 附着 1 层水」）：地形判据=WaterTerrain 标签（水面/沼泽；**薄冰不带该标签=站薄冰不挂**），
             // 豁免=移动类型飞行/两栖，存活单位才附着（尸体不挂——复活不带附着语义接近）。
             // 覆盖语义=挂 1 层水覆盖旧附着（泡在水里火挂不住）；放 tick/到期之后=秒拍末收尾。
@@ -1107,11 +1106,11 @@ namespace GIC.Battle
                 }
             }
 
-            // 地脉维度秒拍末规则（决策九十一，2026-10-25）：①灵魂衰减（每秒拍末 −⌊10%×MaxHp⌋，
+            // 地脉维度秒拍末规则（决策九十一）：①灵魂衰减（每秒拍末 −⌊10%×MaxHp⌋，
             // 死亡当秒拍末豁免=完整 10 秒驻留）——SoulDecayEffect 走标准效应管道（应用层扣 HP、
             // 命令层 StatChange(StatKindHp)、HP≤0 经死亡循环「灵魂+尸体双双消散」分支）；
             // ②地脉驻留理智代价（非灵魂地脉单位 −3 理智/秒拍末——当前地脉仅灵魂=预留自动生效，
-            // 胡桃/丽莎相位技能批上线即激活）。位置=泡湿之后（同为秒拍末收尾类环境规则）
+            // 胡桃/丽莎相位技能上线即激活）。位置=泡湿之后（同为秒拍末收尾类环境规则）
             CollectLeyLineEffectBeatEffects(effects);
 
             var shatters = new List<(string holderId, string sourceId, BaseBuff buff)>();
@@ -1212,12 +1211,12 @@ namespace GIC.Battle
             return _sim.Map.GetTerrain(cell.x, cell.y);
         }
 
-        // ==================== 段命令发射（三段唯一出口，2026-09-23 审查 Y1 收口） ====================
+        // ==================== 段命令发射（三段唯一出口） ====================
 
-        /// <summary>效应命中时刻→命令应用时刻注入（WYSIWYP 时间通道单源，2026-10-02 复审收口）：
+        /// <summary>效应命中时刻→命令应用时刻注入（WYSIWYP 时间通道单源）：
         /// HitSeconds>0 才覆写 launchMs（0=立即=构造默认）；Reaction/Energy/MoraPlunder/Heal 各发射
         /// 分支统一走此口，勿散抄公式（新增带时刻效应同样走此口；internal=BuildingEffectsSystem
-        /// 发射侧共用——2026-10-26 ③收口）</summary>
+        /// 发射侧共用）</summary>
         internal static void ApplyHitMs(BattleCommand command, float hitSeconds)
         {
             if (hitSeconds > 0f)
@@ -1225,11 +1224,12 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 段命令统一发射：片/即时段/秒拍结束段三处原为复制粘贴（曾致 turnEnd 段 Damage 漏带命中点/
-        /// 反应标记的漂移）——收口后新效应→命令映射只加一处，BattleEffectCommandAudit 对账随发射统一覆盖三段。
+        /// 段命令统一发射：片/即时段/秒拍结束段共用单一出口——新效应→命令映射只加一处，
+        /// BattleEffectCommandAudit 对账随发射统一覆盖三段；避免各段分别拼装导致 turnEnd 段
+        /// Damage 漏带命中点/反应标记的漂移。
         /// 发射序：SkillCast（时轮 B-S1）→ Damage → 消散Effect → 附着 → 反应 → 元能 → 体力（B6d）
         /// → 治疗 → 施加Buff → 死亡 → 到期移除Buff。段首已有直产命令（秒拍段发放）时 indexInSlice 接续。
-        /// 与旧回合结束段序的差异：治疗从 Damage 后移至元能后（客户端 stagger 约 +0.36s，纯视觉节拍）。
+        /// 治疗位于元能后（客户端 stagger 约 +0.36s，纯视觉节拍）。
         /// </summary>
         private void EmitSliceCommands(string context, Segment segment, int sliceIndex,
             List<BattleEffect> effects, List<ApplyBuffEffect> appliedBuffs,
@@ -1250,8 +1250,7 @@ namespace GIC.Battle
                 }
             }
 
-            // （旧格轨 Move 命令发射块已删除——2026-11-09 残留清理批：movers 恒空集死代码；
-            //  移动命令改由 RTSMovementSystem 收尾事件驱动，BattleCommand.Move 保留供回放旧谱）
+            // （移动命令由 RTSMovementSystem 收尾事件驱动，BattleCommand.Move 保留供回放旧谱）
 
             // 同一拍也可能撞上多支箭；不能把一次格挡与一次实扣血并成同一命令。
             IEnumerable<DamageEffect> damages = segment.tickImpact
@@ -1265,10 +1264,10 @@ namespace GIC.Battle
                     effect.Element, effect.Delivery, effect.FromCell,
                     Mathf.RoundToInt(effect.HitPointX * 10f), Mathf.RoundToInt(effect.HitPointY * 10f), effect.ReactionType,
                     effect.LaunchMs, effect.IsCrit ? 1 : 0);
-                // 箭矢视觉高度（2026-10-05 对齐动作片松弦位）：投射物路径经发射声明透传千分下发；
+                // 箭矢视觉高度（对齐动作片松弦位）：投射物路径经发射声明透传千分下发；
                 // 瞬发直击（Delivery=0）无箭矢视觉不消费
                 dmgCmd.arrowHeightY = Mathf.RoundToInt(effect.ProjectileHeightY * 1000f);
-                // 装备格挡标记（装备批 2026-10-18·兔兔伯爵）：value=原伤害量（客户端「格挡」文案尺寸），
+                // 装备格挡标记（兔兔伯爵）：value=原伤害量（客户端「格挡」文案尺寸），
                 // blocked=1=客户端不弹数字不掉血改弹格挡反馈（箭矢照飞——WYSIWYG 攻击发生但被抵挡）
                 dmgCmd.blocked = effect.BlockedByItem != 0 ? 1 : 0;
                 segment.commands.Add(dmgCmd);
@@ -1297,12 +1296,12 @@ namespace GIC.Battle
                 var energyCommand = BattleCommand.StatChange(effect.TargetUnitId, sliceIndex, indexInSlice++,
                     BattleCommand.StatKindEnergy, effect.Delta);
                 if (effect.Category == EnergyEffect.CategoryBuildingGain) energyCommand.buildingSourceId = effect.SourceUnitId;
-                // 命中时刻（2026-09-25 拍板「命中时才给」）：战技获能命令带命中毫秒，客户端到点跳元能；
+                // 命中时刻（「命中时才给」）：战技获能命令带命中毫秒，客户端到点跳元能；
                 // launchMs 字段复用为"应用时刻"（union 载荷；0=立即——移动获能/协奏/消耗/秒拍发放无命中时刻）
                 ApplyHitMs(energyCommand, effect.HitSeconds);
                 segment.commands.Add(energyCommand);
             }
-            // 理智恢复（2026-10-01 拍板②改逐层）：每层各一枚 SanityEffect（+1×层数），命令按目标
+            // 理智恢复（逐层）：每层各一枚 SanityEffect（+1×层数），命令按目标
             // **合并总值**一条——理智无弹数字，逐条首值发射=状态 N×1 vs 命令 +1 漂移（合并两清）
             var sanityTotals = new Dictionary<string, int>();
             foreach (var effect in effects)
@@ -1320,7 +1319,7 @@ namespace GIC.Battle
             foreach (var effect in EnumerateEffects<SoulDecayEffect>(effects))
                 segment.commands.Add(BattleCommand.StatChange(effect.TargetUnitId, sliceIndex, indexInSlice++,
                     BattleCommand.StatKindHp, -effect.Amount));
-            // 体力变化（B6d）：TargetUnitId=玩家 ID；逐条发射（2026-10-28 返修：撤同玩家去重——
+            // 体力变化：TargetUnitId=玩家 ID；逐条发射（不做同玩家去重——
             // 移动片内配额消耗与途经采集体力并存为常态，去重会吞采集增量=状态逐条应用 vs 命令
             // 只剩首条的漂移）；途经采集体力带命中时刻到点入账（与堆减件同拍）
             foreach (var effect in effects)
@@ -1354,10 +1353,10 @@ namespace GIC.Battle
                 segment.commands.Add(BattleCommand.StatChange(effect.TargetUnitId, sliceIndex, indexInSlice++,
                     BattleCommand.StatKindMora, -effect.AppliedAmount));
             }
-            // 摩拉获取（docs/47 资源点批，2026-10-27——MoraSpend 获取侧对偶）：采集产出（站立/途经
+            // 摩拉获取（docs/47——MoraSpend 获取侧对偶）：采集产出（站立/途经
             // 两路径共用）→StatChange(StatKindMora)——玩家池入账唯一出口单源（HUD 资源 chips/
-            // 手牌货币卡既有消费链零改动自动跟随）；途经采集带命中时刻到点入账（行走到达堆格再跳
-            // chips，「表现对齐动画」返修）；秒拍末站立采集恒 0 立即（泡湿同族）
+            // 手牌货币卡既有消费链自动跟随）；途经采集带命中时刻到点入账（行走到达堆格再跳
+            // chips，表现与动画对齐）；秒拍末站立采集恒 0 立即（泡湿同族）
             foreach (var effect in EnumerateEffects<MoraGainEffect>(effects))
             {
                 var moraGainCommand = BattleCommand.StatChange(effect.TargetUnitId, sliceIndex, indexInSlice++,
@@ -1399,7 +1398,7 @@ namespace GIC.Battle
             foreach (var effect in MergeHealEffects(effects))
             {
                 var healCommand = BattleCommand.Heal(effect.SourceUnitId, effect.TargetUnitId, sliceIndex, indexInSlice++, effect.Amount);
-                // 吸血标记（拍板 B 2026-10-01）：metadata=HealKindLifesteal——客户端弹「吸血 +N」名前缀
+                // 吸血标记：metadata=HealKindLifesteal——客户端弹「吸血 +N」名前缀
                 if (effect.IsLifesteal)
                     healCommand.metadata = BattleCommand.HealKindLifesteal;
                 // 命中时刻（同元能「命中时才给」）：OnHit 治疗（水之浅唱）随投射物落地弹 +N；
@@ -1407,7 +1406,7 @@ namespace GIC.Battle
                 ApplyHitMs(healCommand, effect.HitSeconds);
                 segment.commands.Add(healCommand);
             }
-            // 寒冰之棱碎裂（2026-10-01 复测拍板「元能>50% 立刻触发」）：碎裂治疗已随 HealEffect 在上方
+            // 寒冰之棱碎裂（「元能>50% 立刻触发」）：碎裂治疗已随 HealEffect 在上方
             // 发射（状态由 IcicleBuff.TryShatter 内联应用——效应=命令发射载体，同溢出转移先例）；
             // 此处补发 RemoveBuff（客户端徽章即时消失），紧随治疗=观感上「碎裂回血、冰棱散去」
             if (shattered != null)
@@ -1427,13 +1426,13 @@ namespace GIC.Battle
             {
                 var terrainCommand = BattleCommand.TerrainChange(effect.TargetUnitId, effect.Cell,
                     sliceIndex, indexInSlice++, effect.NewTile); // actorUnitId=触发单位（归因/调试）
-                // 命中时刻到点应用（决策七十六复测返修 WYSIWYG——「箭矢还未飞到薄冰就融化」根因：
-                // 命令此前无时刻、片头即刷=箭在飞冰先化；箭雨多波=每波到点融化）
+                // 命中时刻到点应用（决策七十六 WYSIWYG——防「箭矢还未飞到薄冰就融化」：
+                // 命令带时刻，箭雨多波=每波到点融化）
                 ApplyHitMs(terrainCommand, effect.HitSeconds);
                 segment.commands.Add(terrainCommand);
             }
-            // 装备效应（装备批 2026-10-18）：应用成功才发 EquipItem——首次装备/格挡耐久刷新/补充耐久
-            // 全走同槽重发（角标更新幂等）。**决策八十一：耐久归零不再发 UnequipItem**——留槽停效
+            // 装备效应：应用成功才发 EquipItem——首次装备/格挡耐久刷新/补充耐久
+            // 全走同槽重发（角标更新幂等）。**决策八十一：耐久归零不发 UnequipItem**——留槽停效
             //（客户端图标留位、角标 0 隐藏）；UnequipItem 仅死亡掠夺清槽用
             foreach (var effect in EnumerateEffects<EquipEffect>(effects))
             {
@@ -1450,9 +1449,9 @@ namespace GIC.Battle
             foreach (var dead in newlyDead)
             {
                 bool hasId = _sim.TryGetUnitId(dead, out var deadId);
-                // 灵魂死亡（决策九十一，2026-10-25）：衰减扣完/（未来）地脉内被胡桃类击杀 → 灵魂本体
-                // 与所链尸体**双双消散**（拍板「生命值扣完时，灵魂和尸体都消散」——同名部署位随之
-                // 释放、复苏窗口关闭）。灵魂无装备无 Buff（基础属性拍板）→ 无掠夺无 RemoveBuff；
+                // 灵魂死亡（决策九十一）：衰减扣完/（未来）地脉内被胡桃类击杀 → 灵魂本体
+                // 与所链尸体**双双消散**（「生命值扣完时，灵魂和尸体都消散」——同名部署位随之
+                // 释放、复苏窗口关闭）。灵魂无装备无 Buff（基础属性）→ 无掠夺无 RemoveBuff；
                 // 尸体侧残留 Buff 注销（消散分支同款——「死亡不清理」通则对消散单位作废）
                 if (dead.IsSoul)
                 {
@@ -1474,7 +1473,7 @@ namespace GIC.Battle
                     _sim.RemoveSoul(dead);
                     continue;
                 }
-                // 消散判定（决策八十六批B，docs/45 §4）：建筑全部+眷属角色（1~2★）死亡不留尸体
+                // 消散判定（决策八十六，docs/45 §4）：建筑全部+眷属角色（1~2★）死亡不留尸体
                 bool dissolve = BattleHeuristics.ShouldDissolve(dead);
                 if (hasId)
                     segment.commands.Add(BattleCommand.Death(deadId, sliceIndex, indexInSlice++, dissolve ? 1 : 0));
@@ -1487,7 +1486,7 @@ namespace GIC.Battle
                     LootDeadEquipment(dead, deadId, killer, segment, sliceIndex, ref indexInSlice);
                     TryDropBannerChest(dead, killer, deadId, segment, sliceIndex, ref indexInSlice);
                 }
-                // 消散分支（建筑+眷属，拍板 #5）：装备掠夺先行（上方已跑）→ 全部 Buff 注销（注册表
+                // 消散分支（建筑+眷属，规则 #5）：装备掠夺先行（上方已跑）→ 全部 Buff 注销（注册表
                 // 同步清——「死亡不清理」通则对消散单位作废：鞭尸 tick 天然停）→ 移除+销毁（格子/
                 // 碰撞/同名查找/复苏目标域随之消失）。RemoveBuff 命令不发——客户端整单位走消散
                 // 退场，徽章随 view 同殁（下一拍快照消失路径天然自洽）
@@ -1545,8 +1544,8 @@ namespace GIC.Battle
                 }
             }
 
-            // 建筑元能引擎过阈召唤（2026-10-24 追记四）：直产命令——消费命令+召唤命令逐建筑发射；
-            // 先于对账执行（2026-10-25 复审批修复：原排 audit 后=审计对它失明）+返回过阈事实供对账
+            // 建筑元能引擎过阈召唤（决策八十六）：直产命令——消费命令+召唤命令逐建筑发射；
+            // 先于对账执行（否则审计对它失明）+返回过阈事实供对账
             var buildingSummonFacts = _buildingEffects.DrainPendingSummons(segment, sliceIndex);
 
             // 命令产生时刻整段回填（决策九十五即时制）：客户端按绝对时刻播对齐
@@ -1619,8 +1618,7 @@ namespace GIC.Battle
             }
         }
 
-        // （行动预告 SendTurnPlan/攻速分桶 BucketByAttackSpeed 已随回合机退役删除——决策九十五
-        // docs/active/48 §2.4：即时制行动上交即结算、无攻速排序；执行预览 UI 退役随 P4 批）
+        // 即时制：行动上交即结算，无攻速排序（决策九十五，docs/active/48 §2.4）
 
         // ==================== 死亡装备掠夺（决策八十一「单位被击杀，其具有的装备被击杀方掠夺，放入手牌，耐久不变」） ====================
 
@@ -1654,7 +1652,7 @@ namespace GIC.Battle
                 GICLog.Info($"[掠夺] {deadId} 的 {weapon}（耐久 {weaponDurability}）→ {killer} 手牌");
             }
             // 配件掠夺（按槽序；UnequipAccessory 撤词条）：耐久件=1 枚携带当前耐久（「耐久不变」）；
-            // **堆叠件=按层数拆 N 枚单卡**（决策八十一追记——每枚=手牌一张、无耐久语义条目）
+            // **堆叠件=按层数拆 N 枚单卡**（决策八十一——每枚=手牌一张、无耐久语义条目）
             var accessories = equipment.Accessories;
             for (int i = 0; i < accessories.Count; i++)
             {
@@ -1694,29 +1692,29 @@ namespace GIC.Battle
 
         /// <summary>
         /// 效应统一应用（伤害/治疗/Buff 施加）；返回已施 Buff 列表（含合并后的级别与剩余秒，供命令产出）。
-        /// 元能两段应用（2026-09-25 用户拍板「先扣除，再加」）：同段多来源元能效应先消耗后获取——
+        /// 元能两段应用（先扣除，再加）：同段多来源元能效应先消耗后获取——
         /// 获取先应用会被 baseEnergy 上限钳位吞掉（30+10→40 钳 30，再 −20=10 ≠ 期望 30−20+10=20）。
-        /// shatters=寒冰之棱碎裂记录（2026-10-01 复测拍板「元能&gt;50% 立刻触发」）：每笔元能增益
+        /// shatters=寒冰之棱碎裂记录（元能&gt;50% 立刻触发）：每笔元能增益
         /// 落地后即时判定（IcicleBuff.TryShatter 内联应用治疗+移除），事实经本列表传给命令出口
         /// 补发 RemoveBuff——由调用方创建传入（片/秒拍结束/即时段三处各自持有）。
-        /// 2026-10-15 追加：元能消耗落地后同拍判定（拍板「施放冰棱若立刻过阈应当立刻破碎」——
-        /// 3命满能施放残留 60 > 50% 时刚挂上的冰棱立即碎裂，勿等下一笔获能）。
+        /// 元能消耗落地后同拍判定（施放冰棱若立刻过阈应当立刻破碎——
+        /// 3命满能施放残留 60 > 50% 时刚挂上的冰棱立即碎裂，不等待下一笔获能）。
         /// </summary>
         private List<ApplyBuffEffect> ApplyEffects(List<BattleEffect> effects,
             List<(string holderId, string sourceId, BaseBuff buff)> shatters)
         {
             var appliedBuffs = new List<ApplyBuffEffect>();
             List<EnergyEffect> energyCosts = null, energyGains = null;
-            // 吸血治疗收集（2026-10-01 实装：DamageEffect 应用点按攻击者 LifeSteal% 结算——状态主循环内
+            // 吸血治疗收集：DamageEffect 应用点按攻击者 LifeSteal% 结算——状态主循环内
             // 直改 ApplyHeal，效应主循环后并入 effects=命令发射载体（同溢出转移先例：主循环 foreach
             // 中 List.Add 会炸枚举器，故先收后并）；客户端随伤害 +N 绿字弹出）
             var lifestealHeals = new List<HealEffect>();
-            // 寒冰之棱溢出碎裂治疗收集（2026-10-15 拍板「溢出的层数立刻破碎」）：主循环 ApplyBuff 分支
+            // 寒冰之棱溢出碎裂治疗收集（溢出的层数立刻破碎）：主循环 ApplyBuff 分支
             // 收集，循环后并入 effects=命令发射载体（同吸血先例防炸枚举器）
             var overflowShatters = new List<HealEffect>();
-            // 装备格挡耐久变化收集（装备批 2026-10-18·兔兔伯爵）：DamageEffect 应用点消费 TryConsumeBlock
+            // 装备格挡耐久变化收集（兔兔伯爵）：DamageEffect 应用点消费 TryConsumeBlock
             // 产出，循环后并入 effects=命令发射载体（同吸血先例）——EquipItem 同槽重发=角标更新
-            //（**决策八十一：归零留槽停效，不再有 UnequipItem 路径**）
+            //（**决策八十一：归零留槽停效，无 UnequipItem 路径**）
             var equipBlockUpdates = new List<EquipEffect>();
             List<ItemConsumeEffect> equippedCardCosts = null;
             // 耐久爆炸收集（兔兔伯爵增强·决策八十一「耐久每次减少，对半径1内敌人造成100%攻击力火伤」）：
@@ -1762,7 +1760,7 @@ namespace GIC.Battle
                     continue;
                 }
 
-                // 摩拉获取（docs/47 资源点批，2026-10-27——MoraSpend 获取侧对偶）：玩家级池写
+                // 摩拉获取（docs/47——MoraSpend 获取侧对偶）：玩家级池写
                 // （ApplyMoraDelta 含手牌货币条目同步）；TargetUnitId=玩家 ID。资源点采集（站立/
                 // 途经两路径）的共用产出原子，未来资源产出族同用
                 if (effect is MoraGainEffect moraGain)
@@ -1816,10 +1814,10 @@ namespace GIC.Battle
                         {
                             itemConsume.Consumed.Add((itemConsume.Item, itemConsume.Amount, itemConsume.Durability,
                                 (int)itemConsume.Source));
-                            remaining = 0; // 指定模式成功即足额——2026-10-16 复测 dump 实锤根因：此处漏减
-                                           // remaining → 「remaining>0 恒真」→ 原子回滚把刚扣的还回+零命令
-                                           // =「打出后数量不扣」；C-1 批既有地雷，AnyItem 分支正确、
-                                           // UseItemExecutor 是指定模式首个消费者而暴露
+                            remaining = 0; // 指定模式成功即足额——此处必须清零 remaining，否则
+                                           // 「remaining>0 恒真」→ 原子回滚把刚扣的还回+零命令
+                                           // =「打出后数量不扣」；统一消耗模型 C-1 的坑点，
+                                           // AnyItem 分支同样需足额扣减
                         }
                     }
 
@@ -1832,9 +1830,8 @@ namespace GIC.Battle
                                 spent.durability, (HandCardSource)spent.source);
                         itemConsume.Consumed.Clear();
                         itemConsume.AppliedAmount = 0;
-                        // 防御路径诊断（2026-10-16 报障「打出物品数量没扣减」曾在此 dump 实锤指定模式
-                        // 漏减 remaining 根因已修；dump 保留——再触发即真实不足额（count 不足/形态漂移），
-                        // [cardType:value:count] 逐条手牌形态可直接定位）
+                        // 防御路径诊断：未足额时输出手牌形态 dump——触发即真实不足额（count 不足/形态漂移），
+                        // [cardType:value:count] 逐条手牌形态可直接定位
                         var dumpHand = new System.Text.StringBuilder();
                         var dumpList = _sim.GetHand(itemConsume.TargetUnitId);
                         if (dumpList == null) dumpHand.Append("手牌未注册");
@@ -1862,7 +1859,7 @@ namespace GIC.Battle
                 // 元素×地形（决策七十六）：地形效应**无单位载荷**——必须在单位解析守卫之前处理
                 //（TargetUnitId=null 会被下方 `target==null → continue` 静默跳过=Host 地图突变
                 // 不生效、只剩客户端命令自改本地图的「半生效」态：冰面板可见、Host 移动仍判水面
-                // 不可入——2026-10-15 报障「无法走到薄冰上」根因）。同体力/摩拉类玩家级效应先例位。
+                // 不可入）。同体力/摩拉类玩家级效应先例位。
                 if (effect is TerrainChangeEffect terrain)
                 {
                     // 双端模拟即时应用；表现地图按命中时刻收 TerrainChange。
@@ -1878,7 +1875,7 @@ namespace GIC.Battle
                     var hitStats = _sim.CombatRevisionEnabled ? target.GetUnitComponent<UnitStats>() : null;
                     int hpBefore = hitStats?.HP ?? 0;
                     bool wasAlive = !BattleSimState.IsDead(target) && (!_sim.CombatRevisionEnabled || hpBefore > 0);
-                    // 装备配件格挡（装备批 2026-10-18·兔兔伯爵）：活体单位受到 ≥BlockThreshold 的伤害
+                    // 装备配件格挡（兔兔伯爵）：活体单位受到 ≥BlockThreshold 的伤害
                     // 被完全抵挡——耐久 -1（**决策八十一：归零留槽停效不销毁**——撤词条、槽位保留），
                     // Amount 保留原值（命令层「格挡」文案尺寸用）但应用侧跳过扣血与吸血；
                     // **尸体不触发**（HP 恒 0 无可保护，鞭尸不白烧耐久）。
@@ -1908,7 +1905,7 @@ namespace GIC.Battle
                                 ? blockItemData.GetInt(nameof(SkillParamKey.ExplodePercent), 0) : 0;
                             if (explodePercent > 0)
                             {
-                                int explodeRadius = blockItemData.GetInt(nameof(SkillParamKey.ExplodeRadius), 100); // cm（P3 资产 cm 制：缺省=100=旧 1 格直译）
+                                int explodeRadius = blockItemData.GetInt(nameof(SkillParamKey.ExplodeRadius), 100); // cm（资产 cm 制：缺省=100，即 1 格）
                                 bunnyExplosionBlocks.Add((target, effect.TargetUnitId,
                                     damage.HitSeconds, explodePercent, explodeRadius));
                             }
@@ -1922,12 +1919,11 @@ namespace GIC.Battle
                         : wasAlive ? hpBefore - hitStats.HP : 0;
                     damage.KillingBlow = _sim.CombatRevisionEnabled && dealt > 0 && hitStats.HP == 0;
 
-                    // 吸血（2026-10-01 实装——此前 LifeSteak 只有数据位零消费，用户问「当前吸血还没
-                    // 实际生效吗」实证未生效）：攻击者存活且吸血>0 → 按实际伤害量×LifeSteak% 回血
+                    // 吸血：攻击者存活且吸血>0 → 按实际伤害量×LifeSteal% 回血
                     // （一切伤害结算点统一结算：战技/箭矢/爆发/光环 tick/燃烧；末点 FloorToInt；
-                    // **治疗效率统一乘区**〔2026-10-01 拍板「治疗效率应当对所有的回血生效，无论
-                    // 吸血还是被治疗」——受疗者=攻击者自身，EffectCompiler.ApplyHealEfficiency 单出口〕；
-                    // 尸体攻击者不吸；**格挡伤害不吸**——装备批：被完全抵挡的攻击无实际伤害可吸）
+                    // **治疗效率统一乘区**：治疗效率对所有回血生效，无论吸血还是被治疗——
+                    // 受疗者=攻击者自身，EffectCompiler.ApplyHealEfficiency 单出口）；
+                    // 尸体攻击者不吸；**格挡伤害不吸**：被完全抵挡的攻击无实际伤害可吸）
                     var lifestealAttacker = _sim.GetUnit(damage.AttackerUnitId);
                     if (damage.BlockedByItem == 0
                         && lifestealAttacker != null && !BattleSimState.IsDead(lifestealAttacker))
@@ -1942,10 +1938,10 @@ namespace GIC.Battle
                                 string attackerIdForHeal = damage.AttackerUnitId;
                                 if (_sim.TryGetUnitId(lifestealAttacker, out var lsId)) attackerIdForHeal = lsId;
                                 _sim.ApplyHeal(lifestealAttacker, heal);
-                                // +N 应用时刻继承伤害命中时刻（2026-10-01 WYSIWYG 修复）：投射物=接触 hitT
-                                // 与箭落地同拍弹；tick 节拍走 LaunchMs 兜底。同源同刻合并（三次拍板终版
-                                // 「修改吸血，同源同刻合并」）：IsLifesteal=客户端「吸血 +N」名前缀标记
-                                // （不再豁免合并——吸血与普通治疗同走 (来源,目标,毫秒) 键，霜袭双敌并单
+                                // +N 应用时刻继承伤害命中时刻（WYSIWYG）：投射物=接触 hitT
+                                // 与箭落地同拍弹；tick 节拍走 LaunchMs 兜底。同源同刻合并：
+                                // IsLifesteal=客户端「吸血 +N」名前缀标记
+                                // （吸血与普通治疗同走 (来源,目标,毫秒) 键，霜袭双敌并单
                                 // 「吸血 +60」；异源恒不并）
                                 lifestealHeals.Add(new HealEffect(attackerIdForHeal, attackerIdForHeal, heal)
                                 {
@@ -1987,7 +1983,7 @@ namespace GIC.Battle
                 }
                 else if (effect is EquipEffect equip)
                 {
-                    // 装备效应（装备批 2026-10-18）：执行器已过全部校验，此处挂槽+词条并回填槽位/耐久
+                    // 装备效应：执行器已过全部校验，此处挂槽+词条并回填槽位/耐久
                     //（命令层 EquipItem 载荷）；**Applied=true 的耐久更新实例**（格挡路径构造）直接跳过
                     // ——状态已由 TryConsumeBlock 内联变更。防御：槽满/缺组件=零命令（卡已消耗的极端
                     // 落空——执行器槽位校验后同段无第二装备可挤占，理论不可达）。
@@ -2060,7 +2056,7 @@ namespace GIC.Battle
                 else if (effect is ApplyBuffEffect applyBuff)
                 {
                     // 带参数通道的 Buff（B-S1b：value/stackLimit/turns 全由技能参数单源注入；
-                    // 工厂 2026-10-02 收口单一 Create：参数型类型缺 turns=Warn+null 防御，恒等于原双分支）。
+                    // 工厂统一走单一 Create：参数型类型缺 turns=Warn+null 防御）。
                     // 决策五十七「资产即身份」：buffKey 优先（具名 buff 构造+同族异名共存）；空=族首资产回落
                     BaseBuff buff = BuffFactory.Create((BuffType)applyBuff.BuffType, applyBuff.Level,
                         _sim.GetUnit(applyBuff.SourceUnitId), applyBuff.BuffValue, applyBuff.StackLimit,
@@ -2124,7 +2120,7 @@ namespace GIC.Battle
                 }
                 else if (effect is SanityEffect sanity)
                 {
-                    // 理智恢复（2026-09-30 歌声之环批）：RangedInt Add 自动钳 -300~300（到上限自然停涨）
+                    // 理智恢复（歌声之环）：RangedInt Add 自动钳 -300~300（到上限自然停涨）
                     _sim.ApplySanity(target, sanity.Delta);
                 }
                 else if (effect is AttachElementEffect attach)
@@ -2136,7 +2132,7 @@ namespace GIC.Battle
                 else if (effect is ReactionEffect reaction)
                 {
                     // 反应消耗的真实状态落点（决策二十五：反应 1:1 双方全消耗、等层零残留——
-                    // 被反应附着清除；此前靠「附着覆盖」近似消耗，反应命中不再附着后必须显式清）
+                    // 被反应附着清除；反应命中不附着，必须在此显式清）
                     // 决策七十四按层消耗：多层剩余层仍附着（ConsumeDyeLayers 内置等层=清）；
                     // 冻结层路径 ConsumedLayers=0 且附着本空 → Physical 守卫 no-op
                     _sim.ConsumeDyeLayers(target, reaction.ConsumedLayers);
@@ -2145,7 +2141,7 @@ namespace GIC.Battle
                 else if (effect is ConsumeFreezeEffect consumeFreeze)
                 {
                     // 冻结层消耗（决策七十四「冻结 Buff 可作为冰元素参与反应」——每秒相当于 1 层冰）：
-                    // 融化/超导按反应级别消耗冻结秒；**归零立即解冻**（拍板：_sim.RemoveBuff 注销+清
+                    // 融化/超导按反应级别消耗冻结秒；**归零立即解冻**（_sim.RemoveBuff 注销+清
                     // Frozen 状态〔OnRemoved〕→命令层发 RemoveBuff=霜化即时退场）；未归零=零命令
                     //（冻结徽章秒数靠下一拍快照自愈，Frost 表现由 Frozen 状态驱动仍正确）
                     var freeze = _sim.GetFreezeBuff(consumeFreeze.TargetUnitId);
@@ -2196,7 +2192,7 @@ namespace GIC.Battle
                         string enemyOwnerId = enemy.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
                         if (enemyOwnerId == null || _sim.GetTeamOf(enemyOwnerId) == holderTeam) continue;
                         var enemyPos = _sim.GetPosition(enemy);
-                        long explosionR = explosion.radius; // 欧氏平方（P3 统一资产 cm 制：ExplodeRadius 资产迁厘米〔1 格→100〕直比——不再 ×CellSizeCm）
+                        long explosionR = explosion.radius; // 欧氏平方（统一资产 cm 制：ExplodeRadius 为厘米值〔1 格=100〕，直接比较，不乘 CellSizeCm）
                         if (holderPos.SquaredEuclideanCmTo(enemyPos) > explosionR * explosionR) continue;
                         EffectCompiler.CompileElementalDamage(_sim, explosion.holderId, kv.Key, null,
                             ElementType.Pyro,
@@ -2217,15 +2213,15 @@ namespace GIC.Battle
                 }
             }
 
-            // 元能第二阶段：先扣除后获取（与命令发射序 MergeEnergyEffects 同语义，2026-09-25 用户拍板「先扣除，再加」
+            // 元能第二阶段：先扣除后获取（与命令发射序 MergeEnergyEffects 同语义
             // ——获取先到会被 baseEnergy 上限钳位吞掉：30+10 钳 30 再 −20=10 ≠ 期望 20）。
-            // (目标,类别) 去重=与 MergeEnergyEffects 命令合并口径恒等（2026-09-25 修复：逐条累加致状态背离命令——
-            // 两发箭矢两条 +10 战技获能曾会状态 +20/命令 +10，B6a「多次命中只获一次」由此在状态层真正成立）
-            // 寒冰之棱碎裂收集（复测拍板①「元能>50% 立刻触发」）：治疗/移除由 TryShatter 内联应用；
-            // **逐层各一枚 HealEffect**（拍板「碎裂回血等效果各弹一次」——第 i 层 HitSeconds=i×
+            // (目标,类别) 去重=与 MergeEnergyEffects 命令合并口径恒等（逐条累加会致状态背离命令——
+            // 两发箭矢两条 +10 战技获能状态 +20/命令 +10，B6a「多次命中只获一次」由此在状态层成立）
+            // 寒冰之棱碎裂收集（元能>50% 立刻触发）：治疗/移除由 TryShatter 内联应用；
+            // **逐层各一枚 HealEffect**（碎裂回血等效果各弹一次——第 i 层 HitSeconds=i×
             // BuffLayerStaggerSeconds 错峰，客户端 launchMs 到点各弹 +N；状态=总值已应用，效应=
             // 命令发射载体同溢出转移先例）+碎裂事实（RemoveBuff 命令）；无 Buff/未过阈值零动作；
-            // 倒下过阈同碎（2026-10-15 拍板「凯亚尸体的寒冰之棱会因此碎裂」——healPerShard=0
+            // 倒下过阈同碎（凯亚尸体的寒冰之棱会因此碎裂——healPerShard=0
             // 自动零治疗命令，仅 RemoveBuff=尸体停止 tick）
             void CollectIcicleShatter(Unit unit)
             {
@@ -2261,24 +2257,24 @@ namespace GIC.Battle
                     {
                         if (!appliedEnergy.Add(gain.MergeKey())) continue;
                         _sim.ApplyEnergy(_sim.GetUnit(gain.TargetUnitId), gain.Delta);
-                        CollectIcicleShatter(_sim.GetUnit(gain.TargetUnitId)); // 元能>50% 立刻碎裂（复测拍板①）
-                        _buildingEffects.CollectEnergySummon(_sim.GetUnit(gain.TargetUnitId), gain.HitSeconds); // 元能引擎过阈即召（追记四）
+                        CollectIcicleShatter(_sim.GetUnit(gain.TargetUnitId)); // 元能>50% 立刻碎裂
+                        _buildingEffects.CollectEnergySummon(_sim.GetUnit(gain.TargetUnitId), gain.HitSeconds); // 元能引擎过阈即召
                     }
             }
             return appliedBuffs;
         }
 
-        // ==================== 效应→命令合并策略表（2026-09-27 复审收口）====================
-        // 返修史集中于此族（docs/14 §79/§80 + 审查 R1/S4 全是合并键问题）——新增效应类型/调整合并
+        // ==================== 效应→命令合并策略表（docs/14 §79/§80）====================
+        // 合并键问题集中于此族（docs/14 §79/§80 + 审查 R1/S4）——新增效应类型/调整合并
         // 口径时按此表核填，勿各处特判漂移；表内「先扣后加」=ApplyEffects 与命令发射序同语义。
         // | 效应            | 合并/去重键                          | 语义要点                                        |
         // |-----------------|--------------------------------------|------------------------------------------------|
         // | Damage          | (攻击者, 目标, launchMs 发射时刻)    | 逐发不并（时轮逐发各跳数字）；同发同目标多来源并 |
-        // | Heal            | (来源, 目标, 命中毫秒)——全治疗统一 | 键含时刻对齐 Damage；同源同刻并跳（吸血同规则，2026-10-01 三拍终版）；异源恒不并 |
+        // | Heal            | (来源, 目标, 命中毫秒)——全治疗统一 | 键含时刻对齐 Damage；同源同刻并跳（吸血同规则）；异源恒不并 |
         // | Revive          | 不合并（一一对应）                    | Applied=false（活体）零命令；单命令=解灰+血量   |
         // | Energy          | (目标, 类别)——MergeKey() 单源；       | 同类别去重=「多次命中只获一次」；跨类别各发；     |
-        // |                 | BuffTickGain 例外=键含层时刻          | 逐层 tick 各跳各弹（拍板④）；同刻同目标仍并     |
-        // | Sanity          | 逐层各 +1 效应；命令按目标合并总值   | 环 tick 逐层（拍板②）；RangedInt 钳 -300~300 |
+        // |                 | BuffTickGain 例外=键含层时刻          | 逐层 tick 各跳各弹；同刻同目标仍并     |
+        // | Sanity          | 逐层各 +1 效应；命令按目标合并总值   | 环 tick 逐层；RangedInt 钳 -300~300 |
         // | Stamina         | (目标=玩家 ID) 防御性去重             | 配额行动理论唯一；重复条目丢弃                  |
         // | MoraPlunder     | (被掠方, 掠夺方) 双命令               | AppliedGain=0 零命令；按应用后实际量+命中时刻发 |
         // | ApplyBuff       | (目标, BuffType)                     | 级别取大、秒取后施合并态；命令数以合并态为准  |
@@ -2312,13 +2308,13 @@ namespace GIC.Battle
             return result;
         }
 
-        /// <summary>地脉灵魂生成（决策九十一，2026-10-25）：死亡分支尾部调用（留尸体单位=伙伴/魔神）——
-        /// UnitFactory 按同 UnitData 建**基础属性**灵魂（拍板「只继承基础属性，无装备、buff 等」：
+        /// <summary>地脉灵魂生成（决策九十一）：死亡分支尾部调用（留尸体单位=伙伴/魔神）——
+        /// UnitFactory 按同 UnitData 建**基础属性**灵魂（只继承基础属性，无装备、buff 等：
         /// 工厂 Init=配置基值+0命被动，满血；无命座等级〔0命无徽章〕、无装备、无登场 Buff）；
-        /// 治疗效率覆写 50（拍板「灵魂的治疗效率-50%」——受疗者效率乘区单出口对一切治疗自动减半；
+        /// 治疗效率覆写 50（灵魂的治疗效率-50%——受疗者效率乘区单出口对一切治疗自动减半；
         /// 协议核心 50 同款语义）；RegisterSoul=地脉注册表+尸体链接；Summon 命令复用（UnitState.isSoul
         /// 客户端建幽灵立牌）。同 UnitId 自增计数器=回放确定性。
-        /// **位置独立（2026-10-25 拍板追记：灵魂与尸体是独立单位）**：生成=死亡拍一次性取尸体同格，
+        /// **位置独立（灵魂与尸体是独立单位）**：生成=死亡拍一次性取尸体同格，
         /// 此后无任何同步链路——尸体被移动/牵引不带动灵魂；复苏归体也不读灵魂位置（尸体在哪复活在哪）
         /// </summary>
         private void SpawnSoul(Unit dead, string deadId, Segment segment, int sliceIndex, ref int indexInSlice)
@@ -2338,11 +2334,11 @@ namespace GIC.Battle
             GICLog.Info($"[BattleResolver] 地脉灵魂生成：{dead.RawData.unitName}（{deadId}）→ 灵魂 {soulId}");
         }
 
-        /// <summary>地脉维度秒拍规则（决策九十一；决策九十五拍板 4「每秒整拍」秒化）：①灵魂衰减——
+        /// <summary>地脉维度秒拍规则（决策九十一；决策九十五「每秒整拍」秒化）：①灵魂衰减——
         /// 每秒整拍 −⌊10%×MaxHp⌋（SoulDecayPercentPerSecond 单源，末点截断）=复苏窗直译 10 秒；
         /// 生成当秒拍豁免（DeployedSecond 判据〔BattleSecond 语义=逻辑秒〕，骑士团「部署当拍跳过」同构）；
         /// ②地脉驻留代价——非灵魂地脉单位 −3 理智/秒拍（LeyLineSanityCostPerSecond；当前地脉仅灵魂=
-        /// 预留钩子自动生效，相位技能批上线即激活）。霜月等未来维度的驻留规则另立收集器勿并入本方法</summary>
+        /// 预留钩子自动生效）。霜月等未来维度的驻留规则另立收集器勿并入本方法</summary>
         private void CollectLeyLineEffectBeatEffects(List<BattleEffect> effects)
         {
             foreach (var kv in _sim.CrossDimensionUnits)
@@ -2410,10 +2406,10 @@ namespace GIC.Battle
                 if (merged.TryGetValue(key, out var existing))
                 {
                     existing.Amount += damage.Amount;
-                    // 暴击合并口径（2026-10-02 幸运暴击批）：任一段暴击即标暴——Amount 已含暴击
+                    // 暴击合并口径：任一段暴击即标暴——Amount 已含暴击
                     // 份额，标大更近真（非首条独裁；命中点/反应标记仍取首条不变）
                     existing.IsCrit |= damage.IsCrit;
-                    // 旧版只要有一段格挡便标记整条；v9 分开格挡与实伤，最后一点耐久耗尽也不吞伤害表现。
+                    // 格挡段与实伤段分开合并（v9），最后一点耐久耗尽也不吞伤害表现。
                     if (damage.BlockedByItem != 0) existing.BlockedByItem = damage.BlockedByItem;
                 }
                 else
@@ -2422,7 +2418,7 @@ namespace GIC.Battle
                     var copy = new DamageEffect(damage.AttackerUnitId, damage.TargetUnitId, damage.Amount,
                         damage.Element, damage.Delivery, damage.FromCell, damage.HitPointX, damage.HitPointY,
                         damage.ReactionType, damage.LaunchMs)
-                    { HitSeconds = damage.HitSeconds, IsCrit = damage.IsCrit, ProjectileHeightY = damage.ProjectileHeightY }; // 吸血治疗继承用（WYSIWYG）+暴击事实+箭高透传（2026-10-05 报障「调整箭矢高度没变化」根因：副本重建漏抄=箭高恒丢回落默认）
+                    { HitSeconds = damage.HitSeconds, IsCrit = damage.IsCrit, ProjectileHeightY = damage.ProjectileHeightY }; // 吸血治疗继承用（WYSIWYG）+暴击事实+箭高透传（副本重建必须抄 ProjectileHeightY，漏抄=箭高恒丢回落默认）
                     copy.BlockedByItem = damage.BlockedByItem; // 格挡标记透传（装备批）
                     merged[key] = copy;
                     result.Add(copy);
@@ -2433,12 +2429,11 @@ namespace GIC.Battle
 
         /// <summary>
         /// 同片同 (来源,目标,命中时刻) 的多次治疗合并为一条命令（docs/22 §7.4：同片多伤害/治疗数值合并；
-        /// 片内/即时段治疗命令发射——此前仅回合结束段发射，片内治疗对客户端不可见致双端血量背离）。
-        /// 合并键含命中毫秒（2026-09-25 三轮审查 S4，对齐 MergeDamageEffects 键含 LaunchMs）：
-        /// 同施法者同片同目标 OnCast(0=立即)+OnHit(延迟) 双治疗不再并成一条——并条时刻取首条会让
+        /// 片内/即时段治疗命令发射——片内治疗对客户端可见，避免双端血量背离）。
+        /// 合并键含命中毫秒（审查 S4，对齐 MergeDamageEffects 键含 LaunchMs）：
+        /// 同施法者同片同目标 OnCast(0=立即)+OnHit(延迟) 双治疗不并成一条——并条时刻取首条会让
         /// 投射物落地治疗在片头瞬跳。
-        /// **吸血同规则（2026-10-01 三次拍板终版「修改吸血，同源同刻合并」——推翻同日拍板 B 的
-        /// 豁免）**：IsLifesteal 不再豁免——吸血与普通治疗同走 (来源,目标,毫秒) 键：同源同刻
+        /// **吸血同规则（同源同刻合并）**：吸血与普通治疗同走 (来源,目标,毫秒) 键：同源同刻
         /// 并一数字（霜袭双敌=单「吸血 +60」，合并副本保留 IsLifesteal=前缀标记）；异源恒不并
         /// （两个芭芭拉的环各弹各的）。
         /// </summary>
@@ -2478,11 +2473,11 @@ namespace GIC.Battle
                     yield return typed;
         }
 
-        /// <summary>同片元能效应合并（2026-09-25 审查 R1 修复）：合并键=目标+来源类别——
-        /// 同类别同目标取首条（B6a 拍板"战技多命中只获一次"的去重口径），跨类别各发一条命令互不吞
-        /// （协奏获能与目标同片自身移动获能、施法者消耗并存时全部下发；此前键只含目标、取首条
+        /// <summary>同片元能效应合并（审查 R1）：合并键=目标+来源类别——
+        /// 同类别同目标取首条（B6a "战技多命中只获一次"的去重口径），跨类别各发一条命令互不吞
+        /// （协奏获能与目标同片自身移动获能、施法者消耗并存时全部下发；键只含目标、取首条
         /// 会吞掉消耗/协奏命令致客户端元能显示背离，下回合快照才自愈）。
-        /// 发射序=先消耗后获取（与 ApplyEffects 元能两段应用同语义，2026-09-25 用户拍板「先扣除，再加」
+        /// 发射序=先消耗后获取（与 ApplyEffects 元能两段应用同语义
         /// ——获取先到会被 baseEnergy 上限钳位吞掉：30+10 钳 30 再 −20=10 ≠ 期望 20）。
         /// 类别内跨行动同目标（如双延奏者同片协奏同一目标）当前角色池不可能出现，出现时再细分行动源。</summary>
         private static List<EnergyEffect> MergeEnergyEffects(List<BattleEffect> effects)
@@ -2501,17 +2496,16 @@ namespace GIC.Battle
             return costs;
         }
 
-        // ==================== 推送（即时制：ack 门控随回合机退役，docs/active/48 §2.4） ====================
+        // ==================== 推送（即时制：无 ack 门控，docs/active/48 §2.4） ====================
 
         /// <summary>段直发（决策九十五）：录制+档案采集+HostSend 即时下发——无 ack 等待
-        /// （SegmentAck 通道/15s 超时快进随回合机退役；命令流带 startTick 客户端按绝对时刻播，
-        /// 客户端播放跟不上由渲染插值自然吸收，不再反压 Host——「Host 永不跑在客户端前面」
-        /// 旧铁律随片级 ack 门控一并退役）</summary>
+        /// （无 SegmentAck 通道/超时快进；命令流带 startTick 客户端按绝对时刻播，
+        /// 客户端播放跟不上由渲染插值自然吸收，不反压 Host）</summary>
         private void PushSegment(Segment segment)
         {
-            // 回放录制（2026-10-20 Replay harness 批）：命令流本体在推送前定稿——断言面单点
+            // 回放录制：命令流本体在推送前定稿——断言面单点
             if (RecordSegments) BattleRecorder.CaptureSegment(segment);
-            // 对手档案采集（AI-2 批，docs/active/42 §4）：段命令流观察——Damage→元素习惯/最爱
+            // 对手档案采集（docs/active/42 §4）：段命令流观察——Damage→元素习惯/最爱
             // 目标/交战距离，Death(建筑)→核心摧毁事件账本（公开信息=全体客户端广播态，红线①合规）
             _sim.OpponentProfiles.ObserveCommands(segment.commands, segment.turnNumber);
             _transport.HostSend(BattleMessageType.Segment, new SegmentMessage { segment = segment });

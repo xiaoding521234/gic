@@ -5,7 +5,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 装备物品执行器（2026-10-18 装备批，docs/05 §5.2+docs/01「装备即消耗」——使用物品同构的
+    /// 装备物品执行器（docs/05 §5.2+docs/01「装备即消耗」——使用物品同构的
     /// 玩家级行动，占配额不耗体力）：校验链=物品配置存在且 subType 为 Weapon/Accessory → 手牌持有
     ///（Host 权威，同 UseItem/DeployUnit 先例）→ 装备目标为我方存活非建筑单位（targetUnitId，
     /// 域=饮用同款——尸体不可装备、建筑不可装备）→ 槽位有空（武器槽恒 1 空闲/配件按层级眷属1·
@@ -46,7 +46,7 @@ namespace GIC.Battle
             }
 
             // 装备目标校验：我方存活非建筑单位（域=饮用同款——TeamType 口径同延奏；尸体不可装备；
-            // 灵魂不可装备——地脉维度不可及+无装备拍板，决策九十一）
+            // 灵魂不可装备——地脉维度不可及，决策九十一）
             var targetState = SkillHitResolver.FindUnitState(sliceSnapshot, action.targetUnitId);
             var ownerTeam = sim.GetTeamOf(action.playerId);
             if (targetState == null || (TeamType)targetState.team != ownerTeam || targetState.isCorpse != 0
@@ -77,7 +77,7 @@ namespace GIC.Battle
             // 补充耐久/加层路径（决策八十一「当已经有某装备时，再次装备，则补充耐久，永远不出现两个
             // 槽位都是某装备」）：已装备同物品→合并既有槽；满（耐久件满耐久/堆叠件满层）=落空
             //（客户端点选时已提示，Host 兜底——重复装备浪费卡无意义）；未装备→空槽安装。
-            // 堆叠配件 incoming=恒 1 层（决策八十一追记「每次装备仅装备1个」——手牌实例耐久对其恒 0 无意义）
+            // 堆叠配件 incoming=恒 1 层（决策八十一「每次装备仅装备1个」——手牌实例耐久对其恒 0 无意义）
             bool isWeapon = data.subType == ItemSubType.Weapon;
             bool alreadyHeld = equipment.HasEquipped(itemName);
             int incoming = UnitEquipment.IsStackAccessory(itemName) ? 1 : action.equipDurability;

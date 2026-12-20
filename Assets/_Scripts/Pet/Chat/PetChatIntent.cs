@@ -7,8 +7,7 @@ namespace GIC.Pet.Chat
 {
     /// <summary>
     /// 派蒙对话 Intent 层（docs/19 §6.5）：LLM 工具定义 + 执行分发。
-    /// 2026-09-13 指令系统统一重构：原 set_game_time/get_game_time/open_screen/auto_wish 四个游戏态工具
-    /// 合并为单一 run_command 工具——派蒙与设置页指令输入共用 CommandSystem 同一套指令（行为对齐，
+    /// 指令系统统一：游戏态工具合并为单一 run_command 工具——派蒙与设置页指令输入共用 CommandSystem 同一套指令（行为对齐，
     /// 新指令注册即对派蒙自动可用）；指令实现分别在 GameCommandsCore（Framework：help/give/card/time）
     /// 与 GameCommandsPet（Pet：open/wish）。
     /// 会话层本地工具（memory_update/do_action/search_knowledge）不经本类；pet_go_ingame 是桌宠
@@ -70,7 +69,7 @@ namespace GIC.Pet.Chat
             }
         }
 
-        // ---- 桌宠三连击形态接管（2026-09-01，非 LLM 工具——桌宠退出手势经 IPC 触发，共用本通道） ----
+        // ---- 桌宠三连击形态接管（非 LLM 工具——桌宠退出手势经 IPC 触发，共用本通道） ----
 
         /// <summary>桌宠三连击触发：主游戏在运行则把派蒙切换为游戏内形态（PetInGameHost.GestureSwitchTo
         /// ——存档 petForm=1 + 热切换；内部写 quit_request 优雅退出桌宠、等本进程退出后才创建游戏内
@@ -88,7 +87,7 @@ namespace GIC.Pet.Chat
         static string Ok(string message) => "{\"ok\":true,\"message\":" + JsonConvert.SerializeObject(message) + "}";
         static string Error(string message) => "{\"error\":" + JsonConvert.SerializeObject(message) + "}";
 
-        /// <summary>解析 Ok/Error 回执 JSON 为展示文本（聊天框 "/" 指令模式 UI 层用，2026-09-13）：
+        /// <summary>解析 Ok/Error 回执 JSON 为展示文本（聊天框 "/" 指令模式 UI 层用）：
         /// ok→message 原文（开发者格式直出，不经 LLM）；error→错误文本；非预期格式原样兜底。</summary>
         public static string ResultMessageOf(string resultJson)
         {

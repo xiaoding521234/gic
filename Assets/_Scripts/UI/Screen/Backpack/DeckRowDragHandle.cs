@@ -6,7 +6,7 @@ namespace GIC.UI
     /// <summary>
     /// 卡组行的拖拽把手（挂在行内把手 GO 上）：
     /// · 把手拖动 = 拖拽排序（转发 DeckRowView → DeckSwitchPanel）；
-    ///   事件系统把拖拽链锁定在本对象，ScrollView 不会同时滚动——把手拖与列表滚天然互斥；
+    /// 事件系统把拖拽链锁定在本对象，ScrollView 不会同时滚动——把手拖与列表滚天然互斥；
     /// · 把手点击被本类消耗（空实现），不会冒泡触发行选中。
     /// </summary>
     public class DeckRowDragHandle : MonoBehaviour,

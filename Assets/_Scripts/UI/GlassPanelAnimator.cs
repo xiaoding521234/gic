@@ -1,7 +1,7 @@
 // ==================== GlassPanelAnimator.cs（毛玻璃面板动画公共组件） ====================
-// 配方唯一承载（2026-09-13 用户拍板提取：三屏手写同一配方漂移实证——Coop 单层变体打回）：
+// 配方唯一承载（三屏共用同一配方，避免手写漂移）：
 // · 毛玻璃双层配方（docs/14 §38b）：模糊层 fill 顶→底扫入/底→顶扫出；变暗层 BackDim=结构约定
-//   （面板首子节点或 Canvas 内紧贴模糊层之上），瞬时起落，不经本组件驱动；
+// （面板首子节点或 Canvas 内紧贴模糊层之上），瞬时起落，不经本组件驱动；
 // · 内容元素分向滑入滑出（显式条目方向，或按位置自动分上/下）+ 可选内容组淡入淡出；
 // · 纪律内建：§39 目标位缓存幂等（Awake 自动）、§37 ② 首帧跳过计时、退场起始值现场捕获。
 // 宿主 Screen 负责锁与 isClosing 守卫（ScreenBase.PlayGlassEnter 包装）——本组件只管动画本身。
@@ -17,10 +17,10 @@ namespace GIC.UI
     /// <summary>
     /// 毛玻璃面板动画器。挂载约定：
     /// · 通用模式（Backpack/Settings）：挂面板根，模糊层引用指向 Canvas 下的 BackPanel Image，
-    ///   内容元素用显式条目（自动收集关闭）；
+    /// 内容元素用显式条目（自动收集关闭）；
     /// · 面板自身即模糊层模式（Coop 多视图）：挂各视图面板自身，模糊层可空（自动取自身
-    ///   UIBlurCapture），开自动收集（容器直接子节点，排除 BackDim/Background 等结构层）
-    ///   + 额外元素（如面板外共享按钮）。
+    /// UIBlurCapture），开自动收集（容器直接子节点，排除 BackDim/Background 等结构层）
+    /// + 额外元素（如面板外共享按钮）。
     /// </summary>
     [DisallowMultipleComponent]
     public class GlassPanelAnimator : MonoBehaviour
@@ -101,7 +101,7 @@ namespace GIC.UI
                 {
                     if (child is not RectTransform rt) continue;
                     if (rt.name == "BackDim") continue; // 变暗层瞬时起落不滑动（§38b）
-                    if (rt.name == "Background") continue; // 背景板静态起落不滑动（Coop 列表页视差背板，2026-09-13 拍板）
+                    if (rt.name == "Background") continue; // 背景板静态起落不滑动（Coop 列表页视差背板）
                     AddElem(new 内容元素条目 { 元素 = rt }); // 方向=按位置自动，偏移=默认
                 }
             }

@@ -188,7 +188,7 @@ namespace GIC.Editor.Rerig
             if (gp == Vector3.zero || mp == Vector3.zero || mh == Vector3.zero)
                 throw new System.InvalidOperationException($"关键点缺失 gp={gp} mp={mp} mh={mh}");
 
-            // v4c 朝向: 回退手轴基（v3 实证: 目.L→+EyeBone 距离仅 8mm，眼睛对位=朝向正确）。
+            // 朝向: 手轴基（目.L→+EyeBone 距离仅 8mm，眼睛对位=朝向正确）。
             // 脚尖参考不可用——派蒙看板待机悬空，脚不朝解剖前方（v4b 实测 GI 脚尖=(−0.90,0,0.43) 全错，误差 mean 0.067→0.159）
             Vector3 OrthonormalBasis(Vector3 pelvis, Vector3 head, Vector3 handL, Vector3 handR, out Vector3 yOut, out Vector3 xOut, out Vector3 zOut)
             {

@@ -39,7 +39,7 @@ namespace GIC.UI
             if (newDeckId < 0 || newDeckId >= cardManager.decks.Length) return;
 
             currentDeckId = newDeckId;
-            // 统一变更入口（2026-09-05 Modify 迁移）：变更+自动标脏一步完成
+            // 统一变更入口（Modify 迁移）：变更+自动标脏一步完成
             saveManager.Modify(s => s.progress.currentDeck = newDeckId);
             RefreshCardList();
             UpdateDeckBar();
@@ -198,8 +198,8 @@ namespace GIC.UI
             }
             else
             {
-                // 不可打出建筑防线（决策八十六批C 收窄，docs/45 §8）：原「全建筑不可入组」
-                //（2026-10-13 协议核心批）随「新建筑可打出、可编入卡组」作废——现仅拦 Core tag 建筑
+                // 不可打出建筑防线（C 收窄，docs/45 §8）：原「全建筑不可入组」
+                //随「新建筑可打出、可编入卡组」作废——现仅拦 Core tag 建筑
                 //（协议核心开局在场、不可从手牌打出）；新建筑每卡 1 张上限=inDecks 成员资格模型天然成立
                 if (IsCoreBuildingCard(cardData))
                 {
@@ -248,7 +248,7 @@ namespace GIC.UI
             return unitData != null && unitData.unitType == UnitType.Building;
         }
 
-        /// <summary>是否不可打出的建筑卡（决策八十六批C 防线收窄后判据=Core tag——协议核心
+        /// <summary>是否不可打出的建筑卡（C 防线收窄后判据=Core tag——协议核心
         /// 开局在场、不可从手牌打出；其余建筑可编入卡组，docs/45 §8）</summary>
         private bool IsCoreBuildingCard(SaveCardData card)
         {

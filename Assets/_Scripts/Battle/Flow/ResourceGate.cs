@@ -7,15 +7,14 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 统一消耗门（统一消耗模型，docs/30 §2.2——StaminaGate 的泛化收编；
-    /// **C-2 存量迁移完成（2026-09-28）：StaminaGate/GetStaminaCost/GetEnergyCost 已退役删除，
-    /// 本门为技能消耗检查/登记唯一出口**；即时制移动免费。
+    /// 统一消耗门（统一消耗模型，docs/30 §2.2——
+    /// **本门为技能消耗检查/登记唯一出口**；即时制移动免费。
     /// 资源路由（docs/18 决策十五）：
     /// - Energy（单位级）：Has=HasEnoughEnergy（门槛=消耗值非上限，B6a）；Charge=EnergyEffect(-, CategoryCost)
-    /// - Stamina（玩家账户）：**实际扣值按施法者层级强制换算**（D 批次操控分层 docs/32 §5.2——
+    /// - Stamina（玩家账户）：**实际扣值按施法者层级强制换算**（操控分层 docs/32 §5.2——
     ///   眷属 0/伙伴 10/魔神 10，UnitTierHelper.StaminaCostOf 唯一真源；AI 与手操同价，技能资产声明值=基准/校验值，
     ///   实际扣值=层级函数——同一技能资产被多层级单位共享，技能级 costs 无法表达 per-tier 价格。
-    ///   眷属 0=门槛恒过、登记跳过——决策十「眷属豁免」语义并入层级表自然表达，豁免特判退役）；
+    ///   眷属 0=门槛恒过、登记跳过——决策十「眷属豁免」语义并入层级表自然表达）；
     ///   Has=sim.HasEnoughStamina（或调用方传入的决策期虚拟池——CompanionBrain 体力预留用）
     /// - Mora（玩家账户）：Has=池数量判定；Charge=MoraSpendEffect——**眷属豁免**（1-2 星不耗玩家资源）
     /// - Item（玩家手牌，指定物品）：Has=条目 count；Charge=ItemConsumeEffect(指定)——眷属豁免
@@ -23,7 +22,7 @@ namespace GIC.Battle
     ///   Charge=ItemConsumeEffect(同类任意)——应用时按手牌列表序确定性逐条扣（零随机）、
     ///   **原子性**（防御路径不足额=不扣分毫零命令）；**货币卡（摩拉/体力）不可被 AnyItem 匹配**
     ///   （账户资源不经物品消耗链——LoseCard(货币) 会动资源池，属语义错误）；眷属豁免
-    /// v9 按整招预留，同片共用账本；不足时撤销本招的全部预留。旧回放继续逐条查再逐条扣。
+    /// 按整招预留，同片共用账本；不足时撤销本招的全部预留。回放路径逐条查再逐条扣。
     /// </summary>
     public static class ResourceGate
     {

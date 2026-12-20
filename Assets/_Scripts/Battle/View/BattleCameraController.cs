@@ -18,11 +18,11 @@ namespace GIC.Battle
         [SerializeField] private float _pitchDegrees = 55f;
 
         [Header("缩放")]
-        [Tooltip("最近视轴距离（2026-09-22 拉近 12→4：全身立牌 2.5× 后允许贴近查看单位）")]
+        [Tooltip("最近视轴距离（4：全身立牌放大后允许贴近查看单位）")]
         [SerializeField] private float _minDistance = 4f;
         [Tooltip("最远视轴距离")]
         [SerializeField] private float _maxDistance = 60f;
-        [Tooltip("每滚轮一格的缩放比例（0.925 = 每格拉近 7.5%；乘法缩放各级别手感一致。2026-09-12 用户反馈 0.85 太灵敏，减半）")]
+        [Tooltip("每滚轮一格的缩放比例（0.925 = 每格拉近 7.5%；乘法缩放各级别手感一致；更小的值过于灵敏）")]
         [SerializeField, Range(0.5f, 0.99f)] private float _scrollStep = 0.925f;
         [Tooltip("缩放平滑时间常数（秒）：实际距离向目标距离指数逼近，越小跟得越紧（0=瞬移）")]
         [SerializeField, Range(0f, 0.3f)] private float _zoomSmoothTau = 0.06f;
@@ -50,7 +50,7 @@ namespace GIC.Battle
         private float _targetDistance = 35f;   // 缩放目标距离（滚轮只改它，实际距离逐帧平滑逼近）
         private float _initialDistance = 35f;  // 初始视轴距离（InitFromTransform 从场景摆位捕获=缩放基准；
                                                 // BattleOverheadBars 相机缩放跟随消费：放大=半速率跟随、
-                                                // 缩小=下限不缩，2026-10-06 拍板）
+                                                // 缩小=下限不缩）
         private Vector2 _boardHalfSize;
         private float _sceneDistance;
         private float MaxDistance => Mathf.Max(_maxDistance, Mathf.Max(_boardHalfSize.x, _boardHalfSize.y) * 3.2f);
@@ -63,12 +63,12 @@ namespace GIC.Battle
         private bool HasFollowTarget => _followUnit != null && _followUnit.isActiveAndEnabled
             && !_followUnit.IsFogHidden && !_followUnit.IsDimensionHidden;
 
-        // ── 手势层接线（docs/24 P3）──
+        // ── 手势层接线（docs/24 §7.10）──
         [Autowired] private GestureHub _gestureHub;
-        // emitShortTap=true：短位移点击复合发射（2026-09-18 报障修复：漏传该参导致 HUD OnBoardTap 全链不触发，
+        // emitShortTap=true：短位移点击复合发射（漏传该参会导致 HUD OnBoardTap 全链不触发，
         // 点立牌无反应；Map 同款写法。tap+pan 同体=docs/24 §7.10）
         private readonly DragRecognizer _dragRecognizer = new DragRecognizer(DragBeginMode.Immediate, emitShortTap: true);
-        // 两指捏合缩放（2026-10-04 补接线：手机端无滚轮，战场此前只有滚轮一条缩放路；判定全在
+        // 两指捏合缩放（手机端无滚轮，需要手势缩放路径；判定全在
         // PinchRecognizer/hub 晋升规则，本类只做相机响应——与大地图同款架构，docs/24 §5）
         private readonly PinchRecognizer _pinchRecognizer = new PinchRecognizer();
         private readonly List<GestureRecognizer> _recognizers = new List<GestureRecognizer>();
@@ -372,6 +372,6 @@ namespace GIC.Battle
             return TryGetPlanePoint(screenPos, 0f, out point);
         }
 
-        // （IsPointerOverUI 已删——UI 命中收编为 GestureHub 门2 唯一实现，docs/24 §1.1-2）
+        // （UI 命中统一走 GestureHub 门2，docs/24 §1.1-2）
     }
 }

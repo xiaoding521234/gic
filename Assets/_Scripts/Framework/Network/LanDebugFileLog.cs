@@ -6,7 +6,7 @@ using UnityEngine;
 namespace GIC.Framework
 {
     /// <summary>
-    /// LAN 排查文件日志（2026-10-14 LAN 批）：kcp/Telepathy 联机链路关键点落盘取证——
+    /// LAN 排查文件日志：kcp/Telepathy 联机链路关键点落盘取证——
     /// 手机 Release 包上 GICLog.Info 被 [Conditional] 编译删除、logcat 又需 adb，
     /// 文件日志是手机侧唯一免工具取证通道。写 persistentDataPath/lan_debug.log（时间戳+逐行 flush），
     /// 超 1MB 重开（防无限增长）。写失败静默吞（排查日志绝不反噬主流程）。
@@ -47,6 +47,6 @@ namespace GIC.Framework
                 }
             }
             catch { /* 取证日志绝不反噬主流程 */ }
-        }
-    }
+ }
+ }
 }

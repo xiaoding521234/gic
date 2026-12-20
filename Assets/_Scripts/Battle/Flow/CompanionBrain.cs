@@ -8,7 +8,7 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 伙伴决策脑（D 批次操控分层，docs/32 §3/§6.1）：3-4 星伙伴单位自主决策——
+    /// 伙伴决策脑（操控分层，docs/32 §3/§6.1）：3-4 星伙伴单位自主决策——
     /// Host 在**收齐全部玩家选择之后、开演之前**的机器瞬时阶段跑（五阶段流程的「伙伴决策阶段」，
     /// 无选择时限、玩家无感知、HUD 不设 UI 态；与眷属决策同为 Host 内部阶段，零新协议）。
     ///
@@ -17,24 +17,23 @@ namespace GIC.Battle
     ///   （玩家上交该单位势力技能=占用其本拍行动权，无白决策）；②体力预留：同池需求总先于执行可知
     ///   （池只减不增，总需求≤池则任意攻速序全部成立），伙伴决策按「实池−己方已提交消耗−
     ///   已定伙伴消耗」的虚拟池判定——不出现「选了落空」（§5.2）；
-    /// - 敌方玩家选择不可见（同时拍信息隐藏）；己方眷属意图 v1 不可见（信息口径统一）。
+    /// - 敌方玩家选择不可见（同时拍信息隐藏）；己方眷属意图不可见（信息口径统一）。
     ///
     /// 动作空间=移动/战技/爆发（**势力技能选项剥离**——延奏/契约=玩家域，自主单位永不自用）；
     /// 无好行动=缺席（站桩；评分制「有好行动才动」=体力经济上界低于理论值）。
-    /// 决策确定性：unitId 升序 × skillIndex 升序 × 十字向枚举序，严格大于替换（同分先到先得）。
+    /// 决策确定性：unitId 升序 × skillIndex 升序 × 枚举序，严格大于替换（同分先到先得）。
     ///
-    /// 共享评分骨架（§6.1）：ScoreUnitCandidates=评分制 v2 单位级评估的骨架收口——
-    /// AIDebugBrain→PlayerQuotaBrain（AI 玩家配额脑）操魔神档复用同一骨架（评分制单位级评估既有逻辑复用为候选打分器）；
+    /// 共享评分骨架（§6.1）：ScoreUnitCandidates=评分制单位级评估的骨架收口——
+    /// PlayerQuotaBrain（AI 玩家配额脑）操魔神档复用同一骨架（评分制单位级评估既有逻辑复用为候选打分器）；
     /// 行为差异全在 UnitConfig.行为档案（每维度乘档案权重），骨架稳定后加维度勿改骨架调用方。
-    /// P5 连续空间移植（2026-11-04 决策九十五蓝图 §6）：移动档=「选目标点」（StandoffTargetCm 驻位点，
+    /// 连续空间（决策九十五蓝图 §6）：移动档=「选目标点」（StandoffTargetCm 驻位点，
     /// targetX/targetZ 直交——A*+steering 全权交执行层 RTSMovementSystem）；攻击档=任意角瞄准
     ///（aimX/aimZ 千分向量，PredictAimTargets 线段×圆预判——存活/雾限/AoE 首接触截停内建）；
-    /// 距离全欧氏 cm；十字向枚举/BFS 直线段/轴对齐/换线探针/真无解兜底/移动意图占位
-    ///（BoardReservedCells）全退役——自由角时代「无线可打」问题结构性消失（蓝图 §4.1）。
+    /// 距离全欧氏 cm。
     /// </summary>
     public static class CompanionBrain
     {
-        // ==================== 评分口径（#4 审查批资产化：数值真源=Resources/Configs/AI/AITuning.asset——
+        // ==================== 评分口径（资产化：数值真源=Resources/Configs/AI/AITuning.asset——
         // 调 AI 平衡=改资产 Inspector 零代码；下列属性=代码侧访问别名，勿散写调用处） ====================
 
         /// <summary>斩杀加成：预估伤害 ≥ 目标当前生命（保守估值，未计反应乘区）</summary>
@@ -49,7 +48,7 @@ namespace GIC.Battle
         /// <summary>移动每逼近 1 格的加分</summary>
         public static int MoveProgressScorePerCell => AITuningConfig.Instance.移动每格逼近分;
 
-        /// <summary>无敌环境推进分（2026-10-25 凌晨批议题①，docs/11 决策八十四挂账）：感知无敌
+        /// <summary>无敌环境推进分（议题①，docs/11 决策八十四）：感知无敌
         ///（无可感知非建筑敌——敌锚全为建筑=核心透视恒可见）且移动锚为敌方建筑时的移动加分——
         /// 治「号令挤掉推核心」（决策八十四根因④：配额脑延奏续航 10 恒赢裸推进 10+2p， commanded
         /// 单位被无营养号令占用、伙伴自主推进被压制）。量级设计：低于一切战斗候选（攻击/治疗
@@ -57,8 +56,8 @@ namespace GIC.Battle
         /// 在无敌环境让位推进。业界对照：petra/ItB 无目标时目标导向推进（attack-move 语义）。</summary>
         public static int EmptyFieldAdvanceScore => AITuningConfig.Instance.无敌环境推进分;
 
-        /// <summary>采集意图基准分（docs/47 拍板⑦，2026-10-27）：稳压攻击档典型分——采集型角色
-        /// 有可见资源点时优先采集移动（保命档恒在其上）；**不乘人格移动优先权重**（拍板硬语义）</summary>
+        /// <summary>采集意图基准分（docs/47⑦）：稳压攻击档典型分——采集型角色
+        /// 有可见资源点时优先采集移动（保命档恒在其上）；**不乘人格移动优先权重**（硬语义）</summary>
         public static int CollectIntentBaseScore => AITuningConfig.Instance.采集意图基准分;
 
         /// <summary>采集每格衰减分（docs/47）：采集候选分=基准分−距离×本值——距离越远优先度
@@ -87,23 +86,23 @@ namespace GIC.Battle
         /// 调手感改此常量）</summary>
         public static int SelfCastBurstBuffScore => AITuningConfig.Instance.自施放增益分;
 
-        /// <summary>J-2 自施放爆发语境评分（2026-10-04 拍板）：即将施加的光环半径内每个存活敌的
+        /// <summary>J-2 自施放爆发语境评分：即将施加的光环半径内每个存活敌的
         /// 加分——贴敌群施放=每效果拍 tick 逐层吃满（优先于常规攻击先放），空场施放=预载（Buff 永久
         /// 非浪费，维持基础分照常放）</summary>
         public static int SelfCastBurstPerEnemyScore => AITuningConfig.Instance.自施放每敌分;
 
-        /// <summary>J-1 冻结协同分（2026-10-04 拍板）：反应预览命中冻结（控制反应——目标冰冻 2 秒
-        /// 跳过行动）的 flat 加分——旧口径冻结无增伤乘区恒 0 分，凯亚对「打哪个敌人」无偏好；
+        /// <summary>J-1 冻结协同分：反应预览命中冻结（控制反应——目标冰冻 2 秒
+        /// 跳过行动）的 flat 加分——冻结控制反应无增伤乘区（基础评分恒 0），凯亚对「打哪个敌人」无偏好；
         /// 芭芭拉光环挂水后霜袭打水附着目标=冻结联动主链；量级低于斩杀 80、高于常规集火每档 3</summary>
         public static int FreezeControlScore => AITuningConfig.Instance.冻结控制分;
 
-        /// <summary>随军追逐兜底分（2026-10-04 观察局返修）：先锋伴随 BFS 追逐兜底原为裸
-        /// MoveBaseScore(10)——恒输一切技能（水球≈57）=被先锋落后超过伴随半径后永远站桩施法不再
+        /// <summary>随军追逐兜底分（随军托底）：裸
+        /// MoveBaseScore(10) 恒输一切技能（水球≈57）——先锋落后超过伴随半径后会永远站桩施法不
         /// 归队。托底 60=压常规单体技能（先归队再输出）、低于群奶/救命奶（75-90，途中仍救场）
         /// 与就位托底 95；调手感改此常量</summary>
         public static int VanguardChaseFloorScore => AITuningConfig.Instance.追赶托底分;
 
-        /// <summary>反威胁分上限（E-1 配额脑对手建模，docs/archive/33 §2.3）：攻击候选目标是敌方
+        /// <summary>反威胁分上限（E-1 配额脑对手建模）：攻击候选目标是敌方
         /// 威胁源（威胁图 EnemyThreatScore 高者）时加分——优先拆除敌方火力核心；上限低于斩杀 80
         /// （反威胁优先于平打、不优先于斩杀）。伙伴脑 threat=null 不消费=零行为变化</summary>
         public static int ThreatResponseScoreCap => AITuningConfig.Instance.反威胁分上限;
@@ -113,30 +112,29 @@ namespace GIC.Battle
         /// 换位为负倾向。扣后钳 1 保底 Offer（危险落点排后不缺席——挂机防线语义）</summary>
         public static int ThreatenedCellPenalty => AITuningConfig.Instance.火线格惩罚;
 
-        /// <summary>集火每档加分（E-2 协调层，docs/archive/33 §3）：行为档案「集火权重」1 档=+3 分——
+        /// <summary>集火每档加分（E-2 协调层）：行为档案「集火权重」1 档=+3 分——
         /// 量级低于战技获能（12）与斩杀（80）：集火倾向只影响同分域内的目标选择，不压过斩杀/反应
         /// 等强信号；权重 0（默认）=游走型不消费</summary>
         public static int FocusFireScorePerRank => AITuningConfig.Instance.集火每名次分;
 
-        /// <summary>支援自保危险半径（F-1，docs/archive/34 §5.3）：落点距最近敌的切比雪夫距离
+        /// <summary>支援自保危险半径（F-1）：落点距最近敌的切比雪夫距离
         /// 小于此值=「站敌人刀口」——支援型自保负分生效阈值</summary>
         public static int SupportDangerRadius => AITuningConfig.Instance.支援危险半径;
 
-        /// <summary>光环敌覆盖每敌加分（G-1 光环位置价值，docs/archive/35）：持有半径型 tick 光环
+        /// <summary>光环敌覆盖每敌加分（G-1 光环位置价值）：持有半径型 tick 光环
         /// 时落点光环半径内每敌 +6——量级对齐走位线分 8（3 敌=18 显著牵引）：光环挂水/挂冰引擎
         /// 的贴敌驱动力；乘档案「光环贴敌权重」（0=默认不消费）与形态因子（保险形态归零 G-2）</summary>
         public static int SupportAuraPerEnemy => AITuningConfig.Instance.光环贴敌每敌分;
 
-        /// <summary>支援形态切换血线门（G-2，docs/archive/35 §2）：hp% 低于此值=保险形态
+        /// <summary>支援形态切换血线门（G-2）：hp% 低于此值=保险形态
         ///（贴敌分归零+自保×SupportStanceSafeFactor 后撤）——她活着=复活保险在（复苏无限程，
         /// 生存问题非站位问题）；光环 tick 含持有者自奶→奶回线上自动重返前线。
-        /// 2026-10-04 观察局返修（W1）：伙伴流 threat=null 时血线门补「近敌存在」条件——
+        /// threat=null（伙伴流）时血线门补「近敌存在」条件——
         /// 无近敌+低血线=安全区（低血不构成危险，随军照常、光环途中自愈）；有近敌+低血线
-        /// 才保险后撤（G-2 语义保持）。观察局实证：她在 (2,13) 周围 7+ 格无敌却因 49% 血
-        /// 保险驻场 15+ 秒，先锋前排单打至死无奶</summary>
+        /// 才保险后撤（G-2 语义保持）。</summary>
         public static int SupportStanceRetreatHpPercent => AITuningConfig.Instance.保险血线百分比;
 
-        /// <summary>保险形态近敌半径（2026-10-04 W1 返修）：血线门降级判定的「威胁可及域」——
+        /// <summary>保险形态近敌半径：血线门降级判定的「威胁可及域」——
         /// 最近敌切比雪夫 ≤ 此值=有近敌（保险候选），否则=安全区（攻击视野回落 5 同口径）</summary>
         public static int InsuranceDangerRadius => AITuningConfig.Instance.保险近敌半径;
 
@@ -148,13 +146,12 @@ namespace GIC.Battle
         /// 奶程内）自然胜出</summary>
         public static int SupportStanceSafeFactor => AITuningConfig.Instance.保险自保倍率;
 
-        /// <summary>光环前瞻基准距离（G-5 光环前瞻梯度，docs/archive/35 §2 返修——远距趋近驱动力）：
+        /// <summary>光环前瞻基准距离（G-5 光环前瞻梯度——远距趋近驱动力）：
         /// 距最近敌此距离处=0 分起点，每近 1 格 +SupportAuraApproachPerStep，上限 Cap。
-        /// **2026-10-03 验证局调参 8→14**：开局敌距 9~11 格、旧值 8=零牵引（她缩角到敌自己走过来）；
-        /// 14 覆盖测试军地图对角开局距</summary>
+        /// 14：覆盖近距与测试军地图对角开局敌距</summary>
         public static int SupportAuraApproachBase => AITuningConfig.Instance.光环前瞻基准距离;
 
-        /// <summary>光环前瞻每步分（G-5）：每近敌 1 格 +3（权重 1 档）——**验证局调参 2→3**：
+        /// <summary>光环前瞻每步分（G-5）：每近敌 1 格 +3（权重 1 档）——
         /// 4 格敌距=+12 恰好对冲火线扣分 12（站位评分器内支援型火线减半后=净正 +6）、6 格=+6
         /// 净正——趋敌梯度在前线形态全程为正</summary>
         public static int SupportAuraApproachPerStep => AITuningConfig.Instance.光环前瞻每步分;
@@ -163,20 +160,20 @@ namespace GIC.Battle
         ///（enemiesInAura>0 时不再叠加前瞻，防双计）</summary>
         public static int SupportAuraApproachCap => AITuningConfig.Instance.光环前瞻上限;
 
-        /// <summary>支援站位火线扣分减半系数（G-5 验证局调参）：站位评分器内火线扣分 ×50%——
-        /// 支援型前线形态「接受中等风险换贴敌挂水」（整列火线吓退支援型=缩角实证）；E-1 配额脑
-        /// 原路径全额不动（输出型零回归）</summary>
+        /// <summary>支援站位火线扣分减半系数（G-5）：站位评分器内火线扣分 ×50%——
+        /// 支援型前线形态「接受中等风险换贴敌挂水」；E-1 配额脑
+        /// 路径全额不动（输出型零回归）</summary>
         public static float SupportThreatPenaltyScale => AITuningConfig.Instance.支援火线扣分系数;
 
-        /// <summary>保险形态后撤梯度（G-5 验证局调参——保险形态零移动驱动返修）：远离最近敌每格
-        /// +2（上限 12）——旧版保险形态贴敌归零+前瞻归零后 2~11 格区间无任何驱动=驻位挨打；
+        /// <summary>保险形态后撤梯度（G-5）：远离最近敌每格
+        /// +2（上限 12）——贴敌分归零+前瞻归零后 2~11 格区间若无驱动会驻位挨打；
         /// 后撤梯度给她方向性（撤到我方阵内/敌方射程外）</summary>
         public static int SupportRetreatPerStep => AITuningConfig.Instance.保险后撤每格分;
 
         /// <summary>保险形态后撤梯度上限（G-5）</summary>
         public static int SupportRetreatCap => AITuningConfig.Instance.保险后撤分上限;
 
-        /// <summary>先锋交战判定距离（H-2 交战就位，docs/archive/36 §5——2026-10-04 拍板「先锋与敌人
+        /// <summary>先锋交战判定距离（H-2 交战就位——「先锋与敌人
         /// 交战时优先主动上前贴脸敌人」）：锚单位（先锋/伤员=先锋）距最近敌 ≤ 此值=交战态
         ///（对齐凯亚霜袭 2/丘丘人挥棒 1 的近战交换距离）</summary>
         public static int VanguardEngageRange => AITuningConfig.Instance.先锋交战距离;
@@ -189,18 +186,18 @@ namespace GIC.Battle
         /// 已是评分器天然最高分格（交集格无需专项逻辑）</summary>
         public static int SupportAuraTakePositionScore => AITuningConfig.Instance.就位接管托底分;
 
-        /// <summary>伴随语境光环敌分倍率（H-3 随军优化，2026-10-04 拍板「主动跑去先锋攻击视野内的
+        /// <summary>伴随语境光环敌分倍率（H-3 随军优化——「主动跑去先锋攻击视野内的
         /// 敌，让光环尽可能覆盖多的敌人，覆盖先锋为其次」）：伴随调用（视野敌集传入）时光环内
         /// 每敌分=SupportAuraPerEnemy×此倍率——视野敌群覆盖主导选格（罩 2~3 视野敌的格压过先锋旁
         /// 单敌格）；同敌数下奶程仍区分先锋旁 vs 远格（「覆盖先锋为其次」的其次语义）。非伴随调用
-        /// （伤员/光环贴敌/保险）恒 ×1=G 批基线不动</summary>
+        /// （伤员/光环贴敌/保险）恒 ×1</summary>
         public static int VanguardAuraPerEnemyMult => AITuningConfig.Instance.伴随光环每敌倍率;
 
         /// <summary>支援自保基准扣分（F-1）：量级压过移动兜底（10）+走位进射击线（8）——有更远
         /// 候选时支援型不选贴敌落点；乘档案「自保权重」（0=默认不消费，1=标准）</summary>
         public static int SupportSelfPreserveScore => AITuningConfig.Instance.自保基准扣分;
 
-        /// <summary>支援奶程内站位基础分（F-2 支援站位评分器，docs/archive/34 §4）：落点距伤员
+        /// <summary>支援奶程内站位基础分（F-2 支援站位评分器）：落点距伤员
         /// ≤ 治疗半径=「能奶到」满档；量级对齐攻击候选均值（水球伤害 20+获能 12）——奶程内站位
         /// 优先于平打，攻击候选在站位达成后自然由 healValue 估值接手</summary>
         public static int SupportHealReachScore => AITuningConfig.Instance.奶程内站位分;
@@ -209,8 +206,7 @@ namespace GIC.Battle
         /// 「走近伤员」的连续梯度，非硬门槛</summary>
         public static int SupportHealReachDecayPerCell => AITuningConfig.Instance.奶程外每格衰减;
 
-        /// <summary>救命分（F-3 预治疗档，docs/archive/34 §4——上提共享单源：配额脑号令原独立常量
-        /// EnsoRescueScore 上提后两脑同口径防漂移）：治疗行动覆盖「威胁图 DoomedAllies」（敌方预测
+        /// <summary>救命分（F-3 预治疗档——共享单源：配额脑号令与本脑同口径防漂移）：治疗行动覆盖「威胁图 DoomedAllies」（敌方预测
         /// 合计承伤 ≥ 当前 hp=将被集火致死）的我方单位 → 治疗估值 +30——斩杀档（80）的对偶、
         /// 量级低于斩杀（保命优先于平奶/平打，不优先于斩杀线候选）</summary>
         public static int RescueScore => AITuningConfig.Instance.救命分;
@@ -255,17 +251,17 @@ namespace GIC.Battle
             var committed = new Dictionary<string, int>();
             var packed = new Dictionary<string, int>();
 
-            // E-2 本方意图板（决策序内登记-消费，docs/archive/33 §3）：前位已定行动入板，后位评分
+            // E-2 本方意图板（决策序内登记-消费）：前位已定行动入板，后位评分
             // 消费（伤害溢出去重/治疗去重/集火跟随）——与 committed 虚拟池同构；配额脑无此机制
             //（每秒拍仅 1 配额行动，无跨单位声明域）
             var board = new TeamIntentBoard();
 
-            // I-B 全玩家行动入板（docs/archive/37 §3，2026-10-04 拍板「玩家做出的选择伙伴脑需要
-            // 考虑进去」——玩家选择已定稿=非隐私，阶段三本就感知）：Skill（魔神战技/爆发、伙伴
+            // I-B 全玩家行动入板（「玩家做出的选择伙伴脑需要考虑进去」——玩家选择已定稿=非隐私，阶段三本就感知）：
+            // Skill（魔神战技/爆发、伙伴
             // 号令）经 DeclareIntent 同口径声明攻击/治疗面——伙伴感知「魔神打了谁」自动补刀/
             // 转火、集火权重对魔神目标生效；Move/DeployUnit 落点入移动意图占位（I-D）——伙伴
             // 不撞魔神换位与新出战单位落格。三表全按目标单位 id 键控、id 空间按队分割=跨队
-            // 天然零命中（E-2 单板双队共用同机制实证），无需分板
+            // 天然零命中（E-2 单板双队共用同机制），无需分板
             if (playerActions != null)
             {
                 foreach (var pa in playerActions)
@@ -293,20 +289,18 @@ namespace GIC.Battle
                 }
             }
 
-            // 对手档案采集（AI-2 批，docs/active/42 §4/§11）：各玩家已提交配额行动 → 攻击性占比
+            // 对手档案采集（docs/active/42 §4/§11）：各玩家已提交配额行动 → 攻击性占比
             // 样本（已交选择=非隐私，信息红线①合规；消费侧随 AI-3 外交层激活）
             sim.OpponentProfiles.ObserveSecondActions(playerActions, turnNumber);
 
-            // 威胁图接伙伴脑（AI-2 批消费点扩展，docs/active/42 §11）：**全伙伴**（输出型+支援型）
-            // 走位避险接线——移动落点避火线 −12（ThreatPenaltyAt 既有原语）+攻击反威胁分
-            // （ThreatResponseBonus——拆威胁源优先）。**每在场队伍一张图**（Build 按队伍视角——
-            // 替代 F-1「首支援型单图全队共享」的跨队视角缺陷）。
-            // AI-4 难度门（§9.2）：走位避险=棋圣档开启件——仅当该队存在 ThreatFeed 开启的归属玩家
-            // 才建图（学徒/劲敌 AI 队伍零成本跳过；真人玩家不注册=门恒全开=全件质量）；
-            // E-1 拍板 #4「威胁图暂只接配额脑」由 AI 批设计蓝图全面取代（F-1 支援型先行=前身）。
+            // 威胁图接伙伴脑（docs/active/42 §11）：**全伙伴**（输出型+支援型）
+            // 走位避险接线——移动落点避火线 −12（ThreatPenaltyAt 原语）+攻击反威胁分
+            // （ThreatResponseBonus——拆威胁源优先）。**每在场队伍一张图**（Build 按队伍视角）。
+            // 难度门（§9.2）：走位避险=棋圣档开启件——仅当该队存在 ThreatFeed 开启的归属玩家
+            // 才建图（学徒/劲敌 AI 队伍零成本跳过；真人玩家不注册=门恒全开=全件质量）。
             var threatByTeam = new Dictionary<TeamType, OpponentThreatModel.ThreatMap>();
-            // 单遍聚合「该队存在 ThreatFeed 开启的伙伴」（2026-11-06 后期卡顿修复）：旧实现对每个
-            // 队伍都重扫一遍全场（O(队×单位²)，且每次 SortedUnits 重建+排序）；语义完全一致
+            // 单遍聚合「该队存在 ThreatFeed 开启的伙伴」：避免对每个队伍重扫一遍全场
+            //（O(队×单位²)，且每次 SortedUnits 重建+排序）；语义一致
             var feedTeams = new HashSet<TeamType>();
             foreach (var kv0 in sim.SortedUnits())
             {
@@ -325,15 +319,15 @@ namespace GIC.Battle
                 threatByTeam[id0.Team] = OpponentThreatModel.BuildCached(sim, snapshot, id0.Team, turnNumber);
             }
 
-            // I-A 申报遍（docs/archive/37 §2.1，2026-10-04 拍板「伙伴们会讨论分配」）：全员裸分
+            // I-A 申报遍（「伙伴们会讨论分配」）：全员裸分
             //（「假如只有我」的独立视角——排序公平；满池=实池−玩家预留，不扣同队申报）产出
             // (bestScore, bestAction, cost) 申报表。评分默认只读，未获名额伙伴不写决策记忆。
-            // I 返修 2（2026-10-04 实测「凯亚走了 3 格芭芭拉没立刻跟上」）：申报遍拆两轮——
+            // 两轮申报（避免「凯亚走了 3 格芭芭拉没立刻跟上」）：申报遍拆两轮——
             // **输出型先申报**（纯独立视角 board=null），**支援型后申报且消费「申报落点板」**
             //（bidBoard=输出型申报中的移动落点预广播——跟随者的追逐锚当拍即读到先锋申报
-            // 落点，治 T1 申报死角：快照视角下她与凯亚同在出生区=「已贴伴」驻位无候选→无
-            // 名额→结算后凯亚冲出 3 格她原地不动。支援型=天然响应者，独立视角原则对跟随者
-            // 修正为「消费先锋申报」）。执行序同构修复见 grants 重排（先锋先正式声明）
+            // 落点：快照视角下她与凯亚同在出生区=「已贴伴」驻位无候选→无名额→结算后凯亚冲出
+            // 3 格她原地不动。支援型=天然响应者，独立视角原则对跟随者修正为「消费先锋申报」）。
+            // 执行序同构见 grants 重排（先锋先正式声明）
             var bids = new List<CompanionBid>();
             for (int pass = 0; pass < 2; pass++)
             {
@@ -351,7 +345,7 @@ namespace GIC.Battle
                 foreach (var kv in sim.SortedUnits())
                 {
                     var unit = kv.Value;
-                    if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（协议核心批单一判据）
+                    if (BattleHeuristics.IsBuilding(unit)) continue; // 建筑不参与任何行动（单一判据）
                     if (!BattleHeuristics.IsCompanion(unit)) continue;
                     if (BattleSimState.IsDead(unit) || !BattleSimState.CanAct(unit)) continue;
                     if (sim.IsCastLocked(kv.Key) || sim.DirectMovement.For(unit) != null) continue;
@@ -367,9 +361,9 @@ namespace GIC.Battle
                         ? Math.Max(0, sim.GetStamina(identity.OwnerPlayerID) - r2)
                         : (int?)null;
                     var tracker = new CandidateTracker();
-                    // AI-4 难度门（§9.2）：按归属玩家——学徒=关威胁图/意图板/反应预期分；
-                    // 真人不注册=门恒全开（其自主军团全件质量），棋圣=AI-2 全件基线。
-                    // AI-5 军团软系数：按归属玩家的军团倾向（回防=斩杀加成下调）
+                    // 难度门（§9.2）：按归属玩家——学徒=关威胁图/意图板/反应预期分；
+                    // 真人不注册=门恒全开（其自主军团全件质量），棋圣=全件基线。
+                    // 军团软系数：按归属玩家的军团倾向（回防=斩杀加成下调）
                     var gates = AIPlayerConfig.GatesFor(sim.GetAiDifficulty(identity.OwnerPlayerID));
                     var unitThreat = gates.ThreatFeed && threatByTeam.TryGetValue(identity.Team, out var tMap)
                         ? tMap
@@ -393,8 +387,8 @@ namespace GIC.Battle
                 }
             }
 
-            // 议题⑤申报附着广播（凌晨批）：全部 bid 的 OnHit 元素附着意图预声明进意图板——
-            // 执行序支援型殿后（I 返修 3），芭芭拉（Hydro）的挂水意图若只在执行遍声明，先决策的
+            // 议题⑤申报附着广播：全部 bid 的 OnHit 元素附着意图预声明进意图板——
+            // 执行序支援型殿后，芭芭拉（Hydro）的挂水意图若只在执行遍声明，先决策的
             // 安柏永远看不到=跨单位元素连招（挂水→蒸发/冻结）在决策层不可预判。申报遍全员广播=
             // WEGO 版 WorldState 顺序模拟（Gears Tactics 映射）：「讨论时各自亮牌」，先位/后位
             // 同拍都能预判连招。声明=估值口径（未获名额者可能落空），消费端只用于反应预期分
@@ -421,7 +415,7 @@ namespace GIC.Battle
                 }
             }
 
-            // I 返修 3（docs/archive/37 §2.1 追记）：执行序=同队内支援型**稳定殿后**——先锋/输出型
+            // 执行序=同队内支援型**稳定殿后**——先锋/输出型
             // 先正式声明移动落点，跟随者后重评分消费正式声明（「凯亚宣告、芭芭拉响应」的顺序
             // 保证：追逐锚读到的声明落点=先锋本拍真实决策位）。OrderBy 稳定排序保持装包
             // 价值序；无支援型队伍=恒等重排零变化；支援型后决策同时获得更多板信息（输出型
@@ -444,8 +438,8 @@ namespace GIC.Battle
                     : (int?)null;
                 var tracker = new CandidateTracker();
                 var profile = g.unit.RawData?.行为档案;
-                // AI-4 难度门（执行遍同申报遍口径）：按归属玩家门控威胁图/意图板/反应预期分。
-                // AI-5 军团软系数：按归属玩家（回防=斩杀加成下调）
+                // 难度门（执行遍同申报遍口径）：按归属玩家门控威胁图/意图板/反应预期分。
+                // 军团软系数：按归属玩家（回防=斩杀加成下调）
                 var gates2 = AIPlayerConfig.GatesFor(sim.GetAiDifficulty(g.owner));
                 var unitThreat = gates2.ThreatFeed && threatByTeam.TryGetValue(g.team, out var tMap2)
                     ? tMap2
@@ -466,7 +460,7 @@ namespace GIC.Battle
             return actions;
         }
 
-        /// <summary>I-A 申报条目（docs/archive/37 §2）：申报遍产物——裸分最优候选+消耗，装包遍消费</summary>
+        /// <summary>I-A 申报条目：申报遍产物——裸分最优候选+消耗，装包遍消费</summary>
         private sealed class CompanionBid
         {
             public Unit unit;
@@ -476,10 +470,10 @@ namespace GIC.Battle
             public int score;
             public ActionData bid;
             public int cost;
-            public bool isSupport; // I 返修：执行序支援型殿后（先锋先正式声明、跟随者后消费）
+            public bool isSupport; // 执行序支援型殿后（先锋先正式声明、跟随者后消费）
         }
 
-        /// <summary>I-A 装包价值比较器（docs/archive/37 §2.1）：单位体力价值 score/cost 降序
+        /// <summary>I-A 装包价值比较器：单位体力价值 score/cost 降序
         /// （交叉相乘 long 防溢出——cost 恒 5 现实下退化为分数降序）+unitId 升序决胜=确定性全序</summary>
         private sealed class BidValueComparer : IComparer<CompanionBid>
         {
@@ -493,7 +487,7 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>行动意图入板（E-2，docs/archive/33 §3）：对已定行动按决策快照反推声明面——
+        /// <summary>行动意图入板（E-2）：对已定行动按决策快照反推声明面——
         /// ①方向攻击技能：PreviewLineTargets 逐命中目标声明估伤（溢出去重消费）+入集火集；
         /// ②治疗原子：逐受治者声明 per-ally 有效治疗（治疗去重消费，EnumerateSkillHeals 单源——
         /// 声明端 board=null 全量口径）；③移动/Pass/自增益/单位指向增益：零伤害声明。
@@ -527,7 +521,7 @@ namespace GIC.Battle
             DeclareElementIntent(sim, snapshot, unit, UnitIdOf(sim, unit), action, board, true);
         }
 
-        /// <summary>行动的元素附着意图声明（凌晨批议题⑤）：方向攻击技能按行动方向预览命中集，
+        /// <summary>行动的元素附着意图声明（议题⑤）：方向攻击技能按行动方向预览命中集，
         /// 逐命中目标声明 OnHit AttachElement 原子的元素与层数（element=Physical=施法者自身元素
         /// ——SkillElementOf 同源回落，与 EffectCompiler 编译口径一致）。单位指向/自施放/非 Skill
         /// 行动零声明（与 DeclareIntent 伤害声明同域）；board=null（配额脑/学徒档）零变化</summary>
@@ -571,12 +565,12 @@ namespace GIC.Battle
         /// 逐目标有效伤害（过杀截断）+斩杀加成+战技命中获能；②移动——选目标点逼近锚点，在适合的交战距离驻位。
         /// 每维度乘 UnitConfig.行为档案权重（profile null=中性=评分制 v2 原口径）。
         /// 支援型骨架多一个候选类别：技能携带治疗原子时估有效治疗并入评分（估「奶谁」而非只「打谁」）。
-        /// E-1 对手建模（docs/archive/33 §2.3）：threat=威胁图（配额脑操魔神档传——攻击候选吃反威胁分、
-        /// 移动候选落点吃避险扣分；伙伴脑不传=null 零行为变化——拍板 #4 威胁图暂只接配额脑）。
+        /// E-1 对手建模：threat=威胁图（配额脑操魔神档传——攻击候选吃反威胁分、
+        /// 移动候选落点吃避险扣分；伙伴脑 threat=null 零行为变化）。
         /// AI 自主与玩家手操使用同一层级体力价格，不再传手操控价标记。
-        /// reactionPreview（AI-4 批难度门，docs/active/42 §9.2）：E-3 反应预期分（增伤反应预判）——
+        /// reactionPreview（难度门，docs/active/42 §9.2）：E-3 反应预期分（增伤反应预判）——
         /// 学徒档关闭件；默认 true=全件。
-        /// legionAggression（AI-5 批军团软系数，docs/active/42 §3 协作机制 2）：回防态=
+        /// legionAggression（军团软系数，docs/active/42 §3 协作机制 2）：回防态=
         /// AIStrategist.RegroupAggressionMul（0.7——斩杀加成下调=「激进度下调」的伙伴侧软注入）；
         /// 推进/默认=1；权重注入不直接指定行动。
         /// commitMemory 仅用于自主决策定稿；申报、敌情预测与玩家 AI 的候选比较只读。
@@ -591,13 +585,12 @@ namespace GIC.Battle
             profile ??= NeutralProfile;
             // 普通采集读条期间不主动提交移动/技能；受击不自动打断，玩家仍可手动接管。
             if (sim.GetHarvestChannel(UnitIdOf(sim, unit)) != null) return;
-            // 采集档（docs/47 拍板⑦，2026-10-27）：采集型角色（IsHarvester——安柏双判据都满足）
+            // 采集档（docs/47）：采集型角色（IsHarvester——安柏双判据都满足）
             // 有可见资源点时先评采集候选——基准分稳压攻击档（「相比攻击敌人，更主动采集资源点」），
             // 距离衰减保证远资源点不越俎代庖。**保命档（Rescue/复苏）天然在采集之上**——采集候选
             // 只是 Offer 进共享 tracker 与救命/斩杀候选公平竞争，采集基准分只压「攻击典型分」。
-            // **站上存活资源点=移动候选整体让位**（2026-10-28 返修；**仅纯 tag 型采集者**——无途经
-            // 配额站桩即其采集上限；途经采集型〔安柏〕同日追拍「站住采集的收益远不如用移动来回走」
-            // 改收获档持续移动采集，不让位——采集 Offer 分值自稳压移动档）
+            // **站上存活资源点=移动候选整体让位**（**仅纯 tag 型采集者**——无途经
+            // 配额站桩即其采集上限；途经采集型〔安柏〕走收获档持续移动采集，不让位——采集 Offer 分值自稳压移动档）
             bool hasActionCandidate = ScoreAttackCandidates(sim, snapshot, unit, playerId, team, turn,
                 tracker, staminaPoolOverride, profile, threat, board, reactionPreview, legionAggression);
             bool standingOnLiveNode = ScoreCollectCandidate(sim, unit, playerId, team, turn, tracker);
@@ -648,23 +641,23 @@ namespace GIC.Battle
                 var skill = skills[i];
                 var data = skill?.RawData;
                 if (data == null) continue;
-                // F-3 技能维度集（docs/archive/34 §4）：门槛扩 Henka（变奏技能接自主评估域——
-                // 2026-10-03 拍板「Henka 治疗类接自主域」；Enso/Contract=玩家域仍剥离不含）
-                // 2026-12-20：CombatRevision（切换延奏链）下 Henka 只由延奏 TriggerSkill 自动触发，
+                // F-3 技能维度集：门槛扩 Henka（变奏技能接自主评估域——
+                // 「Henka 治疗类接自主域」；Enso/Contract=玩家域仍剥离不含）。
+                // CombatRevision（切换延奏链）下 Henka 只由延奏 TriggerSkill 自动触发，
                 // 不是可主动施放的槽位（SkillExecutor.IsActiveCast 拒绝→行动落空）；候选域同步剔除，
-                // 避免伙伴脑提交「不可施放」白耗节拍（实机 20261220 局芭芭拉变奏 5 次落空）。
+                // 避免伙伴脑提交「不可施放」白耗节拍。
                 if (data.skillType == SkillType.Henka && sim.CombatRevisionEnabled) continue;
                 if (data.skillType != SkillType.Normal && data.skillType != SkillType.Burst
                     && data.skillType != SkillType.Henka) continue;
                 if (!skill.CanCast(unit)) continue; // 占位技能跳过——凛冽轮舞/闪耀奇迹未实装不可施放
 
-                // 攻击冷却门槛（决策九十五 P3，蓝图 §6「候选门槛加 CD 检查」）：战技/爆发 CD 中
+                // 攻击冷却门槛（决策九十五，蓝图 §6「候选门槛加 CD 检查」）：战技/爆发 CD 中
                 //（Normal 3 秒/Burst 6 秒）不进候选域——防每 0.5 秒节拍空放刷决策（上交层 Host gate
                 // 也会拦，此处=AI 侧不浪费决策预算；Henka 无 CD 恒过）
                 if (sim.IsSkillOnCooldown(selfBoardId, data.skillType)) continue;
 
-                // AI 施放节流（P5-D）：无 CD 技能（变奏/治疗族）按 AITuning「AI 重施最短间隔 tick」
-                // 节流——0.5s 节拍下治疗每拍施放会把伤害完全抵消（死水僵局观察局实锤）；CD 攻击族不受影响
+                // AI 施放节流：无 CD 技能（变奏/治疗族）按 AITuning「AI 重施最短间隔 tick」
+                // 节流——0.5s 节拍下治疗每拍施放会把伤害完全抵消；CD 攻击族不受影响
                 if (BattleHeuristics.AiCastThrottled(sim, unit, i)) continue;
 
                 // 消耗门槛：AI 与手操同价；决策期虚拟池防止多伙伴超额承诺公共体力。
@@ -725,31 +718,31 @@ namespace GIC.Battle
                     int score = 0;
                     foreach (var target in targets)
                     {
-                        // E-2 伤害溢出去重（docs/archive/33 §3）：前位已声明伤害覆盖后的剩余有效血量——
+                        // E-2 伤害溢出去重：前位已声明伤害覆盖后的剩余有效血量——
                         // remaining ≤ 0 =前位足杀，本发边际价值 0（评分机制自然转向次优目标，勿显式
                         // 降档）；斩杀判定同步剩余口径（击杀已被前位拿走不重复计）；board=null
                         //（配额脑路径）时 remaining=target.hp 与原逻辑恒等
                         int remaining = target.hp - (board?.DeclaredDamage(target.unitId) ?? 0);
                         if (remaining > 0)
                         {
-                            // E-3 防御折减（估值感知补强，docs/archive/33 §4）：DamagePipeline 易伤乘区
+                            // E-3 防御折减（估值感知补强）：DamagePipeline 易伤乘区
                             // 轻量镜像——修「对高防目标伤害虚高」盲区（骨架级修正：伙伴脑与配额脑操
                             // 魔神档共享受益；眷属脑不消费估值零影响）
                             int effPerTarget = EstimateMitigatedDamage(sim, selfBoardId, perTarget, target);
                             score += Math.Min(effPerTarget, remaining); // 过杀截断（E-2 剩余口径+E-3 折减口径）
                             if (effPerTarget >= remaining)
-                                // AI-5 军团软系数：回防态斩杀加成 ×0.7（激进度下调——§3 协作机制 2）
+                                // 军团软系数：回防态斩杀加成 ×0.7（激进度下调——§3 协作机制 2）
                                 score += Mathf.RoundToInt(KillBonusScore * profile.激进度 * legionAggression);
                             // E-3 反应预期分：快照附着×技能元素经 ElementReactionResolver.Preview 单源
                             // 预判——增伤反应（蒸发/融化 级别×50% 乘区）按折减伤害一半计；冻结
                             // 控制反应无增伤乘区不计分。跨单位连招基础：凯亚挂冰→安柏跟火自动蒸发
-                            // **冻结层兜底（决策七十四拍板「AI 一并接入」）**：附着为空且目标冻结时
+                            // **冻结层兜底（决策七十四「AI 一并接入」）**：附着为空且目标冻结时
                             // 冻结 Buff=第二冰源——火技能预判到融化（每秒=1层、同片逐发消耗）：
                             // 芭芭拉挂水→凯亚冻结→安柏跟火=融化收益可估（超导减防属间接收益不接，
                             // J-1 冻结协同分既有）
                             var reaction = ElementReactionResolver.Preview(
                                 (ElementType)target.dyedElement, target.dyedLayers, skillElement, 1);
-                            // 议题⑤：声明附着消费（凌晨批）——快照附着为空时读意图板「他人已声明的
+                            // 议题⑤：声明附着消费——快照附着为空时读意图板「他人已声明的
                             // 附着意图」预判反应（芭芭拉申报挂水→安柏同拍即预判蒸发：比快照预判准，
                             // WEGO 版顺序模拟；board=null=零变化；与下方冻结层兜底同=附着为空才走）
                             if (!reaction.HasReaction && (ElementType)target.dyedElement == ElementType.Physical
@@ -774,7 +767,7 @@ namespace GIC.Battle
                                 && reaction.HasReaction
                                 && reaction.DamageBonusDelta + reaction.VulnerabilityBonus > 0)
                                 score += effPerTarget / 2;
-                            // J-1 冻结协同分（2026-10-04 拍板）：冻结控制反应无增伤乘区（旧口径恒 0 分）
+                            // J-1 冻结协同分：冻结控制反应无增伤乘区（基础评分恒 0 分）
                             // ——目标跳过 2 秒行动的 flat 控制值；芭芭拉挂水→霜袭/冰棱 tick 冻结联动主链
                             else if (reaction.HasReaction
                                 && reaction.ReactionType == BattleCommand.ReactionKindFreeze)
@@ -825,10 +818,10 @@ namespace GIC.Battle
                 return true; // 有尸体=复苏即本档最优（不再评增益）
             }
 
-            // 增益原子（condition=TargetIsAlive 的 ApplyBuff——歌声之环）。G-3 发放语义修正
-            //（2026-10-03 用户勘正：闪耀奇迹=**发放**非转移——施加只给目标挂新实例，施法者持有
-            // 不消失）：排除条件从「已持有」改「**已满层**」——3命 C3StackLimit=2 时给 1 层持有者
-            // 施加=叠层=有增益（旧「已持有即排除」漏此候选）；无活体分支增益原子（纯复苏技能）
+            // 增益原子（condition=TargetIsAlive 的 ApplyBuff——歌声之环）。G-3 发放语义：
+            // 闪耀奇迹=**发放**非转移——施加只给目标挂新实例，施法者持有不消失；
+            // 排除条件为「**已满层**」——3命 C3StackLimit=2 时给 1 层持有者
+            // 施加=叠层=有增益；无活体分支增益原子（纯复苏技能）
             // 且无尸体=不占行动
             int grantBuffType = -1;
             SkillEffectConfig grantAtom = null; // 具名原子引用（决策五十七：满层判定按 buffAsset 身份）
@@ -877,7 +870,7 @@ namespace GIC.Battle
         /// <summary>②c 无目标自施放爆发候选（aimMode=None——首个=凯亚凛冽轮舞，无方向域无目标域）：
         /// OnCast ApplyBuff(Caster) 自身增益（寒冰之棱）；已达叠层上限（IsAtStackCap——重施加 Merge
         /// 无增益）不占行动；评分=增益常量乘爆发优先权重（伙伴脑/配额脑操魔神档共享骨架同分支）。
-        /// J-2 语境评分（2026-10-04 拍板）：即将施加的光环半径内每存活敌 +SelfCastBurstPerEnemyScore
+        /// J-2 语境评分：即将施加的光环半径内每存活敌 +SelfCastBurstPerEnemyScore
         /// （半径按将施加的 Buff 与施法者已选分支预估）——
         /// 贴敌群施放=每效果拍 tick 逐层吃满（优先于常规攻击先放）；空场施放=预载（Buff 永久非浪费）。
         /// 返回=是否产生候选（挂机修复的驻位判定消费）</summary>
@@ -907,7 +900,7 @@ namespace GIC.Battle
                             var eid = e.GetUnitComponent<UnitIdentity>();
                             if (eid == null || eid.Team == selfIdJ2.Team) continue;
                             if (BattleSimState.IsDead(e)) continue;
-                            if (!BattleHeuristics.PerceivesEnemy(sim, unit, e)) continue; // AI 雾限（追拍三）+战术视距（2026-10-23）：光环内近敌照常计数
+                            if (!BattleHeuristics.PerceivesEnemy(sim, unit, e)) continue; // AI 雾限+战术视距：光环内近敌照常计数
                             if (BattleMetrics.AuraCovers(center, sim.GetPosition(e), auraRadiusJ2)) enemiesInAuraJ2++;
                         }
                 }
@@ -934,16 +927,16 @@ namespace GIC.Battle
 
         // ==================== P5 连续空间版重写件（决策九十五蓝图 §6——原十字 BFS/射线/轴对齐族整替） ====================
 
-        /// <summary>采集候选档（docs/47 拍板⑦；P5 连续版）：采集型角色朝资源点的移动候选。
+        /// <summary>采集候选档（docs/47⑦）：采集型角色朝资源点的移动候选。
         /// **快速采集型（安柏）**：对每个存活堆按真实 A* 连续路径估值；路径线段进入
         /// CollectRadius 真圆且该点独立冷却结束时 +min(CollectCount,余量)，同堆只计一次；
         /// 落点为存活堆再 +1 普通读条采集。取价值最高堆格心为目的地（同值取注册序首个）。
         /// **逼近档（纯 tag 型）**：目的地=最近未耗尽堆格心；PathReachable 不可达跳过。
-        /// **采集角色透视（2026-10-28 返拍）=感知层豁免探索账本**（核心透视同构；客户端堆件在
+        /// **采集角色透视=感知层豁免探索账本**（核心透视同构；客户端堆件在
         /// 未探索格隐藏属渲染层分口径）；**返回 true=纯 tag 型采集者已站在存活资源点上**——上层
         /// 据此让移动候选整体让位（tag 型无途经配额，站桩即其采集上限；攻击候选照常）；被占堆
         /// 跳过（谁站谁采，被占零收益转投次近堆）；分=采集意图基准分−距离（格折算）×每格衰减
-        ///（**不乘人格移动优先权重**——拍板硬语义）。资源点全耗尽/全被占=零候选零回归</summary>
+        ///（**不乘人格移动优先权重**——硬语义）。资源点全耗尽/全被占=零候选零回归</summary>
         private static bool ScoreCollectCandidate(BattleSimState sim, Unit unit,
             string playerId, TeamType team, int turn, CandidateTracker tracker)
         {
@@ -1023,13 +1016,12 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>②移动候选（P5 连续版——「选目标点」取代「算步进」）：锚点=距离升序取**首个
+        /// <summary>②移动候选（连续版——「选目标点」）：锚点=距离升序取**首个
         /// 可达成**目标（支援型先试最缺血我方锚）；对每锚计算 **StandoffTargetCm 驻位点**（敌锚=
         /// 攻击射程 engageDistanceCm/伤员锚=治疗半径；光环持有者 J-3 收紧到光环半径；射程 0=贴身
         /// 接触），targetX/targetZ 直交——A*+steering 全权交执行层 RTSMovementSystem（tick 推进+
         /// 圆碰撞+被挡停接触前）。已在驻位距离内**且有攻击/增益候选**=驻位即最优位不再逼近；
-        /// 无候选=换下一锚（CD 期站桩等下一拍，勿对锚抖动）——自由角时代「对角错位十字线打不到」
-        /// 问题结构性消失，对齐走位/换线探针/真无解兜底三档全退役（蓝图 §4.1）。
+        /// 无候选=换下一锚（CD 期站桩等下一拍，勿对锚抖动）。
         /// 评分=兜底+逼近进度（格折算，钳搜索半径）+接敌×激进度+走位进射击线（落点射程内有
         /// 可见敌=自由角近似），乘移动优先权重。
         /// hasActionCandidate=攻击档回报的本单位候选存在性（**勿改用 tracker.Best**——配额脑共享
@@ -1040,12 +1032,12 @@ namespace GIC.Battle
             OpponentThreatModel.ThreatMap threat, TeamIntentBoard board, bool commitMemory)
         {
             var fromCmRaw = sim.GetPosCm(unit);
-            var from = new Vector2IntCm(fromCmRaw.x, fromCmRaw.y); // P5：GetPosCm=Vector2Int(x,y=z)→点位域载体包一层
+            var from = new Vector2IntCm(fromCmRaw.x, fromCmRaw.y); // GetPosCm=Vector2Int(x,y=z)→点位域载体包一层
             var forceType = unit.GetUnitComponent<UnitMoveable>()?.NormalMoveType ?? ForceType.Walk;
-            int maxSearchCm = MoveExecutor.MaxMoveDistance(unit) * CellMetrics.CellSizeCm; // 站位搜索半径（数据驱动=移动技能机动半径——旧「每回合步数上限」的连续版语义，P6 调参批可改档）
+            int maxSearchCm = MoveExecutor.MaxMoveDistance(unit) * CellMetrics.CellSizeCm; // 站位搜索半径（数据驱动=移动技能机动半径——「每回合步数上限」的连续版语义）
 
-            // 驻位基准（CR-Move，2026-10-02 拍板「像皇室战争那样」）：偏好交战距离>0=手动覆写微调
-            // 手感（**cm**——P5 行档距离域迁移）；0=**自动=攻击射程单源**（AttackRangeCmOf——
+            // 驻位基准（CR-Move：「像皇室战争那样」）：偏好交战距离>0=手动覆写微调
+            // 手感（**cm**）；0=**自动=攻击射程单源**（AttackRangeCmOf——
             // 「进攻击范围即停」的连续版：安柏箭矢 600/凯亚霜袭 150/芭芭拉水球 400）
             int engageDistanceCm = profile.偏好交战距离 > 0
                 ? profile.偏好交战距离 * CellMetrics.CellSizeCm
@@ -1057,7 +1049,7 @@ namespace GIC.Battle
                 && profile.目标偏好 == UnitConfig.CompanionTargetPreference.MostWoundedAlly)
             {
                 var wounded = profile.先锋伴随权重 > 0f
-                    ? null // 随军支援不锚伤员（拍板「只关心先锋」）
+                    ? null // 随军支援不锚伤员（「只关心先锋」）
                     : FindMostWoundedAlly(sim, unit, team);
                 if (wounded == null && profile.先锋伴随权重 > 0f
                     && SupportStanceOf(sim, unit, team, threat) == 1) // H：仅前线形态伴随
@@ -1081,7 +1073,7 @@ namespace GIC.Battle
                 HashSet<string> visionEnemies = null;
                 if (vanguard != null)
                     visionEnemies = CollectVisionEnemies(sim, vanguard, team);
-                // H-4 追随外推：按先锋上拍位移向量把追逐锚前移（迎头追逐）；I 批讨论直连：追逐锚
+                // H-4 追随外推：按先锋上拍位移向量把追逐锚前移（迎头追逐）；讨论直连：追逐锚
                 // 优先=先锋**已声明/已申报的落点**（board.DeclaredMovement——当拍即消费=真实决策位）
                 string vanguardId = vanguard != null
                     ? vanguard.GetUnitComponent<UnitIdentity>()?.UnitID : null;
@@ -1117,7 +1109,7 @@ namespace GIC.Battle
                     if (__offeredSV)
                         return; // H：伴随位已 Offer（或最优=当前格=已罩满视野敌）
                     // 评分器圆盘无改进落点：伴随半径内=驻位完成；否则兜底直奔先锋驻位（奶程内停）
-                    //——托底 VanguardChaseFloorScore 压常规单体技能（T15 探针口径：先锋/伤员追赶期
+                    //——托底 VanguardChaseFloorScore 压常规单体技能（先锋/伤员追赶期
                     // 裸分被尸体线自奶压过=被落后后永远站桩自奶不归队）
                     int accompanyRadiusCm = profile.支援贴近距离 > 0
                         ? profile.支援贴近距离 * CellMetrics.CellSizeCm
@@ -1134,7 +1126,7 @@ namespace GIC.Battle
                             Move(playerId, unit, chaseDest, turn));
                         return;
                     }
-                    // 先锋被围死不可达：落到敌锚循环（老行为）
+                    // 先锋被围死不可达：落到敌锚循环（回落行为）
                 }
             }
 
@@ -1202,7 +1194,7 @@ namespace GIC.Battle
             var anchors = new List<Unit>();
             if (profile.候选类别 == UnitConfig.CompanionRole.Support
                 && profile.目标偏好 == UnitConfig.CompanionTargetPreference.MostWoundedAlly
-                && profile.先锋伴随权重 <= 0f) // 随军支援锚循环不掺伤员（拍板「只关心先锋」）
+                && profile.先锋伴随权重 <= 0f) // 随军支援锚循环不掺伤员（「只关心先锋」）
             {
                 var wounded = FindMostWoundedAlly(sim, unit, team);
                 if (wounded != null) anchors.Add(wounded);
@@ -1211,7 +1203,7 @@ namespace GIC.Battle
 
             foreach (var anchor in anchors)
             {
-                int distance = BattleHeuristics.DistanceCm(sim, unit, anchor); // 欧氏 cm（P5）
+                int distance = BattleHeuristics.DistanceCm(sim, unit, anchor); // 欧氏 cm
                 if (distance <= 0) continue; // 同点堆叠：无逼近意义
 
                 // F-1 支援锚驻位分流：锚的敌我决定距离语义——伤员锚（我方）=治疗半径（SupportRadiusOf
@@ -1225,7 +1217,7 @@ namespace GIC.Battle
                     : engageDistanceCm;
                 // J-3 爆发态贴脸：持有半径型 tick 光环时敌锚驻位收紧到光环半径——光环 tick+冰附着链
                 // 只在半径内吃得到；**托底只在「射程内收紧带」**（distance ≤ 原攻击驻位距离——射程外
-                // 走常规评分竞争；观察局 T6 实锤旧版任意锚距都托 95 的弃贴脸病灶）；斩杀恒赢
+                // 走常规评分竞争，避免任意锚距都托 95 失去贴脸意义）；斩杀恒赢
                 bool auraTighten = false;
                 if (!isAllyAnchor)
                 {
@@ -1276,13 +1268,12 @@ namespace GIC.Battle
                     unit.CompanionMoveAnchorId = UnitIdOf(sim, anchor);
                 return; // 首个可达成锚即选（勿迭代全锚取最高分——保持最近可达优先的确定性）
             }
-            // 真无解兜底退役（P5）：连续制下「对齐失败/换线失败」不存在——全部锚不可达或已驻位
+            // 连续制下「对齐失败/换线失败」不存在——全部锚不可达或已驻位
             //（无行动候选）即终态=站桩等 CD/等下一拍，勿制造无意义微移动
         }
 
-        /// <summary>落点是否有可开火攻击线（走位估值用——P5 连续版）：落点射程内存在可见存活敌
-        ///（自由角=凡在射程内即可瞄——旧十字线对齐问题结构性消失；虚空/尸体遮挡不查=粗估档，
-        /// 与旧版「近似预判」同级）</summary>
+        /// <summary>落点是否有可开火攻击线（走位估值用——连续版）：落点射程内存在可见存活敌
+        ///（自由角=凡在射程内即可瞄；虚空/尸体遮挡不查=粗估档）</summary>
         private static bool WouldHaveFiringLineFrom(BattleSimState sim, Unit unit,
             string playerId, TeamType team, BattleCell cell)
         {
@@ -1291,7 +1282,7 @@ namespace GIC.Battle
             return WouldHaveFiringLinePrecomputed(sim, BattleHeuristics.CollectVisibleEnemies(sim, team, unit), cell, rangeCm);
         }
 
-        /// <summary>同上，但射程与可见敌集由调用方预算（2026-11-07 后期卡顿 A 批：站位圆盘每格
+        /// <summary>同上，但射程与可见敌集由调用方预算（站位圆盘每格
         /// 都重算 AttackRangeCmOf〔内部判定轨 new List+排序〕+ CollectVisibleEnemies）</summary>
         private static bool WouldHaveFiringLinePrecomputed(BattleSimState sim,
             List<(string id, Unit enemy)> visible, BattleCell cell, int rangeCm)
@@ -1309,8 +1300,8 @@ namespace GIC.Battle
             return false;
         }
 
-        /// <summary>站位评分循环不变量（2026-11-07 后期卡顿 A 批）：圆盘枚举每格复用同一份
-        /// 可见敌集/攻击射程/形态——原实现每格都重算，千格级枚举=单次站位评分 12ms 的主源。</summary>
+        /// <summary>站位评分循环不变量：圆盘枚举每格复用同一份
+        /// 可见敌集/攻击射程/形态——避免每格重算。</summary>
         private readonly struct SupportScoreCtx
         {
             public readonly List<(string id, Unit enemy)> Visible;
@@ -1328,9 +1319,9 @@ namespace GIC.Battle
             }
         }
 
-        /// <summary>支援站位评分器（F-2，docs/archive/34 §4）：支援型有伤员/先锋时的移动档形态——
-        /// 「位置=选点」多维评分。P5 连续版：候选=**站位搜索圆盘**（半径=移动技能机动半径，行序
-        /// 扫描=确定性；旧十字射线「移动=推力直线、拐弯格不可达」限制随 A* 失效——任意可停格全入
+        /// <summary>支援站位评分器（F-2）：支援型有伤员/先锋时的移动档形态——
+        /// 「位置=选点」多维评分。候选=**站位搜索圆盘**（半径=移动技能机动半径，行序
+        /// 扫描=确定性；A* 下任意可停格全入
         /// 候选域），落点=格心 cm；评分维度不变（奶程/开火线/火线规避/自保/光环覆盖，cm 域）。
         /// 最优=当前位 → 不 Offer（驻位内化）；返回值（H 伴随批）：true=已 Offer；false=最优=当前位
         ///（或圆盘无候选）——伴随模式调用方回落「伴随半径判定+追逐兜底」，伤员/光环/保险三态=驻位</summary>
@@ -1344,9 +1335,9 @@ namespace GIC.Battle
                 ? profile.支援贴近距离 * CellMetrics.CellSizeCm
                 : BattleHeuristics.SupportRadiusOf(unit);
             if (supportRadius <= 0) supportRadius = CellMetrics.CellSizeCm; // 无治疗原子防御：贴 1 格（cm）
-            // —— 循环不变量预算一次（2026-11-07 后期卡顿 A 批：以下两项原在 ScoreSupportCell 内
-            //    每格重算——千格级枚举里 CollectVisibleEnemies 每次都新建 List+全量枚举+迷雾判定，
-            //    是单次站位评分 12ms 的主源；形态 SupportStanceOf 同理纯白耗）——
+            // —— 循环不变量预算一次（以下两项原在 ScoreSupportCell 内
+            //    每格重算——千格级枚举里 CollectVisibleEnemies 每次都新建 List+全量枚举+迷雾判定；
+            //    形态 SupportStanceOf 同理）——
             var scoreCtx = new SupportScoreCtx(sim, unit, playerId, team, threat);
             int auraRadius = BattleHeuristics.AuraRadiusOf(unit); // G-1 光环感知（无光环=0 不消费）
 
@@ -1438,7 +1429,7 @@ namespace GIC.Battle
                 offerFloor = Math.Max(offerFloor, SupportAuraTakePositionScore);
 
             int offerScore = Mathf.Max(offerFloor, Mathf.RoundToInt(bestScore * profile.移动优先权重));
-            // T15 探针返修：先锋/伤员追赶期（锚=真实单位、超出伴随半径）的移动 Offer 同享托底
+            // 先锋/伤员追赶期（锚=真实单位、超出伴随半径）的移动 Offer 同享托底
             if (!woundedIsSelf && offerScore < VanguardChaseFloorScore
                 && BattleHeuristics.DistCm(from.x, from.z, woundedPos.x, woundedPos.z) > supportRadius)
                 offerScore = VanguardChaseFloorScore;
@@ -1448,13 +1439,13 @@ namespace GIC.Battle
 
         /// <summary>支援站位单点评分（F-2 四维 + G-1 光环维度，cm 域）：奶程梯度 + 开火线 − 火线规避
         /// − 自保 + 光环敌覆盖（各维正交）。woundedIsSelf（伤员=施法者自身）：治疗半径随施法者
-        /// 移动——distToWounded 恒 0（G-5 返修 2 语义保留）</summary>
+        /// 移动——distToWounded 恒 0</summary>
         private static int ScoreSupportCell(BattleSimState sim, Unit unit, string playerId, TeamType team,
             Vector2IntCm pos, Vector2IntCm woundedPos, int supportRadius, int auraRadius, bool woundedIsSelf,
             OpponentThreatModel.ThreatMap threat, UnitConfig.CompanionProfile profile, HashSet<string> visionEnemies,
             in SupportScoreCtx ctx)
         {
-            // stance 由调用方预算一次（2026-11-07 后期卡顿 A 批：逐格重算形态=纯白耗） // G-2 形态因子（本点评估用）
+            // stance 由调用方预算一次（逐格重算形态=纯白耗） // G-2 形态因子（本点评估用）
             int distToWounded = woundedIsSelf ? 0
                 : BattleHeuristics.DistCm(pos.x, pos.z, woundedPos.x, woundedPos.z);
             int score = distToWounded <= supportRadius
@@ -1498,7 +1489,7 @@ namespace GIC.Battle
             return NearestEnemyDistanceFrom(sim, BattleHeuristics.CollectVisibleEnemies(sim, team, unit), xCm, zCm, filter);
         }
 
-        /// <summary>同上，但复用调用方预算好的可见敌列表（2026-11-07 后期卡顿 A 批：站位枚举
+        /// <summary>同上，但复用调用方预算好的可见敌列表（站位枚举
         /// 每格一次 CollectVisibleEnemies=每次新建 List+全量枚举+迷雾判定，千格级=秒级开销）</summary>
         private static int NearestEnemyDistanceFrom(BattleSimState sim, List<(string id, Unit enemy)> visible,
             int xCm, int zCm, HashSet<string> filter = null)
@@ -1524,7 +1515,7 @@ namespace GIC.Battle
             return EnemiesInAuraFrom(sim, BattleHeuristics.CollectVisibleEnemies(sim, team, unit), pos, auraRadiusCm, filter);
         }
 
-        /// <summary>同上，但复用调用方预算好的可见敌列表（2026-11-07 后期卡顿 A 批）</summary>
+        /// <summary>同上，但复用调用方预算好的可见敌列表</summary>
         private static int EnemiesInAuraFrom(BattleSimState sim, List<(string id, Unit enemy)> visible,
             Vector2IntCm pos, int auraRadiusCm, HashSet<string> filter)
         {
@@ -1545,7 +1536,7 @@ namespace GIC.Battle
         private static HashSet<string> CollectVisionEnemies(BattleSimState sim, Unit vanguard, TeamType myTeam)
         {
             var result = new HashSet<string>();
-            int vision = BattleHeuristics.TacticalSightOf(vanguard); // cm 单源（P5）
+            int vision = BattleHeuristics.TacticalSightOf(vanguard); // cm 单源
             var vp = sim.GetPosCm(vanguard);
             foreach (var (enemyId, enemy) in BattleHeuristics.CollectVisibleEnemies(sim, myTeam, vanguard))
                 if (BattleHeuristics.DistCm(vp.x, vp.y, sim.GetPosCm(enemy).x, sim.GetPosCm(enemy).y) <= vision)
@@ -1567,7 +1558,7 @@ namespace GIC.Battle
             return SelfPreservePenaltyFrom(sim, visible, xCm, zCm, profile, stanceNoThreat);
         }
 
-        /// <summary>同上，但可见敌集/形态由调用方预算（2026-11-07 后期卡顿 A 批：站位圆盘每格
+        /// <summary>同上，但可见敌集/形态由调用方预算（避免站位圆盘每格
         /// 都重扫全场+PerceivesEnemy 判定+触发时再算一次形态）</summary>
         private static int SelfPreservePenaltyFrom(BattleSimState sim, List<(string id, Unit enemy)> visible,
             int xCm, int zCm, UnitConfig.CompanionProfile profile, int stanceNoThreat)
@@ -1599,13 +1590,13 @@ namespace GIC.Battle
             {
                 if (visionEnemies.Count == 0) return false;
             }
-            else if (NearestEnemyDistance(sim, unit, team, anchorPos.x, anchorPos.z) > VanguardEngageRange) return false; // cm（P5 ×100）
+            else if (NearestEnemyDistance(sim, unit, team, anchorPos.x, anchorPos.z) > VanguardEngageRange) return false; // cm
             var fromRaw = sim.GetPosCm(unit);
             var from = new Vector2IntCm(fromRaw.x, fromRaw.y);
             return EnemiesInAuraAt(sim, unit, team, from, auraRadius, visionEnemies) == 0;
         }
 
-        // ==================== E-1 威胁消费原语（配额脑对手建模，docs/archive/33 §2.3） ====================
+        // ==================== E-1 威胁消费原语（配额脑对手建模） ====================
 
         /// <summary>反威胁加分：目标是敌方威胁源（EnemyThreatScore 高者）加 min(威胁值/2, 上限)——
         /// 拆火力核心优先于平打、不优先于斩杀；threat=null（伙伴脑路径）恒 0</summary>
@@ -1624,7 +1615,7 @@ namespace GIC.Battle
             return threat != null && threat.ThreatenedCells.Contains(cell) ? ThreatenedCellPenalty : 0;
         }
 
-        // ==================== E-3 估值与延续原语（伙伴脑规划层，docs/archive/33 §4） ====================
+        // ==================== E-3 估值与延续原语（伙伴脑规划层） ====================
 
         /// <summary>逐目标估值：3A 增伤与 Host 共用解析，再进入防御折减；评分与意图声明共用。</summary>
         private static int EstimateMitigatedDamage(BattleSimState sim, string attackerId,
@@ -1652,7 +1643,7 @@ namespace GIC.Battle
             return sim.TryGetUnitId(unit, out var id) ? id : null;
         }
 
-        /// <summary>支援形态因子（G-2 形态切换，docs/archive/35 §2）：1=前线形态（光环贴敌满效）/
+        /// <summary>支援形态因子（G-2 形态切换）：1=前线形态（光环贴敌满效）/
         /// SupportStanceSafeFactor(3)=保险形态（贴敌分归零+自保×3 后撤）。双门控纯函数判据：
         /// ①血线门=hp% &lt; SupportStanceRetreatHpPercent(60)；②预警门（threatThreat 非 null 时）=
         /// 威胁图预期承伤 ≥ hp × SupportStanceRetreatThreatPercent(50)%——提前一拍后撤。
@@ -1666,13 +1657,13 @@ namespace GIC.Battle
             if (hpStruct.Max <= 0) return 1;
             if (stats.HP * 100 < hpStruct.Max * SupportStanceRetreatHpPercent)
             {
-                // W1 返修（2026-10-04 观察局）：threat=null（伙伴流）时血线门补近敌判定——
+                // threat=null（伙伴流）时血线门补近敌判定——
                 // 无近敌（>InsuranceDangerRadius）+低血线=安全区随军（随军/光环照常，光环自愈回线）；
                 // 有近敌+低血线=保险后撤（G-2 语义）。threat!=null（配额脑操魔神档）维持原双门
                 if (threatThreat == null)
                 {
                     var upCm = sim.GetPosCm(unit);
-                    if (NearestEnemyDistance(sim, unit, team, upCm.x, upCm.y) > InsuranceDangerRadius) // cm（P5）
+                    if (NearestEnemyDistance(sim, unit, team, upCm.x, upCm.y) > InsuranceDangerRadius) // cm
                         return 1;
                 }
                 return SupportStanceSafeFactor;
@@ -1717,12 +1708,12 @@ namespace GIC.Battle
             return best;
         }
 
-        /// <summary>近战先锋选择（H 批伴随，docs/archive/36）：本方存活单位中「近战武器」
+        /// <summary>近战先锋选择（H 伴随）：本方存活单位中「近战武器」
         /// （单手剑/双手剑/长枪/臂铠——原神口径法器/弓/枪=远程）的最近者（切比雪夫；
         /// 同距 unitId 升序——确定性铁律）。排除建筑（含协议核心）/支援型（奶妈互随=无人跟
         /// 战线）/自己。近战=武器身份判定（与体力/元能状态解耦——体力暂缺的凯亚仍是先锋，
         /// AttackRangeOf 的动态过滤不适用于身份域）；无候选=null（回落光环贴敌/锚循环）。
-        /// I-C 跟随目标分配（docs/archive/37 §4）：board 非 null 时比较键前置「跟随者数升序」
+        /// I-C 跟随目标分配：board 非 null 时比较键前置「跟随者数升序」
         /// ——后位支援型选跟随者最少的先锋（「你跟凯亚、我跟丘丘人」的讨论分散；单先锋/
         /// 板 null=原语义零变化）</summary>
         private static Unit FindMeleeVanguard(BattleSimState sim, Unit self, TeamType team,
@@ -1732,7 +1723,7 @@ namespace GIC.Battle
             int bestDist = int.MaxValue;
             int bestFollowers = int.MaxValue;
             string bestId = null;
-            var fromCm = sim.GetPosCm(self); // P5：连续位
+            var fromCm = sim.GetPosCm(self); // 连续位
             foreach (var kv in sim.SortedUnits())
             {
                 var candidate = kv.Value;
@@ -1747,7 +1738,7 @@ namespace GIC.Battle
                 if (candidateProfile != null
                     && candidateProfile.候选类别 == UnitConfig.CompanionRole.Support) continue; // 支援型不充当先锋
                 var pos = sim.GetPosCm(candidate);
-                int dist = BattleHeuristics.DistCm(fromCm.x, fromCm.y, pos.x, pos.y); // 欧氏 cm（P5）
+                int dist = BattleHeuristics.DistCm(fromCm.x, fromCm.y, pos.x, pos.y); // 欧氏 cm
                 int followers = board != null ? board.FollowersOf(kv.Key) : 0;
                 if (followers < bestFollowers
                     || (followers == bestFollowers && dist < bestDist)
@@ -1798,7 +1789,7 @@ namespace GIC.Battle
             if (data?.effects == null) yield break;
             var casterStats = caster.GetUnitComponent<UnitStats>();
             if (casterStats == null) yield break;
-            var casterPos = sim.GetPosCm(caster); // P5：连续位
+            var casterPos = sim.GetPosCm(caster); // 连续位
 
             foreach (var atom in data.effects)
             {
@@ -1833,7 +1824,7 @@ namespace GIC.Battle
 
                     var allyStats = ally.GetUnitComponent<UnitStats>();
                     if (allyStats == null) continue;
-                    // 治疗换算单出口（协议核心批 2026-09-29 收口：EffectCompiler.ResolveHealAmount
+                    // 治疗换算单出口（EffectCompiler.ResolveHealAmount
                     // 同源，含受疗者治疗效率——协议核心 50%=守家续航估值同步减半，勿再手抄公式）
                     int heal = EffectCompiler.ResolveHealAmount(data, atom.paramKey, atom.value, caster, ally);
                     int missing = Math.Max(0, allyStats.GetStatStruct(StatType.HP).Max - allyStats.HP);
@@ -1899,7 +1890,7 @@ namespace GIC.Battle
             };
         }
 
-        /// <summary>P5 任意角技能行动构造（aimX/aimZ 千分向量直交）</summary>
+        /// <summary>任意角技能行动构造（aimX/aimZ 千分向量直交）</summary>
         private static ActionData SkillAim(string playerId, Unit unit, int skillIndex, int aimX, int aimZ,
             int turn, string targetUnitId = null)
         {
@@ -1916,7 +1907,7 @@ namespace GIC.Battle
             };
         }
 
-        /// <summary>P5 移动行动构造（targetX/targetZ 直交——「选目标点」语义）</summary>
+        /// <summary>移动行动构造（targetX/targetZ 直交——「选目标点」语义）</summary>
         private static ActionData Move(string playerId, Unit unit, Vector2IntCm dest, int turn)
         {
             return new ActionData
@@ -1930,8 +1921,8 @@ namespace GIC.Battle
             };
         }
 
-        /// <summary>移动行动的声明落点（I-D 移动意图占位）：P5 targetX/targetZ 直读；旧格式
-        ///（direction+magnitude——玩家旧端兼容）按 Host Move 分支同式桥格心</summary>
+        /// <summary>移动行动的声明落点（I-D 移动意图占位）：targetX/targetZ 直读；兼容格式
+        ///（direction+magnitude）按 Host Move 分支同式桥格心</summary>
         private static BattleCell DeclaredLandingCell(BattleSimState sim, ActionData action, Unit actor)
         {
             if (action.targetX > 0 || action.targetZ > 0)
@@ -1944,7 +1935,7 @@ namespace GIC.Battle
 
 
         /// <summary>
-        /// 本方意图板（E-2 协调层，docs/archive/33 §3）：伙伴决策序内（unitId 升序）前位伙伴已定
+        /// 本方意图板（E-2 协调层）：伙伴决策序内（unitId 升序）前位伙伴已定
         /// 行动的声明载体——与 staminaReserve/committed 虚拟池同构的「决策序内登记-消费」模式。
         /// 后位伙伴评分时消费：伤害溢出去重（DeclaredDamageOnEnemy）/治疗去重（DeclaredHealOnAlly）/
         /// 集火跟随（FocusedEnemies）。配额脑不使用（每秒拍仅 1 配额行动，无跨单位声明域）。
@@ -1971,9 +1962,9 @@ namespace GIC.Battle
             /// 落点，结算偏差保守向，下一拍重算吸收）</summary>
             public readonly Dictionary<string, BattleCell> DeclaredMovement = new Dictionary<string, BattleCell>();
 
-            /// <summary>已声明的元素附着意图（凌晨批议题⑤，WEGO 版 WorldState 顺序模拟）：敌方 unitId
+            /// <summary>已声明的元素附着意图（议题⑤，WEGO 版 WorldState 顺序模拟）：敌方 unitId
             /// → 声明列表（声明者 unitId、元素 int、层数）。两路写入：①申报遍后全员 bid 附着广播
-            ///（执行序支援型殿后〔I 返修 3〕的补救——芭芭拉的挂水意图在安柏决策前即可见=「讨论时
+            ///（执行序支援型殿后的补救——芭芭拉的挂水意图在安柏决策前即可见=「讨论时
             /// 各自亮牌」）；②执行遍 DeclareIntent 落地已承诺附着（replacePriorDeclarations 覆盖该
             /// 声明者申报期旧声明=最新意图权威）。消费=反应预期分（快照附着为空时读声明附着预判
             /// 蒸发/冻结连招——ItB 先动者危险格标记/Gears Tactics WorldState 顺序模拟的映射）。
@@ -2073,7 +2064,7 @@ namespace GIC.Battle
         /// <summary>候选追踪：严格大于替换（同分先到先得——枚举序即决策确定性）。
         /// 配额脑（PlayerQuotaBrain）跨单位共享一个实例取全场最优；伙伴脑每单位一个实例取该单位最优。
         /// I-A 申报遍消费 BestScore（装包价值排序输入）。
-        /// All=全候选清单（AI-4 失误注入轮转法消费——学徒档评分榜取第 (turn mod N)+1 名；
+        /// All=全候选清单（失误注入轮转法消费——学徒档评分榜取第 (turn mod N)+1 名；
         /// 伙伴脑 per-unit 实例同样记录=量小随用随弃，仅 score>0 入榜与 Best 口径一致）</summary>
         public sealed class CandidateTracker
         {

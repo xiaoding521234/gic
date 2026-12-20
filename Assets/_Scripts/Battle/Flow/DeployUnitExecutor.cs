@@ -58,9 +58,9 @@ namespace GIC.Battle
         /// <summary>同时施工建筑上限（M2）：只限制施工中数量，完工建筑不占名额。</summary>
         public const int MaxBuildingsPerPlayer = 3;
 
-        /// <summary>部署落点合法（角色/建筑统一，**旧格轨**——HUD 格落点 P4 前路径）：**自己存活建筑锚
-        /// 并集**欧氏半径内（P3：切比雪夫→欧氏 cm，锚/落点均按格心 cm 判定）+ 地形层（按部署单位常态
-        /// 移动类型）+ 旧格碰撞判定链（体积+阻挡——P4 HUD 切自由落点后本方法退役，自由落点走
+        /// <summary>部署落点合法（角色/建筑统一，**格轨**——HUD 格落点路径）：**自己存活建筑锚
+        /// 并集**欧氏半径内（锚/落点均按格心 cm 判定）+ 地形层（按部署单位常态
+        /// 移动类型）+ 格碰撞判定链（体积+阻挡——自由落点走
         /// IsDeployPointValid 圆重叠判定）。客户端镜像预判=BattleHud.CanDeployEnterPreview</summary>
         public static bool IsDeployCellValid(BattleSimState sim, string playerId, BattleCell cell,
             UnitConfig.UnitData deployData)
@@ -68,9 +68,9 @@ namespace GIC.Battle
             if (sim.CombatSystemsEnabled)
                 return IsDeployPointValid(sim, playerId, cell.CenterXCm, cell.CenterYCm, deployData);
             if (!sim.Map.HasTile(cell.x, cell.y)) return false;
-            // 锚点层（2026-10-23 拍板）：落点须落在任一自己存活建筑锚的部署半径内——
-            // 多锚并集取代旧「核心单锚」（锚序/半径=CollectDeployAnchors/DeployRadiusOf 单源；
-            // P3 欧氏 cm 域：格心距平方 ≤ 半径²）
+            // 锚点层：落点须落在任一自己存活建筑锚的部署半径内——
+            // 多锚并集（锚序/半径=CollectDeployAnchors/DeployRadiusOf 单源；
+            // 欧氏 cm 域：格心距平方 ≤ 半径²）
             bool deployIsBuilding = deployData != null && deployData.unitType == UnitType.Building;
             bool withinAnchor = false;
             foreach (var anchor in CollectDeployAnchors(sim, playerId))
@@ -481,18 +481,16 @@ namespace GIC.Battle
             return null;
         }
 
-        // ==================== 建筑星级链/上限（决策八十六批C，2026-10-23 追记二：梯度制退役）====================
+        // ==================== 建筑星级链/上限（决策八十六）====================
 
-        /// <summary>建筑部署星级链前置（2026-10-23 追记二拍板，取代原科技梯度拍板 #3）：部署 1★=自己有
-        /// 存活的 Core tag 建筑在场（核心开局在场、被打掉即判负，恒满足仍显式校验）；部署 N★(N≥2)=
-        /// 自己有存活 **N-1★ 建筑**在场（任意同名——部署 2★ 要 1★、3★ 要 2★，以此类推；高星不抵低星：
-        /// 旗帜全灭时 2★ 也不可部署，须先重铺 1★）。**不共享队友**（2v2 各算各——一律按 OwnerPlayerID
-        /// 过滤不走 TeamType）；核心 5★ 恒≠N-1(≤4) 天然不占链位，IsCore 排除为防御性冗余。
+        /// <summary>建筑部署星级前置：所有星级统一要求自己有存活的 Core tag 建筑在场
+        /// （核心开局在场、被打掉即判负，恒满足仍显式校验）。**不共享队友**（2v2 各算各——
+        /// 一律按 OwnerPlayerID 过滤不走 TeamType）。
         /// 客户端镜像=BattleHud.PassesBuildingStarPreview（快照同口径）</summary>
         public static bool PassesBuildingStarGate(BattleSimState sim, string playerId, UnitConfig.UnitData data)
         {
             if (data == null || data.unitType != UnitType.Building) return true;
-            // 卡牌建筑大改 M2：所有星级统一只要求己方存活核心在场，不再要求前一星级建筑。
+            // 所有星级统一只要求己方存活核心在场。
             foreach (var kv in sim.SortedUnits())
             {
                 var unit = kv.Value;
@@ -521,9 +519,9 @@ namespace GIC.Battle
             return constructing < MaxBuildingsPerPlayer;
         }
 
-        // ==================== 召唤原语（决策八十六批D，docs/45 §1.1 骑士团）====================
+        // ==================== 召唤原语（决策八十六，docs/45 §1.1 骑士团）====================
 
-        /// <summary>最近可部署格召唤（拍板 #10「自己格占满→最近可部署格顺延」）：BFS 距离场从锚点
+        /// <summary>最近可部署格召唤（自己格占满→最近可部署格顺延）：BFS 距离场从锚点
         /// 扩散（固定方向序=CrossDirections 枚举序、距离升序=确定性），取首个合法格（地形按召唤单位
         /// 常态移动类型+体积+碰撞原语——与 IsDeployCellValid 的格内判定同源，**不带核心半径**：
         /// 召唤锚=建筑格非核心）；找不到合法格=召唤落空零动作。消费方=骑士团部署即召+周期召唤。
@@ -610,8 +608,7 @@ namespace GIC.Battle
         }
 
         /// <summary>BFS 距离场最近合法格（origin 自身优先；固定方向序+距离升序=确定性——
-        /// 同距平局按扩散序先到先得；格内合法性原语自持〔原与 MovementResolver 同源，该类已随
-        /// 2026-11-09 残留清理批删除〕，无核心半径约束）</summary>
+        /// 同距平局按扩散序先到先得；格内合法性原语自持，无核心半径约束）</summary>
         private static bool TryFindNearestValidCell(BattleSimState sim, string playerId, BattleCell origin,
             UnitConfig.UnitData data, out BattleCell cell)
         {

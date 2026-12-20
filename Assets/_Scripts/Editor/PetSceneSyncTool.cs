@@ -7,12 +7,12 @@ using UnityEngine;
 namespace GIC.Editor
 {
     /// <summary>
-    /// PaimonPet 场景动作同步（2026-08-24 建；2026-08-25 切 GI 时代）：把 GI 原始 .anim
+    /// PaimonPet 场景动作同步：把 GI 原始 .anim
     /// （Assets/Art/PaimonPet/GI/Animations/，199 条零重定向直读）一键注册进 PaimonPet 的
     /// Animation 组件（PetAnimSwapper.目标动画 所指），并重建动作测试 UI（AnimUICanvas，编辑器 Play 专用）。
-    /// 单场景方案（2026-08-24）：原 PaimonRetargetTest 独立测试场景已废弃并入本场景——
+    /// 单场景方案：原独立测试场景并入本场景——
     /// 测试 UI 也由此重建。幂等：清空重注册/删旧重建；默认 clip 按名字保持原引用，丢失则回退 Standby。
-    /// MMD 重定向产物（Animations/MMD/）已随官方模型落地退出使用，仅兜底留存不再同步。
+    /// MMD 重定向产物（Animations/MMD/）仅兜底留存，不同步。
     /// </summary>
     public static class PetSceneSyncTool
     {
@@ -105,10 +105,10 @@ namespace GIC.Editor
             Debug.Log($"[PetSceneSync] 注册 {clips.Count} 个 clip 到 {anim.name}（旧 {oldNames.Count} 个已清）+ 测试 UI 已重建，默认={anim.clip.name}，场景已保存");
         }
 
-        /// <summary>惯性化器接线（2026-08-27）：确保 swapper 物体上有 PetInertializer，
+        /// <summary>惯性化器接线：确保 swapper 物体上有 PetInertializer，
         /// 骨列表填为全部 clip 曲线绑定路径的并集（父->子排序）。非动画骨（眼球本体等叠加层
         /// 地盘）因无曲线天然排除。曲线路径经 SerializedObject 直读 m_*Curves——
-        /// GetCurveBindings 对 legacy clip 不可信（2026-08-25 实证会被 m_EditorCurves 劫持/返回空）。
+        /// GetCurveBindings 对 legacy clip 不可信（实测会被 m_EditorCurves 劫持/返回空）。
         /// 幂等：组件已存在只刷新骨列表；swapper 引用缺失则补。</summary>
         private static void WireInertializer(Animation anim, List<AnimationClip> clips, GIC.Pet.PetAnimSwapper swapper)
         {
@@ -217,7 +217,7 @@ namespace GIC.Editor
             scroll.scrollSensitivity = 30;
             scroll.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
 
-            // 中文按钮名映射（2026-08-23）：clip 英文名 → 按钮显示中文；未列名按原名兜底
+            // 中文按钮名映射：clip 英文名 → 按钮显示中文；未列名按原名兜底
             var cnName = new Dictionary<string, string>
             {
                 ["Standby"] = "待机", ["Greet"] = "打招呼", ["Anger"] = "生气", ["Sneer01"] = "坏笑",

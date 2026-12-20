@@ -7,7 +7,7 @@ using UnityEngine;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙语音说话层（docs/19 §6.5.11，2026-09-16）：订阅聊天客户端流式增量 → 句缓冲 → 句边界
+    /// 派蒙语音说话层（docs/19 §6.5.11）：订阅聊天客户端流式增量 → 句缓冲 → 句边界
     /// 切句 → PetTtsClient 合成（按设置模式分发：1=本地侧车，2=云端；0=关闭时静默丢弃）→
     /// AudioClip 队列顺序播放。反应通道同链路覆盖：LLM 反应流走同一 client 增量；兜底文案经
     /// PetReactionConsumer.onFallbackShown 直喂 SpeakText。
@@ -57,7 +57,7 @@ namespace GIC.Pet.Chat
             if (ui != null)
             {
                 // 打断口三处：新对话 Send（chatStreamTakingOver）/关闭对话（chatClosed）/
-                // 新气泡开始（bubbleStarted——反应高频时旧语音不叠播，2026-09-16 用户拍板
+                // 新气泡开始（bubbleStarted——反应高频时旧语音不叠播：
                 ///「当下一个气泡出来时，之前的停止」）
                 ui.chatStreamTakingOver += ClearVoice;
                 ui.chatClosed += ClearVoice;
@@ -109,8 +109,8 @@ namespace GIC.Pet.Chat
             if (string.IsNullOrEmpty(delta)) return;
             _buffer.Append(delta);
             DrainSentences();
-            // 流式即合成（2026-09-16 用户需求"流式输出时就开始合成"）：句一在流中切出就驱动——
-            // 不等 onComplete（旧版语音总在气泡打完才响）。TTS 忙时本调用被 IsBusy 守卫吞掉，
+            // 流式即合成（"流式输出时就开始合成"）：句一在流中切出就驱动——
+            // 不等 onComplete。TTS 忙时本调用被 IsBusy 守卫吞掉，
             // 由 OnSynthReady 的预取链接力；空闲时此调用即发首句（首句在 LLM 还在打字时就开念）。
             PumpText();
         }
@@ -176,7 +176,7 @@ namespace GIC.Pet.Chat
             else _tts.SynthesizeCloud(sentence);
         }
 
-        /// <summary>语音文本清洗（2026-09-17，docs/27 A5）：白名单保留可念字符——字母数字（含 CJK）、
+        /// <summary>语音文本清洗（docs/27 A5）：白名单保留可念字符——字母数字（含 CJK）、
         /// CJK 标点、全角标点、弯引号、省略号/破折号/间隔号、ASCII 常用标点；其余（emoji 代理对、
         /// markdown 记号 *#`_~、控制符、生僻符号）剔除，空白折叠。人设本禁 markdown/emoji，此为最后
         /// 一道防线——GPT-SoVITS 对不可念符号敏感。</summary>
@@ -257,7 +257,7 @@ namespace GIC.Pet.Chat
             }
         }
 
-        /// <summary>打断（新对话/关闭对话/新气泡开始，2026-09-16 拍板）：清文本与音频双队列+停播+释放 clip；
+        /// <summary>打断（新对话/关闭对话/新气泡开始）：清文本与音频双队列+停播+释放 clip；
         /// 世代递增=在途合成句回来时被废弃（打断后旧句不插播）。</summary>
         public void ClearVoice()
         {

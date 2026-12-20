@@ -27,7 +27,7 @@ namespace GIC.UI
 
         /// <summary>纠缠之线瞄准期开始回调（参数=1-based 即将射击的发数；在瞄准首帧而非 StartWish
         /// 同步触发——订阅方 PetWishAutoRunner/PetWishPlayerObserver 都在 StartWish 返回后才挂上）——
-        /// 派蒙瞄准反应监听用（AI 代抽=多等 4 秒+动作+说话；玩家手抽=动作+说话，2026-09-07 拍板）</summary>
+        /// 派蒙瞄准反应监听用（AI 代抽=多等 4 秒+动作+说话；玩家手抽=动作+说话）</summary>
         public event Action<int> OnIntertwinedAimStart;
 
         /// <summary>本轮抽卡是否 AI 自动抽卡（PetWishPlayerObserver 据此区分"玩家自己抽"与
@@ -42,7 +42,7 @@ namespace GIC.UI
         [InspectorName("随机点击窗口秒")]
         [SerializeField] private Vector2 autoClickWindowSec = new Vector2(0.4f, 1.35f);
 
-        [Tooltip("纠缠之线射击时自动模式的额外等待秒（2026-09-07 拍板：AI 在 12 秒瞄准仪式上多等 4 秒——给圆环风暴与派蒙瞄准反应留时间，随机点击窗口整体后移，仍钳在射击时限内）")]
+        [Tooltip("纠缠之线射击时自动模式的额外等待秒（AI 在 12 秒瞄准仪式上多等 4 秒——给圆环风暴与派蒙瞄准反应留时间，随机点击窗口整体后移，仍钳在射击时限内）")]
         [InspectorName("纠缠仪式AI多等秒")]
         [SerializeField] private float intertwinedAutoExtraWaitSec = 4f;
 
@@ -71,7 +71,7 @@ namespace GIC.UI
         [Header("倒计时")]
         [SerializeField] private float clickTimeLimit = 1.5f;
 
-        [Tooltip("纠缠之线射击的时间限制——背包有纠缠之缘、下一发为纠缠之线时生效（2026-09-06 拍板 12 秒，给玩家更多瞄准时间）")]
+        [Tooltip("纠缠之线射击的时间限制——背包有纠缠之缘、下一发为纠缠之线时生效（12 秒，给玩家更多瞄准时间）")]
         [InspectorName("纠缠之线射击时限秒")]
         [SerializeField] private float intertwinedShotTimeLimit = 12f;
 
@@ -123,7 +123,7 @@ namespace GIC.UI
         [InspectorName("环峰值生成间隔秒")]
         [SerializeField] private float ringSpawnIntervalPeak = 0.12f;
 
-        [Tooltip("生成频率从起始爬到峰值所需秒数（拍板：3 秒达到最高）")]
+        [Tooltip("生成频率从起始爬到峰值所需秒数（3 秒达到最高）")]
         [InspectorName("频率爬升秒数")]
         [SerializeField] private float ringRampSeconds = 3f;
 
@@ -378,7 +378,7 @@ namespace GIC.UI
 
         /// <summary>掷本发的随机"点击"时刻（自动模式）：模拟玩家在倒计时内随机时刻手点开枪，
         /// 每发独立重掷——节奏不机械。窗口钳在 (0, 当前射击时限) 内防越界。
-        /// 纠缠之线（12 秒仪式）：窗口整体后移"纠缠仪式AI多等秒"（2026-09-07 拍板 +4 秒）——
+        /// 纠缠之线（12 秒仪式）：窗口整体后移"纠缠仪式AI多等秒"（+4 秒）——
         /// AI 看圆环风暴酝酿片刻再开火，也给派蒙瞄准反应留出播放时间。</summary>
         void RollAutoClickDelay()
         {
@@ -536,7 +536,7 @@ namespace GIC.UI
                         if (step.cardData != null)
                             card.Init(step.cardData, null);
 
-                        // 特效（相遇/纠缠同款星级色表现——2026-09-07 拍板：纠缠差异化一律走叠加特效，不改此表现）
+                        // 特效（相遇/纠缠同款星级色表现—— ：纠缠差异化一律走叠加特效，不改此表现）
                         PlayCardHitEffects(step.starLevel, card);
 
                         // 星辉雨

@@ -11,8 +11,8 @@ namespace GIC.Pet
 {
     /// <summary>
     /// Pet 域指令集（依赖 UI/PetGameBridge/PetWishAutoRunner，故不进 Framework 核心）：open / wish。
-    /// 2026-09-13 自 PetChatIntent 迁移（指令系统统一，设置页与派蒙共用）；扫描由 CommandSystem
-    /// 反射发现（GIC.Pet 程序集内即可），无需中央接线。行为与迁移前完全一致：同路径导航铁律、
+    /// 指令系统统一（设置页与派蒙共用）；扫描由 CommandSystem
+    /// 反射发现（GIC.Pet 程序集内即可），无需中央接线。行为约束：同路径导航铁律、
     /// 联机/战斗互斥守卫、原石预检、反应通道照旧。
     /// </summary>
     public static class GameCommandsPet
@@ -109,7 +109,7 @@ namespace GIC.Pet
         /// <summary>联机/战斗界面互斥检查（两者有进行中的状态机，强切会打断流程）</summary>
         private static string BlockedSceneCheck()
         {
-            // P4 修正：联机已面板化（场景已删，按场景判据恒 false=拦截失效）——改查 UIManager 栈
+            // 联机已面板化（无场景，按场景判据恒 false=拦截失效）——查 UIManager 栈
             var ui = UIManager.Instance;
             if (ui != null && ui.IsOpen(Screens.Coop))
                 return "联机界面打开中";
@@ -145,7 +145,7 @@ namespace GIC.Pet
                 else poolToken ??= t;
             }
 
-            // 可选卡池（2026-09-13 快捷消息"抽温迪卡池10次"）：按角色名指定抽谁的池；
+            // 可选卡池（快捷消息"抽温迪卡池10次"）：按角色名指定抽谁的池；
             // 指定角色无卡池时由 PetWishAutoRunner 经反应通道报错，不偷偷换池
             UnitName? poolUnit = null;
             if (poolToken != null)
@@ -204,7 +204,7 @@ namespace GIC.Pet
             return list;
         }
 
-        // ==================== qm / start_game（2026-09-13 快捷消息） ====================
+        // ==================== qm / start_game（快捷消息） ====================
 
         [GameCommand("qm", "快捷消息", "qm [add <消息> | set <序号> <消息> | del <序号> | clear]（无参=列表）", "快捷消息编辑（拖拽派蒙弹的气泡）", nameof(QmSuggest))]
         private static CommandResult QuickMsg(CommandArgs args) => PetQuickMessages.Execute(args);

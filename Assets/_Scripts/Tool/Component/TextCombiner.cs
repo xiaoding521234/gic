@@ -348,7 +348,7 @@ namespace GIC.Tool
             if (最大宽度 > 0f) ApplyWidthLimit();
         }
 
-        /// <summary>单行左右最大宽度限制（2026-10-13 决策六十四追拍）：以首次生效时的字号为基准，
+        /// <summary>单行左右最大宽度限制：以首次生效时的字号为基准，
         /// preferredWidth 超过 最大宽度 即按比例缩字（下限=基准×最小字号倍率，仍超宽则照常溢出）。
         /// 勿改用 TMP 自带 Auto Size——其宽度收敛位于折行分支（TMPro_UGUI_Private.GenerateTextMesh），
         /// 不折行模式下超宽不触发任何缩字。</summary>

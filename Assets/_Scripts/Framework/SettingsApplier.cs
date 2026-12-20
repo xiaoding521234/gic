@@ -56,7 +56,7 @@ namespace GIC.Framework
         /// 显式设为桌面原生分辨率全屏。只切 fullScreenMode 不设分辨率会继承注册表里的上次窗口尺寸——
         /// 桌宠子进程（同 exe --pet-mode，480x720 窗口化）会把竖屏尺寸写入共享的 Screenmanager 注册表，
         /// 主进程启动若不强制分辨率就会竖屏启动。
-        /// 移动端恒跳过（2026-09-02 真机实证压扁根因）：手机面板是竖屏原生而游戏横屏锁定，
+        /// 移动端恒跳过（真机压扁根因）：手机面板是竖屏原生而游戏横屏锁定，
         /// Android 上 Screen.resolutions 报告的分辨率与横屏显示宽高比失配（空表时还会回退 1920×1080），
         /// SetResolution 强设失配分辨率会被拉伸铺满整屏 = 画面严重压扁。移动端画面恒原生全屏，
         /// 分辨率/窗口化是桌面概念。
@@ -70,7 +70,7 @@ namespace GIC.Framework
             Screen.SetResolution(native.width, native.height, FullScreenMode.FullScreenWindow);
         }
 
-        /// <summary>去重后的可选分辨率列表（2026-09-02 修复"每种分辨率在下拉出现两次"）。
+        /// <summary>去重后的可选分辨率列表（避免"每种分辨率在下拉出现两次"）。
         /// Screen.resolutions 常含同尺寸不同刷新率的重复项（Windows 多刷新率屏、高刷手机均会），
         /// 设置下拉按"宽x高"文本展示——不去重=每档出现多次。设置界面下拉与 ApplyFromSave 必须
         /// 共用本列表：存档 resolutionIndex 是下拉索引，两端列表不一致=重启后套错分辨率。</summary>

@@ -21,7 +21,7 @@ namespace GIC.Tool
 
         // 游戏内时间偏移（秒）：false=未设置=直接用系统时间。"每次游戏启动初始为系统时间"由
         // 进程内静态状态天然保证——偏移不持久化，重启即回系统时间。派蒙对话 set_game_time 工具
-        // （PetChatIntent，2026-08-29）写入；变更广播 OnGameTimeChangedEvent，大厅背景/位置音乐
+        // （PetChatIntent）写入；变更广播 OnGameTimeChangedEvent，大厅背景/位置音乐
         // 订阅方自行刷新白天/夜晚表现。
         private static double _gameTimeOffsetSec;
         private static bool _gameTimeOverridden;

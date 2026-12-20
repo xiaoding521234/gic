@@ -4,9 +4,9 @@
 // ListView 通过 bindingPath 绑定 SerializedProperty 数组：
 // 底部 +/- 与拖拽排序由绑定系统直接写回序列化数据（可 Undo）。
 // 右键菜单与旧 IMGUI 版标签一致（编辑/复制元素/删除元素/Copy Element/Paste Element）；
-// 旧版针对"标量值"的 Copy/Paste 项对类元素恒为空操作，不再保留。
+// Copy/Paste 只针对"标量值"；对类元素恒为空操作。
 //
-// 视觉规范（2026-08-15 美化）：行 = [徽标] 名称 ★星级；
+// 视觉规范：行 = [徽标] 名称 ★星级；
 // 徽标按文本稳定取色（同名恒色）；星级金色；窗口底部统一页脚工具条（提示 + 主色保存按钮）。
 
 using System;
@@ -615,7 +615,7 @@ namespace GIC.Editor
     /// <summary>
     /// 单条配置数据的编辑窗口公共基类（Item/Position 这类"全字段滚动列表"窗口）。
     /// 保存语义：PropertyField 绑定后修改即时写入 SerializedObject（可 Ctrl+Z 撤销），
-    /// "保存到磁盘"按钮负责落盘（SetDirty + SaveAssets）；不再有"未保存更改"拦截弹窗。
+    /// "保存到磁盘"按钮负责落盘（SetDirty + SaveAssets）；无"未保存更改"拦截弹窗。
     /// </summary>
     public abstract class ElementDataEditorWindowBase : EditorWindow
     {

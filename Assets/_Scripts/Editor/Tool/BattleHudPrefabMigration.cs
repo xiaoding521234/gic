@@ -9,11 +9,11 @@ using GIC.Battle;
 namespace GIC.Editor
 {
     /// <summary>
-    /// 战斗 HUD + 退出弹窗 prefab 化一次性迁移（2026-09-22 全项目统一批次）：
+    /// 战斗 HUD + 退出弹窗 prefab 化迁移：
     /// 反射调 BattleHud.BuildUi/BuildLayoutToolbar（现程序化构建=唯一真源，烘焙零漂移）→
     /// 剥离持有场景对象引用的运行时组件（LayoutDragHandler）→ 工具栏烘焙为隐藏态 → SaveAsPrefabAsset。
     /// 弹窗走 BuildStructure（纯结构，无注入/锁副作用）。
-    /// 迁移后 prefab 成为结构真源（BattleHud 运行时按名寻址接线）；本工具保留备查，重构后 Build* 已退役、再跑会报方法缺失。
+    /// prefab 是结构真源（BattleHud 运行时按名寻址接线）；本工具仅备查，Build* 已移除、运行会报方法缺失。
     /// </summary>
     public static class BattleHudPrefabMigration
     {
@@ -21,7 +21,7 @@ namespace GIC.Editor
         private const string DialogPrefabPath = "Assets/Resources/Prefabs/Battle/BattleExitConfirmDialog.prefab";
 
         /// <summary>布局槽全键（BattleHud 运行时按名寻址的契约；迁移后 prefab=结构真源，此表仅备查——
-        /// enemyinfo 已于 2026-09-25 B6d 移除，勿按此表复原）</summary>
+        /// enemyinfo 已移除，勿按此表复原）</summary>
         private static readonly string[] SlotKeys =
         {
             "burst", "skill", "enso", "move", "cancel", "settings",

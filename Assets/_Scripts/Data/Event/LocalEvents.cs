@@ -62,7 +62,7 @@ namespace GIC.Data.Event
     /// <summary>
     /// 派蒙形态变更事件（PetInGameHost.HotSwitchForm 广播——设置界面"派蒙"栏下拉订阅刷新显示：
     /// 三连击手势/桌宠 IPC 接管等外部切换后，打开着的设置界面不会自动重读存档，下拉显示旧值
-    /// 且点同项不触发 onValueChanged=点了没反应陷阱，2026-09-01）
+    /// 且点同项不触发 onValueChanged=点了没反应该陷阱）
     /// </summary>
     public class OnPetFormChangedEvent : BaseEvent
     {
@@ -71,7 +71,7 @@ namespace GIC.Data.Event
 
     /// <summary>
     /// 存档写盘失败事件（SaveManager.DoSave catch 分支广播——PopupManager 订阅弹轻提示，
-    /// 磁盘满/权限异常时玩家可感知而非静默丢进度。连续失败由发送侧防抖只发一次，2026-09-05）
+    /// 磁盘满/权限异常时玩家可感知而非静默丢进度。连续失败由发送侧防抖只发一次）
     /// </summary>
     public class OnSaveFailedEvent : BaseEvent
     {

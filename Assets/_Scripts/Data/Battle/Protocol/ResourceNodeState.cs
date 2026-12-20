@@ -27,7 +27,7 @@ namespace GIC.Data
         /// <summary>旗帜宝箱所属队伍；仅其它队伍可开启。摩拉堆不使用此字段。</summary>
         public int ownerTeam = -1;
 
-        /// <summary>可选开箱奖励。默认 0/0/0=无奖励，避免未拍板数值进入战斗。</summary>
+        /// <summary>可选开箱奖励。默认 0/0/0=无奖励，避免未定数值进入战斗。</summary>
         public int rewardCardType;
         public int rewardCardValue;
         public int rewardCardCount;

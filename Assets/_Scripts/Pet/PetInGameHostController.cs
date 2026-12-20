@@ -7,15 +7,14 @@ using GIC.UI;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 游戏画面内版宿主控制器 v2（docs/19 §6.4，2026-08-28 全屏画布重构）——挂 PaimonInGameRoot 实例根，
-    /// 继承 PetHostBase（2026-08-28 共用化：拎起姿势应用/四肢摆动/命中网格烘焙/缩放平滑/找骨均在基类，
+    /// 游戏画面内版宿主控制器（docs/19 §6.4）——挂 PaimonInGameRoot 实例根，
+    /// 继承 PetHostBase（拎起姿势应用/四肢摆动/命中网格烘焙/缩放平滑/找骨均在基类，
     /// 宿主只保留差异层——RT 画布/Unity 输入轮询/移根钉骨盆/PetPrefs 持久化/屏幕底坐）。
     /// 渲染=全屏 RT 画中画：prefab 内 PreviewCamera 渲到屏幕同尺寸 RenderTexture，
     /// DontDestroyOnLoad 的 ScreenSpaceOverlay Canvas + 全屏 RawImage 显示（高 sortingOrder 悬浮层）。
     ///
-    /// v2 全屏画布（2026-08-28 用户拍板"画布范围=整个游戏画面"，根治放大到最大被 750×825 小画布截断）：
-    /// - 旧版：RawImage 750×825 小画布在屏幕上移动，模型在 RT 内恒定——放大超过画布即被裁。
-    /// - 新版：RT=整屏，模型根在 RT 相机视野内移动（相机静止）——视野=全屏，放大到上限也不截。
+    /// 全屏画布（画布范围=整个游戏画面）：RT=整屏，模型根在 RT 相机视野内移动（相机静止）——
+    /// 视野=全屏，放大到上限也不被 750×825 小画布裁断。
     /// 与桌面版的窗口体制对应：桌面=固定窗口+模型在窗内演+窗口移动；游戏内=固定"窗口"=整屏+模型移动。
     ///
     /// 交互=全轮询（对齐桌面版 Win32 轮询语义：GetCursorPos/GetAsyncKeyState 的 Unity 等价物——
@@ -24,12 +23,12 @@ namespace GIC.Pet
     /// - 事件挡板：全屏透明 Image，命中派蒙时 raycastTarget=true 吃掉主游戏点击（桌面版
     ///   WS_EX_TRANSPARENT 穿透切换的同构——命中模型=可交互不穿透，未命中=穿透到游戏 UI）
     /// - 拖拽物理：复用 PetDragPhysicsController（四肢跟拍弹簧+挣扎），拎起姿势应用层
-    ///   在基类 PetHostBase.拎起姿势角帧（2026-08-28 修复"拖拽时不转身"后合一）
+    ///   在基类 PetHostBase.拎起姿势角帧（拖拽期同步转身）
     ///
     /// 缩放基准适配：全屏视野下模型基准 localScale ×(等效画布逻辑高/屏幕参考逻辑高)（825/1080），
     /// 保持屏幕显示尺寸与桌面版 750×825 逻辑窗口一致；缩放上限动态钳制（模型最大屏高占比 ≤95%，
     /// 对齐桌面版"工作区 95% 预算"语义——放大到最大恰好占满屏不截断）。
-    /// 手机端缩放适配（2026-10-04 拍板）：初始倍率 1.5+下限抬高 0.75（屏幕小、太小难以双指捏合），
+    /// 手机端缩放适配：初始倍率 1.5+下限抬高 0.75（屏幕小、太小难以双指捏合），
     /// 字段 手机初始倍率/手机缩放下限，桌面路径零变化。
     /// 持久化：PetPrefs 游戏内字段（骨盆归一化屏幕位+缩放，分辨率无关）。
     /// </summary>
@@ -48,7 +47,7 @@ namespace GIC.Pet
         [Tooltip("模型最大屏高占比（动态缩放上限的预算，对齐桌面版工作区 95% 语义）")]
         [SerializeField, Range(0.5f, 1f)] private float maxScreenHeightRatio = 0.95f;
 
-        [Header("手机端缩放适配（2026-10-04 拍板：屏幕小——初始放大 1.5 倍+下限抬高，太小难以双指捏合）")]
+        [Header("手机端缩放适配（屏幕小——初始放大 1.5 倍+下限抬高，太小难以双指捏合）")]
         [Tooltip("手机端初始缩放倍率（无存档时；桌面沿用 initScaleFactor）")]
         [SerializeField] private float 手机初始倍率 = 1.5f;
         [Tooltip("手机端缩放倍率下限——比 scaleMin 抬高，太小手指难以命中模型捏合；桌面沿用 scaleMin")]
@@ -80,7 +79,7 @@ namespace GIC.Pet
         [Tooltip("坐定后骨盆距屏幕底部的归一化偏移=sitLine高度，对齐桌面版坐任务栏顶——任务栏高度随 DPI 等比（48px@96dpi≈4.4% 屏高），0.045≈任意 DPI 的任务栏顶线；旧值 0.02 目检坐得太低（沉进屏底）")]
         [InspectorName("坐定底部偏移")]
         [SerializeField] private float sitBottomOffset = 0.045f;
-        [Tooltip("落座后逐帧贴正骨盆的时长（秒）——与桌面版 坐定贴正秒 同参：站→坐姿势过渡期骨盆渐降，逐帧钉回sitLine=平滑落座观感（旧版一次性摆位无贴正）")]
+        [Tooltip("落座后逐帧贴正骨盆的时长（秒）——与桌面版 坐定贴正秒 同参：站→坐姿势过渡期骨盆渐降，逐帧钉回sitLine=平滑落座观感")]
         [InspectorName("坐定贴正秒")]
         [SerializeField] private float sitSettleSec = 1.2f;
         [Tooltip("坐定中滚轮缩放时切回的站立待机动作（桌面版 PetEdgeSitController.站立动作名 同参——缩放露馅修正：模型绕脚底长高，骨盆钉sitLine的位置不动→屁股浮离sitLine；缩放稳定后重新落座）")]
@@ -98,10 +97,10 @@ namespace GIC.Pet
         private Image _eventBlocker;             // 全屏透明事件挡板（raycastTarget 动态=命中状态）
         private float worldPerPixel;      // 相机平面世界单位 / 屏幕像素（k=H/Screen.height）
         private Vector2Int _lastScreenSize;
-        // behaviorCtrl/_chatUI 已上移 PetHostBase（批 5 下沉；本类 Awake 里 GetComponentInChildren 赋值）
+        // behaviorCtrl/_chatUI 在 PetHostBase（本类 Awake 里 GetComponentInChildren 赋值）
 
         // 拖拽状态（docs/24 P4：起手/升级/单击判定移交 DragRecognizer(OnSlopOrHold)——
-        // 按住 150ms 升级=GestureMetrics.HoldToDragTimeout（原拍板值），位移阈值=双档 slop；本类只留响应）
+        // 按住 150ms 升级=GestureMetrics.HoldToDragTimeout，位移阈值=双档 slop；本类只留响应）
         private bool dragging;
         private Vector2 dragStartPointerRT;      // RT 像素系（屏幕点×RT/屏比）
         private Vector2 dragStartPelvisRT;     // 起手骨盆屏幕投影（RT 像素系）——骨盆钉位基准
@@ -110,23 +109,23 @@ namespace GIC.Pet
         [Autowired] private GestureHub _gestureHub;
         private readonly DragRecognizer _dragRecognizer = new DragRecognizer(DragBeginMode.OnSlopOrHold);
         private readonly List<GestureRecognizer> _recognizers = new List<GestureRecognizer>();
-        private bool _chatClosedByThisPress; // 本次按下已承载"关对话"：不得再起拖/判单击（旧分支② return 语义）
-        private bool _quickBubbleDrag;      // 快捷消息气泡拖拽进行中（2026-09-13）：光标驱动悬停，不进拖拽物理
+        private bool _chatClosedByThisPress; // 本次按下已承载"关对话"：不得再起拖/判单击
+        private bool _quickBubbleDrag;      // 快捷消息气泡拖拽进行中：光标驱动悬停，不进拖拽物理
 
-        // 双指捏合缩放（移动端，2026-09-01）：滚轮缩放的触屏等价。桌面形态=Win32 单光标进程
+        // 双指捏合缩放（移动端）：滚轮缩放的触屏等价。桌面形态=Win32 单光标进程
         // 无多指输入，属形态本质差异允许单侧（双形态对齐口径见 docs/19 §6）
         private bool _pinching;
         private float _pinchStartDist;     // 起手两指屏距（px）——比例式缩放基准
         private float _pinchStartScale;    // 起手目标倍率
 
-        // ---- 三连击切换形态（2026-09-01，桌面版同构手势；连击状态机在 PetHostBase 共用；
+        // ---- 三连击切换形态（桌面版同构手势；连击状态机在 PetHostBase 共用；
         //      游戏内宿主在主进程内直调切换，无需 IPC） ----
 
         [Tooltip("三连击派蒙切换为桌面形态（0.4s 内第 3 次命中单击触发，播退场动画后拉起桌面版）")]
         [InspectorName("允许三连击切换形态")]
         [SerializeField] private bool allowTripleClickSwitch = true;
 
-        // 对话（2026-08-28）：单击弹输入框+流式回复气泡；组件随 prefab 预挂（素材/字体接线在 prefab）
+        // 对话：单击弹输入框+流式回复气泡；组件随 prefab 预挂（素材/字体接线在 prefab）
         // _chatUI 在 PetHostBase；此处仅本形态的锚点辅助引用
         private Transform _headBone;              // 气泡锚点（头骨屏幕投影）
 
@@ -136,7 +135,7 @@ namespace GIC.Pet
         private bool _screenSeated;
         private float _sitX;               // 贴正期保持的水平位置
         private float _settleUntil = -10f;  // 坐定贴正秒 内逐帧钉骨盆到sitLine（站→坐过渡平滑）
-        // 坐定中缩放重坐（桌面版 缩放调整中 状态的等价，2026-08-28 移植）
+        // 坐定中缩放重坐（桌面版 缩放调整中 状态的等价）
         private bool _scaleAdjusting;
         private float _lastScale = -1f;      // 坐定中监听的目标缩放（-1=未初始化）
         private float _scaleStableAt = -10f;  // 缩放过渡结束后的重新落座时刻（<0=未起算）
@@ -152,7 +151,7 @@ namespace GIC.Pet
 
         void Awake()
         {
-            // 手机端缩放适配（2026-10-04）：抬高下限单点覆盖全部 clamp 位（restorePrefs/滚轮/捏合/
+            // 手机端缩放适配：抬高下限单点覆盖全部 clamp 位（restorePrefs/滚轮/捏合/
             // 有效上限守卫）——只改运行时字段值，prefab 序列化值不动（桌面语义零变化）
             if (Application.isMobilePlatform)
                 scaleMin = Mathf.Max(scaleMin, 手机缩放下限);
@@ -166,16 +165,16 @@ namespace GIC.Pet
 
             if (petCamera != null)
             {
-                // 安全带（2026-08-28 背景"缩的很小"根因）：prefab 相机 tag 遗留 MainCamera——常驻实例
+                // 安全带（背景"缩的很小"根因）：prefab 相机 tag 若为 MainCamera——常驻实例
                 // 抢占 Camera.main，MainHall 的 BackgroundParallax3D.FitToScreen（正交铺屏）解析到本相机
                 // （orthoSize 0.7）会把大厅背景缩到 ~0.13 倍（编辑器直开场景 Play 无派蒙实例故正常）。
-                // prefab 已改 Untagged，此行防 prefab 被旧版本覆盖回 MainCamera。
+                // prefab 应为 Untagged，此行防 prefab 被覆盖回 MainCamera。
                 if (petCamera.CompareTag("MainCamera")) petCamera.tag = "Untagged";
 
                 // 透明隔光相机统一配置（两形态同款，PetHostBase）：SolidColor 透明底+关 HDR/MSAA/后处理
                 ConfigureTransparentCamera(petCamera, new Color(0f, 0f, 0f, 0f));
 
-                // 透视→正交（2026-08-28 用户复测"越拖到边缘角度越大"根治）：透视投影下模型偏离光轴
+                // 透视→正交（消除"越拖到边缘角度越大"）：透视投影下模型偏离光轴
                 // 即斜视畸变（视野边缘尤甚）；桌面版模型恒在窗口中心=恒正对。正交投影视线处处平行——
                 // 模型在屏内任何位置都正对玩家，且世界/屏幕像素比恒定（拖拽/缩放标尺不随位置漂移）。
                 // 可见世界高=原透视视野高（FOV 45.27 按模型距离折算），保持模型屏幕占比不变。
@@ -191,7 +190,7 @@ namespace GIC.Pet
             WireGestureHandlers();
             // 头骨锚点取 GI 本体（Bip001 系——视线层同款配置）。勿用日文名"頭"：那是 MMD 兜底模型
             // （Paimon_arm，禁用留存）的骨名，找本体骨 只过滤影子壳不过滤它——命中后气泡锚在
-            // 不动的 MMD 头上（2026-08-29 首测气泡错位根因之一）
+            // 不动的 MMD 头上（气泡错位根因之一）
             _headBone = FindBodyBone("Bip001 Head");
             BuildFullScreenPIP();
             BuildHitProxy();
@@ -215,7 +214,7 @@ namespace GIC.Pet
 
         private void OnDisable()
         {
-            // 快捷气泡拖拽中宿主失能（热切换/销毁）=收回不发送（2026-09-13）
+            // 快捷气泡拖拽中宿主失能（热切换/销毁）=收回不发送
             if (_quickBubbleDrag)
             {
                 _quickBubbleDrag = false;
@@ -240,7 +239,7 @@ namespace GIC.Pet
         public bool IgnoresInputLocks => true;
 
         /// <summary>
-        /// 指针准入=命中烘焙蒙皮碰撞体（像素级，桌面版同配方）。聊天开着时（2026-09-13 快捷消息改造）：
+        /// 指针准入=命中烘焙蒙皮碰撞体（像素级，桌面版同配方）。聊天开着时（快捷消息改造）：
         /// 按在派蒙身上=放行给手势层（承载快捷气泡拖拽/单击收起两语义）；按在对话元素以外其它区域
         /// =OnPetPointerBegan 已关对话（_chatClosedByThisPress 拦本指针）；按在输入条/气泡上
         /// =归 EventSystem 自身，命中模型之外恒 false 不绑面。
@@ -273,8 +272,8 @@ namespace GIC.Pet
             };
             _dragRecognizer.StateChanged += (oldState, newState) =>
             {
-                // 双指起手取代单指（hub CancelSingles）或输入锁外的强制取消：拖拽物理收尾走同一路径；
-                // 快捷气泡拖拽被取消=收回不发送（2026-09-13）
+                // 双指起手接管单指（hub CancelSingles）或输入锁外的强制取消：拖拽物理收尾走同一路径；
+                // 快捷气泡拖拽被取消=收回不发送
                 if (newState == GestureState.Cancelled)
                 {
                     if (_quickBubbleDrag)
@@ -289,9 +288,9 @@ namespace GIC.Pet
         }
 
         /// <summary>
-        /// 任意指针按下（hub AnyPointerBegan，全部门之前）：承载旧 dragPollFrame 的**按下瞬间**逻辑——
+        /// 任意指针按下（hub AnyPointerBegan，全部门之前）：承载**按下瞬间**逻辑——
         /// ⓪三连击切换形态（连击状态机 PetHostBase.CountClickChain 与桌面版共用：按下计数、
-        /// 第 3 击按下瞬间触发，2026-09-01 拍板保持）②聊天输入期点"对话元素以外"关对话。
+        /// 第 3 击按下瞬间触发）②聊天输入期点"对话元素以外"关对话。
         /// 拖拽升级/单击判定不在此处（识别器承担），故无 _pressPending。
         /// </summary>
         private void OnPetPointerBegan(PointerEvent e)
@@ -309,12 +308,12 @@ namespace GIC.Pet
                 _chatUI?.CloseChat(); // 收起输入条（第 1 击单击可能已开）再退场
                 Debug.Log("[PetInGame] 三连击：切换为桌面形态");
                 PetInGameHost.GestureSwitchTo(PetInGameHost.FormDesktop);
-                return; // 退场已起（IsExiting→Enabled=false 冻结后续），本帧不再推进
+                return; // 退场已起（IsExiting→Enabled=false 冻结后续），本帧不推进
             }
 
-            // ②聊天输入期：点击"对话元素（输入条/气泡）以外"任何地方=关闭对话（2026-08-29 用户拍板：
+            // ②聊天输入期：点击"对话元素（输入条/气泡）以外"任何地方=关闭对话（
             //   点派蒙=原有 Toggle 收起，点游戏其它区域同样收——含气泡判定，回看气泡时不误关）。
-            //   例外（2026-09-13 快捷消息）：按在派蒙身上不立即收——延后到抬起（原地快速松手=收起，
+            //   例外（快捷消息）：按在派蒙身上不立即收——延后到抬起（原地快速松手=收起，
             //   OnTapCandidateHandler 判）或拖拽升级（快捷气泡，OnDragBeganHandler 起）；
             //   三连击进行中（计数≥2）照旧豁免（第 3 击将触发切换）
             if (_chatUI != null && _chatUI.IsInputVisible && !_chatUI.QuickBubblesActive
@@ -336,7 +335,7 @@ namespace GIC.Pet
             screenPos.y * _rt.height / Mathf.Max(1f, Screen.height));
 
         /// <summary>拖拽起手（识别器宣胜：按住 150ms 或位移过 slop）：对话开着=快捷消息气泡
-        /// （2026-09-13，派蒙不动，光标驱动悬停；无快捷消息=false=拖拽无动作——对话开着本就不
+        /// （派蒙不动，光标驱动悬停；无快捷消息=false=拖拽无动作——对话开着本就不
         /// 允许普通拖拽）；对话关着=快照指针/骨盆 RT 位+根旋转基准（收尾中被再抓不重取基准，防
         /// 旋转叠加——桌面版语义）。物理组件喂 RT 像素系。</summary>
         void OnDragBeganHandler(Vector2 screenPos)
@@ -381,12 +380,12 @@ namespace GIC.Pet
         }
 
         /// <summary>单击（早退点击候选：未过 150s 也未过 slop 即抬起）——对话关着=立即开对话
-        /// （2026-09-01 用户拍板"对话框立刻出现"；三连击兼容：第 1 击开输入条后，第 2 击在
+        /// （"对话框立刻出现"；三连击兼容：第 1 击开输入条后，第 2 击在
         /// OnPetPointerBegan 的关对话判定中被计数≥2 豁免，第 3 击触发切换）；
-        /// 对话开着=收起（2026-09-13 快捷消息改造：原"按下即收"延后到抬起，连击计数≥2 豁免）</summary>
+        /// 对话开着=收起（快捷消息改造："按下即收"延后到抬起，连击计数≥2 豁免）</summary>
         void OnTapCandidateHandler(Vector2 screenPos)
         {
-            if (_chatClosedByThisPress) return; // 本次按下已关对话：不再 Toggle（旧一按只收起语义）
+            if (_chatClosedByThisPress) return; // 本次按下已关对话：不 Toggle
             if (_chatUI != null && _chatUI.IsInputVisible)
             {
                 if (ShouldCloseChatOnClick(true)) _chatUI.CloseChat();
@@ -395,16 +394,16 @@ namespace GIC.Pet
             _chatUI?.ToggleInput();
         }
 
-        // ---- 对话装配差异钩子（共用主体在 PetHostBase.WireChat，2026-08-31 批 5 下沉） ----
+        // ---- 对话装配差异钩子（共用主体在 PetHostBase.WireChat） ----
 
         /// <summary>聊天画布=既有画中画 Canvas（BuildFullScreenPIP 建；null=异常态不接）。
-        /// Canvas 由宿主直传不挪物体（2026-08-29 修单击 NRE：组件挂 prefab 根=宿主根，SetParent
+        /// Canvas 由宿主直传不挪物体（组件挂 prefab 根=宿主根，SetParent
         /// 挪根进自己的子 Canvas=循环父子被拒→自禁用→单击必炸）。</summary>
         protected override Canvas EnsureChatCanvas() => _canvas;
 
         /// <summary>头锚点：模型包围盒顶（x 跟头骨水平位）→ RT 相机屏幕位 → ×(屏幕/RT) 换算 Canvas 坐标
-        ///（ConstantPixelSize=屏幕像素系）。改锚包围盒顶=任意缩放恒在头顶之上、抬手类动作气泡随让位
-        ///（2026-08-29 教训：锚头骨+固定偏移，Q 版头高出骨锚 100px+，气泡底压在头发/脸上）。</summary>
+        ///（ConstantPixelSize=屏幕像素系）。锚定包围盒顶=任意缩放恒在头顶之上、抬手类动作气泡随让位
+        ///（不能锚头骨+固定偏移：Q 版头高出骨锚 100px+，气泡底压在头发/脸上）。</summary>
         protected override Vector2 ChatHeadAnchor()
         {
             if (petCamera == null || hitMeshCollider == null || hitMeshCollider.sharedMesh == null) return Vector2.zero;
@@ -540,7 +539,7 @@ namespace GIC.Pet
             }
             // 退场中（热切换/退场的 Disappear 播放期+播完冻结期）交互全冻结——Enabled=false 让 hub
             // 不派发新手势；在途识别器逐帧强制取消（防退场起手瞬间按住升级成拖拽"抓住正在退场的模型"，
-            // 2026-08-28 用户要求"播完就杀"配套）
+            // "播完就杀"配套）
             bool interactFrozen = covered || (behaviorCtrl != null && behaviorCtrl.IsExiting);
             bool modelHit = !interactFrozen && GetHitState(Input.mousePosition);
             RebakeHitMeshFrame();
@@ -570,7 +569,7 @@ namespace GIC.Pet
             if (dirtyUntil > 0f && Time.unscaledTime >= dirtyUntil) SavePrefs();
         }
 
-        /// <summary>坐定中缩放重坐（桌面版 PetEdgeSitController 缩放调整中 状态的等价，2026-08-28 移植）：
+        /// <summary>坐定中缩放重坐（桌面版 PetEdgeSitController 缩放调整中 状态的等价）：
         /// 模型绕脚底长高而sitLine不动，坐定中滚轮缩放→屁股浮离sitLine（放大上浮/缩小下沉）。处理=坐定中
         /// 检测目标缩放变化→切站立待机+清坐定标志→缩放平滑落稳+宽限后按原水平位重新落座（贴正钉回）。</summary>
         void sitScaleResitFrame()
@@ -648,7 +647,7 @@ namespace GIC.Pet
         }
 
         /// <summary>挡板穿透切换（桌面版 穿透切换帧 同构）：命中模型/拖拽中/捏合缩放中/快捷气泡
-        /// 拖拽中（2026-09-13：光标在气泡上时也吃点击——免得主游戏 UI 抢走拖拽期光标）=可交互
+        /// 拖拽中（光标在气泡上时也吃点击——免得主游戏 UI 抢走拖拽期光标）=可交互
         /// 挡板吃点击；其余区域点击穿透到主游戏 UI。</summary>
         void blockerToggleFrame(bool modelHit)
         {
@@ -658,15 +657,14 @@ namespace GIC.Pet
             if (_eventBlocker.raycastTarget != want) _eventBlocker.raycastTarget = want;
         }
 
-        // ---- 拖拽/单击（docs/24 P4 迁移至手势层）----
-        // （dragPollFrame/PointerRT/dragStart/_pressPending/prevLmbDown 已删——起手升级（150ms 按住
-        //  或双档 slop 位移）/单击早退判定在 DragRecognizer(OnSlopOrHold)，按下瞬间逻辑（三连击链/
-        //  聊天关对话）在 OnPetPointerBegan（hub AnyPointerBegan），拖拽物理响应在 OnDragBegan/
-        //  OnDragDelta/EndDrag，收尾帧在 Update。阈值=GestureMetrics 全局统一拍板。）
+        // ---- 拖拽/单击（docs/24 P4：手势层）----
+        // 起手升级（150ms 按住或双档 slop 位移）/单击早退判定在 DragRecognizer(OnSlopOrHold)，
+        // 按下瞬间逻辑（三连击链/聊天关对话）在 OnPetPointerBegan（hub AnyPointerBegan），
+        // 拖拽物理响应在 OnDragBegan/OnDragDelta/EndDrag，收尾帧在 Update。阈值=GestureMetrics 全局统一。
 
         /// <summary>骨盆钉位（桌面版 按骨盆目标定位窗口 的游戏内等价）：目标=起手骨盆+光标位移（刚体 1:1
         /// 直跟），根平移使骨盆投影钉到目标——Drag01 动画微动/旋转残余位移全部被吸收（桌面版靠移窗吸收，
-        /// 此处靠移根，视觉等价）。【2026-08-28 修复：旧版只直跟根位置，动画微动致骨盆漂移】</summary>
+        /// 此处靠移根，视觉等价）；动画微动致骨盆漂移也被一并吸收。</summary>
         void PelvisPinToTarget()
         {
             if (paimonRoot == null || petCamera == null || _pelvis == null) return;
@@ -701,10 +699,10 @@ namespace GIC.Pet
 
         /// <summary>屏幕底部磁吸坐（游戏内形态专属，桌面版 PetEdgeSitController 屏幕锚定分支的等价，
         /// 参数同款）：sitLine=屏底上方 坐定底部偏移（≈桌面版任务栏顶高度）；磁吸窗=sitLine上 120px/下 60px
-        /// （桌面版同参，像素语义——归一化随分辨率换算，高分屏不再放大）；落座贴正 骨盆到sitLine+播
+        /// （桌面版同参，像素语义——归一化随分辨率换算，高分屏不放大）；落座贴正 骨盆到sitLine+播
         /// SitUpright+置坐定标志。返回 true=已落座接管。拖拽中不触发（拖拽起手已清坐定）。
         /// 坐标系注意：Unity 视口/屏幕 y=0 是**屏底**（y=1 顶部）——sitLine=坐定底部偏移本身；
-        /// 2026-08-28 曾误按 y=1 为底写 `1-偏移`，磁吸窗落到屏幕顶部=拖底不坐/拖顶瞬移坐（用户实测报障）。</summary>
+        /// 注意 y=1 是顶部：误按 y=1 为底写 `1-偏移` 会让磁吸窗落到屏幕顶部（拖底不坐/拖顶瞬移坐）。</summary>
         bool evalScreenEdgeSit()
         {
             if (_pelvis == null || petCamera == null || dragPhysics == null) return false;
@@ -752,10 +750,10 @@ namespace GIC.Pet
             ApplyZoom(Mathf.Clamp(targetScale * Mathf.Pow(scaleStep, scroll), scaleMin, effectiveMaxScale));
         }
 
-        /// <summary>双指捏合缩放（移动端，2026-09-01）：滚轮缩放的触屏等价——任一指命中模型即起手
+        /// <summary>双指捏合缩放（移动端）：滚轮缩放的触屏等价——任一指命中模型即起手
         /// （抓着派蒙捏，两指都在身上或一指在旁边都成立），两指张合比例→目标倍率。方向与地图捏合相反：
         /// 正交相机的 size 是"可见范围"（张大=缩小），本处的倍率是放大率（张大=放大）。
-        /// 起手接管：取消进行中的拖拽/待定按下/连击计次（两指手势取代单指手势，同地图双指取消单指拖拽）。</summary>
+        /// 起手接管：取消进行中的拖拽/待定按下/连击计次（两指手势接管单指手势，同地图双指取消单指拖拽）。</summary>
         void PinchZoomFrame()
         {
             if (Input.touchCount != 2)
@@ -773,7 +771,7 @@ namespace GIC.Pet
                 if (_pinchStartDist < 1f) return; // 两指同点无比例基准，等分离后再起手
                 _pinching = true;
                 _pinchStartScale = targetScale;
-                _dragRecognizer.ForceCancel(); // 双指取代单指：取消在途拖拽识别器（Cancelled→EndDrag 释放物理；
+                _dragRecognizer.ForceCancel(); // 双指接管单指：取消在途拖拽识别器（Cancelled→EndDrag 释放物理；
                                                // 手指2未命中模型未绑本面时 hub 的 CancelSingles 不会代劳，这里手动）
                 ResetClickChain(); // 捏合是明确非点击手势，打断三连击计次（同真实拖拽语义）
                 return;           // 起手帧只建基准不缩放
@@ -786,7 +784,7 @@ namespace GIC.Pet
 
         /// <summary>结束捏合。（prevLmbDown"按钮早已按住"hack 已废：PointerInputPump 触摸期间完全抑制
         /// 鼠标流——捏合残留单指只产触摸事件，Drag 识别器 Idle 态不接序列中途的 Moved；两指松尽后
-        /// 鼠标流按真实按键状态恢复，不再有幻影按下。）</summary>
+        /// 鼠标流按真实按键状态恢复，无幻影按下。）</summary>
         void EndPinch()
         {
             _pinching = false;
@@ -794,7 +792,7 @@ namespace GIC.Pet
 
         /// <summary>落地缩放目标（滚轮/捏合共用）：只改目标倍率走平滑（ScaleSmoothFrame 每帧趋近）。
         /// 缩放改变模型尺寸→烘焙碰撞体（按旧尺寸烘的）尺寸失配=点击范围错位（放大后点视觉边缘点不中/
-        /// 缩小后周围空气误中）——目标变化时排一次延迟补烘（2026-08-28 修复"有时候点不中"），连续缩放
+        /// 缩小后周围空气误中）——目标变化时排一次延迟补烘（修复"有时候点不中"），连续缩放
         /// 顺延补烘时刻，落稳后一次烘到位。坐定中缩放的重坐由 sitScaleResitFrame 监听 targetScale 自动接管。</summary>
         void ApplyZoom(float newScale)
         {
@@ -805,7 +803,7 @@ namespace GIC.Pet
             MarkDirty();
         }
 
-        /// <summary>四肢摆动叠加走共用基类（PetHostBase.四肢摆动应用帧，2026-08-28 合一）：
+        /// <summary>四肢摆动叠加走共用基类（PetHostBase.四肢摆动应用帧）：
         /// 物理组件输出的摆动角以世界 Z 轴旋转叠加到四肢根骨——Animation 每帧重写骨骼姿势，
         /// 本层在其上叠加一次不累积。交互结束后停止应用，动画自然覆盖残留。</summary>
         void LateUpdate()
@@ -815,8 +813,7 @@ namespace GIC.Pet
 
         // ---- IPetHost：光标位置（视线跟随/接近判定）----
         // 全屏 RT 与屏幕同 aspect：光标屏幕坐标×(RT/屏幕)=RT 像素空间——视线层头骨投影/行为层
-        // 包围盒投影（WorldToScreenPoint 输出 RT 像素）同空间，两套坐标一致（2026-08-28 修复
-        // 旧版坐标系错位致视线恒满角扭转）。
+        // 包围盒投影（WorldToScreenPoint 输出 RT 像素）同空间，两套坐标一致（避免坐标错位致视线恒满角扭转）。
         public override bool TryGetCursorUnityScreenPos(out Vector2 unityScreenPos)
         {
             if (_rt == null) { unityScreenPos = default; return false; }
@@ -840,8 +837,8 @@ namespace GIC.Pet
         }
 
         /// <summary>把骨盆摆到屏幕归一化点（0..1 左下原点）——移动模型根（相机静止全屏视野）。
-        /// 坐标系统一（2026-08-31 修复）：WorldToScreenPoint 输出的是 **RT 像素系**（相机挂着
-        /// targetTexture，0..rt.width）——目标必须同为 RT 系（uv×RT 尺寸）。旧版用 uv×Screen，
+        /// 坐标系统一：WorldToScreenPoint 输出的是 **RT 像素系**（相机挂着
+        /// targetTexture，0..rt.width）——目标必须同为 RT 系（uv×RT 尺寸），不能直接用 uv×Screen：
         /// rtMultiplier=1 时两系数值巧合相等掩盖了 bug，开超采样（rtMultiplier=2）后sitLine/防丢/重摆位全部错位。</summary>
         void PlaceToNormalized(Vector2 uv)
         {
@@ -859,10 +856,9 @@ namespace GIC.Pet
         void restorePrefs()
         {
             var d = PetPrefs.Load();
-            // 初始倍率：手机端取 1.5（2026-10-04 拍板——屏幕小初始放大），桌面沿用 initScaleFactor。
-            // 零迁移政策（2026-10-04 用户确认，docs/20 §1.6）：下限抬高后，低于新下限的旧档值=旧语义
-            // 产物，直接当无档重建起步 1.5（不迁移、不钳着沿用——新语义下限起不可能再存出更低的值，
-            // 判据自洽）；≥下限的存档值=新语义期真实偏好照常沿用
+            // 初始倍率：手机端取 1.5（屏幕小初始放大），桌面沿用 initScaleFactor。
+            // 零迁移政策（docs/20 §1.6）：低于下限的档值直接当无档重建起步 1.5
+            // （不迁移、不钳着沿用——新语义下限起不可能再存出更低的值，判据自洽）；≥下限的存档值照常沿用
             if (Application.isMobilePlatform && d.ingameScale > 0f && d.ingameScale < 手机缩放下限)
                 d.ingameScale = -1f;
             float initFactor = Application.isMobilePlatform ? 手机初始倍率 : initScaleFactor;
@@ -871,7 +867,7 @@ namespace GIC.Pet
             displayScale = targetScale;
             if (baseScale <= 0.001f) calcBaseAndLimit(); // Awake 顺序兜底
             ApplyModelScale();
-            // 位置：骨盆归一化屏幕位（旧版语义=画布位置，可兼容——同为屏幕归一化点）
+            // 位置：骨盆归一化屏幕位（与画布位置同为屏幕归一化点）
             if (d.ingamePosX >= 0f)
                 PlaceToNormalized(new Vector2(Mathf.Clamp01(d.ingamePosX), Mathf.Clamp01(d.ingamePosY)));
             else

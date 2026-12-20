@@ -18,7 +18,7 @@ namespace GIC.Framework
         /// <summary>宣胜事件——hub 仲裁钩子（Began/Recognized 瞬间触发一次；internal=仅 hub 订阅）</summary>
         internal event Action<GestureRecognizer> Won;
 
-        /// <summary>状态迁移通知（旧态, 新态；含终态与复位回 Idle）——消费者订阅做收尾/表现（如桌宠拖拽物理收口）</summary>
+        /// <summary>状态迁移通知（前态, 后态；含终态与复位回 Idle）——消费者订阅做收尾/表现（如桌宠拖拽物理收口）</summary>
         public event Action<GestureState, GestureState> StateChanged;
 
         // ── 事件入口（运行时仅 GestureHub 调用；public 供合成事件流离线断言——docs/24 §4.6 铁律，外部业务勿直调）──
@@ -30,7 +30,7 @@ namespace GIC.Framework
         /// <summary>仲裁败方（被同 surface 其它识别器宣胜挤出——TouchScript "failed by another recognized gesture"）</summary>
         public void ForceFail() => Terminate(GestureState.Failed);
 
-        /// <summary>外部打断（输入锁 / 双指起手取代单指）——进行中手势语义为"取消"而非"失败"</summary>
+        /// <summary>外部打断（输入锁 / 双指起手替代单指）——进行中手势语义为"取消"而非"失败"</summary>
         public void ForceCancel() => Terminate(GestureState.Cancelled);
 
         // ── 子类钩子 ──

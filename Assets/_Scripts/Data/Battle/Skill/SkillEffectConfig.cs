@@ -11,13 +11,13 @@ namespace GIC.Data
     {
         [InspectorName("施放时")] OnCast = 0,
         [InspectorName("每个目标命中时")] OnHit = 1,
-        [InspectorName("消散时")] OnVanish = 2, // B-3 预留（投射物消散点效果——采集类技能依赖）
+        [InspectorName("消散时")] OnVanish = 2, // 预留（投射物消散点效果——采集类技能依赖）
         [InspectorName("选中命座后")] OnDeploy = 3, // 仅命座选项消费，不走技能施放。
         [InspectorName("每次接触时")] OnContact = 4, // 一发或一段只触发一次；命中多个目标不重复。
     }
 
     /// <summary>
-    /// 效果原子类型（2026-09-25 B-1 首批六 kind=现有四技能反推，docs/18 决策九护栏：
+    /// 效果原子类型（docs/18 决策九护栏：
     /// 新需求先问"现有原子能否组合表达"，不能才扩枚举；对照 EGamePlay SkillEffectType）
     /// </summary>
     public enum SkillEffectKind
@@ -31,21 +31,21 @@ namespace GIC.Data
         [InspectorName("元能变化")] EnergyGain = 5,      // value 直读（机制常量；技能参数驱动的获能改走 paramKey）
         [InspectorName("触发技能")] TriggerSkill = 6,    // 技能链：targetSkillType=查目标该型技能并结算（延奏→变奏 Henka，docs/18 决策九 D8）
 
-        [InspectorName("摩拉掠夺")] MoraPlunder = 7,      // B-3 首扩（2026-09-25 随霜袭接线）：OnHit 每命中一个敌人，从其所属玩家摩拉池掠夺给施法者玩家（paramKey=MoraPlunder 键防双源；璃月契约先例=玩家池转移）
+        [InspectorName("摩拉掠夺")] MoraPlunder = 7,      // OnHit 每命中一个敌人，从其所属玩家摩拉池掠夺给施法者玩家（paramKey=MoraPlunder 键防双源；璃月契约先例=玩家池转移）
 
-        [InspectorName("复苏")] Revive = 8,               // B-3 ②（2026-09-30 随芭芭拉闪耀奇迹接线）：目标为尸体时清除尸体态+治疗（paramKey=Heal 键按 baseType 换算；唯一复苏通道——docs/05 §5.4「血量永远0不复苏」例外条款）
+        [InspectorName("复苏")] Revive = 8,               // 目标为尸体时清除尸体态+治疗（paramKey=Heal 键按 baseType 换算；唯一复苏通道——docs/05 §5.4「血量永远0不复苏」例外条款）
 
         [InspectorName("属性提升")] StatBoost = 9,        // 选中分支的常驻属性；元能使用容量上限。
 
-        [InspectorName("理智变化")] SanityChange = 11,  // 理智原子（2026-10-16 首个可打出物品批）：paramKey=None 时 value 直读（负=减少）；产出 SanityEffect 单效应（钳 -300~300，StatChange(StatKindSanity) 命令链复用歌声之环批）；首个消费方=蒲公英酒「减少10点理智」（配 condition=TargetNotHasTag(Drunkard) 表达「酒鬼角色不减少理智」）
+        [InspectorName("理智变化")] SanityChange = 11,  // 理智原子：paramKey=None 时 value 直读（负=减少）；产出 SanityEffect 单效应（钳 -300~300，StatChange(StatKindSanity) 命令链复用歌声之环）；首个消费方=蒲公英酒「减少10点理智」（配 condition=TargetNotHasTag(Drunkard) 表达「酒鬼角色不减少理智」）
         [InspectorName("使用手牌物品")] UseHandItem = 12, // 手牌持有 subType 子类型物品则消耗 1 个并结算其效果（目标=施放者；无持有=空产出不阻断其他原子——「如果持有」条件语义）；首个消费方=凯亚变奏冷血之剑「持有饮品会饮用1瓶」（subType=Drink）
         [InspectorName("获得物品卡")] GrantItem = 13,      // 新选中分支时授予一次；value 为物品 ID。
     }
 
     /// <summary>
-    /// 效果原子作用条件（B-3 ②，docs/11「IfCorpse 条件原子」落地）：按目标存活态过滤——
+    /// 效果原子作用条件（docs/11「IfCorpse 条件原子」）：按目标存活态过滤——
     /// 同一技能 effects 列表内用 condition 声明分支（芭芭拉闪耀奇迹：尸体→复苏+治疗 /
-    /// 活体→歌声之环）。None=无条件（存量原子全此档，纯新增字段零行为变化）。
+    /// 活体→歌声之环）。None=无条件（原子默认档）。
     /// </summary>
     public enum SkillEffectCondition
     {
@@ -53,15 +53,14 @@ namespace GIC.Data
         [InspectorName("目标已倒下")] TargetIsCorpse = 1,
         [InspectorName("目标未倒下")] TargetIsAlive = 2,
 
-        // tag 条件（2026-10-16 首个可打出物品批）：按目标 UnitTag 过滤——UnitTag 的首个效果条件消费
-        //（此前 tags 运行时唯一逻辑消费=Core 核心判定）。载荷=原子 requiredTag 字段。
+        // tag 条件：按目标 UnitTag 过滤。载荷=原子 requiredTag 字段。
         [InspectorName("目标持有标签")] TargetHasTag = 3,
         [InspectorName("目标无标签")] TargetNotHasTag = 4,
     }
 
     /// <summary>
     /// 作用目标筛选（OnCast=指向/施法者/势力语义；OnHit 默认=命中目标——Caster=施法者/行动者：
-    /// 战技获能 B6a 受益者=施法者非命中敌（2026-09-25 修复实证）、CasterRadiusAllies=施法者半径群体）
+    /// 战技获能受益者=施法者非命中敌、CasterRadiusAllies=施法者半径群体）
     /// </summary>
     public enum SkillEffectTargetFilter
     {
@@ -75,13 +74,12 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 效果原子配置（B-1，docs/29 §3）——union 平铺载荷（决策九 D1 拍板：BattleCommand/
+    /// 效果原子配置（docs/29 §3）——union 平铺载荷（BattleCommand/
     /// SkillTimelineClip 同款风格，编辑器按 kind 显字段）；**原子只做效果产出声明（WHAT）**，
     /// 编译期由 EffectCompiler 展开成 BattleEffect——应用/合并/对账/命令发射全链零改动。
     /// 分工三真源：时轮=时间与判定规格（WHERE/WHEN）；参数表=数值（HOW MUCH，paramKey 引用防双源）；
     /// 效果原子=产出声明（WHAT）。
-    /// 技能数据 effects 为空列表=UnimplementedSkill 占位不可施放（旧技能类兜底轨已随 2026-09-30
-    /// SkillFactory 旧轨退役拆除——加技能=配 effects 零代码）。
+    /// 技能数据 effects 为空列表=UnimplementedSkill 占位不可施放——加技能=配 effects 零代码。
     /// </summary>
     [Serializable]
     public class SkillEffectConfig
@@ -95,7 +93,7 @@ namespace GIC.Data
         [Header("作用目标")]
         public SkillEffectTargetFilter targetFilter = SkillEffectTargetFilter.Target;
 
-        [Header("作用条件（B-3 ②：按目标存活态过滤——复苏/增益分支声明位）")]
+        [Header("作用条件（按目标存活态过滤——复苏/增益分支声明位）")]
         /// <summary>作用条件：None=无条件；TargetIsCorpse/TargetIsAlive=编译层按目标 isCorpse 过滤（docs/11 IfCorpse）</summary>
         public SkillEffectCondition condition = SkillEffectCondition.None;
 
@@ -119,8 +117,8 @@ namespace GIC.Data
         /// <summary>元素（Damage/AttachElement 用；0=Physical=施法者自身元素——非物理伤害天然取施法者元素）</summary>
         public ElementType element = ElementType.Physical;
 
-        /// <summary>元素层数（Damage=来袭层数/AttachElement=附着层数，docs/06 §6.2「大部分附着为1层」
-        /// 铺路字段，决策七十四）：默认 1=常规附着；0=纯伤害不反应不附着（燃烧 DoT 同语义）；
+        /// <summary>元素层数（Damage=来袭层数/AttachElement=附着层数，docs/06 §6.2「大部分附着为1层」）：
+        /// 默认 1=常规附着；0=纯伤害不反应不附着（燃烧 DoT 同语义）；
         /// N&gt;1=多层——反应级别=min(双方层数)强化、1:1 消耗、多余层仍附着（docs/06 §6.3）。
         /// 冻结 Buff 作为第二冰源参与反应时同样吃本值（2层火打2秒冻结=2级融化清零）</summary>
         public int elementLayers = 1;
@@ -129,7 +127,7 @@ namespace GIC.Data
         /// buffAsset 资产引用，此字段仅作缺引用时的回落与 Inspector 展示）</summary>
         public BuffType buffType = BuffType.Burn;
 
-        /// <summary>具名 Buff 资产引用（ApplyBuff 用，决策五十七「资产即身份」）：拖 Buff_* 资产=
+        /// <summary>具名 Buff 资产引用（ApplyBuff 用，资产即身份）：拖 Buff_* 资产=
         /// 该原子施加这个具名 buff（同资产叠层/异资产同族共存——安柏加攻与班尼特加攻可同时存在）；
         /// 数值单源=资产（每层加成/叠层上限/持续秒数）。null=回落 buffType 按同族首个资产（旧配置兼容）。
         /// 新增同类 buff（第二个加攻来源等）=新建 Buff_* 资产+此处拖引用，零代码</summary>
@@ -142,7 +140,7 @@ namespace GIC.Data
         /// <summary>提升的属性类型（StatBoost 用；容量型属性〔Energy〕=直接扩上限非 BaseFlat）</summary>
         public StatType statType = StatType.HP;
 
-        [Header("条件与物品载荷（2026-10-16 首个可打出物品批）")]
+        [Header("条件与物品载荷")]
         /// <summary>tag 条件载荷（condition=TargetHasTag/TargetNotHasTag 用）：目标单位 tags 含/
         /// 不含该 tag 才生效——首个消费方=蒲公英酒理智原子 condition=TargetNotHasTag + Drunkard
         ///（「酒鬼角色不减少理智」——tag 即条件的数据驱动表达，勿在原子 kind 内硬编码 tag 语义）</summary>

@@ -4,7 +4,7 @@ using UnityEngine.Rendering.Universal;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 派蒙宿主共用基类（2026-08-28 共用化重构，docs/19 §6.4 复用边界）：桌面版（PetWindowController，
+    /// 派蒙宿主共用基类（docs/19 §6.4 复用边界）：桌面版（PetWindowController，
     /// Win32 窗口）与游戏画面内版（PetInGameHostController，全屏 RT 画中画）的共用层——
     /// 拖拽拎起姿势应用（根旋转+绕骨盆枢轴补偿+挣扎摆扭）、四肢摆动叠加、命中网格一次性烘焙、
     /// 缩放平滑、找骨/找本体蒙皮辅助。宿主差异（光标来源/移动"窗口"的方式/缩放上限语义/持久化/坐定语义）
@@ -96,7 +96,7 @@ namespace GIC.Pet
 
         /// <summary>命中网格的世界包围盒（行为层接近判定用）：MeshCollider（BakeMesh 烘的真实蒙皮网格+
         /// 与 SMR 同 transform，PhysX 世界包围盒正确）。勿用 SMR.bounds：GI 模型的它漏一层缩放
-        /// （世界 42 单位 vs 可见 0.6，×100 错误），投影恒跨相机平面→接近判定恒 false（2026-08-26 根治）。
+        /// （世界 42 单位 vs 可见 0.6，×100 错误），投影恒跨相机平面→接近判定恒 false。
         /// 碰撞体未就绪时返回 false。</summary>
         public bool TryGetHitWorldBounds(out Bounds bounds)
         {
@@ -135,7 +135,7 @@ namespace GIC.Pet
         }
 
         /// <summary>取本体蒙皮渲染器（排除影子壳 _DropShadow/PaimonShadow 层）——static 供行为层
-        /// 等非宿主继承链共用（旧版 protected 实例方法逼得行为层复制了一份过滤循环，2026-08-31 收拢）</summary>
+        /// 等非宿主继承链共用（static 供行为层直接调用）</summary>
         public static SkinnedMeshRenderer FindBodyRenderer(Transform root)
         {
             var shadowLayer = LayerMask.NameToLayer("PaimonShadow");
@@ -181,7 +181,7 @@ namespace GIC.Pet
             hitMeshCollider.sharedMesh = bakedMesh;
         }
 
-        /// <summary>一次性补烘（2026-08-27 终案）：周期性重烘全删——交互期（动作/拖拽）姿势变了，
+        /// <summary>一次性补烘：不做周期性重烘——交互期（动作/拖拽）姿势变了，
         /// 解除+宽限期到后补烘一次；快速连续交互不断顺延（碰撞体保持旧壳，±2-3° 姿态差=几像素无损）。
         /// 启动时 建命中代理 已烘一次。</summary>
         protected void RebakeHitMeshFrame()
@@ -217,7 +217,7 @@ namespace GIC.Pet
             if (include位置) _dragBaseRootPos = paimonRoot.position;
         }
 
-        /// <summary>拎起姿势角平滑+根旋转应用（桌面版 应用物理帧 的旋转部分与游戏内版同一段，2026-08-28 合一）：
+        /// <summary>拎起姿势角平滑+根旋转应用（桌面版 应用物理帧 的旋转部分与游戏内版同一段，两形态共用）：
         /// 拖拽期→拎起横躺角/拎起转身角，收尾期→0 平滑归零；+挣扎摆/扭（绕骨盆枢轴）；
         /// 旋转后补偿根平移把骨盆钉回旋转前世界位（动画微动保留，仅抵消旋转带来的位移）。</summary>
         protected void LiftPoseAngleFrame(bool isDragging)
@@ -242,7 +242,7 @@ namespace GIC.Pet
         /// <summary>四肢摆动叠加（Animation 每帧重写骨骼姿势后在其上叠加一次，不累积）：
         /// 物理组件输出的摆动角以世界 Z 轴（屏幕平面法线）旋转叠加到四肢根骨（肩/大腿）。
         /// **Transform.rotation 就是世界旋转**（localRotation 才是父系量）——直接前置乘 AngleAxis 即正确，
-        /// 勿做父系共轭换算（曾致左右手反向摆）。交互结束后停止应用，动画自然覆盖残留。
+        /// 勿做父系共轭换算（否则左右手反向摆）。交互结束后停止应用，动画自然覆盖残留。
         /// 由子类 LateUpdate 调用。</summary>
         protected void LimbSwingApplyFrame()
         {
@@ -293,7 +293,7 @@ namespace GIC.Pet
             paimonRoot.localScale = new Vector3(s, s, s);
         }
 
-        // ---- 点击手势共用层（2026-09-01 下沉：三连击切换形态 + 单击立即开对话——两形态同语义，
+        // ---- 点击手势共用层（三连击切换形态 + 单击立即开对话——两形态同语义，
         //      连击计次/窗口/聊天收起判定一处维护防漂移；宿主差异只剩输入源与触发动作） ----
 
         protected const float ClickChainWindow = 0.4f; // 三连击间隔窗（秒）
@@ -319,15 +319,15 @@ namespace GIC.Pet
         /// 输入条、第 3 击将触发切换）不收起；其余（点外部 / 超窗点模型=收起意图）收起。</summary>
         protected bool ShouldCloseChatOnClick(bool modelHit) => !modelHit || _clickCount < 2;
 
-        // ---- 对话装配（2026-08-31 批 5 下沉：两宿主 WireChat/WireReactionChannel 整段重复收拢） ----
+        // ---- 对话装配（两宿主共用 WireChat/WireReactionChannel） ----
 
         protected PetBehaviorController behaviorCtrl;                       // 行为层（聊天动作回调/反应通道用；两宿主各自在 Start/Awake 缓存）
         protected Chat.PetChatUIController _chatUI;                         // 聊天 UI 组件（未挂/接线失败=null）
 
         /// <summary>对话装配共用主体：查组件 → 建画布（宿主差异）→ WireHost → 锚点/工具注册 → 反应通道。
-        /// Canvas 由宿主直传不挪物体（2026-08-29 修单击 NRE：组件挂 prefab 根时 SetParent 挪根=循环父子被拒）。
+        /// Canvas 由宿主直传不挪物体（组件挂 prefab 根时 SetParent 挪根=循环父子被拒，会致单击 NRE）。
         /// 聊天是可选功能：任一环节失败只禁用聊天组件，绝不上抛（Awake/Start 异常会禁用整个宿主组件
-        /// → Update 全停=点不了拖不动，2026-08-29 事故防泄漏结构——全 try-catch）。</summary>
+        /// → Update 全停=点不了拖不动——防泄漏结构全 try-catch）。</summary>
         protected void WireChat()
         {
             _chatUI = GetComponentInChildren<Chat.PetChatUIController>(true);
@@ -339,7 +339,7 @@ namespace GIC.Pet
                 _chatUI.WireHost(canvas);
                 _chatUI.headAnchorProvider = ChatHeadAnchor;
                 _chatUI.footAnchorProvider = ChatFootAnchor;
-                _chatUI.visibleBoundsProvider = ChatVisibleBounds; // 桌面边缘自适应（2026-09-12）：默认画布即边界；桌面重写为屏幕工作区映射
+                _chatUI.visibleBoundsProvider = ChatVisibleBounds; // 桌面边缘自适应：默认画布即边界；桌面重写为屏幕工作区映射
             }
             catch (System.Exception e)
             {
@@ -350,7 +350,7 @@ namespace GIC.Pet
             }
             RegisterChatTools();
             WireReactionChannel();
-            WireVoice(); // 语音说话层（2026-09-16）：流式增量→逐句 TTS→播放；模式默认关闭
+            WireVoice(); // 语音说话层：流式增量→逐句 TTS→播放；模式默认关闭
             Debug.Log($"{logTag} 对话已接线（单击派蒙开输入条）");
         }
 
@@ -360,7 +360,7 @@ namespace GIC.Pet
         protected abstract Vector2 ChatHeadAnchor();
         /// <summary>脚锚点（输入条挂模型脚底下方用，宿主差异同上）</summary>
         protected abstract Vector2 ChatFootAnchor();
-        /// <summary>聊天可见边界（宿主差异，2026-09-12 桌面边缘自适应）：返回"屏幕真正可用矩形"映射到
+        /// <summary>聊天可见边界（宿主差异，桌面边缘自适应）：返回"屏幕真正可用矩形"映射到
         /// 画布坐标系（与锚点/anchoredPosition 同空间）。默认=画布自身（游戏内全屏画布天然正确）；
         /// 桌面画布=贴身小窗跟派蒙移动，须用 Win32 把屏幕工作区映射进画布坐标——派蒙贴屏边时
         /// 输入条/气泡的避让判定才感知得到屏幕边缘。</summary>
@@ -370,7 +370,7 @@ namespace GIC.Pet
         protected abstract string ExecuteChatTool(string toolName, string toolArgsJson);
 
         /// <summary>Intent 工具表注册（两形态同表：记忆/情绪动作/知识检索 + run_command 游戏指令统一入口——
-        /// 2026-09-13 四个游戏态工具合并为 CommandSystem 指令，docs/19 §6.5.4）。注册失败只少工具不影响聊天（防泄漏结构同上）。</summary>
+        /// 游戏态工具由 CommandSystem 指令统一承载，docs/19 §6.5.4）。注册失败只少工具不影响聊天（防泄漏结构同上）。</summary>
         void RegisterChatTools()
         {
             try
@@ -424,7 +424,7 @@ namespace GIC.Pet
             if (urp != null) urp.renderPostProcessing = false;
         }
 
-        // ---- 语音说话层装配（2026-09-16，docs/19 §6.5.11） ----
+        // ---- 语音说话层装配（docs/19 §6.5.11） ----
 
         /// <summary>语音装配：说话层组件运行时挂本物体（零 prefab 依赖）→ 订阅聊天流式增量 +
         /// 反应兜底钩子（兜底文案也念）→ 宿主差异的 AudioListener 兜底。独立 try-catch 防泄漏
@@ -451,7 +451,7 @@ namespace GIC.Pet
         }
 
         /// <summary>AudioListener 兜底（宿主差异）：默认空操作——游戏内形态主场景恒有 Listener；
-        /// 桌面形态场景无任何音频设施（2026-09-16 实证：PaimonPet.unity 无 Listener，整个进程哑），
+        /// 桌面形态场景无任何音频设施（PaimonPet.unity 无 Listener，整个进程哑），
         /// 覆写为缺则补挂相机上。</summary>
         protected virtual void EnsureAudioListener() { }
     }

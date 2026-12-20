@@ -1,4 +1,4 @@
-// BoxShadow.cs - 按钮软阴影（仿 CSS box-shadow，docs/17 §5.5 / docs/18 决策六十二）
+// BoxShadow.cs - 按钮软阴影（仿 CSS box-shadow，docs/17 §5.5 / ）
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,7 +11,7 @@ namespace GIC.UI
     /// 把本 Graphic 的 mesh 复制 K 份（Vogel 螺旋均匀采样 + 高斯核权重分解每份 alpha），
     /// 画家算法排在原图顶点之前——零新增 draw call，阴影自动跟随任意 sprite 形状
     /// （九宫/圆形/异形通用，无需任何阴影素材）。浓度语义：底缘可见峰值（屏幕感知值）
-    /// = 阴影颜色.a（Gamma 含 URP Linear→sRGB 编码补偿，2026-10-11 渲染探针定标）。
+    /// = 阴影颜色.a（Gamma 含 URP Linear→sRGB 编码补偿，按渲染探针定标）。
     /// 成本：顶点数 = 原图 × (模糊层数+1)；层数越多越柔。按下变色时阴影随整体 tint
     /// （渲染器级乘法，预期行为）；视口 Mask 会裁掉出界阴影（同网页 overflow:hidden）。
     /// 模糊层数&lt;2 或模糊半径=0 时退化为 ugui Shadow 同款单份硬投影。
@@ -29,7 +29,7 @@ namespace GIC.UI
 
         private const float GoldenAngle = 2.39996323f; // 黄金角（弧度）
         // 底缘峰值浓度校准（含 URP Linear 管线 sRGB 编码补偿：线性域混合后感知浓度≈设计值×0.46，
-        // 2026-10-11 渲染探针实测 0.153 设计→0.075 实测逐位吻合，故按 1-(1-A)^2.2 补偿）
+        // 渲染探针标定 0.153 设计→0.075 逐位吻合，故按 1-(1-A)^2.2 补偿）
         private const float Gamma = 2.7f;
         private const float MaxParam = 600f;
 

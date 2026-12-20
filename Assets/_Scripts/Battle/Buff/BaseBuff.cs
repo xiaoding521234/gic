@@ -7,7 +7,7 @@ namespace GIC.Battle
 
     /// <summary>
     /// Buff 基类（B2 实体化，docs/22 §10）。
-    /// 计时（docs/04 §4.4 原回合制口径，2026-11-09 秒化）：只在每次秒拍结束时计数减一，上 buff 的当秒拍结束即减——
+    /// 计时（docs/04 §4.4 秒口径）：只在每次秒拍结束时计数减一，上 buff 的当秒拍结束即减——
     /// 现实秒计时（连携窗等）只走执行阶段时轴，与本类无关。
     /// 效果拍效果按**注册序**结算（docs/22 §2）：ApplicationIndex 由 BattleSimState 分配。
     /// </summary>
@@ -24,7 +24,7 @@ namespace GIC.Battle
         public GIC.Data.BuffConfig Config;
 
         /// <summary>来源技能 id（SkillName 枚举值；0=无来源技能——反应类 Buff/登场被动兜底）。
-        /// 客户端头顶 Buff 图标消费（2026-10-06 拍板「buff 图标用来源技能图标」）：随快照
+        /// 客户端头顶 Buff 图标消费（「buff 图标用来源技能图标」）：随快照
         /// BuffState.sourceSkillId 透传；允许换源的合并规则须同时更新施加者和技能 ID。</summary>
         public int SourceSkillId;
 
@@ -79,7 +79,7 @@ namespace GIC.Battle
 
         /// <summary>
         /// 同类重复施加的合并规则。默认 = 时长累加 + 级别取大
-        /// （与燃烧"被附着草延长 3 秒 × 层数"同构，docs/06；B4 反应批次按需覆写）。
+        /// （与燃烧"被附着草延长 3 秒 × 层数"同构，docs/06；反应类 Buff 按需覆写）。
         /// </summary>
         public virtual void Merge(BaseBuff newer)
         {
@@ -87,7 +87,7 @@ namespace GIC.Battle
             Level = Mathf.Max(Level, newer.Level);
         }
 
-        // ==================== 数值基准/几何原语（2026-10-02 执行阶段复审收口） ====================
+        // ==================== 数值基准/几何原语 ====================
         // 光环/DoT 族 OnEffectBeat 的样板件单源——Burn/歌声之环/寒冰之棱三处逐字重复的
         // 施加者回落与 id 推导收拢；新光环/DoT Buff（火环/岩环等）落地时勿再手抄。
 

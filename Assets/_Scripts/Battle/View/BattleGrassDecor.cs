@@ -9,23 +9,23 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// 战场草簇装饰层（2026-09-27 地形批次）：AI 生成草簇贴图按立牌同款朝向（billboard yaw + 绕底边后倾）
+    /// 战场草簇装饰层：AI 生成草簇贴图按立牌同款朝向（billboard yaw + 绕底边后倾）
     /// 随机铺满草地格，合并单 Mesh（submesh=贴图变体，材质=GIC/Battle/GrassSway 顶点摆动、根部锚定）。
-    /// 旧方案（TileGrass mesh 烘焙的交叉面草簇 submesh）已退役为空。
+    /// 草簇不使用 TileGrass mesh 烘焙交叉面，全部由本层合并生成。
     /// 纯视觉装饰：Host 判定/拾取均不感知（与水面波浪视觉件同口径）。
     /// </summary>
     public class BattleGrassDecor : MonoBehaviour
     {
-        /// <summary>本层合并 mesh（OnDestroy 显式销毁——Destroy 物体不销 mesh，§63① mesh 条款，2026-09-28 批6）</summary>
+        /// <summary>本层合并 mesh（OnDestroy 显式销毁——Destroy 物体不销 mesh，§63① mesh 条款）</summary>
         private Mesh _mesh;
 
-        /// <summary>变体材质缓存（#1 审查批：Rebuild 复用——Build 时解析一次，材质数组不再逐次 ToArray）</summary>
+        /// <summary>变体材质缓存（Rebuild 复用——Build 时解析一次，材质数组不逐次 ToArray）</summary>
         private Material[] _mats;
 
-        // ==================== 地面贴花子层（碎石/泥土；2026-11-10 画面增强批 A 组） ====================
+        // ==================== 地面贴花子层（碎石/泥土） ====================
         // 与草簇同组件同生命周期：BattleBoard.BuildGrassDecor / BattleFog.RebuildGrassDecor 两处
         // 既有接线自动覆盖贴花的迷雾过滤与重建，无需新增消费方。贴花=平贴地表的小 Quad（顶视图贴图），
-        // cutout 写深度（与摩拉堆同族）——与水面/雾面/立牌的遮挡由 Z-buffer 承担，不再手排层序。
+        // cutout 写深度（与摩拉堆同族）——与水面/雾面/立牌的遮挡由 Z-buffer 承担，无需手排层序。
 
         /// <summary>贴花合并 mesh（OnDestroy 显式销毁）</summary>
         private Mesh _decalMesh;
@@ -53,7 +53,7 @@ namespace GIC.Battle
 
         /// <summary>构建草簇层（挂 Tiles 根下；建盘 Build 清空重建时随 Tiles 一并销毁=幂等）。
         /// cam=null 时朝向兜底正北（编辑器侧建盘断言无相机的场景）。
-        /// includeCell（迷雾批 2026-10-17）：null=全图；返回 false 的格不产出草簇（任务迷雾未探索格
+        /// includeCell：null=全图；返回 false 的格不产出草簇（任务迷雾未探索格
         /// ——草尖穿混沌盖漏地形）。**固定种子+rng 恒消耗**：随机数按全图逐格逐簇固定序消耗、
         /// include 只裁产出不裁消耗——任意探索态重建下已探索格的草簇布局逐位稳定（揭一格其余草不挪窝）。</summary>
         public static BattleGrassDecor Build(Transform parent, BattleMapData map, BattleBoard board,
@@ -118,10 +118,10 @@ namespace GIC.Battle
             return decor;
         }
 
-        /// <summary>探索态过滤重建（#1 审查批 mesh 复用：迷雾 ApplyFogChanges 高频调用的
-        /// BattleBoard.RebuildGrassDecor 改走本口——Clear+回填既有 mesh/材质，不再 Destroy/new
+        /// <summary>探索态过滤重建（mesh 复用：迷雾 ApplyFogChanges 高频调用的
+        /// BattleBoard.RebuildGrassDecor 走本口——Clear+回填既有 mesh/材质，不 Destroy/new
         /// 整层；几何构建与 Build 同源同种子=已探索格布局逐位稳定）。全过滤=mesh 清空+物体失活
-        /// （再次揭格自动复活）——与旧「Build 返回 null 下次重建」观感等价</summary>
+        /// （再次揭格自动复活）——与「Build 返回 null 下次重建」观感等价</summary>
         public void Rebuild(BattleMapData map, BattleBoard board, TileVisualsConfig config, Camera cam,
             System.Func<int, int, bool> includeCell = null)
         {
@@ -172,7 +172,7 @@ namespace GIC.Battle
             mesh.RecalculateBounds();
         }
 
-        // ==================== 地面贴花（碎石/泥土；2026-11-10 画面增强批 A 组） ====================
+        // ==================== 地面贴花（碎石/泥土） ====================
 
         /// <summary>收集贴花贴图（碎石在前、泥土在后；变体索引分段语义由 pebbleCount 承载）</summary>
         private static void CollectDecalTextures(TileVisualsConfig config, out Texture2D[] textures, out int pebbleCount)
@@ -338,8 +338,8 @@ namespace GIC.Battle
                 aspects[v] = tex != null && tex.height > 0 ? (float)tex.width / tex.height : 1f;
             }
 
-            // 固定种子（迷雾批 2026-10-17）：重建确定性——探索态过滤重建（Rebuild）下
-            // 已探索格草簇布局稳定；代价=全图草簇布局相对旧版（无种子）变化一次，纯装饰可接受
+            // 固定种子：重建确定性——探索态过滤重建（Rebuild）下
+            // 已探索格草簇布局稳定；纯装饰布局不要求与无种子版本一致
             var rng = new System.Random(20260927);
 
             for (int y = 0; y < map.height; y++)
@@ -351,7 +351,7 @@ namespace GIC.Battle
 
                     float surfaceY = board.GetSurfaceHeight(new BattleCell(x, y)) + 0.008f; // 根部微抬防与格面 z-fight
                     int count = minCount >= maxCount ? minCount : rng.Next(minCount, maxCount + 1);
-                    // 迷雾批：rng 恒消耗（count 与逐簇参数含 yaw 照常抽取）、include 只裁产出——
+                    // rng 恒消耗（count 与逐簇参数含 yaw 照常抽取）、include 只裁产出——
                     // 探索态重建不挪已探索格的草窝；includeCell=null（无雾/对战迷雾）=全产出
                     bool emit = includeCell == null || includeCell(x, y);
                     for (int i = 0; i < count; i++)

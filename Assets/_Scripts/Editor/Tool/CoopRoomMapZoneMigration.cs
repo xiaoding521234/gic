@@ -1,4 +1,4 @@
-// CoopRoomMapZoneMigration.cs - 联机批出生区重键迁移（2026-10-11）
+// CoopRoomMapZoneMigration.cs - 联机批出生区重键迁移
 // ①SpawnZone.playerId（字符串"P1/P2"写死两方）→ zoneIndex（出生区序号 1 起）；
 // ②FirstMap 出生区 2→4（四角 (2,2)/(12,2)/(2,12)/(12,12)——RA2 式多点，2v2 结构位）。
 // 幂等：目标形态（4 区/序号 1..4/四角中心）已成立即跳过。一次性迁移工具，保留备查。

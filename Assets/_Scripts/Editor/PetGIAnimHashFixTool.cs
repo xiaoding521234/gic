@@ -9,7 +9,7 @@ using UnityEngine;
 namespace GIC.Editor
 {
     /// <summary>
-    /// GI 原始动画哈希路径修复（2026-08-25，docs/19 §2.2 落地记录）：
+    /// GI 原始动画哈希路径修复（docs/19 §2.2）：
     /// AssetStudio 导出的 199 条 GI 原始 .anim 中，辅助骨（+EarB 王冠/+HairS 头发/+AmiceB 披风链/
     /// CloakRoot/部分手指骨）曲线的 path 是未解析哈希字面量 "path_&lt;CRC32(骨完整路径)&gt;"
     /// ——场景里不存在该名字的节点，Animation 按路径逐字绑定 → 这些骨全程冻在绑定姿势
@@ -18,9 +18,9 @@ namespace GIC.Editor
     /// （m_RotationCurves/m_PositionCurves/m_ScaleCurves 三段；m_ClipBindingConstant 纯数字哈希
     /// 表是 Unity 派生数据，导入时自动重建，不动）。幂等：修过的文件无 path_ 匹配自然跳过。
     /// 方案B重定向管线（PaimonRetargetPipeline v23）在转出 MMD clip 时已做同样的还原，
-    /// 本工具补齐"GI 原始 clip 零重定向直读"路线（2026-08-24 场景切官方模型后唯一在播路线）。
+    /// 本工具补齐"GI 原始 clip 零重定向直读"路线（场景切官方模型后唯一在播路线）。
     /// CRC 算法与管线 v23 完全一致（标准 CRC32/IEEE，UTF-16 低位字节）。
-    /// 性能红线（2026-08-25 首跑 330s 超时实证）：199×20MB 大文件禁止 text.Split('\n')
+    /// 性能红线（首跑 330s 超时实测）：199×20MB 大文件禁止 text.Split('\n')
     /// （500k 行数组分配+GC 风暴）——用指针式行迭代 + "path:" IndexOf 预筛，全流程单次 ReadAllText 复用。
     /// </summary>
     public static class PetGIAnimHashFixTool
@@ -103,7 +103,7 @@ namespace GIC.Editor
                     int nl = text.IndexOf('\n', pos);
                     int end = nl < 0 ? len : nl;
                     // 快速预筛：绝大多数行是 keyframe 数字行。放行两类：含 "path:" 的行、
-                    // 顶级段头行（"  m_XXX:"——本身不含 "path:"，漏放行会导致 section 永远为空，首版实证）
+                    // 顶级段头行（"  m_XXX:"——本身不含 "path:"，漏放行会导致 section 永远为空）
                     int rawLen = end - pos;
                     if (rawLen < 300 && (rawLen > 5
                         ? (text.IndexOf("path:", pos, rawLen, System.StringComparison.Ordinal) >= 0

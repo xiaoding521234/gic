@@ -7,15 +7,14 @@ namespace GIC.Framework
     /// <summary>
     /// 手势中枢（docs/24 §3）——指针手势系统中心：PointerInputPump 事件流 → 三门 → surface 识别器，
     /// 并执行 first-accept-wins 仲裁（宣胜者独占，同面其余识别器 ForceFail；双指起手 → 单指识别器
-    /// ForceCancel——Map/桌宠"双指取代单指"现有语义）。UI 命中门在此唯一实现（收编原三份
-    /// IsPointerOverUI，docs/24 §1.1-2）。
+    /// ForceCancel——Map/桌宠"双指替代单指"语义）。UI 命中门在此唯一实现（docs/24 §1.1-2）。
     /// [Component] 注册于 Wargame managers 管线（InputManager 之后，docs/24 §7 驱动点）；
     /// 桌面宠物进程跳过 Wargame 组合根 → 天然无 hub（Win32 路线独立是架构必然，docs/24 §3）。
     /// </summary>
     [Component]
     public class GestureHub : IWargameManager
     {
-        /// <summary>指针序列绑定（Flutter hit 模型：按下时定归属面，序列内不再改判——"按下在模型上、甩出模型仍抓"的桌宠语义）</summary>
+        /// <summary>指针序列绑定（Flutter hit 模型：按下时定归属面，序列内改判——"按下在模型上、甩出模型仍抓"的桌宠语义）</summary>
         private sealed class PointerBinding
         {
             public IGestureSurface Surface;
@@ -41,7 +40,7 @@ namespace GIC.Framework
         /// <summary>
         /// 任意指针按下（门2 UI 门**之前**触发——含按在 UI 上的按下）。
         /// 消费方"抓停"类语义用（Map：任何按下都掐断惯性滑行，含按在按钮上）；
-        /// 也是 WaitForAnyTap（docs/24 P3）的指针侧入口。
+        /// 也是 WaitForAnyTap（docs/24）的指针侧入口。
         /// </summary>
         public event System.Action<PointerEvent> AnyPointerBegan;
 
@@ -155,9 +154,9 @@ namespace GIC.Framework
                     _bindings[e.Id] = new PointerBinding { Surface = surface, Kind = e.Kind, LastPos = e.Position };
                     if (secondTouch)
                     {
-                        // 双指起手取代单指（先于识别器收事件——Map L292/桌宠 L636 现语义）。
+                        // 双指起手替代单指（先于识别器收事件——Map/桌宠语义）。
                         // 取消后的单指识别器不得被同帧第二指 Began 复活——Immediate 拖拽会把第二指当全新
-                        // 序列重新宣胜并挤掉等第二指的捏合（手机端两指缩放全灭根因，2026-10-04）：
+                        // 序列重新宣胜并挤掉等第二指的捏合（手机端两指缩放全灭根因）：
                         // 第二指 Began 只喂多指识别器；其后续 Moved/Ended 走全量投递（Idle 单指识别器对陌生指针自然忽略）
                         CancelSinglePointerGestures(surface);
                         DeliverToMultiPointer(surface, e);
@@ -195,7 +194,7 @@ namespace GIC.Framework
         }
 
         /// <summary>第二指 Began 的定向投递：只喂 MaxPointers≥2 的识别器（捏合等晋升型手势）。
-        /// 单指识别器刚被「双指取代单指」取消，若同帧收到该 Began 会把第二指当全新序列重新起手
+        /// 单指识别器刚被「双指替代单指」取消，若同帧收到该 Began 会把第二指当全新序列重新起手
         /// （Immediate 拖拽重新宣胜并挤掉捏合——手机端捏合失效根因）。第二指的后续事件仍走全量投递。</summary>
         private static void DeliverToMultiPointer(IGestureSurface surface, in PointerEvent e)
         {
@@ -216,7 +215,7 @@ namespace GIC.Framework
                 for (int r = 0; r < list.Count; r++)
                 {
                     if (list[r] == winner) continue;
-                    // 单指宣胜不挤多指识别器：捏合可能还在等第二指（多指晋升路径由 hub「双指取代单指」
+                    // 单指宣胜不挤多指识别器：捏合可能还在等第二指（多指晋升路径由 hub「双指替代单指」
                     // 规则专管，不参与单指间 first-accept-wins）——否则识别器列表顺序会隐性决定捏合存亡
                     if (winner.MaxPointers < 2 && list[r].MaxPointers >= 2) continue;
                     list[r].ForceFail();
@@ -232,7 +231,7 @@ namespace GIC.Framework
             return false;
         }
 
-        /// <summary>双指起手取代单指：取消该面全部单指识别器（拖拽/长按/连击——Map L292、桌宠 L636 现语义）</summary>
+        /// <summary>双指起手替代单指：取消该面全部单指识别器（拖拽/长按/连击——Map/桌宠语义）</summary>
         private static void CancelSinglePointerGestures(IGestureSurface surface)
         {
             var list = surface.Recognizers;
@@ -249,11 +248,11 @@ namespace GIC.Framework
             return false;
         }
 
-        // ── UI 命中门（原三份 IsPointerOverUI 的唯一实现，docs/24 §1.1-2）──
+        // ── UI 命中门（IsPointerOverUI 的唯一实现，docs/24 §1.1-2）──
 
         /// <summary>
-        /// Began 帧 UI 命中：单指=id 式（Began 帧可靠，Map L462 实证）；双指=位置式兼查既有指
-        /// （id 式对非 Began 帧的触摸不可靠——Unity 已知行为，第二指落下时第一指已不在 Began 帧，Map L470 实证）。
+        /// Began 帧 UI 命中：单指=id 式（Began 帧可靠）；双指=位置式兼查既有指
+        /// （id 式对非 Began 帧的触摸不可靠——Unity 已知行为，第二指落下时第一指已不在 Began 帧）。
         /// </summary>
         private bool IsPointerOverUI(in PointerEvent e, bool secondTouch)
         {

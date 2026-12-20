@@ -4,11 +4,11 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 动作切换惯性化层（2026-08-27）——Gears of War 4 惯性化算法（GDC 2018 "Inertialization:
+    /// 动作切换惯性化层——Gears of War 4 惯性化算法（GDC 2018 "Inertialization:
     /// High-Performance Animation Transitions"，UE5 内置 Inertialization 节点同源）的移植，
     /// 数学直译自 portalmk2/InertializationForUnity（GoW SIGGRAPH 2017 supplemental 论文实现）。
     ///
-    /// 替代 CrossFade 的动机（旧方案三个结构性缺陷，2026-08-24 实测顿挫全在过渡层）：
+    /// 替代 CrossFade 的动机（CrossFade 的三个结构性缺陷，顿挫全在过渡层）：
     ///   ① 线性权重混合仅 C0 连续——切换瞬间姿态速度跳变、收尾急停，读作"一顿一顿"；
     ///   ② 双 clip 逐帧求值加权平均——大姿态差过渡读作"浆糊"（四肢半路姿势+位置平均塌陷），
     ///     且过渡期动画求值成本翻倍；
@@ -17,14 +17,12 @@ namespace GIC.Pet
     /// 记为后处理项，五次多项式（位置/速度/加速度在 t=tf 处全零=C2 连续）平滑归零——
     /// 姿态从当前可见姿势带着速度连续滑入新动作，任何切点/打断点都丝滑。
     ///
-    /// 窗口形态（2026-08-27 夜定案=固定系数多项式，GoW 论文原始形态）：Trigger 后首个
+    /// 窗口形态（固定系数多项式，GoW 论文原始形态）：Trigger 后首个
     /// LateUpdate（此时动画已采样新 clip 首帧=target）一次性捕获每骨偏移 x0 与初速度 v0
     /// （含起步拉引），窗口内按流逝时间 t 求值 x(t)=五次(x0,v0,tf,t)——系数全程恒定。
-    /// 演化：v1 每帧重解（tf=剩余时间）→ 停顿（v0≈0 起步平台期）+ 尾段 tf→0 刚度爆炸急收；
-    /// v2 每帧重解+每帧重注拉引 → 复利加速（0.6s 窗口 0.2s 耗尽、峰值 10.8°/帧，用户目检
-    /// "仿佛瞬移"实证）。固定系数版：起步即刻有运动（拉引一次性烘进 v0）、匀速推进、C2
+    /// 固定系数版：起步即刻有运动（拉引一次性烘进 v0）、匀速推进、C2
     /// 收尾——三项俱备，且中途打断=从当前输出重新捕获，天然无缝。
-    /// 幅度自适应拉引（2026-08-27 目检"大姿态切换像瞬移"后补）：拉引初速度∝偏移量，全额 2.5 下
+    /// 幅度自适应拉引（消除"大姿态切换像瞬移"）：拉引初速度∝偏移量，全额 2.5 下
     /// 80° 偏移起步 340°/s、前 0.1s 冲掉 37%——大姿态差被抢跑式吞噬读作瞬移，小偏移却因运动量小
     /// 看不出问题（"一些瞬移一些正常"的成因）。修正=偏移 <10° 全额拉引（保平台期疗效）、
     /// ≥60° 退到 30%（大姿态差摊满窗口成平滑曲线），见 拉引倍率()。
@@ -47,7 +45,7 @@ namespace GIC.Pet
         [Range(0f, 5f)]
         [InspectorName("起步拉引系数")]
         [SerializeField] private float pullCoef = 2.5f;
-        [Tooltip("幅度自适应拉引（2026-08-27 目检\"大姿态切换像瞬移\"根治）：骨偏移角低于此值用全额拉引——小姿态切换靠全额快起步治平台期")]
+        [Tooltip("幅度自适应拉引（消除\"大姿态切换像瞬移\"）：骨偏移角低于此值用全额拉引——小姿态切换靠全额快起步治平台期")]
         [Range(0f, 90f)]
         [InspectorName("拉引全额偏移度")]
         [SerializeField] private float pullFullOffset = 10f;
@@ -59,7 +57,7 @@ namespace GIC.Pet
         [Range(0f, 1f)]
         [InspectorName("拉引最低倍率")]
         [SerializeField] private float pullMinRatio = 0.3f;
-        [Tooltip("大偏移窗口秒（2026-08-27 二轮根治\"所有切换可见停顿\"）：骨偏移达到衰减参考度时，该骨过渡窗口收缩到此时长——大姿态差本就该快切（原神级 ~0.3s），实测抓起/松手偏移 86-94°，0.6s 慢窗读作\"悬一下才沉下去\"=停顿感；小偏移保持 动作过渡秒 慢混。")]
+        [Tooltip("大偏移窗口秒（消除\"所有切换可见停顿\"）：骨偏移达到衰减参考度时，该骨过渡窗口收缩到此时长——大姿态差本就该快切（原神级 ~0.3s），实测抓起/松手偏移 86-94°，0.6s 慢窗读作\"悬一下才沉下去\"=停顿感；小偏移保持 动作过渡秒 慢混。")]
         [Range(0.1f, 1f)]
         [InspectorName("大偏移窗口秒")]
         [SerializeField] private float largeOffsetWinSec = 0.3f;
@@ -81,11 +79,11 @@ namespace GIC.Pet
         private bool[] _active;             // 该骨偏移是否值得惯性化（微小偏移跳过=纯跟动画）
         private float[] _rotTf, _posTf; // 每骨窗口时长（幅度自适应：大偏移收缩到 大偏移窗口秒，≤本次时长）
 
-        // 诊断（2026-08-27 "所有切换可见停顿"定位）：每次捕获输出一行偏移/速度统计 +
+        // 诊断（定位切换停顿）：每次捕获输出一行偏移/速度统计 +
         // 最大偏移骨的闭式衰减采样（剩余@0.1/0.2/0.3s）——从 Player.log 直接读出
-        // 每次切换的"慢起步/反向起步/窗口过慢"客观形态，不再盲猜。
-        // 2026-08-28 起仅桌宠进程打印（PetMode.Enabled）：同一组件随 prefab 跑进主游戏进程
-        // （游戏内派蒙形态）后，每次动作切换两行日志刷主游戏控制台（Debug.Log 在 Editor 带
+        // 每次切换的"慢起步/反向起步/窗口过慢"客观形态，避免盲猜。
+        // 仅桌宠进程打印（PetMode.Enabled）：同一组件随 prefab 跑进主游戏进程
+        // （游戏内派蒙形态）后，每次动作切换两行日志会刷主游戏控制台（Debug.Log 在 Editor 带
         // 堆栈提取，量大时拖慢编辑器；构建版写 Player.log）。桌宠进程诊断方法论不变。
         [Tooltip("打印惯性化捕获诊断（每次动作切换一行：最大骨偏移/捕获速度方向统计/衰减曲线采样）——切换手感问题定位用，平时关。仅桌宠进程生效")]
         [InspectorName("打印诊断")]
@@ -200,7 +198,7 @@ namespace GIC.Pet
                     _posV0[i] = vCap - x0 * (pullCoef / tf);
                     _active[i] = true;
                 }
-                else { _posX0[i] = 0f; _posV0[i] = 0f; } // 通道未激活必须清零（x0 与 v0 都要）：输出层对 active 骨两通道都求值，残留旧捕获系数=幽灵位置跳变（2026-10-11 陈旧系数抽搐案根因）
+                else { _posX0[i] = 0f; _posV0[i] = 0f; } // 通道未激活必须清零（x0 与 v0 都要）：输出层对 active 骨两通道都求值，残留旧捕获系数=幽灵位置跳变（陈旧系数抽搐根因）
 
                 // 旋转：偏移=curr·target⁻¹ 轴角，v0=单帧实际增量 dq 在偏移轴上的投影−拉引
                 Quaternion q0 = currRot * Quaternion.Inverse(targetRot);
@@ -212,10 +210,10 @@ namespace GIC.Pet
                     float s = Mathf.Sqrt(Mathf.Max(0f, 1f - w * w));
                     Vector3 axis = new Vector3(q0.x, q0.y, q0.z) / s;
 
-                    // 速度捕获（2026-08-27 修复抽搐，骨级诊断实证）：上一帧→当前帧的实际旋转增量
+                    // 速度捕获（骨级诊断）：上一帧→当前帧的实际旋转增量
                     // dq 投影到偏移轴——有界且物理（=切换瞬间旧动画真实角速度，GoW 论文本义）。
                     // 勿改回 qn1 轴角投影 atan2：未做半球配对，四元数表示符号一翻即跳 ±2π，
-                    // 发丝链（+HairS）过渡期逐帧巨值 v0 摆动 → 90° 级抽搐（已实证）。
+                    // 发丝链（+HairS）过渡期逐帧巨值 v0 摆动 → 90° 级抽搐。
                     Quaternion dq = currRot * Quaternion.Inverse(_prevRot[i]);
                     if (dq.w < 0f) dq = new Quaternion(-dq.x, -dq.y, -dq.z, -dq.w);
                     float dw = Mathf.Clamp(dq.w, -1f, 1f);
@@ -227,8 +225,8 @@ namespace GIC.Pet
                         Vector3 dAxis = new Vector3(dq.x, dq.y, dq.z) / ds;
                         v0 = Mathf.Clamp((dAng / dt) * Mathf.Sign(Vector3.Dot(dAxis, axis)), -30f, 30f);
                     }
-                    // 幅度自适应（2026-08-27 二轮）：大偏移骨的窗口收缩到 大偏移窗口秒
-                    //（诊断实证抓起/松手 86-94° 偏移 × 0.6s 慢窗="悬一下才沉下去"停顿感；
+                    // 幅度自适应：大偏移骨的窗口收缩到 大偏移窗口秒
+                    //（诊断：抓起/松手 86-94° 偏移 × 0.6s 慢窗="悬一下才沉下去"停顿感；
                     // 大姿态差本就该 ~0.3s 快切）。拉引倍率同曲线降低，且拉引分母用收缩后的
                     // 骨窗（等效把起步速度维持在"全额拉引在慢窗下"的量级而非放大）。
                     float progress = DecayProgress(rx0);
@@ -254,7 +252,7 @@ namespace GIC.Pet
                 {
                     // 旋转通道未激活必须清零（位置通道激活时输出层仍求值本通道）：残留上一次捕获的
                     // _rotX0/_rotAxes 会让 AngleAxis(旧x0,旧轴)·target 产生幽灵旋转——Shy/Anger 播完回待机时
-                    // 躯干链/围巾骨被旧系数甩 10-34° 再衰减回来=「播完抽搐一下」根因（2026-10-11 探针实锤：
+                    // 躯干链/围巾骨被旧系数甩 10-34° 再衰减回来=「播完抽搐一下」根因（探针实锤：
                     // Shy→Standby 捕获时 Spine/Spine1/Neck 全挂上一捕获的 23.4/33.8/22.3° 旧值）
                     _rotX0[i] = 0f;
                     _rotV0[i] = 0f;

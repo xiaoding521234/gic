@@ -8,15 +8,15 @@ namespace GIC.Framework
     /// - Editor：全量输出（与引入前行为一致）
     /// - 打包：仅 Warn/Error/Exception 输出；Info 调用被编译器整体删除（含调用点字符串插值，零 GC）
     /// - 真机排查需要 Info 时：Player Settings 的 Scripting Define Symbols 加 GIC_LOG 宏重新打包
-    ///   （opt-in：忘加只是少日志，绝不会误删数据或误过滤）
+    /// （opt-in：忘加只是少日志，绝不会误删数据或误过滤）
     ///
-    /// 设计守则（旧版日志封装的常见 bug，本实现刻意规避）：
+    /// 设计守则（刻意规避的日志封装常见 bug）：
     /// 1. 不在初始化中设置 Debug.unityLogger.filterLogType 作为唯一手段 —— 见 ConfigureForRelease 注释
     /// 2. 不做运行时 if 开关 —— 那消除不了调用点的字符串插值分配；用 [Conditional] 编译期删除
     /// 3. [Conditional] 多特性为 OR 语义：UNITY_EDITOR 或 GIC_LOG 任一定义即保留
     /// 4. [Conditional] 方法只能作独立语句调用，不可作为方法组/委托传递（本项目无此用法）
     /// 5. 本文件内部必须直接调用 UnityEngine.Debug.* ——
-    ///    严禁批量替换脚本处理此文件，否则方法体变成自我调用导致 StackOverflow（2026-08-14 实际踩坑）
+    /// 严禁批量替换脚本处理此文件，否则方法体变成自我调用导致 StackOverflow（实际）
     /// </summary>
     public static class GICLog
     {

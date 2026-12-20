@@ -28,8 +28,8 @@ Shader "Hidden/GIC/PaimonShadowComposite"
             ZWrite Off
             ZTest Always
             // alpha 通道用 One Zero 直写：Blend SrcAlpha OneMinusSrcAlpha 单写法会把 alpha 同样平方
-            //（A_out = A_src×A_src，dst 起始为 0），0.45 浓度实际写入 swapchain 只剩 ~0.2——
-            // DWM 合成后影子过淡的根因（2026-08-24）。rgb 侧维持原混合（黑影两解释下视觉一致）。
+            //（A_out = A_src×A_src，dst 起始为 0），0.45 浓度实际写入 swapchain 只剩 ~0.2，
+            // 导致 DWM 合成后影子过淡。rgb 侧维持原混合（黑影两解释下视觉一致）。
             Blend SrcAlpha OneMinusSrcAlpha, One Zero
 
             CGPROGRAM

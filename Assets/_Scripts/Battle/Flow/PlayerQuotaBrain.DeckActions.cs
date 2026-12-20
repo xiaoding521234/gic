@@ -7,7 +7,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 配额脑·牌库经济行动（2026-12-20 AI 翻新）：适配循环牌库/商店区/物品/装备/炼金/角色切换延奏。
+    /// 配额脑·牌库经济行动：适配循环牌库/商店区/物品/装备/炼金/角色切换延奏。
     /// 与 PlayerQuotaBrain.cs 共用同一确定性决策循环（枚举序固定、严格大于替换、零随机 roll）。
     /// </summary>
     public partial class PlayerQuotaBrain
@@ -33,8 +33,8 @@ namespace GIC.Battle
             if (!CharacterSwitchSystem.CanSwitchTo(sim, _playerId, action.unitId)) return null;
             string activeId = sim.CharacterSwitch.ActiveFor(_playerId);
             if (string.IsNullOrEmpty(activeId) || activeId == action.unitId) return null;
-            // 2026-12-20：退场者延奏未就绪（元能不足/节流）时不自动切换——切换只为触发延奏，
-            // 落空还会白占玩家级切换节流（实机 20261220 局 T114 安柏延奏元能不足落空实证）。
+            // 退场者延奏未就绪（元能不足/节流）时不自动切换——切换只为触发延奏，
+            // 落空还会白占玩家级切换节流。
             var active = sim.GetUnit(activeId);
             if (active == null || !TryGetReadyEnso(sim, active, out _)) return null;
             _lastSwitchOutroTick = sim.CurrentTick;
@@ -384,8 +384,8 @@ namespace GIC.Battle
         // ==================== 角色切换延奏（SwitchOutroEnabled 路径） ====================
 
         /// <summary>
-        /// 新版延奏：SwitchOutroEnabled 下 Enso 改为「切换角色时由退场者对新角色触发」。
-        /// 旧号令（SkillType.Enso 的 ActionType.Skill）在该模式下不是可施放槽位，必须改走 SwitchCharacter。
+        /// SwitchOutroEnabled 下延奏由「切换角色时退场者对新角色触发」；
+        /// SkillType.Enso 的 ActionType.Skill 在该模式下不是可施放槽位，走 SwitchCharacter。
         /// 有活跃角色：评估切入每个可切换角色时退场者 Enso 的价值；
         /// 无活跃角色：评估建立活跃的准备分（为下一拍延奏铺路），避免延奏链永远不启动。
         /// </summary>
@@ -494,7 +494,7 @@ namespace GIC.Battle
             => source == HandCardSource.PurchasedFreeDeploy ? 0 : data.GetEffectiveDeployCost();
 
         /// <summary>
-        /// 可部署角色卡的最低部署费预留（2026-12-20 AI 翻新）：手牌里有可出战的角色卡（未在场/非冷却/
+        /// 可部署角色卡的最低部署费预留：手牌里有可出战的角色卡（未在场/非冷却/
         /// 非免费）时，建筑部署与商店购买必须保留这笔钱，避免前期把摩拉花光角色迟迟无法上场。
         /// </summary>
         private int DeployableRoleReserve(BattleSimState sim)

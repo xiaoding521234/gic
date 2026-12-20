@@ -5,10 +5,9 @@ using GIC.Framework;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 桌宠屏幕投影阴影（docs/19 §5.10，2026-08-24 主流方案重做）：
-    /// 2026 主流桌宠/Web 通用做法 = CSS drop-shadow / DWM 窗口阴影同款管线——
+    /// 桌宠屏幕投影阴影（docs/19 §5.10）：
+    /// 主流桌宠/Web 通用做法 = CSS drop-shadow / DWM 窗口阴影同款管线——
     /// 剪影渲到小 RT → 分离高斯模糊 → 按屏幕像素偏移合成到本体后方。
-    /// 旧"双物体法线外扩硬壳"（PaimonDropShadow.shader）只有硬边实心影，已废弃。
     ///
     /// 结构（全部运行时自建，场景只挂本组件）：
     ///   _DropShadow 影子壳（复制本体 SMR 共享骨骼，挂剪影材质，PaimonShadow 层）
@@ -31,7 +30,7 @@ namespace GIC.Pet
         [InspectorName("合成材质")]
         [SerializeField] private Material compositeTemplate;              // PaimonShadowComposite.mat（模板，运行时克隆后改参）
 
-        // 注：不能用 Shader.Find("Hidden/...") 加载内部 shader——构建期无引用会被裁剪致 null（2026-08-24 构建实测）。
+        // 注：不能用 Shader.Find("Hidden/...") 加载内部 shader——构建期无引用会被裁剪致 null（构建实测）。
 
         [Header("外观")]
         [InspectorName("阴影颜色")]
@@ -53,8 +52,8 @@ namespace GIC.Pet
 
         void Awake()
         {
-            // 影子壳可含多个 SMR（GI 壳=_DropShadow 节点下 Body+Cloak 两副本；MMD 旧壳=节点自身单 SMR）——
-            // 按 _DropShadow 节点收集全部 Renderer 逐个进阴影层；节点缺失时退回序列化引用（2026-08-25 GI 多渲染器改造）
+            // 影子壳可含多个 SMR（GI 壳=_DropShadow 节点下 Body+Cloak 两副本）——
+            // 按 _DropShadow 节点收集全部 Renderer 逐个进阴影层；节点缺失时退回序列化引用
             var shellNode = transform.Find("_DropShadow");
             Renderer[] shellRenderers;
             if (shellNode != null)
@@ -136,8 +135,8 @@ namespace GIC.Pet
 
             // 剪影 → 双向高斯 ×两轮（动画在 LateUpdate 前已结算，本帧蒙皮即最终姿势）。
             // 每轮半径=总半径×0.66：两轮方差相加 ≈ 旧单轮 9-tap 的 σ（≈0.42×总半径），模糊量/观感不变；
-            // 17-tap 细间距（radius/8）+ 二次迭代把第一轮残余台阶再抹平——旧 9-tap 间距 radius/4 的
-            // 平台状阶梯条带即"影子像多个格子"的根因（2026-08-24）
+            // 17-tap 细间距（radius/8）+ 二次迭代把残余台阶再抹平——间距过粗（radius/4）会留下
+            // 平台状阶梯条带（"影子像多个格子"）
             shadowCam.Render();
             blurMat.SetFloat("_BlurRadius", blurRadiusPx * 0.66f);
             blurMat.SetVector("_TexelSize", new Vector4(1f / rtA.width, 1f / rtA.height, 0f, 0f));

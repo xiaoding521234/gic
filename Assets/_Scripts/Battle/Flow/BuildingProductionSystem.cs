@@ -52,7 +52,7 @@ namespace GIC.Battle
                 if (config.completionGiftCards != null)
                     foreach (var card in config.completionGiftCards)
                         GrantGift(owner, data.unitName, card, ref commands);
-                // 无周期产线保留每座完工时的一次性产出；现有教堂已改为十次轮换周期。
+                // 无周期产线每座完工时各产出一次；现有教堂走十次轮换周期。
                 if (!periodic && config.stockCards != null && config.stockCards.Count > 0)
                 {
                     var eligible = EligibleOutputs(owner, data.unitName, config);

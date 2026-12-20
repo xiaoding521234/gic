@@ -8,7 +8,7 @@ namespace GIC.UI
     /// <summary>
     /// 相遇之线/纠缠之线 — 卡片抖动+发光动画（纯表现层）
     /// 业务逻辑已在 WishFlowController.PlanShot 中预计算。
-    /// 2026-09-07 拍板：纠缠之线不改变相遇的抖动发光表现（同款金色+基础强度），
+    /// ：纠缠之线不改变相遇的抖动发光表现（同款金色+基础强度），
     /// 差异化一律走"叠加"特效（瞄准期圆环风暴/暗幕等，见 WishDrawController.Effects.cs）。
     /// </summary>
     public partial class WishDrawController

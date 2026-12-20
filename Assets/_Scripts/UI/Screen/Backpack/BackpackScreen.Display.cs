@@ -84,7 +84,7 @@ namespace GIC.UI
         {
             RefreshCurrentDeckCache();
             ReleaseSpawnedCards();
-            // 清组引用（2026-09-27 SelectButton 改版返修）：卡牌归还池时 Group 置空但组的 Current 仍持旧实例——
+            // 清组引用（SelectButton 改版）：卡牌归还池时 Group 置空但组的 Current 仍持旧实例——
             // 池化复用下同实例再当第一张会命中 Select 的 Current==item no-op，初始选中彻底失效；释放列表后清 Current
             if (cardSelectionGroup != null) cardSelectionGroup.ClearSelection(false);
             if (_spawnCoroutine != null) StopCoroutine(_spawnCoroutine);
@@ -151,7 +151,7 @@ namespace GIC.UI
             scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition - delta / range);
         }
 
-        /// <summary>背包点卡查看详情时的「选中语音」（2026-11-10 用户要求）：优先 choose_high_hp，
+        /// <summary>背包点卡查看详情时的「选中语音」（用户要求）：优先 choose_high_hp，
         /// 回落 choose_low_hp / go_war；单通道播放，连点不叠音</summary>
         private void PlayUnitSelectVoice(SaveCardData cardData)
         {

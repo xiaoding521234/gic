@@ -18,10 +18,10 @@ namespace GIC.Battle
         private SkillType skillType = SkillType.Normal;
 
         // 消耗类数值不走独立字段——运行时消耗单源=SkillData.costs（统一消耗模型 C-2，docs/30；
-        // EnergyCost 参数仅描述渲染），勿在此另设字段防双源（2026-09-23 审查 Y7 清理原则延续）
+        // EnergyCost 参数仅描述渲染），勿在此另设字段防双源
         public Sprite icon;
 
-        /// <summary>时轮时间轴（B-S1；null=无时轮——技能走旧即时行为兜底）</summary>
+        /// <summary>时轮时间轴（null=无时轮——技能走即时行为兜底）</summary>
         public SkillTimelineAsset Timeline { get; private set; }
 
         public List<SkillParam> SkillParams { get; private set; }
@@ -30,7 +30,7 @@ namespace GIC.Battle
         {
             RawData = rawData;
 
-            Timeline = rawData.timeline; // 时轮（B-S1）：发射时刻/逐发间隔/投射物规格单一真源
+            Timeline = rawData.timeline; // 时轮：发射时刻/逐发间隔/投射物规格单一真源
 
             // 深拷贝参数数据
             SkillParams = new List<SkillParam>();
@@ -72,8 +72,8 @@ namespace GIC.Battle
         public abstract bool CanCast(Unit caster);
 
         /// <summary>
-        /// Host 侧结算（B4）：读片前快照、产出效应列表（BattleResolver 统一应用）——纯结算不改状态，
-        /// 附着/反应/冻结等状态修改一律以 BattleEffect 形态产出。默认空（即时交互类技能的承载 B6 另议）。
+        /// Host 侧结算：读片前快照、产出效应列表（BattleResolver 统一应用）——纯结算不改状态，
+        /// 附着/反应/冻结等状态修改一律以 BattleEffect 形态产出。默认空（即时交互类技能另行承载）。
         /// </summary>
         /// <param name="sim">Host 战场门面（位置/注册查询，勿改状态）</param>
         /// <param name="action">行动数据（direction/skillIndex/targetUnitId）</param>

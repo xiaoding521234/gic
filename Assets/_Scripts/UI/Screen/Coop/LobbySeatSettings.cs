@@ -112,7 +112,7 @@ namespace GIC.UI
         private static void CloseMenu(LocalizedDropdown field)
         {
             var menu = field.Dropdown;
-            // Hide() 会保留淡出的旧选项；切席时立即清掉，避免旧菜单编辑新席位。
+            // Hide 会保留淡出的旧选项；切席时立即清掉，避免旧菜单编辑新席位。
             if (!menu.IsExpanded) return;
             menu.enabled = false;
             menu.enabled = true;

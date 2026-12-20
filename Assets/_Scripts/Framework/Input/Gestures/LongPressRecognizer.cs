@@ -5,10 +5,10 @@ namespace GIC.Framework
 {
     /// <summary>
     /// 长按识别器（连续，Apple 语义；docs/24 §4.3/§7.6）：按下挂 deadline=GestureMetrics.LongPressTimeout；
-    /// 三取消源=①位移出 slop（deadline 前）②提前抬起 ③双指起手取代单指（hub 统一取消单指识别器）。
+    /// 三取消源=①位移出 slop（deadline 前）②提前抬起 ③双指起手替代单指（hub 统一取消单指识别器）。
     /// deadline 到 → Began 宣胜独占（hub 仲裁同面其余识别器 Failed），此后按住移动 → Changed（消费方
     /// 可只订阅 OnLongPressBegan 当离散事件用），抬起 → Ended。
-    /// P1 落地暂无消费者——B6 战斗选格/卡牌长按详情预留（docs/24 §8）。
+    /// 暂无消费者——战斗选格/卡牌长按详情预留（docs/24 §8）。
     /// </summary>
     public class LongPressRecognizer : GestureRecognizer
     {

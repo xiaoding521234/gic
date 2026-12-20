@@ -62,7 +62,7 @@ namespace GIC.Editor
         /// <summary>
         /// 读 closePetOnExit：优先读运行中容器（Boot 启动、设置改动即时生效）；
         /// Wargame 未起（直开非 Boot 场景 Play）时落盘读存档 JSON；均失败按默认值 true。
-        /// 2026-09-05 起直接反序列化真实 PlayerSaveData（分区重组后旧探针类会失配——
+        /// 直接反序列化真实 PlayerSaveData（旧探针类会失配——
         /// 复用真实类根治"探针与存档格式漂移"；只取 pet.closePetOnExit 一个字段，开销可忽略）。
         /// </summary>
         private static bool ReadClosePetOnExit()

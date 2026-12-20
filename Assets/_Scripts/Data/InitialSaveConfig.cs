@@ -6,9 +6,9 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 初始存档配置 — 新档的初始卡牌/货币/卡组数据源（2026-09-05 外置，取代旧 PlayerSaveData.InitCards 硬编码）。
+    /// 初始存档配置 — 新档的初始卡牌/货币/卡组数据源（数据外置为资产，避免硬编码）。
     /// 消费方：SaveManager.ApplyInitialData（CreateNewSave 路径）。资产：Resources/Configs/InitialSaveConfig.asset。
-    /// 每条目直接声明 unit/item + 数量 + 所属卡组——无列表顺序依赖，调条目顺序不再引发卡组错乱（旧魔法索引根除）。
+    /// 每条目直接声明 unit/item + 数量 + 所属卡组——无列表顺序依赖，调整条目顺序不会引发卡组错乱。
     /// </summary>
     [CreateAssetMenu(fileName = "InitialSaveConfig", menuName = "Game/InitialSaveConfig")]
     public class InitialSaveConfig : ScriptableObject
@@ -47,7 +47,7 @@ namespace GIC.Data
         }
 
         [Header("开发测试（仅编辑器/开发构建生效）")]
-        [Tooltip("仅 UNITY_EDITOR/DEVELOPMENT_BUILD 建档时额外发放的测试物资（AddItemCount 合并语义）；正式版编译整块剔除，正式拍板（如命运之缘新档 0/0）不受影响。只发数量不入卡组。测试物资写这里，勿写进上面的正式条目。")]
+        [Tooltip("仅 UNITY_EDITOR/DEVELOPMENT_BUILD 建档时额外发放的测试物资（AddItemCount 合并语义）；正式版编译整块剔除，正式配置（如命运之缘新档 0/0）不受影响。只发数量不入卡组。测试物资写这里，勿写进上面的正式条目。")]
         [InspectorName("开发测试物品")]
         public List<DevTestItemEntry> devTestItems = new List<DevTestItemEntry>();
 #endif

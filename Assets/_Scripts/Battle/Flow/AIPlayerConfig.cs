@@ -5,12 +5,12 @@ namespace GIC.Battle
 
 
     /// <summary>
-    /// AI 玩家注册表（AI-4 批，docs/active/42 §9.2/§11）：per AI 玩家的难度档存取——
+    /// AI 玩家注册表（docs/active/42 §9.2/§11）：per AI 玩家的难度档存取——
     /// 配额脑（Bind 时登记）与伙伴脑（DecideAll 按单位归属查询）的消费单源。
     /// 真人玩家不注册 → 门控恒全开（其自主军团=全件质量，难度只属 AI 玩家）。
     /// 生命周期：static+按玩家 ID 键控（Bind 每局重写=跨局自愈；未参战玩家残留条目无人查询=无害）。
     /// AIDifficulty 枚举=GIC.Data（房间名册/PlayerInfo 序列化层消费——SpawnPositionType 同款先例，
-    /// 2026-10-12 选择器批上移）。
+    /// 定义于 GIC.Data）。
     /// </summary>
     public static class AIPlayerConfig
     {
@@ -50,7 +50,7 @@ namespace GIC.Battle
         public static bool MistakeInjectionEnabled(AIDifficulty difficulty)
             => difficulty == AIDifficulty.Apprentice;
 
-        /// <summary>劲敌次优注入门（凌晨批议题⑥）：中档难度=「分差内取次名」——GameAIPro ch04
+        /// <summary>劲敌次优注入门：中档难度=「分差内取次名」——GameAIPro ch04
         /// hustling 三招之一「最优与次优分差&lt;20% 才选次优」的确定性实现（零 roll；分差大仍取
         /// 最优=只在接近时犯错的拟人形态；学徒轮转法独立不变）</summary>
         public static bool SecondBestInjectionEnabled(AIDifficulty difficulty)

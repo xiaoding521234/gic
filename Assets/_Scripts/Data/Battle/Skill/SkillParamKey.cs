@@ -6,7 +6,7 @@ namespace GIC.Data
 
 
     /// <summary>
-    /// 技能参数键枚举 — 替代原来的裸字符串 key
+    /// 技能参数键枚举 — 以枚举替代裸字符串 key
     /// </summary>
     public enum SkillParamKey
     {
@@ -117,11 +117,8 @@ namespace GIC.Data
         [InspectorName("伤害距离")]
         DamageDistance = 31,
 
-        // 芭芭拉命座（2026-10-15 决策七十二调换+二/三次返修：C1Radius=1命生效半径〔原 C2Radius 改名——
-        // 键名随生效层，枚举值 33 不变零资产迁移〕；C1EnergyGain=32 退役占位——显示名回归历史语义
-        // 「1命元能增加」（2026-10-15 审查拍板「应当对应的是1命元能增加」：调换批误改「2命获取元能」，
-        // 与现役 C2EnergyGain=55「2命元能增加」在参数下拉并存=误选陷阱；枚举值/键保留=ATKBonus 先例；
-        // 2命元能改用丽莎 C2EnergyGain=55 复用——三次返修拍板「枚举只和显示名对应，两个名称刚好一样」））
+        // 芭芭拉命座（C1Radius=1命生效半径；C1EnergyGain=32 为保留占位——显示名「1命元能增加」；
+        // 2命元能复用丽莎 C2EnergyGain=55「2命元能增加」；枚举键只对应显示名，枚举值不变）
         [InspectorName("1命元能增加")]
         C1EnergyGain = 32,
 
@@ -198,7 +195,7 @@ namespace GIC.Data
         C1NeedleCount = 54,
 
         [InspectorName("2命元能增加")]
-        C2EnergyGain = 55, // 丽莎+芭芭拉共用（2026-10-15 决策七十二三次返修：芭芭拉2命元能复用同键——键只对应显示名，两角色语义同名）
+        C2EnergyGain = 55, // 丽莎+芭芭拉共用（键只对应显示名，两角色语义同名）
 
         [InspectorName("2命闪电触发上限")]
         C2TriggerLimit = 56,
@@ -259,22 +256,22 @@ namespace GIC.Data
         [InspectorName("2命护盾")]
         C2Shield = 74,
 
-        // 凯亚战技（文档有、早期落地遗漏）
+        // 凯亚战技
         [InspectorName("掠夺摩拉")]
         MoraPlunder = 75,
 
-        // 凯亚命座（2026-10-08 寒冰之棱重构：上限常驻 4，命座改召唤数量增补）
+        // 凯亚命座（上限常驻 4，命座为召唤数量增补）
         [InspectorName("2命召唤数量")]
         C2ShardBonus = 76,
 
         [InspectorName("3命召唤数量")]
         C3ShardBonus = 77,
 
-        // 凯亚命座（2026-10-15 决策七十二「3命额外加元能上限+60」；半径通道复用 C3Radius=29）
+        // 凯亚命座（「3命额外加元能上限+60」；半径通道复用 C3Radius=29）
         [InspectorName("3命元能上限增加")]
         C3EnergyLimit = 78,
 
-        // 物品参数（2026-10-16 首个可打出物品批·描述对齐返修：物品 customParams 字符串键=枚举名同构
+        // 物品参数（物品 customParams 字符串键=枚举名同构
         // ——描述占位符/参数表显示/效果值三方单源；消耗类键=绝对量正数存储、消费侧取负——
         // SkillCostEntry 消耗语义先例；首个消费方=蒲公英酒）
         [InspectorName("理智消耗")]
@@ -283,7 +280,7 @@ namespace GIC.Data
         [InspectorName("治疗量")]
         HealAmount = 80,
 
-        // 装备参数（2026-10-18 装备批·兔兔伯爵）：物品 customParams 字符串键=枚举名同构（食物先例）
+        // 装备参数（兔兔伯爵）：物品 customParams 字符串键=枚举名同构（食物先例）
         // ——描述占位符/参数表显示/格挡与耐久真源三方单源（Host UnitEquipment 读 customParams）
         [InspectorName("伤害抵挡阈值")]
         BlockThreshold = 81,
@@ -291,7 +288,7 @@ namespace GIC.Data
         [InspectorName("耐久")]
         Durability = 82,
 
-        // 装备耐久爆炸参数（2026-10-18 决策八十一·兔兔伯爵增强「耐久每次减少，对半径1内敌人
+        // 装备耐久爆炸参数（兔兔伯爵增强「耐久每次减少，对半径1内敌人
         // 造成100%攻击力火伤」）：ExplodePercent=耐久减少触发的爆炸伤害（%攻击力，0=不触发）；
         // ExplodeRadius=爆炸半径（格，切比雪夫）——BattleResolver 格挡点编译消费
         [InspectorName("耐久爆炸伤害")]
@@ -300,16 +297,16 @@ namespace GIC.Data
         [InspectorName("耐久爆炸半径")]
         ExplodeRadius = 84,
 
-        // 装备槽内堆叠上限（2026-10-18 决策八十一追记·勾玉回归堆叠方案：「堆叠上限为3（指的是
+        // 装备槽内堆叠上限（勾玉堆叠方案：「堆叠上限为3（指的是
         // 装备槽，而不是手牌堆叠上限），描述加上每次装备仅装备1个」）：配此参数（>0）=堆叠配件
         // ——同槽可叠 N 枚、每张物品牌装备 +1 层、每层全效（与耐久配件〔Durability 参数〕互斥；
         // 未来魔法箭矢类同语义）。连携勾玉=首个堆叠配件（槽内层数=连携储存数）
         [InspectorName("装备堆叠上限")]
         EquipStackLimit = 85,
 
-        // 命中伤害范围真圆（决策九十五 P3，蓝图 §4.2「范围=真圆」）：投射物命中点/线爆命中域
-        // 半径（厘米；1 格=100——箭矢/箭雨/水球拍板 50=0.5 格）；**0=单体**（仅接触命中者，
-        // 取代旧「同格成员聚合」方形域）。数值单源=customParams 本键，时轮发射声明携带
+        // 命中伤害范围真圆（蓝图 §4.2「范围=真圆」）：投射物命中点/线爆命中域
+        // 半径（厘米；1 格=100——箭矢/箭雨/水球 50=0.5 格）；**0=单体**（仅接触命中者，
+        // 非「同格成员聚合」方形域）。数值单源=customParams 本键，时轮发射声明携带
         // （ProjectileEffect.AoeRadiusCm），ProjectileResolver 消费
         [InspectorName("命中半径")]
         AoERadius = 86,

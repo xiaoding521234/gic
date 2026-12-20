@@ -15,10 +15,10 @@ namespace GIC.UI
     /// <summary>
     /// 战斗场景控制器（独立根场景，Single 加载）：
     /// 消费 BattleLaunchConfig（联机界面开局）或进入双开调试模式（config 为 null 的调试直开）；
-    /// 三形态装配（2026-10-11 联机批）：本地（Host 逻辑 + Client 播放器同进程）/ LAN host（Sim+AI 脑，
+    /// 三形态装配：本地（Host 逻辑 + Client 播放器同进程）/ LAN host（Sim+AI 脑，
     /// 广播开战）/ LAN 客户端（同构模拟，本机演算表现）；AI 玩家自动上交行动。
-    /// ESC/右键/结束按钮 → 退出确认弹窗（2026-09-12 用户拍板：不应直接退出）。
-    /// 五阶段完整回合流程与正式 HUD 在 B5/B6 落地（回合制时代里程碑——回合机已于 2026-11-04 决策九十五退役，现为即时制 RTSFlowController 秒拍流程）。
+    /// ESC/右键/结束按钮 → 退出确认弹窗（不应直接退出）。
+    /// 五阶段完整回合流程与正式 HUD 在 / 落地（回合制时代里程碑——回合机已于 ，现为即时制 RTSFlowController 秒拍流程）。
     /// </summary>
     public class BattleScreen : ScreenBase
     {
@@ -33,14 +33,14 @@ namespace GIC.UI
         private bool _networkBattle;
         private bool _isLanClient;
 
-        // 战斗地图音乐：按绑定位置取 PositionConfig 昼夜曲池（2026-09-14）
+        // 战斗地图音乐：按绑定位置取 PositionConfig 昼夜曲池
         [Autowired] private PositionManager _positionManager;
 
-        // 局内手牌构建（B6c）：读玩家存档当前卡组
+        // 局内手牌构建：读玩家存档当前卡组
         [Autowired] private GIC.Framework.SaveManager _saveManager;
         [Autowired] private GIC.Framework.CardManager _cardManager;
 
-        // 联机批（2026-10-11）：卡组上报/战斗就绪交换走 RoomManager（B7 LAN）
+        // ：卡组上报/战斗就绪交换走 RoomManager（LAN）
         [Autowired] private GIC.Framework.RoomManager _roomManager;
 
         /// <summary>当前对局（调试/测试访问口）</summary>
@@ -59,17 +59,17 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 装配协程（2026-09-13 分帧化，用户拍板"加载不阻塞"）：
+        /// 装配协程（分帧化，"加载不阻塞"）：
         /// 建盘/立牌/面板等同步装配原为一帧 1.1s+ 尖峰（实测），加载页动画整帧冻结——
         /// 重活之间插帧，把单帧尖峰摊薄到多帧；Reveal 收尾不变（装配完毕才揭幕）。
         /// 中途异常协程中断 → SceneFadeOverlay 15s 安全兜底自动揭幕，不会卡死加载页。
         ///
-        /// 2026-10-11 联机批改造：三形态装配——
-        /// ①本地（调试直开/沙盒）：Host+Client 同进程（CreateLocal，旧 B1-B6 链路）；
+        /// 改造：三形态装配——
+        /// ①本地（调试直开/沙盒）：Host+Client 同进程（CreateLocal，旧 - 链路）；
         /// ②LAN host：CreateHosted（Sim/Flow/AI 脑），开局前等远端「战斗就绪」握手再 StartBattle 广播；
         /// ③LAN 客户端：绑定 HUD 和消息路由后发就绪 → 按 BattleStart 建盘后揭幕。
         /// 名册消费：房间队伍=局内阵营、房间选色=Roster（HUD/描环单源）、出生位置=地图出生区序号
-        /// 落位（Random=按序自动分配未占用区）。开局只立协议核心（测试军 2026-10-11 退役）。
+        /// 落位（Random=按序自动分配未占用区）。开局只立协议核心（测试军 ）。
         /// </summary>
         private IEnumerator AssembleRoutine()
         {
@@ -108,7 +108,7 @@ namespace GIC.UI
 
             // 组件兜底（场景装配缺失时补挂，便于直接打开场景调试）
             if (_player == null) _player = gameObject.AddComponent<BattlePlayer>();
-            // 迷雾批（2026-10-17，docs/active/44）：开局配置透传迷雾模式（房间对战=Skirmish/任务=Mission/
+            // （docs/active/44）：开局配置透传迷雾模式（房间对战=Skirmish/任务=Mission/
             // 调试直开/沙盒=None）——建盘前注入 BattlePlayer（BattleStart 时装配迷雾控制器）。
             // F1 帧同步：客户端也跑 tick 状态机（同构 Sim）；单机/LAN host/LAN client 三形态统一
             if (_flow == null) _flow = gameObject.AddComponent<RTSFlowController>();
@@ -128,12 +128,12 @@ namespace GIC.UI
             _player.ConfigureFog(launchConfig?.FogMode ?? BattleFogMode.None,
                 () => _session?.LocalPlayerId ?? BattleDebugPlayerIds.P1,
                 pid => _session != null ? _session.GetTeamOf(pid) : TeamType.A);
-            // RTS 相机控制器（滚轮缩放/WASD/中键拖拽，2026-09-12 用户拍板；幂等补挂）
+            // RTS 相机控制器（滚轮缩放/WASD/中键拖拽，幂等补挂）
             var cameraGo = GameObject.Find("BattleCamera");
             if (cameraGo != null && cameraGo.GetComponent<BattleCameraController>() == null)
                 cameraGo.AddComponent<BattleCameraController>();
 
-            // EventSystem 兜底（2026-09-14 退出弹窗按钮全死实锤）：EventSystem 活在大厅场景，
+            // EventSystem 兜底（退出弹窗按钮全死）：EventSystem 活在大厅场景，
             // 随旧根卸载/Single 加载清场消失——战斗场景缺它时全部 UI 按钮点击无法投递
             // （棋盘/相机走 3D 物理射线不受影响，弹窗与 HUD 按钮全瘫）。幂等补挂；
             // 不 DontDestroyOnLoad——退出回大厅随场景卸载消亡，由大厅场景自己的 ES 接管
@@ -144,7 +144,7 @@ namespace GIC.UI
                 esGo.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
             }
 
-            yield return null; // ── 分帧：兜底/建会话分开（单帧 304ms 实测拆半，2026-09-13） ──
+            yield return null; // ── 分帧：兜底/建会话分开（单帧 304ms 实测拆半） ──
             if (!CanContinueBattleStartup(launchConfig)) yield break;
 
             // ==================== ①本地 / ②LAN host / ③LAN client 装配（F1 帧同步） ====================
@@ -236,12 +236,12 @@ namespace GIC.UI
         private IEnumerator AssembleHostRoutine(BattleLaunchConfig launchConfig, List<BattlePlayerSetup> playerSetups,
             Dictionary<string, BattleCell> spawnCells)
         {
-            // 迷雾账本模式注入（2026-10-17 追拍三「AI 也受雾限」）：Host 侧 AI 探索集与表现层同模式
+            // 迷雾账本模式注入（「AI 也受雾限」）：Host 侧 AI 探索集与表现层同模式
             //（房间对战=Skirmish/任务=Mission/调试直开=None=AI 不受限）；客户端随开局消息注入
             _session.Sim.FogMode = launchConfig?.FogMode ?? BattleFogMode.None;
 
-            // 名册注册：房间队伍=局内阵营（同队友军/异队敌对，引擎原生语义；2026-10-11 联机批——
-            // 旧「按索引硬派 A/B」退役）
+            // 名册注册：房间队伍=局内阵营（同队友军/异队敌对，引擎原生语义； ——
+            // 旧「按索引硬派 A/B」）
             foreach (var setup in playerSetups)
             {
                 if (!_networkBattle) setup.ResolveRules();
@@ -251,10 +251,10 @@ namespace GIC.UI
             yield return null; // ── 分帧：会话就绪/立牌是重活起点 ──
             if (!CanContinueBattleStartup(launchConfig)) yield break;
 
-            // 协议核心（2026-09-29 拍板 Unit 化——第一个建筑，也是玩家基地）：每玩家一枚立于
+            // 协议核心（Unit 化——第一个建筑，也是玩家基地）：每玩家一枚立于
             // 出生区中心格=胜负判据锚点（docs/02 §2：核心摧毁=战败）；SpawnDebugUnit=UnitFactory
             // 真实链，注册期 BattleSimState 登记核心、快照/客户端立牌自动成立；分帧立牌。
-            // 开局仅立协议核心（测试军 2026-10-11 退役：正式出战走手牌部署 B6c）
+            // 开局仅立协议核心（测试军 ：正式出战走手牌部署 ）
             foreach (var setup in playerSetups)
             {
                 if (_session.SpawnDebugUnit(UnitName.ProtocolCore, setup.PlayerId,
@@ -267,7 +267,7 @@ namespace GIC.UI
                 if (!CanContinueBattleStartup(launchConfig)) yield break;
             }
 
-            // 试招沙盒（2026-10-05 时轮编辑器「开一把试招」）：A=编辑单位（层级覆盖 5★ 魔神档全手操）、
+            // 试招沙盒（时轮编辑器「开一把试招」）：A=编辑单位（层级覆盖 5★ 魔神档全手操）、
             // B=木桩空座（零行动天然等效 Pass，站桩挨打）
             if (launchConfig != null && launchConfig.IsSandbox)
             {
@@ -311,7 +311,7 @@ namespace GIC.UI
             }
             _session.Sim.DealEmptyHands();
 
-            // AI 玩家配额脑（B6b 评分制→D 批次操控分层收窄：号令/操魔神/空过，docs/32 §6；
+            // AI 玩家配额脑（评分制→D 操控分层收窄：号令/操魔神/空过，docs/32 §6；
             // 眷属/伙伴自主脑在 Host 秒拍流程内联运行（FamiliarBrain/CompanionBrain），非挂件）。
             // 难度已从开局名册注册至本局模拟，脑只需装配人格；
             // 人格按名换资产（缺资产=脑内回落默认 Persona_经济家，见 PlayerQuotaBrain.Persona）
@@ -331,7 +331,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// HUD 装配单出口（两形态共用）：prefab 兜底实例化 + 相机守卫（批9 复审②）+ Bind
+        /// HUD 装配单出口（两形态共用）：prefab 兜底实例化 + 相机守卫（复审②）+ Bind
         /// </summary>
         private bool BindHud(BattleCameraController cameraCtrl)
         {
@@ -347,20 +347,20 @@ namespace GIC.UI
                 hudGo.name = "BattleHud";
                 _hud = hudGo.GetComponent<BattleHud>();
             }
-            // 批9 复审②：相机守卫补全——原 null 时静默传 HUD.Bind，板面点击/拖动跟随全链静默死
+            // 复审②：相机守卫补全——原 null 时静默传 HUD.Bind，板面点击/拖动跟随全链静默死
             if (cameraCtrl == null || _hud == null)
             {
                 AbortBattleStartup("战斗场景缺少相机或 HUD 组件");
                 return false;
             }
             _hud.Bind(_session, _board, cameraCtrl, ShowExitDialog);
-            // N0 浏览暂停（2026-10-13 决策六十七）：战斗内「设置/退出」确认弹窗由本屏持有（每次 Show 新实例、
+            // N0 浏览暂停：战斗内「设置/退出」确认弹窗由本屏持有（每次 Show 新实例、
             // 关闭即自毁），开态经回调供 HUD 聚合——关闭路径多（确认/取消/ESC/点外）由 IsOpen 统一判定
             _hud.RegisterExternalBrowseSource(() => _exitDialog != null && _exitDialog.IsOpen);
             return true;
         }
 
-        // ==================== 出生区分配（2026-10-11 联机批） ====================
+        // ==================== 出生区分配 ====================
 
         /// <summary>
         /// 名册→出生区中心格解析：指定出生点（Zone1..N）按区落位；Random 自动分配「离已占区最远」
@@ -431,7 +431,7 @@ namespace GIC.UI
             return best;
         }
 
-        // ==================== 卡组来源（2026-10-11 联机批） ====================
+        // ==================== 卡组来源 ====================
 
         /// <summary>AI 使用默认卡组，远端使用本局已上报的有序卡组。</summary>
         private IReadOnlyList<HandCard> BuildDeckForPlayer(BattlePlayerSetup setup, bool remoteHuman)
@@ -444,7 +444,7 @@ namespace GIC.UI
         // ==================== 战斗地图音乐（轮换链，参考大厅位置曲模式） ====================
 
         // 轮换间隔取大厅位置曲同款节奏（PositionManager.MUSIC_INTERVAL=10s；战斗侧独立常量，
-        // 不与大厅耦合，2026-09-14 用户拍板"播完轮换参考当前大厅背景音乐"）
+        // 不与大厅耦合， "播完轮换参考当前大厅背景音乐"）
         private const float BattleMusicIntervalSeconds = 10f;
 
         // 链路生死标志：轮换链的 onComplete 闭包与协程都跑在 AudioManager 上，退出战斗后须防续播
@@ -452,7 +452,7 @@ namespace GIC.UI
         private Action<BattlePhase, int> _onPhaseChangedForMusic;
 
         // 当前在播/待播战斗曲的选池时段（跨界判定用：与 BattleTimePeriod 不符且在播→立即淡切，
-        // 2026-09-22）。间隔冷却中不插手——下一次选曲自然换池（≤10s）
+        // ）。间隔冷却中不插手——下一次选曲自然换池（≤10s）
         private TimePeriod? _currentTrackPeriod;
 
         /// <summary>
@@ -460,7 +460,7 @@ namespace GIC.UI
         /// 选池用**战斗独立时钟时段**（RTSFlowController.BattleTimePeriod，全局 TimeUtility 仅
         /// 未就绪兜底）。链式 PlayMusicWithInterval：播完 → 间隔 10s → 按当前战斗时段重选池 →
         /// 随机下一首（时段随战斗独立时钟推进自然切换，不打断在播曲目）。另订阅相位变化事件做
-        /// 自愈重试：链曾因池空静默死亡时，新秒拍相位事件且真静默则重新起链。曲池为空仅警告不阻断。
+        /// 自愈重试：链因池空静默死亡时，新秒拍相位事件且真静默则重新起链。曲池为空仅警告不阻断。
         /// </summary>
         private void StartBattleMusic(BattleMapConfig mapConfig)
         {
@@ -472,7 +472,7 @@ namespace GIC.UI
                     if (!_battleMusicActive || phase != BattlePhase.Selecting) return;
                     var audio = AudioManager.Instance;
                     if (audio == null) return;
-                    // 时段跨界立即淡切（2026-09-22）：独立时钟每秒 +1 分钟（RTSFlowController 战斗时钟），
+                    // 时段跨界立即淡切：独立时钟每秒 +1 分钟（RTSFlowController 战斗时钟），
                     // 跨界瞬间=秒拍相位事件——在播曲目若还是旧时段选的，淡出换新池曲（冷却中未在播则留给
                     // 下一次选曲自然换池）
                     var battlePeriod = _flow.BattleTimePeriod;
@@ -492,7 +492,7 @@ namespace GIC.UI
             PlayNextBattleTrack(mapConfig);
         }
 
-        /// <param name="periodSwitch">true=昼夜跨界立即淡切（旧曲淡出→新池曲淡入，2026-09-22）；
+        /// <param name="periodSwitch">true=昼夜跨界立即淡切（旧曲淡出→新池曲淡入）；
         /// 默认 false=常规选曲（硬切起播，链式轮换语义不变）</param>
         private void PlayNextBattleTrack(BattleMapConfig mapConfig, bool periodSwitch = false)
         {
@@ -515,7 +515,7 @@ namespace GIC.UI
             _currentTrackPeriod = period;
             var onComplete = new Action(() =>
             {
-                if (!_battleMusicActive) return; // 退出已停链：不再续播
+                if (!_battleMusicActive) return; // 退出已停链：续播
                 PlayNextBattleTrack(mapConfig);
             });
 
@@ -572,12 +572,12 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 从玩家存档当前卡组构建初始手牌获得清单（2026-10-11 联机批：逻辑抽入 BattleDeckBuilder
+        /// 从玩家存档当前卡组构建初始手牌获得清单（逻辑抽入 BattleDeckBuilder
         /// 单源——CoopScreen 的 LAN 客户端卡组上报同链；本方法保留为 host 侧便捷入口）
         /// </summary>
 
         /// <summary>
-        /// 关闭快捷键先取消键盘技能瞄准；右键落在手牌卡上=快速炼金（2026-12-20）；否则进入退出确认。
+        /// 关闭快捷键先取消键盘技能瞄准；右键落在手牌卡上=快速炼金；否则进入退出确认。
         /// 弹窗挂 IClosable 位于栈顶：弹窗期间再按 ESC/右键 = 取消弹窗。
         /// </summary>
         public override void Close()
@@ -591,7 +591,7 @@ namespace GIC.UI
         {
             if (isClosing) return;
             if (_exitDialog != null && _exitDialog.IsOpen) return; // 已在确认中（防御）
-            _exitDialog = BattleExitConfirmDialog.Show(transform, DoClose); // 文案=弹窗内部本地化键（2026-09-22 转正）
+            _exitDialog = BattleExitConfirmDialog.Show(transform, DoClose); // 文案=弹窗内部本地化键（转正）
         }
 
         private bool CanContinueBattleStartup(BattleLaunchConfig config)

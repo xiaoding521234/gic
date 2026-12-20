@@ -71,7 +71,7 @@ namespace GIC.Pet
         }
 
         /// <summary>退出请求文件路径（热切换形态时写，桌宠进程每帧检测——播放 Disappear 退场动画后再退出，
-        /// 非硬杀。2026-08-28 用户要求"切换时先播退出动作再杀死"）。</summary>
+        /// 非硬杀：切换时先播退出动作再退出）。</summary>
         public static string QuitRequestPath => System.IO.Path.Combine(Application.persistentDataPath, "pet_quit_request");
 
         /// <summary>写退出请求（主进程侧调）：桌宠进程检测到此文件后播 Disappear 再 Application.Quit()</summary>
@@ -98,16 +98,15 @@ namespace GIC.Pet
         /// <summary>
         /// 关闭桌宠进程：按 pid 文件找到并结束（文件残留无害，下次覆盖）。
         /// 调用方：主进程退出钩子（GameScene.OnApplicationQuit）；PetInGameHost.热切换形态（桌面→游戏内）。
-        /// 2026-08-28 去掉 #if !UNITY_EDITOR 守卫——编辑器内热切换同样要杀桌面版（编辑器 Play 拉起的
-        /// 桌宠也写同一份 pet.pid，杀得到；实测编辑器切游戏内=双派蒙并存就是此守卫造成）。
+        /// 编辑器内热切换同样要杀桌面版（编辑器 Play 拉起的
+        /// 桌宠也写同一份 pet.pid，杀得到）；不能加 #if !UNITY_EDITOR 守卫，否则编辑器切游戏内会双派蒙并存。
         /// </summary>
         public static void TryKillPet()
         {
             TryKillByPidFile(PidFilePath, "热切换/退出");
         }
 
-        /// <summary>按 pid 文件结束派蒙进程（生产 pet.pid / 编辑器 Temp/_editor_pet.pid 共用一份逻辑，
-        /// 2026-08-27 抽取去重）。校验进程名防 PID 复用误杀；文件缺失/pid 无效/进程已退/名字不符=静默跳过。
+        /// <summary>按 pid 文件结束派蒙进程（生产 pet.pid / 编辑器 Temp/_editor_pet.pid 共用一份逻辑）。校验进程名防 PID 复用误杀；文件缺失/pid 无效/进程已退/名字不符=静默跳过。
         /// 动作描述仅用于日志（如"游戏退出"）。文件删除策略由调用方自理（生产残留无害，编辑器要删）。
         /// public：编辑器程序集（PetEditorAutoLauncher）也要调用，internal 跨程序集不可见。</summary>
         public static bool TryKillByPidFile(string pidFile, string 动作描述)

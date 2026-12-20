@@ -3,9 +3,9 @@ Shader "Hidden/GIC/PaimonShadowBlur"
     // 派蒙桌宠投影阴影·分离高斯模糊（Pass0 水平 / Pass1 垂直，17-tap）。
     // 仅供 PaimonDropShadowController 对剪影 RT 做 Graphics.Blit（每帧 H+V 共两轮），不直接挂网格。
     // _BlurRadius 单位=阴影贴图 texel（单轮模糊范围），_TexelSize=(1/w,1/h) 由脚本每帧写入。
-    // 2026-08-24 消"格子感"：旧 9-tap 间距=radius/4（≈3.5 texel），硬边剪影卷积出平台状阶梯——
-    // 相邻 tap 之间 alpha 恒定、tap 位置跳变最高 23%，影子轮廓呈多层格子。改为 17-tap 间距=radius/8
-    // （权重 exp(-k²/32) 归一化、与半径无关）+ 控制器跑两轮（每轮半径×0.66，方差相加=旧单轮 σ）。
+    // 消"格子感"：17-tap 间距=radius/8（权重 exp(-k²/32) 归一化、与半径无关）+ 控制器跑两轮
+    // （每轮半径×0.66，方差相加等效单轮 σ）。若间距过大（如 9-tap 间距=radius/4，≈3.5 texel），
+    // 相邻 tap 之间 alpha 恒定、tap 位置跳变最高 23%，硬边剪影卷积出平台状阶梯，影子轮廓呈多层格子。
     Properties
     {
         _MainTex ("Texture", 2D) = "black" {}

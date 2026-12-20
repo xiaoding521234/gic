@@ -12,16 +12,12 @@ using GIC.UI;
 namespace GIC.Battle
 {
     /// <summary>
-    /// BattleHud 顶栏分件（2026-09-22 prefab 化：构建退役为寻址接线；结构改在 prefab 编辑器里做）：
+    /// BattleHud 顶栏分件（prefab 装配，运行时只做寻址接线；结构改在 prefab 编辑器里做）：
     /// 战斗时钟/我方信息块（左上角摩拉·体力物品牌计数，B6d）/设置钮的引用解析 + 运行时刷新。
-    /// 寻址依赖 Build 分件先建好的布局槽表（槽内控件名=旧构建命名）。
-    /// 敌方信息块已移除（2026-09-25 拍板「不需要显示敌人的资源等信息」）；
-    /// **攻速队列条已退役（2026-09-29 拍板整体删除——执行阶段多行行动预览随 2026-11-04 即时制 P4
-    /// 批整体退役〔回合机/攻速分桶不复存在〕；QueueSlot.prefab 保留=头顶条 Buff 徽章行嵌套件）**；
-    /// **选择倒计时数字已退役（2026-10-26 拍板）——其接替者底部进度线亦随即时制 P4 批退役
-    /// （选择时限/执行片序语义皆不存在，BattleHud.PhaseLine.cs 已删）**；
-    /// **回合中枢已退役（2026-11-04 决策九十五 P4：回合数显示退役=战斗时钟为主显示，turn 槽/
-    /// TurnPhaseText 随批删除）**。
+    /// 寻址依赖 Build 分件先建好的布局槽表（槽内控件名=构建命名）。
+    /// 顶栏不显示敌方信息块（敌人的资源等不显示）。
+    /// 即时制下没有攻速队列条、选择倒计时与回合中枢（均为回合制/攻速分桶语义）；
+    /// 战斗时钟为主显示，QueueSlot.prefab 仍作为头顶条 Buff 徽章行的嵌套件复用。
     /// </summary>
     public partial class BattleHud
     {
@@ -29,10 +25,9 @@ namespace GIC.Battle
         private TMP_Text _clockText;
         private TextCombiner _clockCombiner;
 
-        // 我方资源（B6d 经济闭环）：左上角 myinfo 块的摩拉/体力=物品牌计数（用户拍板
-        // 「体力/摩拉实际也是手牌（物品牌）+屏幕左上角显示数量」）——公用组件 ItemCounterChip
+        // 我方资源（B6d 经济闭环）：左上角 myinfo 块的摩拉/体力=物品牌计数
+        // 「体力/摩拉实际也是手牌（物品牌）+屏幕左上角显示数量」——公用组件 ItemCounterChip
         // （抽自祈愿界面货币显示改造公用化）。计数只读本端模拟余额。
-        // 敌方信息块已整体移除（2026-09-25 用户拍板「不需要显示敌人的资源等信息」——布局键与槽一并退役）。
         private ItemCounterChip _myMoraChip;
         private ItemCounterChip _myStaminaChip;
         private int _shownMora = -1;
@@ -41,23 +36,16 @@ namespace GIC.Battle
 
         private void ResolveTopBar()
         {
-            // 回合中枢已退役（2026-11-04 决策九十五 P4：回合数显示退役=时钟为主显示——turn 槽随批删除）
-
-            // 选择倒计时数字已退役（2026-10-26 拍板）——接替者进度线亦随即时制 P4 批退役（选择时限语义不存在）
-
             // 战斗时钟（独立时钟 6:00 起 +20/回合；即时制=每秒 +1 分钟）
             _clockText = FindSlotText("clock", "ClockText");
             _clockCombiner = FindSlotCombiner("clock", "ClockText");
             RecolorText(_clockCombiner, Palette.文字米白);
 
-            // 我方信息块（左上角）：accent=我的玩家色（2026-10-12 拍板「单位显示的颜色应当是玩家色」
-            // 同批口径——roster 命中=房间选色、调试直开回落我方玩家色[0]），体力/摩拉换物品牌计数 chip（B6d——
+            // 我方信息块（左上角）：accent=我的玩家色（「单位显示的颜色应当是玩家色」
+            // ——roster 命中=房间选色、调试直开回落我方玩家色[0]），体力/摩拉换物品牌计数 chip（B6d——
             // 结构契约=槽内 MoraChip/StaminaChip 两枚 ItemCounterChip；**图标初始化挪到 Bind 注入后**——
             // ResolveHudReferences 先于 Wargame.Context.Inject 跑，此处 _itemConfig 尚为 null，
-            // 注入前 InitItem 图标为空（首版实测"只有数字"的根因；2026-10-06 缺图兜底批起
-            // 空图标走 missing_image 占位而非隐藏图标节点）。
-            // 徽标已移除（2026-09-29 用户拍板「移除 HUD 左上角的徽标和血条，协议核心不需要额外显示」——
-            // prefab myinfo 槽 Emblem 节点同批删除）
+            // 注入前 InitItem 图标为空；空图标走 missing_image 占位而非隐藏图标节点）。
             if (_layoutByKey.TryGetValue("myinfo", out var myinfo))
             {
                 ResolveBlockChrome(myinfo.content, BattlePlayerColors.Resolve(_session, _myPlayerId, _myPlayerId));
@@ -66,8 +54,8 @@ namespace GIC.Battle
             }
             else GICLog.Warn("[BattleHud] 布局槽缺失：myinfo");
 
-            // 退出钮（2026-10-15 拍板「原战斗内设置入口改为退出按钮」——槽键 settings→exit：
-            // 图标换 close_button，点击链不变=BattleExitConfirmDialog 确认；布局编辑期点击让位——入口钮接管编辑开关）
+            // 退出钮（槽键 exit，图标 close_button，点击链=BattleExitConfirmDialog 确认；
+            // 布局编辑期点击让位——入口钮接管编辑开关）
             if (_layoutByKey.TryGetValue("exit", out var exit))
             {
                 var button = exit.content.GetComponent<Button>();
@@ -76,9 +64,9 @@ namespace GIC.Battle
             }
             else GICLog.Warn("[BattleHud] 布局槽缺失：exit");
 
-            // 设置钮（2026-10-15 拍板「战斗内顶部右上角加上设置按钮」——开真设置界面
-            // （UIManager 池化面板，跨场景存活可战斗内打开）；ESC/右键走 IClosable 栈顶=
-            // 设置开着先关设置；打开态经 BrowseUiOpen 聚合=单人局浏览自动暂停（N0）同口径）
+            // 设置钮（开真设置界面（UIManager 池化面板，跨场景存活可战斗内打开）；
+            // ESC/右键走 IClosable 栈顶=设置开着先关设置；
+            // 打开态经 BrowseUiOpen 聚合=单人局浏览自动暂停（N0）同口径）
             if (_layoutByKey.TryGetValue("settings", out var gear))
             {
                 var button = gear.content.GetComponent<Button>();
@@ -92,7 +80,7 @@ namespace GIC.Battle
             }
             else GICLog.Warn("[BattleHud] 布局槽缺失：settings");
 
-            // 维度切换钮（决策九十一，2026-10-25）：主世界↔地脉观察视角循环——纯客户端视角
+            // 维度切换钮（决策九十一）：主世界↔地脉观察视角循环——纯客户端视角
             // （战斗逻辑/协议/Host 零感知，LAN 各端独立）；瞄准会话先收（地脉=纯观察），交互自动
             // 切回守卫见 ReturnToMainWorldForAim。槽=退出钮正下方右缘同列（prefab Slots/dimension）
             if (_layoutByKey.TryGetValue("dimension", out var dimension))
@@ -105,7 +93,7 @@ namespace GIC.Battle
         }
 
         // 纯文本件（turn/clock 槽内容=文本本体）与容器件（槽内容包子级文本）两种结构并存，
-        // 寻址先自检内容本体名、再下探子级——曾按容器件一刀切致三文本件寻空静默失显（2026-09-22）
+        // 寻址先自检内容本体名、再下探子级——三类文本件结构不同，须按本体名区分容器件与文本件
         private TMP_Text FindSlotText(string key, string contentName)
         {
             if (!_layoutByKey.TryGetValue(key, out var def) || def.content == null) return null;
@@ -131,7 +119,7 @@ namespace GIC.Battle
         }
 
         /// <summary>信息块 chrome 解析（我方块）：队营色 accent 下划线（Palette 活色）。
-        /// 徽标已移除（2026-09-29 拍板：myinfo 只余摩拉/体力 chip + accent 下划线，协议核心不做顶栏显示）</summary>
+        /// myinfo 只含摩拉/体力 chip + accent 下划线，协议核心不做顶栏显示</summary>
         private void ResolveBlockChrome(RectTransform root, Color accent)
         {
             // 队营色 accent 下划线（Palette 活色）

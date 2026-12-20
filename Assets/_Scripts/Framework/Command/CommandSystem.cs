@@ -67,7 +67,7 @@ namespace GIC.Framework
     }
 
     /// <summary>
-    /// 统一指令系统（2026-09-13，拍板见会话记录）：设置页输入弹窗与 AI 派蒙聊天共用同一套指令。
+    /// 统一指令系统：设置页输入弹窗与 AI 派蒙聊天共用同一套指令。
     /// 注册=[GameCommand] 属性反射扫描（全程序集，懒扫描首用触发——各模块新指令即扫即用，无中央接线）；
     /// 执行=Execute(命令行)：解析（/ 前缀可选、全角空格归一、空白切分、大小写不敏感、中文别名）→注册表分发。
     /// 补全=Suggest(当前输入)：命令词阶段匹配命令名/别名前缀，参数阶段交各指令的 Suggester。
@@ -143,7 +143,7 @@ namespace GIC.Framework
             EnsureScanned();
             string[] tokens = Tokenize(input);
 
-            // 尾随空格：首词已是可识别命令 → 跳到参数阶段（partial 空），不再按命令词前缀过滤
+            // 尾随空格：首词已是可识别命令 → 跳到参数阶段（partial 空），按命令词前缀过滤
             bool trailingSpace = !string.IsNullOrEmpty(input)
                 && (input[input.Length - 1] == ' ' || input[input.Length - 1] == '\t' || input[input.Length - 1] == (char)0x3000);
             if (trailingSpace && tokens.Length >= 1)
@@ -168,8 +168,8 @@ namespace GIC.Framework
                     if (rank == int.MaxValue) continue;
 
                     // 前缀命中别名则补别名（中文输入流不被打断），否则补规范名。
-                    // hint 只放描述（行内单行预算 ~326px@size26——"别名「X」·"前缀与长描述会换行叠行，
-                    // 2026-09-13 目检实证；别名的发现走 help 目录与中文前缀输入）
+                    // hint 只放描述（行内单行预算 ~326px@size26——"别名「X」·"前缀与长描述会换行叠行；
+                    // 别名的发现走 help 目录与中文前缀输入）
                     bool byAlias = rankAlias < rankCmd || (rankAlias == rankCmd && !string.IsNullOrEmpty(partial) && c.alias != null && c.alias.StartsWith(partial, StringComparison.Ordinal));
                     var s = new CommandSuggestion
                     {
@@ -191,7 +191,7 @@ namespace GIC.Framework
         // ==================== 解析 ====================
 
         /// <summary>归一化切分：去首尾空白、去可选 / 前缀、全角空格归一、按空白切分。
-        /// 公开版（TokenizeLine，2026-09-13）：宿主本地拦截（PetLocalCommands）等复用同一
+        /// 公开版（TokenizeLine）：宿主本地拦截（PetLocalCommands）等复用同一
         /// 切分语义，勿另写一份导致本地表与注册表解析不一致。</summary>
         public static string[] TokenizeLine(string input) => Tokenize(input);
 

@@ -10,7 +10,7 @@ using GIC.Data;
 namespace GIC.Tool
 {
     /// <summary>
-    /// 存档系统分区重组配套初始化工具（2026-09-05）：
+    /// 存档系统分区重组配套初始化工具：
     /// ① 创建 Resources/Configs/InitialSaveConfig.asset（初始卡牌/货币/默认卡组，数据=旧 PlayerSaveData.InitCards 硬编码迁移）；
     /// ② PopupText 本地化表补 Save_WriteFailed 键（存档写盘失败 toast 文案）。
     /// 两步各自幂等（资产已存在/键已存在则跳过）。自动执行协议：项目根存在
@@ -70,7 +70,7 @@ namespace GIC.Tool
 
             // ── 初始物品/货币 ──
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Mora,            count = 100, decks = new List<int> { 0 } }); // 蒙德新手卡组（卡组1）构筑：安柏/凯亚/芭芭拉/体力/摩拉
-            cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.IntertwinedFate, count = 0 }); // 2026-09-06 拍板：命运之缘不随新档赠送（0/0）且不可入卡组（maxPrepareCount=0）。开发测试物资走资产 devTestItems 分区（#if 开发态建档发放），不属本工具重建范围
+            cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.IntertwinedFate, count = 0 }); // 命运之缘不随新档赠送（0/0）且不可入卡组（maxPrepareCount=0）。开发测试物资走资产 devTestItems 分区（#if 开发态建档发放），不属本工具重建范围
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Stamina,         count = 100, decks = new List<int> { 0 } });
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Primogem,        count = 16000 });
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Apple,           count = 10 });
@@ -79,7 +79,7 @@ namespace GIC.Tool
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Wheat,           count = 10 });
             cfg.initialItems.Add(new InitialSaveConfig.ItemEntry { item = ItemName.Radish,         count = 10 });
 
-            // ── 默认卡组与初始卡组名（2026-10-04：卡组1=蒙德新手卡组，初始选中也用它）──
+            // ── 默认卡组与初始卡组名（卡组1=蒙德新手卡组，初始选中也用它）──
             cfg.defaultDeck = 0;
             cfg.initialDeckNames.Add(new InitialSaveConfig.DeckNameEntry { deckId = 0, name = "蒙德新手卡组" });
             cfg.initialDeckOrders.Add(new InitialSaveConfig.DeckOrderEntry
@@ -134,7 +134,7 @@ namespace GIC.Tool
             }
 
             int added = 0;
-            foreach (var tableRef in collection.Tables)   // LocalizationCsvTool 同款枚举（StringTableCollection 无 GetTables()——2026-09-05 实证）
+            foreach (var tableRef in collection.Tables)   // LocalizationCsvTool 同款枚举（StringTableCollection 无 GetTables()——实测）
             {
                 var st = tableRef.asset as StringTable;
                 if (st == null) continue;

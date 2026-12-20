@@ -21,13 +21,13 @@ namespace GIC.Editor
     /// 瓦片入 Addressables 组 MapAssets（地址 MapAssets/Tiles/tile_{x}_{y}），
     /// 网格参数写入 MapConfig，MapScreen 场景接线（MapPlane 保持预览图 + TileRoot）。
     ///
-    /// 源图约定（2026-08-18 起）：
+    /// 源图约定：
     /// - 首选母版 Export/all_map_source.jpg（全分辨率，最高 21900×18576 已验证；不在 Assets，不触发导入）
     /// - 无母版时回退 Assets/Art/Map/Textures/all_map.jpg（编辑器预览副本，16384 档）
     /// - Assets 内的 all_map.jpg 只是编辑器目测用副本（MapEditorFullRes 换图对象），瓦片一律从母版切
     ///
     /// 切图实现：PowerShell System.Drawing（GDI+）外部进程——ffmpeg 定制构建解码上限 16384 宽
-    /// （21900 宽 mjpeg 直接 Picture size invalid，2026-08-18 实测），GDI+ 无此限制且质量足够（q95）。
+    /// （21900 宽 mjpeg 直接 Picture size invalid，实测），GDI+ 无此限制且质量足够（q95）。
     /// 尺寸读取：JPEG SOF 头解析（纯 IO），避免把巨图导进 Unity（>16384 编辑器导入会 OOM，docs/14 §8.2 ③）。
     /// 幂等：重复执行先清空瓦片目录与组内瓦片条目。
     /// </summary>

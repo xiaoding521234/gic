@@ -148,7 +148,7 @@ namespace GIC.Battle
                 if (selectButton != null) selectButton.enabled = false;
             }
             // 灵动悬停（HoverTiltEffect）随视图类型开关：OnlyDisplay=展示卡（祈愿轨道/详情内嵌）关停
-            // ——祈愿流程自写卡根 scale/rotation（WishDrawController 实证），双写必打架；
+            // ——祈愿流程自写卡根 scale/rotation（WishDrawController），双写必打架；
             // 交互卡（背包/卡组）保持灵动。战斗手牌的卡内组件本就收不到事件（raycast 全关），关停无副作用。
             SetHoverTiltEnabled(type != ViewType.OnlyDisplay);
         }
@@ -183,7 +183,7 @@ namespace GIC.Battle
         }
 
         /// <summary>点按是否改变选中：仅浏览模式选（编辑/卡组面板=纯边沿动作，
-        /// Toggle→SelectButton 改版 2026-09-27——旧「Toggle 当 Button 用、选中后手动关视觉」拧巴语义根除）</summary>
+        /// 由 SelectButton 承载选中语义，不再手动关选中视觉）</summary>
         private void RefreshClickSelects()
         {
             if (selectButton != null)
@@ -217,15 +217,15 @@ namespace GIC.Battle
             }
             else
             {
-                // 背包浏览模式点卡=播该角色的「选中语音」（2026-11-10 用户要求：只在点击时播，
+                // 背包浏览模式点卡=播该角色的「选中语音」（只在点击时播，
                 // 进背包自动选中的第一张不播；战斗手牌/卡组编辑不挂此回调，零影响）
                 onCardClickedDetail?.Invoke(saveCardData);
                 OpenDetailView();
             }
         }
 
-        /// <summary>浏览模式打开本卡详情（点击与背包初始选中共用；2026-09-27 SelectButton 改版：
-        /// 旧 Toggle 时代由 onValueChanged(true) 承载（初始选中也走它），改版后开详情=onClick 边沿独占，
+        /// <summary>浏览模式打开本卡详情（点击与背包初始选中共用；SelectButton 下：
+        /// 开详情=onClick 边沿独占，
         /// 故初始选中须显式调用恢复等价行为——进背包=第一张卡选中+详情面板自动开）</summary>
         public void OpenDetailView()
         {

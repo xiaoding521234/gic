@@ -26,7 +26,7 @@ namespace GIC.UI
         private readonly List<PopupDialog> _activeToasts = new();
         private float _toastHeight;
 
-        // 存档写盘失败 → toast（2026-09-05）：SaveManager 只发事件不依赖 UI，本管理器是 toast 设施所以订阅方落在此处
+        // 存档写盘失败 → toast：SaveManager 只发事件不依赖 UI，本管理器是 toast 设施所以订阅方落在此处
         private SaveFailedToastHandler _saveFailedHandler;
 
         private void Awake()
@@ -163,8 +163,8 @@ namespace GIC.UI
             float toastH = GetToastHeight();
             // 子节点锚定在屏幕中心 (0.5, 0.5)，Y=0 是中心，正值向上
             // 顶边定位：toast 顶边距屏幕顶 toastPosRatio 比例高度（默认 5%）。
-            // 旧式中心定位（y=H/2−ratio·H）在内容高度超过 10% 屏高时顶半越出屏幕
-            // （2026-10-04 报障：内容高 170/屏高 1376，顶边越界 ~17px）。
+            // 中心定位（y=H/2−ratio·H）在内容高度超过 10% 屏高时顶半越出屏幕
+            // （内容高 170/屏高 1376，顶边越界 ~17px）。
             float y = height * 0.5f - height * toastPosRatio - toastH * 0.5f
                     - index * (toastH + toastGap);
             return new Vector2(0f, y);

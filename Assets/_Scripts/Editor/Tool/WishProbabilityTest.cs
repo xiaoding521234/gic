@@ -143,7 +143,7 @@ namespace GIC.Editor
                     if (usedIntertwined) { intertwinedFates--; intertwinedShots++; }
                     else { acquaintFates--; encounterShots++; }
 
-                    // Roll 升级次数（相遇之线=0-4 档权重表；纠缠之线=必升 1-4 档权重表，2026-09-06 拍板差异化）
+                    // Roll 升级次数（相遇之线=0-4 档权重表；纠缠之线=必升 1-4 档权重表）
                     int upgradeCount = usedIntertwined ? pool.RollIntertwinedUpgradeCount() : pool.RollUpgradeCount();
                     upgradeCount = Mathf.Min(upgradeCount, 5 - resolvedStar);
                     if (usedIntertwined) intertwinedUpgradeDist[upgradeCount]++;
@@ -284,7 +284,7 @@ namespace GIC.Editor
             sb.AppendLine($"  角色: {unitResultCount:N0} ({unitResultCount / (float)Iterations * 100f:F2}%)");
             sb.AppendLine($"  物品: {itemResultCount:N0} ({itemResultCount / (float)Iterations * 100f:F2}%)");
 
-            // 命运之缘升级射击详情（相遇/纠缠分表统计——2026-09-06 纠缠必升 1-4 档差异化）
+            // 命运之缘升级射击详情（相遇/纠缠分表统计——纠缠必升 1-4 档）
             sb.AppendLine();
             sb.AppendLine("─ 相遇之线升级次数分布（0-4 档权重表） ─");
             for (int u = 4; u >= 0; u--)

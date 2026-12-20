@@ -33,7 +33,7 @@ namespace GIC.Data
         public Sprite physicalDeep;
         public Sprite lightDeep;
 
-        [Header("元素颜色（原 ElementColor.cs 配置化，2026-09-10 迁入）")]
+        [Header("元素颜色（配置化）")]
         public Color pyroColor     = new Color(0.937f, 0.325f, 0.314f); // 火红
         public Color hydroColor    = new Color(0.314f, 0.635f, 0.937f); // 水蓝
         public Color anemoColor    = new Color(0.314f, 0.784f, 0.690f); // 风青
@@ -44,7 +44,7 @@ namespace GIC.Data
         public Color physicalColor = new Color(0.729f, 0.729f, 0.729f); // 灰白
         public Color lightColor    = new Color(0.976f, 0.925f, 0.612f); // 光淡金
 
-        [Header("元素反应系数（2026-10-20 审查批#5 迁入：调反应平衡=改资产零代码，原 ElementReactionResolver 代码常量；docs/06 §反应表）")]
+        [Header("元素反应系数（调反应平衡=改资产零代码；docs/06 §反应表）")]
         [Tooltip("融化易伤加成（火+冰；×级别并入易伤乘区）")]
         public float meltVulnerabilityBonus = 0.5f;
         [Tooltip("蒸发增伤加成（火+水；×级别并入增伤乘区）")]

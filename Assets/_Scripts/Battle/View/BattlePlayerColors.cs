@@ -4,18 +4,18 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 玩家配色解析单出口（2026-09-29 执行预览拍板「只需要在角色头像的边框染色玩家色——让玩家直观
+    /// 玩家配色解析单出口（「只需要在角色头像的边框染色玩家色——让玩家直观
     /// 看出这个单位是谁的」）：本端视角相对序——我自己=我方玩家色[0]（蓝）、我队其余玩家按
     /// PlayerIds 序=绿…、敌队玩家按序=红/紫…。色源=BattlePalette 玩家配色两数组（数组式可扩 3v3，
-    /// 超出取末色）。只服务执行预览头像素；立牌底座/弧光等队伍色口径不动（拍板④A 暂不推广）。
+    /// 超出取末色）。只服务执行预览头像素；立牌底座/弧光等队伍色口径不在此处解析。
     /// </summary>
     public static class BattlePlayerColors
     {
         /// <summary>
-        /// 会话级解析单出口（2026-10-11 联机批）：房间选色=局内玩家色——Roster（房间名册投影）
-        /// 命中即用房间色（LAN 客户端无 Sim 也成立）；无 Roster 条目（调试直开/异常回落）走旧
+        /// 会话级解析单出口：房间选色=局内玩家色——Roster（房间名册投影）
+        /// 命中即用房间色（LAN 客户端无 Sim 也成立）；无 Roster 条目（调试直开/异常回落）走
         /// BattlePalette 两表口径。全部消费方（HUD 头像描环/快捷面板/执行预览/头顶 Buff 源描环）
-        /// 统一改走本重载，勿直调 Sim 版。
+        /// 统一走本重载，勿直调 Sim 版。
         /// </summary>
         public static Color Resolve(BattleSession session, string myPlayerId, string playerId)
         {

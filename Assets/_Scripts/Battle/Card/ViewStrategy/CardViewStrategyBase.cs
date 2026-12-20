@@ -24,7 +24,7 @@ namespace GIC.Battle
         /// <summary>皮肤写入公共部分：更新存档 skin 并把对应图赋给目标 Image。
         /// 注意：直写的是存档实例——标脏责任在调用方（唯一调用链=CardDetailView.OnSkinButtonClicked
         /// 已包 SaveManager.Modify，此处同值幂等重写；新调用方接入时必须自行 Modify 标脏）。
-        /// 皮肤图缺失走 missing_image 兜底（2026-10-06 拍板全位点接入）</summary>
+        /// 皮肤图缺失走 missing_image 兜底</summary>
         protected static void ApplySkinTo(Card card, int skinIndex, Image targetImage)
         {
             card.saveCardData.skin = skinIndex;

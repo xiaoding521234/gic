@@ -11,11 +11,11 @@ using GIC.Framework;
 namespace GIC.Pet.Chat
 {
     /// <summary>
-    /// 派蒙对话 UI 控制器（docs/19 §6.5，2026-08-28）：单击派蒙弹出输入框 → DeepSeek 流式回复 →
+    /// 派蒙对话 UI 控制器（docs/19 §6.5）：单击派蒙弹出输入框 → DeepSeek 流式回复 →
     /// 打字机气泡（原神风九切片）。程序化构建（对齐 PetInGameHostController 建全屏画中画的模式——
     /// 挂 Canvas 根下运行时自建 UI，prefab 只需预挂本组件+接线气泡贴图与字体）。
     ///
-    /// 结构（2026-08-29 重构：聊天 UI 全部跟随派蒙模型，输入条不再钉屏底）：回复气泡（锚在派蒙
+    /// 结构（聊天 UI 全部跟随派蒙模型，输入条不钉屏底）：回复气泡（锚在派蒙
     /// 头顶：头骨屏幕位置由宿主经 头部锚点提供器 注入，每帧跟随——拖走/移动气泡跟头走）+
     /// 输入条（挂模型脚底下方：底部锚点提供器=模型包围盒底中心，宿主注入；脚底放不下——贴屏底/
     /// 坐任务栏时自动翻转到气泡上方——输入条与气泡都不遮模型，派蒙拖到哪聊到哪）。
@@ -69,7 +69,7 @@ namespace GIC.Pet.Chat
         [Tooltip("打字机：每字符间隔秒（0=直出）")]
         [InspectorName("打字间隔秒")]
         [SerializeField] private float typeIntervalSec = 0.02f;
-        [Tooltip("未设置 API Key 时的提示语（Inspector 兜底；正常路径走 UIText 表 PetChatNoKey 键，2026-08-29 本地化）")]
+        [Tooltip("未设置 API Key 时的提示语（Inspector 兜底；正常路径走 UIText 表 PetChatNoKey 键）")]
         [InspectorName("未设密钥提示")]
         [SerializeField] private string noKeyPrompt = "还没设置 API Key 哦！去 设置→派蒙→对话 API Key 里填一个吧。";
         [Tooltip("主动气泡（AI 抽卡反应等非对话消息）打字完成后停留秒数，到时自动淡出——对话回复气泡不在此列（维持常驻规则）")]
@@ -82,7 +82,7 @@ namespace GIC.Pet.Chat
         [InspectorName("AnimateInputBar秒")]
         [SerializeField] private float inputFadeSec = 0.15f;
 
-        [Header("快捷消息气泡（对话开着时拖拽派蒙弹出，2026-09-13）")]
+        [Header("快捷消息气泡（对话开着时拖拽派蒙弹出）")]
         [Tooltip("气泡从身体中心飞出的时长（秒）")]
         [InspectorName("飞出秒")]
         [SerializeField] private float quickFlySec = 0.16f;
@@ -112,7 +112,7 @@ namespace GIC.Pet.Chat
         private RectTransform _bubbleRoot;
         private TextMeshProUGUI _bubbleText;
         private CanvasGroup _bubbleGroup;
-        private CanvasGroup _inputBarGroup;   // 输入条淡入淡出（2026-08-31）
+        private CanvasGroup _inputBarGroup;   // 输入条淡入淡出
         private Coroutine _inputBarAnim;
         private Coroutine _bubbleFadeCoroutine; // 主动气泡/关闭对话的气泡淡出（新内容到达即取消）
         private bool _proactiveMode;    // 主动气泡模式（AI 反应）：完成后自动淡出；对话 Send 切回常驻模式
@@ -121,14 +121,14 @@ namespace GIC.Pet.Chat
         private Coroutine _typingCoroutine;
         private Coroutine _thinkingCoroutine; // 思考指示动画（等待 LLM 首字节：省略号循环；首增量到达即停）
         private bool _inputVisible;
-        private bool _prewarmed; // 对话预热已发（每进程一次：首次打开输入条触发——打字期间后台建连+建供应商前缀缓存，首次对话不再明显慢于后续）
+        private bool _prewarmed; // 对话预热已发（每进程一次：首次打开输入条触发——打字期间后台建连+建供应商前缀缓存，首次对话不明显慢于后续）
         private bool _awaitingFirstByte; // 发送后的"…"占位：首个流式增量到达时清掉再追加（防"…回复"拼接）
         private Action<string> _uiCompleteHandler; // 界面侧 完成 事件处理器（持引用可摘——会话层也接此事件，勿整体赋值）
-        private Action<string> _uiDeltaHandler; // 界面侧 正文增量 处理器（持引用摘挂——2026-08-31 前 Send 用 = 整体
-                                                // 覆盖，会把 PetReactionConsumer 挂的反应处理器一起顶掉）
+        private Action<string> _uiDeltaHandler; // 界面侧 正文增量 处理器（持引用摘挂——Send 用 = 整体
+                                                // 覆盖会把 PetReactionConsumer 挂的反应处理器一起顶掉）
         private Action<string> _uiErrorHandler; // 界面侧 错误 处理器（持引用摘挂，同上）
 
-        // ---- "/" 本地指令模式（2026-09-13，docs/25 §8）：同设置页指令行——补全/Tab/↑↓/点击/Enter 执行，
+        // ---- "/" 本地指令模式（docs/25 §8）：同设置页指令行——补全/Tab/↑↓/点击/Enter 执行，
         // 回执直出气泡（不经 LLM、不进对话历史）。执行路由与 LLM 工具同路（session.RunCommandDirect：
         // 游戏内=主进程直调；桌面=IPC 转发）——两形态零分叉。 ----
         private RectTransform _slashPanel;   // 建议列表（挂输入条顶边向上生长，随输入条 CanvasGroup 淡入淡出）
@@ -140,17 +140,17 @@ namespace GIC.Pet.Chat
         private const float SlashRowH = 40f;
         private const float SlashPad = 4f;
 
-        /// <summary>对话流接管通知（Send 重接流式回调前触发，2026-08-31）：PetReactionConsumer 订阅——
+        /// <summary>对话流接管通知（Send 重接流式回调前触发）：PetReactionConsumer 订阅——
         /// 在途的反应流将被新请求 AbortActive **静默**中止（onComplete/onError 均不触发），
         /// 其 _generating 状态靠本通知复位并摘除自己的处理器（对话优先，本批反应错失不弹 fallback）。
-        /// 语音说话层（PetVoiceSpeaker）同订：新对话=清语音队列停播（2026-09-16，docs/19 §6.5.11）。</summary>
+        /// 语音说话层（PetVoiceSpeaker）同订：新对话=清语音队列停播（docs/19 §6.5.11）。</summary>
         public event Action chatStreamTakingOver;
 
-        /// <summary>对话关闭通知（CloseChat 收尾触发，2026-09-16）：语音说话层订阅——
+        /// <summary>对话关闭通知（CloseChat 收尾触发）：语音说话层订阅——
         /// ESC/外点关闭后停播清队列（语音不念给已关闭的气泡）。</summary>
         public event Action chatClosed;
 
-        /// <summary>新气泡开始通知（showBubble/BeginProactiveStream 两个气泡入口触发，2026-09-16 用户拍板
+        /// <summary>新气泡开始通知（showBubble/BeginProactiveStream 两个气泡入口触发，规则：
         /// 「下一个气泡出来时，之前的停止」——反应通道高频时旧语音必须被打断不能叠播）：语音说话层订阅
         /// →清队列停播+废弃在途合成。对话流首增量走 typewriter 不触发本事件（不会自己打断自己）。/summary>
         public event Action bubbleStarted;
@@ -162,11 +162,11 @@ namespace GIC.Pet.Chat
         /// 输入条挂在模型下方；null=输入条退回屏底居中兜底）</summary>
         [HideInInspector] public System.Func<Vector2> footAnchorProvider;
 
-        /// <summary>可见边界提供器（宿主注入；2026-09-12 桌面边缘自适应）：返回"屏幕上真正可用的
+        /// <summary>可见边界提供器（宿主注入；桌面边缘自适应）：返回"屏幕上真正可用的
         /// 矩形"映射到画布坐标系（左下锚+anchoredPosition 同空间）。null=画布即边界（游戏内形态
         /// 全屏画布天然正确）；桌面形态画布=贴身小窗跟派蒙移动，派蒙贴屏边时窗口坐标系感知不到
         /// 屏幕边缘——输入条"脚底放不下翻转"等判定必须以屏幕工作区为准，否则派蒙拖到屏幕底时
-        /// 输入条画在脚底方向出屏外，看不见也点不到（2026-09-12 用户实测报告）。</summary>
+        /// 输入条画在脚底方向出屏外，看不见也点不到。</summary>
         [HideInInspector] public System.Func<Rect, Rect> visibleBoundsProvider;
 
         /// <summary>翻转判定诊断序列（-1=未记；0=不翻/1=翻——变化才记防刷屏）</summary>
@@ -183,7 +183,7 @@ namespace GIC.Pet.Chat
             return RectTransformUtility.RectangleContainsScreenPoint(_inputBarRoot, screenPoint, _canvas.worldCamera);
         }
 
-        /// <summary>屏幕点是否落在回复气泡矩形内（2026-08-29 外点关闭用：气泡是"对话元素"之一，
+        /// <summary>屏幕点是否落在回复气泡矩形内（外点关闭用：气泡是"对话元素"之一，
         /// 点它不该关对话——用户在回看内容）</summary>
         public bool IsPointOnBubble(Vector2 screenPoint)
         {
@@ -191,9 +191,9 @@ namespace GIC.Pet.Chat
             return RectTransformUtility.RectangleContainsScreenPoint(_bubbleRoot, screenPoint, _canvas.worldCamera);
         }
 
-        /// <summary>关闭对话（2026-08-29 外点关闭/ESC 共用入口）：收输入条+藏气泡——气泡不再随时间
-        /// 消失（用户拍板），生命周期=显式关闭（点对话元素以外的地方/ESC/收起）或下一条回复覆盖。
-        /// 2026-08-31 改为淡出（输入条与气泡都有过渡动画）。</summary>
+        /// <summary>关闭对话（外点关闭/ESC 共用入口）：收输入条+藏气泡——气泡不随时间
+        /// 消失，生命周期=显式关闭（点对话元素以外的地方/ESC/收起）或下一条回复覆盖。
+        /// 输入条与气泡都有淡出过渡动画。</summary>
         public void CloseChat()
         {
             EndQuickBubbles(false); // 快捷气泡随对话关闭收回（未在弹出中=无害 no-op）
@@ -204,11 +204,11 @@ namespace GIC.Pet.Chat
             _proactiveMode = false;
             if (_bubbleRoot != null && _bubbleRoot.gameObject.activeSelf)
                 StartBubbleFade(0f); // 立即淡出（无停留）
-            chatClosed?.Invoke(); // 语音说话层停播清队列（2026-09-16，docs/19 §6.5.11）
+            chatClosed?.Invoke(); // 语音说话层停播清队列（docs/19 §6.5.11）
         }
 
         /// <summary>主动气泡（LLM 失败兜底直出——AI 抽卡反应等）：整段显示，
-        /// 停留 主动气泡停留秒 后自动淡出（2026-08-31：主动消息不常驻）。
+        /// 停留 主动气泡停留秒 后自动淡出（主动消息不常驻）。
         /// UI 未接线（无 Canvas）时静默。</summary>
         public void ShowProactive(string text)
         {
@@ -218,13 +218,13 @@ namespace GIC.Pet.Chat
             StartBubbleFade(proactiveHoldSec);
         }
 
-        // ---- 主动气泡流式入口（PetReactionConsumer 的 LLM 反应生成驱动，2026-08-31） ----
+        // ---- 主动气泡流式入口（PetReactionConsumer 的 LLM 反应生成驱动） ----
 
         /// <summary>开始一条主动流式反应（清场+进入主动模式；首字节前气泡内播放思考动画）</summary>
         public void BeginProactiveStream()
         {
             if (_bubbleText == null) return;
-            bubbleStarted?.Invoke(); // 新气泡开始=打断旧语音（说话层清队列+废弃在途，2026-09-16 拍板）
+            bubbleStarted?.Invoke(); // 新气泡开始=打断旧语音（说话层清队列+废弃在途）
             _proactiveMode = true;
             CancelBubbleFade();
             if (_typingCoroutine != null) { StopCoroutine(_typingCoroutine); _typingCoroutine = null; }
@@ -252,13 +252,13 @@ namespace GIC.Pet.Chat
             if (session == null) session = GetComponentInParent<PaimonChatSession>(true);
             if (session == null) session = GetComponent<PaimonChatSession>();
             // Canvas 接线延迟到 宿主接线()（宿主建好画中画 Canvas 后调用）：组件挂在 prefab 根，
-            // 根下无父 Canvas——Awake 时建界面必失败（2026-08-28 单击报 NullReference 的根因）。
+            // 根下无父 Canvas——Awake 时建界面必失败（单击报 NullReference 的根因）。
             // 未接线前 输入开着 恒 false 不挡交互。
         }
 
         /// <summary>宿主接线（宿主 Canvas 就绪后调用）：此刻才建界面。Canvas 由宿主直传（组件可挂
         /// 任意物体——如 prefab 根，Canvas 在其子树下，向上找不到）；空=向上找（组件挂 Canvas 下时用）。
-        /// 2026-08-29 修单击 NRE：旧版靠宿主把本组件 SetParent 挪进 Canvas——但组件挂在 prefab 根
+        /// 不能靠宿主把本组件 SetParent 挪进 Canvas：组件挂在 prefab 根
         /// （=宿主根）时挪根=挪进自己的子 Canvas（循环父子被拒）→向上仍无 Canvas→自禁用→NRE。
         /// 重复调用幂等。</summary>
         public void WireHost(Canvas hostCanvas = null)
@@ -271,8 +271,7 @@ namespace GIC.Pet.Chat
 
         void Update()
         {
-            // ESC 收起输入条（2026-08-29：旧版输入期宿主交互全冻结+无 ESC=输入条打开后只能靠发送
-            // 消失，用户被困在"打开→发送→消失"循环——多一条退出途径）。ESC=完整关闭对话（含气泡）。
+            // ESC 收起输入条（输入期无 ESC 会让用户被困在"打开→发送→消失"循环）。ESC=完整关闭对话（含气泡）。
             if (_inputVisible && Input.GetKeyDown(KeyCode.Escape)) { CloseChat(); return; }
             // "/" 指令模式键盘（docs/25 §8）：Tab 补词（选中优先）/ ↑↓ 切换（焦点保持）——
             // Enter 由既有 onEndEdit→Send 路径统一进入 RunSlashCommand；输入期持有 InputLocks 无他处抢键
@@ -292,7 +291,7 @@ namespace GIC.Pet.Chat
                     _inputField.ActivateInputField();
                 }
             }
-            if (_canvas == null) return; // 宿主接线前的防御（WireHost 未调用时恒静默——2026-08-30 桌面版窗口句柄事故：Start 提前 return 吞掉接线=此处每帧 NRE 刷屏 9.6 万条）
+            if (_canvas == null) return; // 宿主接线前的防御（WireHost 未调用时恒静默——Start 提前 return 吞掉接线会致此处每帧 NRE 刷屏）
             Rect bounds = CurrentBounds();
             // 回复气泡跟随头部锚点（拖拽/移动/动画头部都在动——每帧跟；按半宽钳回可见区内防贴边裁切）
             if (_bubbleRoot != null && _bubbleRoot.gameObject.activeSelf && headAnchorProvider != null)
@@ -312,7 +311,7 @@ namespace GIC.Pet.Chat
         /// <summary>当前可见边界（气泡跟随/输入条跟随/快捷气泡布局共用）：画布矩形经宿主
         /// visibleBoundsProvider 映射（桌面=屏幕工作区映射进画布系；游戏内未注入=画布即边界）。
         /// **根画布 pivot 恒居中：RectTransform.rect 是枢轴中心局部空间（xMin=-w/2）——直接拿它当
-        /// bounds 钳锚点=两空间错位（2026-09-13 实证：派蒙贴屏边时输入条被钳进画布中带、气泡同理，
+        /// bounds 钳锚点=两空间错位（实测：派蒙贴屏边时输入条被钳进画布中带、气泡同理，
         /// docs/14 §42）；画布自身在锚定空间恒为 (0,0,w,h)。**</summary>
         Rect CurrentBounds()
         {
@@ -323,7 +322,7 @@ namespace GIC.Pet.Chat
 
         /// <summary>输入条跟随模型（每帧，输入开着时）：默认挂模型脚底下方（底部锚点=模型包围盒底
         /// 中心）；脚底放不下（贴屏底/坐任务栏腿垂出屏）时翻转到气泡上方——输入条与气泡都不遮模型。
-        /// 边缘判定以 可见边界（屏幕工作区）为准，不以画布为准（2026-09-12：桌面画布=贴身小窗，
+        /// 边缘判定以 可见边界（屏幕工作区）为准，不以画布为准（桌面画布=贴身小窗，
         /// 派蒙拖到屏幕底时窗口坐标感知不到屏边，输入条画在屏外点不到）。
         /// 宿主未注入 底部锚点提供器 时退回可见区底居中（理论兜底——现行宿主都会注入）。</summary>
         void FollowInputBar(Rect bounds)
@@ -342,7 +341,7 @@ namespace GIC.Pet.Chat
             // 默认：输入条顶边贴模型脚底下方（pivot=顶中心）
             float y = modelBottom.y - inputBarToModelBottom;
             bool flip = y - inputBarH < bounds.yMin + screenMargin;
-            // 诊断日志（2026-09-12 桌面边缘自适应排查）：翻转判定变化或首次才记，防每帧刷屏
+            // 诊断日志（桌面边缘自适应排查）：翻转判定变化或首次才记，防每帧刷屏
             int seq = flip ? 1 : 0;
             if (seq != _flipLogSeq)
             {
@@ -366,7 +365,7 @@ namespace GIC.Pet.Chat
         /// <summary>切换输入框（单击派蒙调用；流式回复进行中=收起不重开）</summary>
         public void ToggleInput()
         {
-            if (_inputBarRoot == null) return; // UI 未建（未接线/接线失败）——单击静默忽略，不再炸 NRE
+            if (_inputBarRoot == null) return; // UI 未建（未接线/接线失败）——单击静默忽略，不炸 NRE
             if (_inputVisible) closeInput();
             else openInput();
         }
@@ -381,11 +380,11 @@ namespace GIC.Pet.Chat
                 session?.Prewarm();
             }
             _inputBarRoot.gameObject.SetActive(true);
-            // 立即摆位防一帧闪旧位置——与 Update 同源走可见边界（2026-09-12：首摆曾直传画布矩形，
-            // 桌面贴屏边时首帧会画在屏外）
+            // 立即摆位防一帧闪旧位置——与 Update 同源走可见边界（首摆直传画布矩形时，
+            // 桌面贴屏边首帧会画在屏外）
             FollowInputBar(CurrentBounds());
             InputLocks.Push(this, InputLockReason.InputPopupEntering); // 输入期按键不漏进游戏
-            AnimateInputBar(1f); // 淡入（2026-08-31）
+            AnimateInputBar(1f); // 淡入
             _inputField.text = "";
             _inputField.ActivateInputField();
             _inputField.Select();
@@ -397,7 +396,7 @@ namespace GIC.Pet.Chat
             _inputVisible = false;
             HideSlashSuggestions();   // 建议列表随输入条收起（docs/25 §8）
             InputLocks.Pop(this, InputLockReason.InputPopupEntering);
-            AnimateInputBar(0f); // 淡出后自动隐藏（2026-08-31）
+            AnimateInputBar(0f); // 淡出后自动隐藏
         }
 
         /// <summary>输入条透明度过渡（打开淡入/关闭淡出；关闭到位后 SetActive(false)）。
@@ -430,7 +429,7 @@ namespace GIC.Pet.Chat
             _inputBarAnim = null;
         }
 
-        // ---- 气泡自动淡出（主动消息/关闭对话，2026-08-31） ----
+        // ---- 气泡自动淡出（主动消息/关闭对话） ----
 
         /// <summary>StartBubbleFade：延迟后淡出再隐藏（主动气泡停留 → 自动消失；关闭对话=延迟 0 立即淡出）</summary>
         void StartBubbleFade(float delaySec)
@@ -481,7 +480,7 @@ namespace GIC.Pet.Chat
             _inputBarRoot.anchoredPosition = new Vector2(0f, -inputBarH * 2f);
             _inputBarRoot.sizeDelta = new Vector2(Mathf.Min(bubbleMaxW, canvasRect.rect.width - screenMargin * 2f), inputBarH);
 
-            _inputBarGroup = inputBarObj.AddComponent<CanvasGroup>(); // 淡入淡出过渡（2026-08-31）
+            _inputBarGroup = inputBarObj.AddComponent<CanvasGroup>(); // 淡入淡出过渡
 
             var inputBottom = inputBarObj.AddComponent<Image>();
             inputBottom.sprite = inputBottomSprite != null ? inputBottomSprite : bubbleSprite;
@@ -497,13 +496,13 @@ namespace GIC.Pet.Chat
             inputRect.offsetMin = new Vector2(26f, 4f);    // 左距 26>圆角 24：起笔在圆角收口之后
             inputRect.offsetMax = new Vector2(-64f, -4f);  // 上下对称内缩：Midline 垂直居中的可靠基准
             _inputField = inputObj.AddComponent<PetChatInputField>();
-            // TMP 3.0.9 陷阱（两连 NRE 实证）：fontAsset/pointSize 的 setter（SetGlobalFontAsset/
+            // TMP 3.0.9 陷阱（两连 NRE 实测）：fontAsset/pointSize 的 setter（SetGlobalFontAsset/
             // SetGlobalPointSize）**无条件**解引用 textComponent（placeholder 有判空、textComponent
             // 没有，源码 L4593/L4605）——必须先接 textComponent/placeholder 再设 fontAsset/pointSize
             //（setter 会把字体字号推给两者；建文本/建占位自带的字体字号被同值重推，无副作用）
             _inputField.textComponent = BuildText(inputObj.transform, font, 26, TextAlignmentOptions.MidlineLeft);
             _inputField.placeholder = BuildPlaceholder(inputObj.transform, font, 26);
-            _inputField.textComponent.color = new Color(0.24f, 0.18f, 0.10f); // 深棕输入文字（旧版白字白底=看不清）
+            _inputField.textComponent.color = new Color(0.24f, 0.18f, 0.10f); // 深棕输入文字（白字白底看不清）
             _inputField.caretColor = new Color(0.45f, 0.32f, 0.18f);
             _inputField.selectionColor = new Color(0.55f, 0.45f, 0.30f, 0.5f);
             _inputField.fontAsset = font != null ? font : TMP_Settings.defaultFontAsset;
@@ -519,7 +518,7 @@ namespace GIC.Pet.Chat
             var sendBtnObj = new GameObject("SendBtn", typeof(RectTransform));
             sendBtnObj.transform.SetParent(inputBarObj.transform, false);
             var sendBtnRect = sendBtnObj.GetComponent<RectTransform>();
-            // 右端固定尺寸 44×44 图标按钮（2026-08-29 用户拍板：去掉"发送"文字，只放纸飞机图案——
+            // 右端固定尺寸 44×44 图标按钮（只放纸飞机图案，不带"发送"文字——
             // 原神风简约；整图按钮 Simple 显示，preserveAspect 防拉伸变形）
             sendBtnRect.anchorMin = new Vector2(1f, 0.5f);
             sendBtnRect.anchorMax = new Vector2(1f, 0.5f);
@@ -535,8 +534,7 @@ namespace GIC.Pet.Chat
             sendBtnImg.preserveAspect = true;
             sendBtnImg.color = useBtnSprite ? Color.white : new Color(0.83f, 0.66f, 0.34f, 0.9f); // 素材自带配色勿染色
             sendBtn.onClick.AddListener(Send);
-            // 图标按钮无文字子物体：一 GameObject 一 Graphic 的陷阱源头已随 Label 一并移除
-            //（2026-08-29 版本前 Label 挂 TMP+TextCombiner 做"发送"静态标签——用户拍板删除）。
+            // 图标按钮无文字子物体（避免一 GameObject 一 Graphic 的陷阱）。
 
             // 回复气泡（锚点每帧跟随头部）
             var bubbleGO = new GameObject("PetChatBubble", typeof(RectTransform));
@@ -544,7 +542,7 @@ namespace GIC.Pet.Chat
             _bubbleRoot = bubbleGO.GetComponent<RectTransform>();
             // 左下锚：anchoredPosition 即画布绝对坐标（与输入条同约定）。**程序化新建 RectTransform
             // 默认锚=画布中心**——不显式设锚，按绝对坐标写入=整体偏移(+半屏宽,+半屏高)，
-            // 气泡飞到右上远处（2026-08-29 首测目检报障根因）。
+            // 气泡飞到右上远处（目检报障根因）。
             _bubbleRoot.anchorMin = new Vector2(0f, 0f);
             _bubbleRoot.anchorMax = new Vector2(0f, 0f);
             _bubbleRoot.pivot = new Vector2(0.5f, 0f); // 底中心=头顶锚点
@@ -592,7 +590,7 @@ namespace GIC.Pet.Chat
                 starImg.raycastTarget = false;
             }
             bubbleGO.SetActive(false);
-            inputBarObj.SetActive(false); // 输入条初始隐藏（旧版建完不藏=接线即常驻屏底）
+            inputBarObj.SetActive(false); // 输入条初始隐藏（建完不藏会致接线即常驻屏底）
         }
 
         TextMeshProUGUI BuildText(Transform parent, TMP_FontAsset fontAsset, float fontSize, TMPro.TextAlignmentOptions alignment)
@@ -623,7 +621,7 @@ namespace GIC.Pet.Chat
 
         /// <summary>运行时取 UIText 本地化文本（语言切换不自动刷新——仅用于 placeholder/动态气泡
         /// 文案等 TextCombiner 不适用的位置；静态标签一律挂 TextCombiner）。
-        /// 桌宠进程守卫（2026-09-12）：桌宠构建产物不含 Addressables 运行数据（aa/settings.json），
+        /// 桌宠进程守卫：桌宠构建产物不含 Addressables 运行数据（aa/settings.json），
         /// 触发 Localization 初始化必报 Invalid path 错链——桌宠直接走 fallback 文案，不碰取表；
         /// 游戏内形态（编辑器/主进程）照常本地化。</summary>
         static string GetLocalizedText(string key, string fallback)
@@ -644,7 +642,7 @@ namespace GIC.Pet.Chat
             if (session != null && session.IsBusy) { showBubble(GetLocalizedText("PetChatBusy", "等派蒙说完这句嘛！")); return; }
             // "/" 开头=本地指令模式（docs/25 §8）：不经 LLM——回执直出气泡
             if (text.StartsWith("/")) { RunSlashCommand(text); return; }
-            // 发送后输入框保留（2026-08-29 用户实测反馈"点击发送后输入框按钮直接消失了"——聊天软件式
+            // 发送后输入框保留（用户实测反馈"点击发送后输入框按钮直接消失了"——聊天软件式
             // 连续对话：只清文本保持焦点，回复气泡照常显示；收起走 单击派蒙/ESC）
             _inputField.text = "";
             _inputField.ActivateInputField();
@@ -654,14 +652,14 @@ namespace GIC.Pet.Chat
             if (client == null) { showBubble(GetLocalizedText("PetChatNotWired", "对话组件未接线")); return; }
 
             // 先通知反应消费方复位+摘自己的处理器（对话优先：在途反应流将被新请求 AbortActive
-            // 静默中止，其 onComplete/onError 不再触发——_generating 只能靠本通知复位，2026-08-31）
+            // 静默中止，其 onComplete/onError 不触发——_generating 只能靠本通知复位）
             chatStreamTakingOver?.Invoke();
             AttachStreamHandlers();
             session.Send(text);
         }
 
         /// <summary>重接对话流回调（Send 用）：三个处理器持引用摘旧挂新——链上恒最多一份界面处理器，
-        /// 不整体覆盖（=）PetReactionConsumer 挂的反应处理器（2026-08-31 修复回调互踩）。</summary>
+        /// 不整体覆盖（=）PetReactionConsumer 挂的反应处理器（修复回调互踩）。</summary>
         void AttachStreamHandlers()
         {
             if (_uiDeltaHandler != null) client.onContentDelta -= _uiDeltaHandler;
@@ -679,7 +677,7 @@ namespace GIC.Pet.Chat
             };
             client.onError += _uiErrorHandler;
 
-            // 气泡常驻（2026-08-29 用户拍板：不随时间主动消失——显示到下一条回复/显式关闭为止）
+            // 气泡常驻（不随时间主动消失——显示到下一条回复/显式关闭为止）
             if (_uiCompleteHandler != null) client.onComplete -= _uiCompleteHandler;
             _uiCompleteHandler = 全量 => { };
             client.onComplete += _uiCompleteHandler;
@@ -854,7 +852,7 @@ namespace GIC.Pet.Chat
                 _slashPanel.gameObject.SetActive(false);
         }
 
-        // ---- 快捷消息气泡（2026-09-13）：对话开着时在派蒙身上拖拽弹出（≤5），从身体中心
+        // ---- 快捷消息气泡：对话开着时在派蒙身上拖拽弹出（≤5），从身体中心
         //      飞出到身旁左右两列；宿主喂数光标→悬停高亮；松手在气泡上=以输入条文本走既有
         //      Send 全链路（/开头=指令回执直出、否则发 LLM），松手在气泡外=收回不发。
         //      交互帧序（升格判定/松手提交）在两宿主，UI 与数据在此——铁律 13 共用层分工。 ----
@@ -1049,7 +1047,7 @@ namespace GIC.Pet.Chat
         }
 
         /// <summary>飞出动画：各 chip 依次（错峰 飞出间隔秒）从中心飞向目标位——位置 EaseOutCubic、
-        /// 缩放 0.5→1 带轻微过冲、alpha 0→1。到位后不再驱动（悬停高亮接管外观）。</summary>
+        /// 缩放 0.5→1 带轻微过冲、alpha 0→1。到位后停止动画驱动（悬停高亮接管外观）。</summary>
         IEnumerator quickFlyOutRoutine()
         {
             float t0 = Time.unscaledTime;
@@ -1145,12 +1143,11 @@ namespace GIC.Pet.Chat
             _typingCoroutine = null;
         }
 
-        // ---- 思考动画（等待 LLM 首字节的气泡指示，2026-09-01） ----
+        // ---- 思考动画（等待 LLM 首字节的气泡指示） ----
 
         /// <summary>气泡内播放思考指示（省略号循环），等待 LLM 首字节——对话 Send 与主动反应流共用；
         /// 停止点=首个正文增量（typewriter）/整段直出（showBubble）/关闭对话（CloseChat）。
-        /// 修复"反应气泡出现但空白"观感：LLM 生成（尤其思考型模型 reasoning 阶段）需要数秒，
-        /// 此前无任何占位反馈。</summary>
+        /// 占据"反应气泡出现但空白"的等待窗口：LLM 生成（尤其思考型模型 reasoning 阶段）需要数秒。</summary>
         void StartThinking()
         {
             if (_bubbleText == null) return;
@@ -1185,7 +1182,7 @@ namespace GIC.Pet.Chat
         /// <summary>整段显示（错误/提示/非流式完成）</summary>
         void showBubble(string msg)
         {
-            bubbleStarted?.Invoke(); // 新气泡开始=打断旧语音（兜底直出/错误文案路径；随后新文本按需入队，2026-09-16 拍板）
+            bubbleStarted?.Invoke(); // 新气泡开始=打断旧语音（兜底直出/错误文案路径；随后新文本按需入队）
             StopThinking(); // 整段内容直接顶掉思考动画（错误文案/兜底直出路径）
             if (_typingCoroutine != null) { StopCoroutine(_typingCoroutine); _typingCoroutine = null; }
             CancelBubbleFade();
@@ -1214,10 +1211,10 @@ namespace GIC.Pet.Chat
         }
     }
 
-    /// <summary>聊天输入框（TMP_InputField 子类，2026-08-29）：覆写 OnDrag 掐掉
+    /// <summary>聊天输入框（TMP_InputField 子类）：覆写 OnDrag 掐掉
     /// MouseDragOutsideRect 协程路径——该协程经 eventData.pressEventCamera（ScreenSpaceOverlay
     /// 画布下恒 null）回退 Camera.main，而 GIC 纯 UI 场景（Settings 等）无 MainCamera tag 相机
-    /// = 每帧 NullReferenceException 刷屏（TMP 3.0.9 源码 L1759 实证）。代价=拖拽出矩形选字失效
+    /// = 每帧 NullReferenceException 刷屏（TMP 3.0.9 源码 L1759）。代价=拖拽出矩形选字失效
     /// （单击定位/双击选词/Shift+方向键选区不受影响——聊天输入条可接受）。</summary>
     public class PetChatInputField : TMP_InputField
     {

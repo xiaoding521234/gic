@@ -46,8 +46,8 @@ namespace GIC.Data
     }
 
     /// <summary>
-    /// 购买价格单源（决策八十六批E，docs/45 §7.2 拍板 #11）：
-    /// - 单位卡（角色/建筑）= GetEffectiveDeployCost()（卡牌建筑大改 M2：购买暂改全价；
+    /// 购买价格单源（docs/45 §7.2）：
+    /// - 单位卡（角色/建筑）= GetEffectiveDeployCost()（购买按全价；
     ///   购买所得单位卡另带 PurchasedFreeDeploy 来源，部署费时再按该来源豁免）；
     /// - 物品卡=摩拉价值星级表 MoraValueOfStar（1★=5 / 2★=15 / 3★=30 / 4★=80 / 5★=200）。
     /// 消费方=BuyCardExecutor、购买面板和 AI 购物预算。
@@ -81,7 +81,7 @@ namespace GIC.Data
             => cardId.cardType == CardType.Unit
                 && unitConfig?.GetUnitData(cardId.AsUnitName())?.unitType != UnitType.Building;
 
-        /// <summary>物品星级→摩拉价值表（拍板 #11 原需求）：1★=5 / 2★=15 / 3★=30 / 4★=80 / 5★=200</summary>
+        /// <summary>物品星级→摩拉价值表：1★=5 / 2★=15 / 3★=30 / 4★=80 / 5★=200</summary>
         public static int MoraValueOfStar(int starLevel)
         {
             switch (starLevel)

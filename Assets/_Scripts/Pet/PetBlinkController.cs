@@ -22,7 +22,7 @@ namespace GIC.Pet
         [InspectorName("眨眼时长秒")]
         [SerializeField] private float blinkDurationSec = 0.13f;  // 升 0.05s 保持 0.03s 降 0.05s
 
-        [Header("morph 名（2026-08-24 官方模型适配：默认 MMD 名，GI 官方模型配 Eye_WinkA）")]
+        [Header("morph 名（默认 MMD 名，GI 官方模型配 Eye_WinkA）")]
         [InspectorName("左眨眼morph名")]
         [SerializeField] private string leftBlinkMorph = "ウィンク";
         [InspectorName("右眨眼morph名")]
@@ -31,7 +31,7 @@ namespace GIC.Pet
         private SkinnedMeshRenderer smr;
         private int winkL = -1, winkR = -1; // ウィンク / ウィンク右（MMD 无まばたき，双眼同权重合成）
         private Coroutine loop;
-        private bool _silent; // 单次动作期间暂停眨眼（2026-08-24：morph 重评估与动作叠加互相放大顿挫，1-4s 动作少眨一次不可见）
+        private bool _silent; // 单次动作期间暂停眨眼（morph 重评估与动作叠加互相放大顿挫，1-4s 动作少眨一次不可见）
 
         /// <summary>单次动作期间静默眨眼（PetBehaviorController 调；回待机时恢复）</summary>
         public void SetSilence(bool silent)
@@ -46,7 +46,7 @@ namespace GIC.Pet
 
         void Awake()
         {
-            // 多 SMR 场景（2026-08-24 GI 官方模型）：Body/Cloak/EyeStar/Face 并列，morph 全在 Face 上
+            // 多 SMR 场景（GI 官方模型）：Body/Cloak/EyeStar/Face 并列，morph 全在 Face 上
             smr = PetMeshQuery.GetRichestMorphRenderer(transform);
             if (smr == null) { enabled = false; return; }
             var mesh = smr.sharedMesh;
@@ -75,7 +75,7 @@ namespace GIC.Pet
         {
             while (true)
             {
-                // 零分配等待（原 WaitForSeconds 每次 new 一个对象——GC 源之一，2026-08-24 实测基线 GC≈1.2 次/s）
+                // 零分配等待（WaitForSeconds 每次 new 一个对象——GC 源之一，实测基线 GC≈1.2 次/s）
                 float wait = Random.Range(minIntervalSec, maxIntervalSec);
                 float t0 = Time.time;
                 while (Time.time - t0 < wait || _silent) yield return null;

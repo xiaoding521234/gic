@@ -34,7 +34,7 @@ namespace GIC.Battle
 
         /// <summary>同类重复施加：叠层（钳资产常驻上限）+刷新施加者（数值基准随之更新）。
         /// 溢出层（超上限吸收不了的召唤层）不再静默消失——BattleResolver ApplyBuff 分支按碎裂口径
-        /// 逐枚弹治疗（2026-10-15 拍板「溢出的层数立刻破碎」；状态与命令均在应用点收口）</summary>
+        /// 逐枚弹治疗（「溢出的层数立刻破碎」；状态与命令均在应用点收口）</summary>
         public override void Merge(BaseBuff newer)
         {
             if (newer is IcicleBuff)
@@ -60,11 +60,11 @@ namespace GIC.Battle
             var attacker = AttackerOf();
             string attackerId = AttackerIdOf(ownerId);
 
-            // tick：**逐层各弹一次**（2026-10-01 拍板「2层相当于有两个此buff，应当各弹一次」——每层=
+            // tick：**逐层各弹一次**（「2层相当于有两个此buff，应当各弹一次」——每层=
             // 独立 buff 实例；第 i 层时刻=i×BuffLayerStaggerSeconds 错峰避免同拍弹出，Host 状态恒即时
             // 结算、错峰纯表现层）。每层对半径内敌方 % 施加者攻冰伤（含尸体——鞭尸同 Burn/歌声之环
             // 先例）；选中削甲寒棱后，每层命中额外施加一次冰棱减防。
-            // 碎裂不在此判定（复测拍板①「元能>50% 立刻触发」——移除后本效果拍末自然无 tick）
+            // 碎裂不在此判定（「元能>50% 立刻触发」——移除后本效果拍末自然无 tick）
             int radius = ConstellationRules.AuraRadius(attacker, Cfg);
             var hitBuff = ConstellationRules.TryBuffRule(attacker, Cfg, ConstellationRuleKind.BuffOnAuraHit, out var rule)
                 ? rule.AppliedBuff : null;
@@ -79,7 +79,7 @@ namespace GIC.Battle
 
                 // 每层伤害=% 施加者攻——**只声明命中**（PendingAuraHit，拍时刻=layer×0.15）：效果拍
                 // 交错管道统一结算（反应预判+消耗+每层附着=决策二十四终版；伤害走 DamagePipeline 全
-                // 乘区——目标防御/易伤乘区对 tick 生效〔现场取证返修口径延续〕）。选中饮霜时，吸血随一切
+                // 乘区——目标防御/易伤乘区对 tick 生效）。选中饮霜时，吸血随一切
                 // DamageEffect 统一结算（ApplyEffects）——tick 命中也吸血=预期
                 for (int layer = 0; layer < layers; layer++)
                 {
@@ -102,7 +102,7 @@ namespace GIC.Battle
 
             // 元素×地形（决策七十六「凯亚的寒冰之棱同样影响」）：作用半径内全部**水面/沼泽格**→薄冰
             // （含无单位格；每 tick 维持——格已是薄冰自动跳过幂等；冰棱碎裂后已冻薄冰不回水=无寿命
-            // 拍板③）。范围与伤害半径同源（上方欧氏判定同值 radius——格循环半径=cm÷100 桥，
+            // ）。范围与伤害半径同源（上方欧氏判定同值 radius——格循环半径=cm÷100 桥，
             // 冰棱光环=1 格=100cm）
             var cm = Sim.GetPosCm(owner);
             var terrain = Sim.Map;
@@ -124,14 +124,14 @@ namespace GIC.Battle
             return effects;
         }
 
-        /// <summary>当前叠层上限（常驻=资产基础叠层上限——2026-10-08 拍板不再依靠命座，
-        /// 旧 C2/C3StackLimit 命座通道退役）</summary>
+        /// <summary>当前叠层上限（常驻=资产基础叠层上限，不依靠命座；
+        /// C2/C3StackLimit 命座通道已移除）</summary>
         private int StackLimit() => Cfg.基础叠层上限;
 
         /// <summary>已达叠层上限（AI 脑自身增益候选排除——重施加无增益不占行动）</summary>
         public override bool IsAtStackCap() => Level >= StackLimit();
 
-        // ==================== 碎裂（2026-10-01 复测拍板：元能>50% 立刻触发，非回合末延迟） ====================
+        // ==================== 碎裂（元能>50% 立刻触发，非回合末延迟） ====================
 
         /// <summary>元能结算后若严格超过阈值，移除所有冰棱并按枚治疗；倒下同样碎裂但不回血。</summary>
         public static bool TryShatter(BattleSimState sim, Unit holder, out int healPerShard, out Unit sourceUnit, out IcicleBuff buff)
@@ -150,7 +150,7 @@ namespace GIC.Battle
             if (energy.Max <= 0 || energy.Value <= energy.Max * cfg.碎裂元能阈值百分比 / 100f)
                 return false; // 未过阈值（「超过50%」=严格大于）
 
-            bool holderDead = BattleSimState.IsDead(holder); // 倒下同判（2026-10-15 拍板）——尸体可获能过阈即碎
+            bool holderDead = BattleSimState.IsDead(holder); // 倒下同判——尸体可获能过阈即碎
             int layers = Mathf.Max(1, buff.Level);
             sourceUnit = buff.AttackerOf(); // 施加者优先、亡佚回落持有者（BaseBuff 单源）
             if (!holderDead)

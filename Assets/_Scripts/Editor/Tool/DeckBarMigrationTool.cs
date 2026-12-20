@@ -94,7 +94,7 @@ namespace GIC.Tool
             {
                 string flag = Path.Combine(Application.dataPath, "..", ".codely-cli", "tmp", "DeckBarMigration.run.flag");
                 if (!File.Exists(flag)) return;
-                // Play 模式守卫（2026-09-06 实证）：OpenScene 在 Play 中被引擎禁止——
+                // Play 模式守卫（实测）：OpenScene 在 Play 中被引擎禁止——
                 // Play 期间不消费 flag，留到退场后的下一次刷新自愈（否则失败运行会吃掉 flag，永不重试）
                 if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                 File.Delete(flag);
@@ -337,7 +337,7 @@ namespace GIC.Tool
                 var screen = UnityEngine.Object.FindObjectsByType<BackpackScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault();
                 if (screen == null) { log.Add("SCENE BackpackScreen component NOT FOUND"); return; }
 
-                // bottomPanel 字段已随毛玻璃动画公共化移除（2026-09-13）——按面板根路径定位（场景制时代结构：root/Canvas/BottomPanel）
+                // bottomPanel 字段已移除——按面板根路径定位（结构：root/Canvas/BottomPanel）
                 var bottomPanelTf = screen.transform.parent != null
                     ? screen.transform.parent.Find("Canvas/BottomPanel")
                     : null;

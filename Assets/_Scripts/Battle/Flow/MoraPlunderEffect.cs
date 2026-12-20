@@ -5,7 +5,7 @@ using GIC.Data;
 namespace GIC.Battle
 {
     /// <summary>
-    /// 摩拉掠夺效应（B-3 首个资源类原子，2026-09-25 霜袭接线）：命中敌方单位时从其**所属玩家的
+    /// 摩拉掠夺效应：命中敌方单位时从其**所属玩家的
     /// 摩拉池**掠夺给施法者玩家（玩家池转移——璃月契约"拒签差额折算摩拉由主契者掠夺"同族语义，
     /// docs/units/璃月/行秋.md）。TargetUnitId=被掠夺玩家 ID、ToPlayerId=掠夺方玩家 ID（双玩家，
     /// 同 StaminaEffect 的"玩家 ID 入 TargetUnitId"约定）。应用时 AppliedGain=min(Amount, 被掠夺方池)

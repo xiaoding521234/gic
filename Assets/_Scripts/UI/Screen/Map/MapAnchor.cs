@@ -9,7 +9,7 @@ namespace GIC.UI
 
     /// <summary>
     /// 3D 大地图锚点：SpriteRenderer 直立面片 + BoxCollider，
-    /// 点击由 MapCameraController 射线检测后分发到 HandleClick()。
+    /// 点击由 MapCameraController 射线检测后分发到 HandleClick。
     /// 图标面片在 RefreshVisual 中直立面向相机，沿画布法线抬离地图。
     /// </summary>
     public class MapAnchor : MonoBehaviour

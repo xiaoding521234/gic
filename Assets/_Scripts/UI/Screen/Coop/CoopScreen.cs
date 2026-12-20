@@ -28,7 +28,7 @@ namespace GIC.UI
         public Button startButton;
         public Button createRoomButton;
 
-        [Header("房间正式化（2026-10-11 联机批）")]
+        [Header("房间正式化")]
         [Tooltip("战场卡片的地形和出生点预览")]
         public BattleMapPreviewUI mapPreview;
         [Tooltip("增加AI玩家按钮（仅 host 可见；点击登记一名 AI 玩家）")]
@@ -116,7 +116,7 @@ namespace GIC.UI
             // 动画目标位缓存由面板上的 GlassPanelAnimator 在自身 Awake 自动完成（§39）
         }
 
-        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效，P2 定则）
+        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效， 定则）
         protected override ScreenId Id => Screens.Coop;
 
         /// <summary>

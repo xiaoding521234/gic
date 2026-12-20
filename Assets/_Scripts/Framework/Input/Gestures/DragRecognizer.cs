@@ -8,7 +8,7 @@ namespace GIC.Framework
     {
         /// <summary>抓住即拖零延迟（相机面已验证手感；Map/Battle）</summary>
         Immediate,
-        /// <summary>位移过 slop 才起手（纯 UI 拖放推荐；B6 若需）</summary>
+        /// <summary>位移过 slop 才起手（纯 UI 拖放推荐）</summary>
         OnSlop,
         /// <summary>位移过 slop **或**按住超 HoldToDragTimeout 才起手（桌宠"0.15s 或 8px 升级"语义）</summary>
         OnSlopOrHold
@@ -16,7 +16,7 @@ namespace GIC.Framework
 
     /// <summary>
     /// 拖拽识别器（连续）。逐帧回调屏幕位移与当前位置——世界坐标换算/EMA 末速/滑行衰减/贴边 clamp
-    /// 全部留消费者（相机域逻辑，docs/24 §5）；Stationary 帧以零位移继续回调（Map"按住不动松手不滑"实证）。
+    /// 全部留消费者（相机域逻辑，docs/24 §5）；Stationary 帧以零位移继续回调（Map"按住不动松手不滑"行为）。
     /// Immediate 模式可开 ShortTap 复合发射：抬起总位移 &lt; slop 且不在 UI 上 → OnShortTap 伴发
     /// （libGDX/Android GestureDetector 的 tap+pan 同体模式——Map"抓住即拖+抬起按位移判点击"的机制化，
     /// 不与 TapRecognizer 竞争仲裁）。
@@ -33,8 +33,8 @@ namespace GIC.Framework
         public event Action<Vector2> OnShortTap;
         /// <summary>
         /// 升级式拖拽（OnSlop/OnSlopOrHold）的"早退点击候选"：抬起时未过 slop 也未过 hold 时限
-        /// （=还停在 Possible）→ 转 Failed 前派发（参数=抬起点）。桌宠单击（旧"按下待定期间松手
-        /// 且几乎没动=单击"语义）与未来 B6 格点点击消费。Immediate 模式走 OnShortTap 不发本事件。
+        /// （=还停在 Possible）→ 转 Failed 前派发（参数=抬起点）。桌宠单击（"按下待定期间松手
+        /// 且几乎没动=单击"语义）与格点点击消费。Immediate 模式走 OnShortTap 不发本事件。
         /// </summary>
         public event Action<Vector2> OnTapCandidate;
 
@@ -131,7 +131,7 @@ namespace GIC.Framework
         protected override void OnTick(double now)
         {
             if (_pressing && State == GestureState.Possible && _mode == DragBeginMode.OnSlopOrHold && now >= _holdDeadline)
-                UpgradeToBegan(_lastPos); // 按住超时升级为真拖拽（原桌宠 0.15s 拍板值，已入 GestureMetrics）
+                UpgradeToBegan(_lastPos); // 按住超时升级为真拖拽（桌宠 0.15s 值，见 GestureMetrics）
         }
 
         private void UpgradeToBegan(Vector2 pos)

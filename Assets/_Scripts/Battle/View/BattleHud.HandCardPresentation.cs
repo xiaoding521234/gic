@@ -135,7 +135,7 @@ namespace GIC.Battle
             if (slot != null) slot.flashRoutine = null;
         }
 
-        /// <summary>长按使用旧详情入口；单击在 OnHandCardClicked 中改为快速打出。</summary>
+        /// <summary>长按打开卡牌详情；单击在 OnHandCardClicked 中走快速打出。</summary>
         private void OpenHandCardDetailsForSlot(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null || CombatInputBlocked || _alchemyMode || DeckBackpackOpen || ConstellationConfirmationOpen) return;
@@ -245,8 +245,8 @@ namespace GIC.Battle
         }
 
         /// <summary>
-        /// 右键点击手牌卡快速炼金（2026-12-20）：右键默认绑定 CloseUI（会走 BattleScreen.Close 开退出确认），
-        /// 由 BattleScreen.Close 先询问本方法；指针落在手牌卡上时消费右键并直接提交炼金，不再弹退出确认。
+        /// 右键点击手牌卡快速炼金：右键默认绑定 CloseUI（会走 BattleScreen.Close 开退出确认），
+        /// 由 BattleScreen.Close 先询问本方法；指针落在手牌卡上时消费右键并直接提交炼金，不弹退出确认。
         /// </summary>
         internal bool TryQuickAlchemyFromRightClick()
         {

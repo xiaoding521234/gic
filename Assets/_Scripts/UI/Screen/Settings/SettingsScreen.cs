@@ -21,7 +21,7 @@ namespace GIC.UI
     {
         [Autowired] private SaveManager _saveManager;
 
-        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效，P2 定则）
+        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效， 定则）
         protected override ScreenId Id => Screens.Settings;
 
         [Header("顶部")]
@@ -70,14 +70,14 @@ namespace GIC.UI
         public ButtonSettingItem playerNameSetting;
         public ButtonSettingItem commandSetting;
 
-        [Header("派蒙设置（docs/19 §6.4，2026-08-27）")]
+        [Header("派蒙设置（docs/19 §6.4）")]
         public GameObject petSettings;
         public DropdownSettingItem petFormSetting;
-        public DropdownSettingItem petProviderSetting; // 2026-08-29 对话模型供应商（多供应商支持）
-        public DropdownSettingItem petCloseSetting; // 2026-08-27 从"其它"栏挪入"派蒙"栏
-        public ButtonSettingItem petApiKeySetting;  // 2026-08-28 对话 API Key（玩家自输，加密存储）
+        public DropdownSettingItem petProviderSetting; // 对话模型供应商（多供应商支持）
+        public DropdownSettingItem petCloseSetting; // 从"其它"栏挪入"派蒙"栏
+        public ButtonSettingItem petApiKeySetting;  // 对话 API Key（玩家自输，加密存储）
 
-        [Header("派蒙语音（2026-09-16，docs/19 §6.5.11：三模式=关闭/本地侧车/云端TTS+克隆；零进包）")]
+        [Header("派蒙语音（docs/19 §6.5.11：三模式=关闭/本地侧车/云端TTS+克隆；零进包）")]
         public DropdownSettingItem voiceModeSetting;        // 语音模式三选
         public ButtonSettingItem voiceSidecarUrlSetting;   // 侧车地址（默认 127.0.0.1:9880）
         public ButtonSettingItem voiceSidecarPathSetting;   // 侧车程序路径（可选自动拉起）
@@ -85,7 +85,7 @@ namespace GIC.UI
         public ButtonSettingItem voiceCloudVoiceIdSetting; // 云端音色 ID（空=默认预置）
         public SliderSettingItem petVoiceVolumeSetting;     // 语音音量（起播直读，下一句生效；命名避让声音区 voiceVolumeSetting）
 
-        [Header("战斗设置（2026-10-15 拍板「设置界面新类别战斗：血条颜色」——战斗内表现类偏好）")]
+        [Header("战斗设置（「设置界面新类别战斗：血条颜色」——战斗内表现类偏好）")]
         public GameObject battleSettings;
         public DropdownSettingItem hpBarColorSetting;
 
@@ -106,13 +106,13 @@ namespace GIC.UI
         private List<RectTransform> navRects = new List<RectTransform>();
 
         /// <summary>
-        /// 一次性装配（池化生命周期，docs/14 §38：面板不再销毁，旧 Start 的 wiring 落此，只跑一次）。
+        /// 一次性装配（池化生命周期，docs/14 §38：面板销毁，旧 Start 的 wiring 落此，只跑一次）。
         /// 值初始化（Init*Settings）一并在此——设置项仅本面板可编辑，池化重开无需重读；
         /// 若未来出现"外部改设置值"的入口，再挪入 OnShow。
         /// </summary>
         protected override void OnInit()
         {
-            // 收集所有设置面板（与导航按钮顺序一致：派蒙=第 5 栏，战斗=第 6 栏〔2026-10-15 新增〕，其它=第 7 栏）
+            // 收集所有设置面板（与导航按钮顺序一致：派蒙=第 5 栏，战斗=第 6 栏〔 新增〕，其它=第 7 栏）
             settingPanels.Add(displaySettings);
             settingPanels.Add(soundSettings);
             settingPanels.Add(controlSettings);
@@ -171,7 +171,7 @@ namespace GIC.UI
             InitProfileSettings();
             InitPetSettings();
             InitBattleSettings();
-            // "其它"栏 2026-08-27 起暂无条目（petClose 挪入派蒙栏）——面板保留占位
+            // "其它"栏 起暂无条目（petClose 挪入派蒙栏）——面板保留占位
         }
 
         /// <summary>

@@ -2,7 +2,7 @@
 // ElementFactionConfigEditor - 元素势力视觉配置 Inspector
 // ============================================
 // 非列表型配置：全字段默认绘制（Sprite 走预览控件）+ 底部自动加载工具。
-// 取代原独立窗口 ElementFactionIconAutoLoader（2026-08-16 迁入）。
+// 图标加载逻辑内联在本窗口。
 
 using UnityEditor;
 using UnityEditor.UIElements;

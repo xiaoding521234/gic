@@ -72,7 +72,7 @@ namespace GIC.UI
             _cardName.ClearAllEntries();
             _cardName.AddEntry(raw.itemID.GetEntry());
 
-            // 图标（缺失兜底 2026-10-06 全位点接入）
+            // 图标（缺失兜底 全位点接入）
             MissingImageGuard.Assign(itemImage, raw.GetIcon(data.skin));
 
             // 主标签
@@ -98,11 +98,11 @@ namespace GIC.UI
             maxPrepareCount.AddStaticEntry("：");
             maxPrepareCount.AddStaticEntry(raw.maxPrepareCount.ToString());
 
-            // 描述（2026-10-16 分表重构批：风味 ItemDescription+效果 ItemEffectDescription 两段渲染
+            // 描述（风味 ItemDescription+效果 ItemEffectDescription 两段渲染
             // ——对齐单位系统「UnitDescription 纯风味/效果在技能描述表」的分表惯例；效果段走 {Key}
             // 占位符渲染（customParams 单源、技能描述同模式 SkillDescriptionBuilder.BuildItem）；
             // 无效果条目（素材卡）=只显示风味；表未加载=回落本地化异步链）
-            // 2026-10-17 拍板「效果描述在前」：效果段先渲染、风味段在后。
+            // 「效果描述在前」：效果段先渲染、风味段在后。
             _description.ClearAllEntries();
             var effectTemplate = GetItemTableTemplate(TableName.ItemEffectDescription, raw);
             var flavorTemplate = GetItemTableTemplate(TableName.ItemDescription, raw);
@@ -132,8 +132,8 @@ namespace GIC.UI
         }
 
         /// <summary>物品描述表模板同步读取（当前语言；表未加载/无条目=null——调用方回落本地化异步链；
-        /// 分表重构批泛化：ItemDescription=风味段 / ItemEffectDescription=效果段，两表共用单出口。
-        /// 2026-10-24 建筑描述参数化批：实现下沉单源委托 SkillDescriptionBuilder.GetTableTemplate
+        /// 泛化：ItemDescription=风味段 / ItemEffectDescription=效果段，两表共用单出口。
+        /// ：实现下沉单源委托 SkillDescriptionBuilder.GetTableTemplate
         ///（UnitDetailPanel 建筑分支共用，勿再复制第三份）</summary>
         private string GetItemTableTemplate(TableName table, ItemConfig.ItemData raw) =>
             SkillDescriptionBuilder.GetTableTemplate(table, raw.itemID.ToString());

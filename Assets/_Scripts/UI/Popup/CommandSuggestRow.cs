@@ -8,7 +8,7 @@ namespace GIC.UI
     /// <summary>
     /// 指令建议行（InputPopupDialog 命令模式）：主词 + 灰色提示 + 选中态背景。
     /// 结构与样式（字体/字号/颜色）全部在 prefab 模板序列化，运行时只设文本与选中态。
-    /// 2026-09-13 独立成文件：原与 InputPopupDialog 同文件时，新建类写入 prefab 的
+    /// 独立成文件：与 InputPopupDialog 同文件时，新建类写入 prefab 的
     /// m_Script 被序列化为 {fileID: 0}（missing script，实例化报错——docs/14 §49）；
     /// 类名=文件名的 MonoBehaviour 走主类 FileID 解析，绕开该坑。
     /// </summary>

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace GIC.Data
 {
-    // 保持旧资产的枚举值：0 的丘坡不再生效，1 的岩崖改作平面岩纹。
+    // 保持旧资产枚举值：0 的丘坡不生效，1 的岩崖作平面岩纹。
     public enum BattleLandformKind { None = 0, Rock = 1, Trail = 2, Shoal = 3, Basin = 4 }
     public enum BattleSceneryKind { JadeGrove, GoldenGrove, Scrub, Boulder, RiverStone, Waystone }
 

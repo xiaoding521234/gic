@@ -674,7 +674,7 @@ namespace GIC.Editor
                             // 方向校验（硬约束）：图与世界轴平行（无旋转）模型下，两次点击连线方向必须与锚点已知
                             // 位移方向一致（容差 标定方向容差 度）。超差=下拉所选 A/B 与实际点击的两处地点不对应
                             // （或点错位置），拒绝解算——斜率是固定约束，不是自由量。
-                            // 2026-08-18 补上：此常量曾声明未用，离谱解算（unit=0.5，25 倍偏差）被静默写入并应用
+                            // 此常量必须实际参与解算，否则离谱解算（unit=0.5，25 倍偏差）会被静默写入并应用
                             float deviationAngle = Vector2.SignedAngle(knownDir, (world - _pickA).normalized);
                             if (Mathf.Abs(deviationAngle) > CalibrationAngleTolerance)
                             {

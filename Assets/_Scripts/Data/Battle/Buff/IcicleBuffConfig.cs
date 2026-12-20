@@ -23,7 +23,7 @@ namespace GIC.Data
 
         public bool removeOnHolderDeath;
 
-        /// <summary>光环半径单源（2026-10-20 审查批#6）：三消费方同源读</summary>
+        /// <summary>光环半径单源：三消费方同源读</summary>
         public override int AuraRadius => 作用半径;
 
         [Header("叠层上限（固定）")]
@@ -43,7 +43,7 @@ namespace GIC.Data
             return null;
         }
 
-        /// <summary>占位符数值基准（与技能参数 baseType 同构——%与基底名随数值整体金色高亮，2026-10-07 返修四）</summary>
+        /// <summary>占位符数值基准（与技能参数 baseType 同构——%与基底名随数值整体金色高亮）</summary>
         public override SkillBaseType? RelatedPlaceholderBaseType(string key)
         {
             switch (key)

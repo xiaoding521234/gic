@@ -25,7 +25,7 @@ namespace GIC.UI
         public Transform tagContainer;
         public TextCombiner description;
 
-        /// <summary>建筑效果描述文本（2026-10-24 决策八十六追记三追拍「效果描述位于数据面板前面、tag 后面」：
+        /// <summary>建筑效果描述文本（「效果描述位于数据面板前面、tag 后面」：
         /// 结构位=Content 下 Tags 与 SkillPanel 之间（建筑无技能行，效果块顶技能区视觉位）——
         /// 仅建筑且 建筑效果≠None 时由 UnitDetailPanel 显式启用；角色/物品恒隐藏</summary>
         public TextCombiner buildingEffect;
@@ -88,7 +88,7 @@ namespace GIC.UI
 
             EnsureInjected();
             // 只读模式标签容器回填：Init(Card) 路径容器随 Card 的详情视图自带，本路径拿不到——
-            // 把自身 tagContainer 注给角色子面板（无则角色卡不显示标签芯片，2026-10-10 战斗手牌详情接入）
+            // 把自身 tagContainer 注给角色子面板（无则角色卡不显示标签芯片， 战斗手牌详情接入）
             if (unitDetailPanel != null) unitDetailPanel.TagContainer = tagContainer;
             SwitchPanel(cardType);
             _activePanel?.Init(data, true);
@@ -142,7 +142,7 @@ namespace GIC.UI
                 return;
             }
 
-            // 存档写纪律（批3②修复）：skin 落存档必须经 Modify 标脏——此前直写 SaveCardData 实例
+            // 存档写纪律（②修复）：skin 落存档必须经 Modify 标脏——直写 SaveCardData 实例
             // 绕过标脏，换肤后退出可能不落盘；Modify 闭包改捕获实例（SaveManager 注释同款先例）
             int newSkin = (card.saveCardData.skin + 1) % totalSkins;
             var saveManager = Wargame.Instance?.Context?.Get<SaveManager>();

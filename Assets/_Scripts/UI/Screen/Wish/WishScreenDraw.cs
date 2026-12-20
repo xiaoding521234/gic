@@ -21,7 +21,7 @@ namespace GIC.UI
         [SerializeField] private Button wish10Button;
 
         [Header("货币显示")]
-        [SerializeField] private ItemCounterChip primogemCounter;      // 原石计数（公用组件化，2026-09-25 B6d——原 fateCountText 字段直连 TMP）
+        [SerializeField] private ItemCounterChip primogemCounter;      // 原石计数（公用组件化， ——原 fateCountText 字段直连 TMP）
         [SerializeField] private RectTransform primogemDisplay;
         [SerializeField] private ItemCounterChip starglitterCounter;   // 星辉计数
 
@@ -80,7 +80,7 @@ namespace GIC.UI
                 drawController.OnShotPlanned -= OnShotPlannedForAmbience;
             }
 
-            // 基类收尾：注销可关闭 + PopAll 输入锁 + 音乐 pop 兜底（UnsubscribeOwner 此前无订阅）
+            // 基类收尾：注销可关闭 + PopAll 输入锁 + 音乐 pop 兜底（UnsubscribeOwner 无订阅）
             base.OnDestroy();
         }
 
@@ -115,7 +115,7 @@ namespace GIC.UI
                     return;
                 }
                 drawController.StartWish(_wishManager, _currentPool, count);
-                // 派蒙对玩家手气的反应（2026-08-31）：玩家手抽轮挂观察者——抽到好卡/连烂时
+                // 派蒙对玩家手气的反应：玩家手抽轮挂观察者——抽到好卡/连烂时
                 // 派蒙有动作+LLM 话语（与派蒙代抽严格区分，观察者内部校验 IsAutoDraw 防串场）
                 GIC.Pet.Chat.PetWishPlayerObserver.Observe(drawController, count);
             }
@@ -123,7 +123,7 @@ namespace GIC.UI
             UpdateFateCount();
         }
 
-        // ==================== AI 自动抽卡入口（PetChatIntent.auto_wish，2026-08-30） ====================
+        // ==================== AI 自动抽卡入口（PetChatIntent.auto_wish） ====================
 
         /// <summary>抽卡是否进行中（含最终展示期——直到玩家点击关掉最终展示才结束）</summary>
         public bool IsWishInProgress => drawController != null && drawController.IsWishInProgress;
@@ -143,7 +143,7 @@ namespace GIC.UI
         /// <summary>确保选中了绑定可用卡池的角色（AI 自动抽卡用）：当前池有效且（未指定角色或含指定角色）
         /// 则不动；否则优先选含 preferUnit 的卡池角色，未指定时选第一个绑定了卡池的角色（与手动点击
         /// 角色按钮同路径——默认选中的首个角色可能无卡池，直接开抽会被卡池空守卫拒绝）。
-        /// preferUnit 指定但全项目无该角色卡池=UnitHasNoPool（调用方报错，不偷换池，2026-09-13）。
+        /// preferUnit 指定但全项目无该角色卡池=UnitHasNoPool（调用方报错，不偷换池）。
         /// 切换是异步协程（含面板淡出淡入）——调用后等 IsAutoDrawReady 变 true 再开抽。</summary>
         public PoolSelectResult EnsurePoolSelected(UnitName? preferUnit = null)
         {

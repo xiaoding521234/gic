@@ -57,7 +57,7 @@ namespace GIC.UI
         private TextCombiner _messageText;
         private Coroutine _currentCoroutine;
         private Coroutine _emphasizeCoroutine;  // 强调动画（红闪+抖动）——独立跟踪，防连点/移出时互抢位置
-        private Button _toastClickBtn;   // 点击移出（2026-08-31）
+        private Button _toastClickBtn;   // 点击移出
         private bool _toastDismissing;   // 移出中（连点防重入 + 管理器去重跳过）
         private bool _isClosing;         // 模态关闭防重入（ESC 与遮罩点击同帧双触发）
 
@@ -127,7 +127,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 刷新已有 toast：重置停留计时并播放强调动画（红色闪烁+抖动）。
-        /// 保持当前可见度原地强调，不重播入场淡入（2026-09-02 审查拍板）
+        /// 保持当前可见度原地强调，不重播入场淡入
         /// </summary>
         public void RefreshToast()
         {
@@ -148,7 +148,7 @@ namespace GIC.UI
         /// <summary>移出中（管理器去重跳过用：移出中的实例不刷新、新建替代）</summary>
         public bool IsDismissing => _toastDismissing;
 
-        /// <summary>点击 toast 立即移出（2026-08-31）——快速淡出+滑出后走正常完成路径
+        /// <summary>点击 toast 立即移出——快速淡出+滑出后走正常完成路径
         /// （管理器移除+重排+销毁）。连点防重入。</summary>
         public void DismissToastNow()
         {
@@ -221,7 +221,7 @@ namespace GIC.UI
         }
 
         /// <summary>
-        /// 将 prefab 布局改为 toast 布局：禁用模态遮罩，记录子节点初始位置供动画使用
+        /// 将 prefab 布局 toast 布局：禁用模态遮罩，记录子节点初始位置供动画使用
         /// </summary>
         private void SetupToastLayout()
         {
@@ -233,7 +233,7 @@ namespace GIC.UI
                 if (bgImg != null) bgImg.raycastTarget = false;
             }
 
-            // CanvasGroup 放行点击（2026-08-31 点击移出）：只有内容 Image 吃点击
+            // CanvasGroup 放行点击（点击移出）：只有内容 Image 吃点击
             //（根节点无 Graphic、backPanel 已禁用），游戏其余区域不受影响；
             // interactable=false 会禁掉子 Button 的响应，须保持 true
             if (canvasGroup != null)
@@ -272,7 +272,7 @@ namespace GIC.UI
                 }
             }
 
-            // 点击移出（2026-08-31）：内容区挂 Button——点中 toast 立即移出。
+            // 点击移出：内容区挂 Button——点中 toast 立即移出。
             // 实例每次 Instantiate 新建，监听挂在实例上随实例销毁，无泄漏
             if (_toastContentRect != null)
             {
@@ -353,7 +353,7 @@ namespace GIC.UI
 
         /// <summary>
         /// 轻提示动画 — 滑入→停留→滑出。
-        /// animateIn=false 为刷新路径：保持可见度原地续命，不重播入场（2026-09-02 审查 #5）
+        /// animateIn=false 为刷新路径：保持可见度原地续命，不重播入场
         /// </summary>
         private IEnumerator ToastShowCoroutine(bool animateIn)
         {

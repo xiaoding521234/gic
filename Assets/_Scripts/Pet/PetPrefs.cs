@@ -6,7 +6,7 @@ using UnityEngine;
 namespace GIC.Pet
 {
     /// <summary>
-    /// 派蒙统一运行状态存档（2026-08-27 用户拍板"统一 pet.json"）：桌面版与游戏画面内版的
+    /// 派蒙统一运行状态存档（统一 pet.json）：桌面版与游戏画面内版的
     /// 缩放/位置等易变状态共存这一个文件（{persistentDataPath}/pet.json），各形态用各的字段
     /// （屏幕物理像素与 UI 锚点坐标系不同，不共享值）。删 pet.json=重置派蒙，游戏进度零风险。
     ///
@@ -15,22 +15,20 @@ namespace GIC.Pet
     /// 形态选择（petForm）/连带关闭（closePetOnExit）属游戏设置类，留在主存档由设置界面管——
     /// 重置派蒙时用户已选的形态应保留。
     ///
-    /// v1（2026-08-25 小窗体制）：缩放+客户区原点（桌面版专用）。
-    /// v2（2026-08-27 统一）：+游戏内缩放/悬浮位置（UI 归一化坐标，分辨率无关）；v1 字段保留兼容。
-    /// v3（2026-08-28）：+对话密文；v4（2026-08-29）：+对话供应商（多供应商支持）。
-    /// v5（2026-08-31 命名规范）：JSON 键全量英文化——v1-v4 中文键旧档经 ParseAndMigrate
-    /// 读时内存迁移（下次落盘自动固化英文键），玩家存档零丢失。
-    /// v6（2026-09-13）：对话密文按供应商分槽（chatCiphers，下标=PetChatProviders 表）——
+    /// 存档版本（version）= 9，JSON 键全量英文。v1 字段（缩放+桌面客户区原点）保留兼容；
+    /// v2 起含游戏内缩放/悬浮位置（UI 归一化坐标，分辨率无关）；v3+ 含对话密文；
+    /// v4+ 含对话供应商（多供应商支持）。
+    /// 对话密文按供应商分槽（chatCiphers，下标=PetChatProviders 表）——
     /// 切供应商各家 key 各自持久保留；旧单槽 chatCipher 读时迁移进当时供应商的槽位。
-    /// v7（2026-09-13 快捷消息气泡）：+quickMessages（拖拽派蒙弹出的快捷消息，≤5 条）+quickSeeded
-    /// （首次种子标记——区分"从未初始化"与"用户清空"，清空后不再回灌预设）。设置类字段同密文：
+    /// v7+ 含 quickMessages（拖拽派蒙弹出的快捷消息，≤5 条）+quickSeeded
+    /// （首次种子标记——区分"从未初始化"与"用户清空"，清空后不回灌预设）。设置类字段同密文：
     /// 走 ReadQuickMessages/WriteQuickMessages 磁盘读改写，Save() 落盘以磁盘现值为准。
-    /// v8（2026-09-13）：快捷消息预设追加"你好"（纯文本消息示例）——已种子化的 v7 老档由
-    /// PetQuickMessages.ReadAll 按 version&lt;8 一次性补齐，用户此后删除不回灌（预设内容属
+    /// 快捷消息预设含"你好"（纯文本消息示例）——version&lt;8 的档由
+    /// PetQuickMessages.ReadAll 一次性补齐，用户删除后不回灌（预设内容属
     /// PetQuickMessages 管，本类只负责 version 推进与直读）。
-    /// v9（2026-09-13 零迁移政策，docs/20 §1.6 拍板）：版本低于 9 的旧档不再迁移——直接按
-    /// 无存档重建默认档；旧键/分槽迁移链自此不可达，保留为死代码（剥离待拍板）。
-    /// "单一派蒙不变量"（用户拍板：任何时刻只存在一个派蒙）：Mutex 保证桌面侧唯一，
+    /// 零迁移政策（docs/20 §1.6）：版本低于 9 的档直接按无存档重建默认档，不做迁移
+    /// （旧键/分槽迁移链不可达，保留为死代码）。
+    /// "单一派蒙不变量"（任何时刻只存在一个派蒙）：Mutex 保证桌面侧唯一，
     /// petForm 状态机保证桌面/游戏内互斥——文件无并发写者（游戏内+手动桌面同活的极罕见场景
     /// 靠防抖重写自愈，Demo 可接受）。
     /// </summary>
@@ -39,7 +37,7 @@ namespace GIC.Pet
         [Serializable]
         public class PetSave
         {
-            public int version = 9;  // v9=零迁移政策基线（2026-09-13，docs/20 §1.6）：当前版本；低于此=旧档重建
+            public int version = 9;  // 零迁移政策基线（docs/20 §1.6）：当前版本；低于此=旧档重建
             // 桌面版（物理像素，虚拟桌面系）
             public float desktopScale = -1f;        // <0 = 无记录
             public int desktopClientX, desktopClientY;
@@ -47,26 +45,26 @@ namespace GIC.Pet
             // 游戏画面内版（UI 归一化坐标 0..1，分辨率无关）
             public float ingameScale = -1f;      // <0 = 无记录
             public float ingamePosX = -1f, ingamePosY = -1f; // <0 = 无记录
-            // v3（2026-08-28 对话功能）+ v4（2026-08-29 多供应商）+ v6（2026-09-13 分槽）：
+            // 对话密文按供应商分槽：
             // 对话 API Key 密文按供应商分槽（PetApiKeyCrypto AES+设备指纹；下标=PetChatProviders 表），
             // 供应商索引=chatProvider。写入方=设置界面（主进程，同步写主存档与 pet.json）；读取方=两形态的
             // 聊天客户端——桌面进程永不读主存档（双进程铁律），靠 pet.json 这条既有共享通道拿密文
             //（加密态传输安全）。
             // **这些是"设置类"字段（非易变状态）：只经 WriteChatCipher/WriteChatProvider 磁盘读改写，
             // Save()（易变状态路径）落盘前一律以磁盘现值为准**——防跨进程陈旧缓存整体覆写抹掉密文
-            //（2026-08-29 实证：桌面进程先启动缓存了无密文档，用户在主进程设 key 后桌面进程一次
+            //（实测：桌面进程先启动缓存了无密文档，用户在主进程设 key 后桌面进程一次
             // 滚轮缩放落盘=密文被抹，重启后"设置里有 key 但对话报未设置"）。
-            public string chatCipher = "";      // 旧单槽（v3~v5）——只读迁移源，搬进分槽后不再有任何写入方
+            public string chatCipher = "";      // 旧单槽（v3~v5）——只读迁移源，搬进分槽后没有任何写入方
             public int chatProvider = 0;
             public List<string> chatCiphers = new List<string>();  // v6 分槽密文（下标=供应商表，空串=未设置）
-            // v7（2026-09-13 快捷消息气泡）：拖拽派蒙弹出的快捷消息（原文可含空格，/ 开头=指令行）。
+            // v7+（快捷消息气泡）：拖拽派蒙弹出的快捷消息（原文可含空格，/ 开头=指令行）。
             // 编辑方=qm 指令（游戏内=主进程 CommandSystem，桌面=PetLocalCommands 本地拦截）——两进程
             // 都经 WriteQuickMessages 磁盘读改写；读取方=气泡 UI（ReadQuickMessages 绕缓存=另一进程
-            // 刚改完立即可见）。quickSeeded 区分"从未初始化"（回灌预设）与"用户清空"（不再回灌）。
+            // 刚改完立即可见）。quickSeeded 区分"从未初始化"（回灌预设）与"用户清空"（不回灌）。
             public List<string> quickMessages = new List<string>();
             public bool quickSeeded = false;
-            // v9+（2026-09-16 派蒙语音，docs/19 §6.5.11）：语音三模式（0=关闭，1=本地侧车，2=云端TTS+克隆）。
-            // **只存 pet.json 不进主存档**（学 quickMessages 先例——单一事实源，避免双写同步坑）；
+            // v9+（派蒙语音，docs/19 §6.5.11）：语音三模式（0=关闭，1=本地侧车，2=云端TTS+克隆）。
+            // **只存 pet.json 不进主存档**（同 quickMessages 模式——单一事实源，避免双写同步坑）；
             // 侧车参考音频路径/文本是侧车部署侧的事（玩家自建侧车时自己改），不进设置 UI 一期。
             public int voiceMode = 0;
             public string voiceSidecarUrl = "http://127.0.0.1:9880";
@@ -80,7 +78,7 @@ namespace GIC.Pet
 
         /// <summary>v1-v4 旧档的中文/旧名 JSON 键镜像（**只读迁移用**——字段名必须与旧档 JSON 键
         /// 严格一致才能被 JsonUtility 填充；命名规范例外同线上协议 DTO：键名即协议，勿改）。
-        /// v1 字段（scale/客户区X...）一并在此承接，v5 落盘不再写出任何中文键。</summary>
+        /// v1 字段（scale/客户区X...）一并在此承接，落盘不写出任何中文键。</summary>
         [Serializable]
         private class PetSaveLegacyKeys
         {
@@ -98,13 +96,12 @@ namespace GIC.Pet
 
         public static string SavePath => Path.Combine(Application.persistentDataPath, "pet.json");
 
-        /// <summary>快速迭代期存档策略（2026-10-04 用户拍板「无论怎么样，每次启动游戏都直接重建，除非我要求
-        /// 快速迭代期结束，才改」）：true=每次进程启动首次读档时重建易变状态（缩放/位置回默认），
+        /// <summary>快速迭代期存档策略：true=每次进程启动首次读档时重建易变状态（缩放/位置回默认），
         /// 设置类字段照搬旧档保留（API key 密文/快捷消息/语音配置=用户环境配置，非测试状态）；
         /// 迭代期结束=用户宣布后改回 false。主存档同款开关在 SaveManager.快速迭代期每次启动重建。</summary>
         public const bool 快速迭代期每次启动重建 = true;
 
-        /// <summary>原子落盘（2026-08-31 修复）：临时文件写入+File.Replace 替换（Windows ReplaceFile
+        /// <summary>原子落盘：临时文件写入+File.Replace 替换（Windows ReplaceFile
         /// 原子语义）——直接 WriteAllText 覆盖写一半崩溃/断电=JSON 截断坏档，丢全部状态含 key 密文。
         /// 旧文件不存在（首次写）走 File.Move（同卷原子）。.tmp 残留由下次写入覆盖，无碍。</summary>
         static void WriteAtomic(string json)
@@ -127,7 +124,7 @@ namespace GIC.Pet
 
         /// <summary>落盘（易变状态路径：缩放/位置）。编辑器恒跳过（桌宠状态不入编辑器会话）。
         /// 设置类字段（chatCipher/chatProvider/quickMessages——本进程缓存可能是另一进程写入前的旧值）
-        /// 以磁盘现值为准（见 PetSave 字段注释；quickMessages 同款跨进程陈旧覆写防护，2026-09-13）。</summary>
+        /// 以磁盘现值为准（见 PetSave 字段注释；quickMessages 同款跨进程陈旧覆写防护）。</summary>
         public static void Save()
         {
 #if !UNITY_EDITOR
@@ -140,7 +137,7 @@ namespace GIC.Pet
                 data.chatCiphers = disk.chatCiphers;
                 data.quickMessages = disk.quickMessages;
                 data.quickSeeded = disk.quickSeeded;
-                // 语音设置（2026-09-16）：同款设置类字段——本进程缓存可能是另一进程写入前的旧值，落盘以磁盘现值为准
+                // 语音设置：同款设置类字段——本进程缓存可能是另一进程写入前的旧值，落盘以磁盘现值为准
                 data.voiceMode = disk.voiceMode;
                 data.voiceSidecarUrl = disk.voiceSidecarUrl;
                 data.voiceSidecarPath = disk.voiceSidecarPath;
@@ -166,7 +163,7 @@ namespace GIC.Pet
 
         static PetSave ReadDiskSave()
         {
-            // 快速迭代期（2026-10-04 拍板）：每次进程启动首次读档时重建——易变状态（缩放/位置）回默认、
+            // 快速迭代期：每次进程启动首次读档时重建——易变状态（缩放/位置）回默认、
             // 设置类字段照搬旧档保留，有旧档时固化落盘（此后直读通道/另一进程读到的都是重建档）
             if (快速迭代期每次启动重建 && !_迭代重建已执行)
             {
@@ -248,7 +245,7 @@ namespace GIC.Pet
                     }
                     if (string.IsNullOrEmpty(d.chatCipher) && !string.IsNullOrEmpty(old.chatCipher)) d.chatCipher = old.chatCipher;
                     if (d.chatProvider == 0 && old.chatProvider != 0) d.chatProvider = old.chatProvider;
-                    // v1 链：更早的旧字段名（scale/客户区X/Y/有位置，2026-08-25 小窗体制）
+                    // v1 链：旧字段名（scale/客户区X/Y/有位置）
                     if (d.desktopScale < 0f && old.scale >= 0f) d.desktopScale = old.scale;
                     if (!d.desktopHasPos && old.有位置)
                     {
@@ -260,14 +257,14 @@ namespace GIC.Pet
             }
             catch { /* 旧键段异常：按已解析的新键值继续 */ }
             MigrateChatCipherSlot(d);
-            // v9 零迁移版本门（2026-09-13 拍板，docs/20 §1.6）：版本低于 9=旧档，不迁移——
-            // 直接按无存档重建默认档（上方旧键/分槽迁移链自此不可达，保留为死代码、剥离待拍板）。
+            // v9 零迁移版本门（docs/20 §1.6）：版本低于 9=旧档，不迁移——
+            // 直接按无存档重建默认档（上方旧键/分槽迁移链不可达，保留为死代码）。
             if (d.version < 9) return new PetSave();
             return d;
         }
 
         /// <summary>单槽→分槽迁移（v6）：旧 chatCipher 搬进当时供应商（chatProvider）的槽位。
-        /// 幂等：该槽已非空（搬过/玩家已设）则不动；此后旧字段不再被写入。
+        /// 幂等：该槽已非空（搬过/玩家已设）则不动；旧字段只读、无写入方。
         /// 槽位懒补齐——供应商表只增不删，新供应商表尾追加时旧档自然扩容。</summary>
         static void MigrateChatCipherSlot(PetSave d)
         {
@@ -306,11 +303,10 @@ namespace GIC.Pet
             return d.chatProvider >= 0 ? d.chatProvider : 0;
         }
 
-        /// <summary>写对话密文（分槽，2026-09-13）：写进指定供应商槽位，其它供应商的 key 不受影响——
+        /// <summary>写对话密文（分槽）：写进指定供应商槽位，其它供应商的 key 不受影响——
         /// 磁盘读改写（保留其它字段——含另一进程刚落的缩放/位置）+ 同步进程缓存。
         /// **编辑器也生效**（无 #if 门）——key 是玩家设置不是易变桌宠状态，且编辑器与构建共享
-        /// persistentDataPath：编辑器会话里设的 key 必须落盘，构建版才拿得到（2026-08-29 实证：
-        /// 旧代码走 Save() 在编辑器恒跳过=密文从未落盘，导出后"设置里有 key 对话报未设置"）。</summary>
+        /// persistentDataPath：编辑器会话里设的 key 必须落盘，构建版才拿得到（若走 Save() 在编辑器恒跳过=密文从未落盘，导出后会"设置里有 key 对话报未设置"）。</summary>
         public static void WriteChatCipher(int provider, string cipher)
         {
             try
@@ -349,7 +345,7 @@ namespace GIC.Pet
             }
         }
 
-        // ---- 快捷消息直读直写通道（v7，2026-09-13；跨进程新鲜度同密文通道：绕缓存每次碰磁盘） ----
+        // ---- 快捷消息直读直写通道（v7+；跨进程新鲜度同密文通道：绕缓存每次碰磁盘） ----
 
         /// <summary>直读快捷消息（气泡 UI 每次展开时调用——另一进程 qm 指令刚改完立即可见）。
         /// 文件缺失/损坏返回 null（调用方自决兜底）。</summary>
@@ -394,7 +390,7 @@ namespace GIC.Pet
             }
         }
 
-        // ---- 派蒙语音设置直读直写通道（2026-09-16，docs/19 §6.5.11；同密文/快捷消息模式：绕缓存每次碰磁盘） ----
+        // ---- 派蒙语音设置直读直写通道（docs/19 §6.5.11；同密文/快捷消息模式：绕缓存每次碰磁盘） ----
 
         /// <summary>语音设置写通道共用的磁盘读改写（保留其它字段含另一进程刚落的缩放/位置；同款变更同步进程缓存）。
         /// 编辑器也生效（同 WriteChatCipher：设置类字段无 #if 门）。</summary>

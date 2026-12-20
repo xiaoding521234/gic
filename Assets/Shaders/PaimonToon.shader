@@ -53,7 +53,7 @@ Shader "GIC/PaimonToon"
         [HideInInspector] _OutlineColorMode ("描边颜色模式", Float) = 1
         // 描边 UV 裁剪盒 xy=uv下限 zw=uv上限（z<=x 时禁用）：盒内几何不描边。
         // 用途：GI_头发材质盖住"头发+虹膜+发饰"一整槽——虹膜采样头发贴图右下星空区
-        // (0.53,0.01)-(0.99,0.19)，把该 UV 盒裁掉即消掉眼球描边环而保留头发描边（2026-08-25）。
+        // (0.53,0.01)-(0.99,0.19)，把该 UV 盒裁掉即消掉眼球描边环而保留头发描边。
         [HideInInspector] _OutlineClipUV ("描边UV裁剪盒", Vector) = (0, 0, 0, 0)
 
         // 风格版本标记（HideInInspector）：PetGIModelSetupTool 用它判断材质是否需要升级风格默认值——
@@ -72,7 +72,7 @@ Shader "GIC/PaimonToon"
         // ---------- Pass 1: 本体 ----------
         // LightMode=UniversalForward + 描边 Pass 留 SRPDefaultUnlit（未打标签的默认值）：
         // URP 每个标签各画一个 Pass——两标签齐全时本体与描边都会渲染。
-        // 此前两 Pass 均未打标签（同为 SRPDefaultUnlit）→ URP 只画第一个，描边从未生效（2026-08-25 实证修复）。
+        // 若两 Pass 同标签（同为 SRPDefaultUnlit），URP 只画第一个，描边不生效。
         Pass
         {
             Name "TOON"
@@ -199,9 +199,9 @@ Shader "GIC/PaimonToon"
                 float3 viewPos = mul(UNITY_MATRIX_MV, v.vertex).xyz;
                 float3 viewNormal = normalize(mul((float3x3)UNITY_MATRIX_IT_MV, v.normal));
                 float dist = clamp(-viewPos.z, 0.3, 3.0); // 摄像机距离补偿：近处不粗远处不细
-                // 缩放跟随（2026-08-25）：偏移是视图空间绝对量，模型滚轮缩放时像素宽恒定 → 小模型描边相对粗、
+                // 缩放跟随：偏移是视图空间绝对量，模型滚轮缩放时像素宽恒定 → 小模型描边相对粗、
                 // 大模型相对细。乘相对物体缩放（SMR 世界缩放/基准 0.0064=Paimon0.72×GI_Root0.0089）后描边随模型
-                // 等比缩放；默认比例下 relScale=1 与旧观感一致。clamp 防极端缩放退化。
+                // 等比缩放；默认比例下 relScale=1。clamp 防极端缩放退化。
                 float objScale = length(float3(unity_ObjectToWorld._m00, unity_ObjectToWorld._m10, unity_ObjectToWorld._m20));
                 float relScale = clamp(objScale / 0.0064, 0.25, 4.0);
                 viewPos += viewNormal * _OutlineWidth * 0.0012 * dist * relScale;
@@ -213,11 +213,11 @@ Shader "GIC/PaimonToon"
             fixed4 frag (v2f i) : SV_Target
             {
                 // UV 裁剪盒：盒内（如虹膜区）不描边——反转壳无法区分屏幕外轮廓与腔内独立几何，
-                // 眉毛/眼球这类浮层小几何会各自成环；按其专属 UV 区间裁掉（2026-08-25）
+                // 眉毛/眼球这类浮层小几何会各自成环；按其专属 UV 区间裁掉。
                 float4 box = _OutlineClipUV;
                 if (box.z > box.x && i.uv.x >= box.x && i.uv.x <= box.z && i.uv.y >= box.y && i.uv.y <= box.w)
                     discard;
-                // 原神式基色暗化描边（2026-08-26）：描边色=该处主贴图像素×暗化系数（RGB 逐通道），
+                // 原神式基色暗化描边：描边色=该处主贴图像素×暗化系数（RGB 逐通道），
                 // 随固有色变化（白衣→冷灰、肤色→暖棕、深发→深发色）；模式 0 回退固定色。
                 // 采样 UV 与本体 Pass 一致（_BaseMap_ST 变换）。
                 if (_OutlineColorMode > 0.5)

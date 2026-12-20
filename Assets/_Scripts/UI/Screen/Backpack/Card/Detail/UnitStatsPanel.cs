@@ -16,9 +16,9 @@ namespace GIC.UI
     public class UnitStatsPanel : MonoBehaviour, IClosable
     {
         public ScrollRect 滚动区;
-        public StatRowView[] 行列表; // 15 行：基础（生命/攻击/防御/元能上限/精通/幸运/理智）+ 进阶（攻速/移速/韧性/治疗效率/吸血）+ 战斗（部署消耗/攻击视野/探索视野——2026-10-17 迷雾批改名，行名=本地化键 Stat_FogVision 烘焙不变）
+        public StatRowView[] 行列表; // 15 行：基础（生命/攻击/防御/元能上限/精通/幸运/理智）+ 进阶（攻速/移速/韧性/治疗效率/吸血）+ 战斗（部署消耗/攻击视野/探索视野—— 改名，行名=本地化键 Stat_FogVision 烘焙不变）
 
-        // 行图标（原神官方属性图标，2026-10-07 用户指定映射）；无官方对应项=null 槽位留空
+        // 行图标（原神官方属性图标， 用户指定映射）；无官方对应项=null 槽位留空
         private static readonly string[] 行图标 =
         {
             "stat_hp", "stat_attack", "stat_defense", "stat_energy", "stat_mastery", "stat_luck", "stat_sanity",
@@ -217,7 +217,7 @@ namespace GIC.UI
             行列表[0].SetValue($"{_raw.GetEffectiveHP():N0}");
             行列表[1].SetValue($"{_raw.GetEffectiveAttack():N0}");
             行列表[2].SetValue($"{_raw.GetEffectiveDefense():N0}");
-            行列表[3].SetValue($"{_raw.GetEffectiveEnergy():N0}"); // 元能上限（2026-10-07 用户拍板移入基础段防御力之后）
+            行列表[3].SetValue($"{_raw.GetEffectiveEnergy():N0}"); // 元能上限（移入基础段防御力之后）
             行列表[4].SetValue($"{_raw.GetEffectiveMastery():N0}");
             行列表[5].SetValue($"{_raw.GetEffectiveLuck():N0}"); // 幸运/理智=平值（非百分比）
             行列表[6].SetValue($"{_raw.GetEffectiveSanity():N0}");
@@ -227,7 +227,7 @@ namespace GIC.UI
             行列表[10].SetValue($"{_raw.GetEffectiveHealEfficiency():N0}%");
             行列表[11].SetValue($"{_raw.GetEffectiveLifeSteal():N0}%");
             行列表[12].SetValue($"{_raw.GetEffectiveDeployCost():N0}");
-            // P5 视野 cm 化：资产值=厘米，显示 ÷100=米（1 格=1 米——数字与旧格值一致，观感零变化）
+            // 视野 cm 化：资产值=厘米，显示 ÷100=米（1 格=1 米——数字与旧格值一致，观感零变化）
             行列表[13].SetValue($"{_raw.GetEffectiveAttackVision() / CellMetrics.CellSizeCm:N0}");
             行列表[14].SetValue($"{_raw.GetEffectiveExploreVision() / CellMetrics.CellSizeCm:N0}");
 

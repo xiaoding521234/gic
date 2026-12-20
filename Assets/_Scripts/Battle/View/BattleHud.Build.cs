@@ -12,11 +12,11 @@ using GIC.UI;
 namespace GIC.Battle
 {
     /// <summary>
-    /// BattleHud prefab 接线分件（2026-09-22 全项目统一批次：程序化构建退役为 prefab 装配）。
-    /// 结构真源 = Resources/Prefabs/Battle/BattleHud.prefab（一次性迁移工具 BattleHudPrefabMigration
-    /// 从旧 Build* 烘焙，零视觉漂移；改结构/摆位/字体/尺寸在编辑器里做——本分件与 TopBar/Layout
+    /// BattleHud prefab 接线分件（prefab 装配，不在运行时程序化构建结构）。
+    /// 结构真源 = Resources/Prefabs/Battle/BattleHud.prefab（由 BattleHudPrefabMigration 烘焙，
+    /// 零视觉漂移；改结构/摆位/字体/尺寸在编辑器里做——本分件与 TopBar/Layout
     /// 分件只做运行时寻址+接线+Palette 活色）。节点契约：画布下 Slots/{key}（槽内首子级=控件本体）、
-    /// 控件名沿用旧构建命名（TurnPhaseText/HandZone/CancelButton…）。
+    /// 控件名沿用构建命名（TurnPhaseText/HandZone/CancelButton…）。
     /// 动态件仍为运行时建：选中标记（世界层材质不可入库）、队列槽重建、伤害数字等。
     /// </summary>
     public partial class BattleHud
@@ -36,12 +36,12 @@ namespace GIC.Battle
             if (_highlightRoot == null) GICLog.Warn("[BattleHud] prefab 缺 AimHighlightRoot（世界层高亮根）");
 
             ResolveLayoutSlots();  // Layout 分件：15 槽寻址+编辑态附件+默认 UV 捕获（先建槽表，后续寻址全依赖它）
-            ResolveTopBar();       // TopBar 分件：时钟/队列/双方信息块/设置钮（回合中枢/倒计时已随回合机退役）
+            ResolveTopBar();       // TopBar 分件：时钟/我方信息块/设置钮
             ResolveSkillButtons(); // 技能盘四键（SkillIconView/点击转发/名称条）
             ResolveMoveStickHitArea();
             ResolveMiscWidgets();   // 手牌/提示/取消/布局入口/编辑工具栏
-            ResolveQuickPanel();   // 快捷面板（QuickPanel 分件：滚动壳寻址+底板活色，2026-10-06）
-            ResolvePassivePanel(); // 被动技能盘（PassivePanel 分件：槽寻址，图标运行时建，2026-10-07）
+            ResolveQuickPanel();   // 快捷面板（QuickPanel 分件：滚动壳寻址+底板活色）
+            ResolvePassivePanel(); // 被动技能盘（PassivePanel 分件：槽寻址，图标运行时建）
             ResolveSkillPopup();   // 技能详情面板（prefab 嵌套实例接线）
 
             // 初始 = 手牌态（件显隐统一走 ApplyStateVisibility；方案应用在 Bind 尾按存档激活槽执行）
@@ -76,8 +76,8 @@ namespace GIC.Battle
                 }
 
                 var buttonDef = new SkillButtonDef { key = row.key, type = row.type, rect = def.content, view = view };
-                // 点击直连（Toggle→SelectButton 改版 2026-09-27）：onClick 含 Button.Press 置灰门，
-                // 旧 SkillClickForwarder（Toggle 无 onClick、IPointerClickHandler 绕行件）退役删除
+                // 点击直连（SelectButton）：onClick 含 Button.Press 置灰门，
+                // 无需额外的点击转发组件
                 var captured = buttonDef; // 闭包捕获（点击+拖拽共用）
                 var selectButton = view.selectButton != null ? view.selectButton : def.content.GetComponent<SelectButton>();
                 buttonDef.button = selectButton;
@@ -87,7 +87,7 @@ namespace GIC.Battle
                     {
                         if (captured.gesture?.SuppressClick != true) OnSkillButtonClicked(captured);
                     });
-                    // 资源不足整键变暗（2026-10-04 拍板「不止图标，包括底面，圆环」）由 SkillIconView.SetConditionDimmed
+                    // 资源不足整键变暗（「不止图标，包括底面，圆环」）由 SkillIconView.SetConditionDimmed
                     // 三图统一接管——UGUI disabled tint 只染 targetGraphic（Icon）单图，置恒等白防 Icon 被双重压暗；
                     // hover/pressed 染色不受影响（仅 disabled 态失效，战斗键置灰语义已由置暗链承担）
                     var colors = selectButton.colors;
@@ -123,7 +123,7 @@ namespace GIC.Battle
                 _handTextCombiner = _handZone.Find("HandText")?.GetComponent<TextCombiner>();
                 RecolorText(_handTextCombiner, Palette.文字米白);
 
-                // 手牌滚动壳寻址（2026-09-23 审查 R1：HandCards→HandScroll→HandViewport→HandContent 四层
+                // 手牌滚动壳寻址（HandCards→HandScroll→HandViewport→HandContent 四层
                 // 结构真源=BattleHud.prefab 的 hand 槽内——pivot/锚点/Elastic/敏感度 30 全在编辑器调，
                 // 代码只寻址+建卡条目，勿再程序化建壳）
                 var shell = _handZone.Find("HandCards");
@@ -135,7 +135,7 @@ namespace GIC.Battle
                 {
                     _handScroll = shell.Find("HandScroll")?.GetComponent<UnityEngine.UI.ScrollRect>();
                     _handContent = shell.Find("HandScroll/HandViewport/HandContent") as RectTransform;
-                    _handCardsRect = shell as RectTransform; // 手牌下沉热区的被移动体（2026-09-26）
+                    _handCardsRect = shell as RectTransform; // 手牌下沉热区的被移动体
                     if (_handScroll == null || _handContent == null)
                         GICLog.Warn("[BattleHud] 手牌滚动壳不完整（需 HandScroll(ScrollRect)/HandViewport(RectMask2D)/HandContent）");
                 }
@@ -161,7 +161,7 @@ namespace GIC.Battle
             }
             else GICLog.Warn("[BattleHud] 布局槽缺失：cancel");
 
-            // 完成选择按钮（2026-09-26：顶部阶段级按钮，prefab 烘焙=祈愿 Marketplace 同款样式；
+            // 完成选择按钮（顶部阶段级按钮，prefab 烘焙=祈愿 Marketplace 同款样式；
             // 标签本地化=运行时 AddEntry（同技能 Name 标签模式），prefab 烘焙文本仅兜底预览）
             if (_layoutByKey.TryGetValue("confirm", out var confirm))
             {
@@ -198,11 +198,11 @@ namespace GIC.Battle
             // 点外自动关闭让位：与按钮点击同帧竞态（docs/14 §64b）——战斗的点外收面板由 OnBoardTap 承接
             _skillDetailView.点外关闭 = false;
 
-            // 关联面板开面板回调（2026-10-10 关联面板半遮主面板修复）：link 命中即把关联面板
+            // 关联面板开面板回调（防关联面板半遮主面板）：link 命中即把关联面板
             // 贴到技能面板左/右不重叠、出画布夹回——烘焙位只是兜底，战斗内实际位由该回调每次重摆
             _skillDetailView.onRelatedPanelOpening = PositionRelatedPanelBesideSkillPanel;
 
-            // 面板打开回调（2026-10-10 追拍「和背包里一样可以点击」）：卡牌详情内点技能图标开的
+            // 面板打开回调（「和背包里一样可以点击」）：卡牌详情内点技能图标开的
             // 详情面板须抬升到卡详情之上（卡详情=运行时实例挂画布最顶、烘焙面板默认在其下）
             _skillDetailView.onPanelOpened = OnSkillPopupOpened;
 
@@ -216,8 +216,8 @@ namespace GIC.Battle
             }
         }
 
-        // ==================== 运行时 UI 基础件（Palette 活色染色；2026-09-29 攻速队列退役批：
-        // 程序化建件/挂件助手 MakeText/SetRect/AttachCombiner 全部随队列删除——新 UI 一律 prefab 化） ====================
+        // ==================== 运行时 UI 基础件（Palette 活色染色） ====================
+        // 新 UI 一律 prefab 化，本区只保留寻址/染色辅助
 
         /// <summary>Palette 活色：TextCombiner 的 TMP 同步染色（烘焙色仅兜底，改资产随下局生效）</summary>
         private static void RecolorText(TextCombiner combiner, Color color)

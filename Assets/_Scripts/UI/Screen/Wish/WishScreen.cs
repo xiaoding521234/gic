@@ -73,7 +73,7 @@ namespace GIC.UI
             }
         }
 
-        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效，P2 定则）
+        // prefab 面板：静态身份（场景名寻址在面板实例化进宿主场景后失效， 定则）
         protected override ScreenId Id => Screens.Wish;
 
         /// <summary>
@@ -88,7 +88,7 @@ namespace GIC.UI
             }
 
             // 起始态：只设偏移（目标位缓存由公共组件 Awake 自动完成，勿重复缓存——
-            // 重复缓存会把偏移位覆写成目标位=面板永远滑不回屏幕，docs/14 §39 用户目检实证）
+            // 重复缓存会把偏移位覆写成目标位=面板永远滑不回屏幕，docs/14 §39 用户）
             if (毛玻璃动画器 != null) 毛玻璃动画器.SetEntryOffsets();
 
             // 池化状态复位：选中态回未选、切换锁复位（旧场景制靠重载天然复位）
@@ -96,7 +96,7 @@ namespace GIC.UI
             _isSwitching = false;
 
             // 池化连坐复位（docs/14 §39）：全部角色面板强制隐藏——上次会话的 FadeOut 被
-            // 入池打断时卡在"半透明+激活"（重开双卡池叠加实证）；首个面板由首选角色协程 FadeIn 拉起
+            // 入池打断时卡在"半透明+激活"（重开双卡池叠加）；首个面板由首选角色协程 FadeIn 拉起
             foreach (var entry in characters)
             {
                 if (entry != null && entry.panel != null)
@@ -115,7 +115,7 @@ namespace GIC.UI
         {
             yield return new WaitForEndOfFrame();
 
-            // 入场走公共组件+基类包装（Entering 锁+isClosing 守卫，2026-09-13 统一——原实现无锁）
+            // 入场走公共组件+基类包装（Entering 锁+isClosing 守卫， 统一——原实现无锁）
             StartCoroutine(PlayGlassEnter(毛玻璃动画器));
             if (characters.Length > 0)
                 StartCoroutine(SelectFirstCharacterDelayed());

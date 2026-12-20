@@ -11,17 +11,17 @@ namespace GIC.Data
     {
         BattleStart = 0,        // Host→Client：对局开始（地形全量 + 初始快照）
         Snapshot = 1,          // Host→Client：选择阶段头全量
-        // 2 已退役：统一使用 InputCommand，不复用编号。
+        // 2 保留不复用：统一使用 InputCommand。
         Segment = 3,           // Host→Client：片命令块推流
-        // 4 已退役（P6 残留审计 D2，docs/active/49：SegmentAck 随回合机 ack 门控删除，编号不复用）
-        // 5 已退役：即时行动不再绕过帧同步，不复用编号。
-        // 6 已退役（2026-11-09 残留清理批：TurnEnd 随回合机退役删除，编号不复用）
-        Pause = 7,             // Host↔Client：硬停交互点（B1 占位）
-        Resume = 8,            // Host↔Client：硬停恢复（B1 占位）
-        BattleOver = 9,        // Host→Client：战斗结束（2026-09-25 三轮审查 S10 轻量全灭软停；结算画面=B8）
-        // 10 已退役（2026-11-09 残留清理批：TurnPlan 随攻速分桶/执行预览退役删除，编号不复用）
+        // 4 保留不复用（docs/active/49：SegmentAck 无对应消息）
+        // 5 保留不复用：即时行动统一走帧同步。
+        // 6 保留不复用：TurnEnd 无独立消息，秒拍段即回合结束段。
+        Pause = 7,             // Host↔Client：硬停交互点（占位）
+        Resume = 8,            // Host↔Client：硬停恢复（占位）
+        BattleOver = 9,        // Host→Client：战斗结束（轻量全灭软停）
+        // 10 保留不复用：无行动预告/执行预览，按即时制命令流走 InputCommand。
 
-        // ===== 帧同步（F1，docs/active/50 §4）=====
+        // ===== 帧同步（docs/active/50 §4）=====
         InputCommand = 11,     // Client→Host：单条输入（玩家行动 + seq/submitTick）
         InputBatch = 12,       // Host→All：逐拍封存的定序输入批，允许为空
         HashReport = 13,       // Client→Host：本地状态 hash（每秒）
@@ -60,7 +60,7 @@ namespace GIC.Data
         public int fogMode;
     }
 
-    // ==================== 帧同步（F1，docs/active/50 §4） ====================
+    // ==================== 帧同步（docs/active/50 §4） ====================
 
     [Serializable]
     public class InputCommandMessage
@@ -108,9 +108,8 @@ namespace GIC.Data
     {
         public BattleSnapshot snapshot;
 
-        /// <summary>本选择阶段时限秒（B7 LAN 批）：host 在选择阶段头随快照下发——
-        /// 客户端无 Flow 控制器，凭此值本地倒数。即时制无选择倒计时：恒 -1（原倒数/
-        /// 归零自动完成选择/host 超时兜底 Pass 链路已随回合机退役，字段保留供既有消息体兼容）。
+        /// <summary>本选择阶段时限秒：host 随快照下发——客户端凭此值本地倒数。
+        /// 即时制无选择倒计时：恒 -1（字段保留供既有消息体兼容）。
         /// -1=无时限信息（调试直开/回放等场景，客户端不显示倒计时）</summary>
         public int selectLimitSeconds = -1;
     }
@@ -120,12 +119,6 @@ namespace GIC.Data
     {
         public Segment segment;
     }
-
-    // P6 残留审计 D2：SegmentAck 消息类随 ack 门控退役删除（即时制命令流带 startTick，
-// 客户端按绝对时刻播，无需回执；LAN 后置重做时按新协议另立）。
-
-    // （TurnEndMessage 已随回合机退役删除——2026-11-09 残留清理批：秒拍段即回合结束段，
-    // 无独立消息；重新立项按即时制命令流另立）
 
     [Serializable]
     public class PauseMessage
@@ -149,6 +142,4 @@ namespace GIC.Data
         public bool IsDraw => winnerTeam == Draw;
     }
 
-    // （TurnPlanMessage/TurnPlanEntry 已随回合机退役删除——2026-11-09 残留清理批；
-    // 行动预告/执行预览 UI 已随 P4 批退役，重立项按即时制命令流另立消息）
 }
