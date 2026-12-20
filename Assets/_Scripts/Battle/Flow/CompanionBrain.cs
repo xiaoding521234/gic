@@ -650,6 +650,10 @@ namespace GIC.Battle
                 if (data == null) continue;
                 // F-3 技能维度集（docs/archive/34 §4）：门槛扩 Henka（变奏技能接自主评估域——
                 // 2026-10-03 拍板「Henka 治疗类接自主域」；Enso/Contract=玩家域仍剥离不含）
+                // 2026-12-20：CombatRevision（切换延奏链）下 Henka 只由延奏 TriggerSkill 自动触发，
+                // 不是可主动施放的槽位（SkillExecutor.IsActiveCast 拒绝→行动落空）；候选域同步剔除，
+                // 避免伙伴脑提交「不可施放」白耗节拍（实机 20261220 局芭芭拉变奏 5 次落空）。
+                if (data.skillType == SkillType.Henka && sim.CombatRevisionEnabled) continue;
                 if (data.skillType != SkillType.Normal && data.skillType != SkillType.Burst
                     && data.skillType != SkillType.Henka) continue;
                 if (!skill.CanCast(unit)) continue; // 占位技能跳过——凛冽轮舞/闪耀奇迹未实装不可施放

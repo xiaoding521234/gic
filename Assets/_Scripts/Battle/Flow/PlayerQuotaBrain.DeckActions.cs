@@ -31,7 +31,12 @@ namespace GIC.Battle
                 || sim.CurrentTick - _lastSwitchOutroTick >= tuning.切换延奏最短间隔秒 * BattleMetrics.TicksPerSecond;
             if (!allowed) return null;
             if (!CharacterSwitchSystem.CanSwitchTo(sim, _playerId, action.unitId)) return null;
-            if (sim.CharacterSwitch.ActiveFor(_playerId) == action.unitId) return null;
+            string activeId = sim.CharacterSwitch.ActiveFor(_playerId);
+            if (string.IsNullOrEmpty(activeId) || activeId == action.unitId) return null;
+            // 2026-12-20：退场者延奏未就绪（元能不足/节流）时不自动切换——切换只为触发延奏，
+            // 落空还会白占玩家级切换节流（实机 20261220 局 T114 安柏延奏元能不足落空实证）。
+            var active = sim.GetUnit(activeId);
+            if (active == null || !TryGetReadyEnso(sim, active, out _)) return null;
             _lastSwitchOutroTick = sim.CurrentTick;
             return new ActionData
             {

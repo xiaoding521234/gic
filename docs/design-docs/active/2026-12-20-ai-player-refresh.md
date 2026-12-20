@@ -2,6 +2,8 @@
 
 > 状态：已实现，编译 0 错；编辑器域自检 `AiDeckActionSelfTest.Run()` PASS、`Tools/TG/循环牌库自检` PASS；
 > 离线观察 6 个 seed（300 秒上限）：5 局终局（62~237 秒）、1 局 300 秒超时（P1 核心 343、P2 638 进行中）；Skirmish 迷雾 1 局 210 秒终局。
+> 实机（Play Mode）验收：4 局全 AI 对战（1v1×3、2v2×1）全部正常终局；首局暴露 2 个 AI 执行器落空缺陷并修复，
+> 修复后 3 局 0 执行器落空、0 异常（仅表现层 `UnitView.Video` 重试警告）。
 > 关联：[手牌与牌库细化](2026-12-13-deck-hand-refinement.md)、[建筑产卡商店区规则](2026-12-19-produced-hand-zone.md)、[物品堆叠与炼金充能](2026-12-15-item-stacking-alchemy-charges.md)、[建筑随机产线](2026-12-15-building-production-random-lines.md)。
 
 ## 1. 背景
@@ -84,6 +86,17 @@
 商店购买优先（旗帜）/购买执行（扣 50、入组末 PurchasedFreeDeploy）/角色预留阻止抢钱购买/
 食物用于受伤角色/主动炼金焚烧货币卡（2 星=2 摩拉）/初始无限角色卡不被炼金/`SwitchOutroEnabled` 下不生成 Enso Skill 行动。
 
+### 2.9 实机验收修复（2026-12-20 晚，Play Mode 首局暴露）
+首局实机（1v1 seed 20261220，175s P1 胜）在回放/日志中发现 2 个**只在实机出现**的 AI 落空：
+1. `CompanionBrain.ScoreAttackCandidates` 在 `CombatRevisionEnabled` 下仍把 `SkillType.Henka` 当主动施放候选，
+   被 `SkillExecutor.IsActiveCast` 拒绝 → 5 次 `Barbara_VitalityBurst 不可施放，行动落空`（AI beat）。
+   **修**：`if (data.skillType == SkillType.Henka && sim.CombatRevisionEnabled) continue;`
+   （Henka 只由延奏 `TriggerSkill` 自动触发，不再是主动槽位）。
+2. `PlayerQuotaBrain.PrepareAutoSwitch` 只校验切入目标可切换，不校验退场者（当前活跃角色）的延奏是否就绪，
+   T114 自动切芭芭拉时安柏延奏元能不足 → `Amber_Sharpshooter 消耗不足（Energy×20），行动落空`，还白占玩家级切换节流。
+   **修**：`PrepareAutoSwitch` 先取 `sim.CharacterSwitch.ActiveFor(_playerId)`，空/等于目标则返回 null；
+   再用 `TryGetReadyEnso(sim, active, out _)` 校验退场者延奏就绪，才记录 `_lastSwitchOutroTick` 并返回 `SwitchCharacter`。
+
 ## 3. 验证
 
 - `tuanjie command editor refresh`：0 error；编译 warning 仅既有 `PetTtsClient CS0414`（无报错时 console 清空）。
@@ -94,6 +107,20 @@
   - 各局均出现 DeployUnit / PurchaseProducedCard / UseItem / AlchemizeCard / SwitchCharacter（部分局 EquipItem 出现）；
   - 被拒行动仅在终局后/极少数瞬间出现（harness 已加 Phase 守卫避免终局后决策）。
 - 离线观察（Skirmish 迷雾，seed 20261220）：210s 终局，A 胜；行动类型齐全。
+- **实机 Play Mode 验收（2026-12-20 晚，全 AI 对战，Skirmish 迷雾）**：
+
+  | # | 模式 / seed | 时长 | 胜方 | 结果 |
+  |---|---|---|---|---|
+  | 1 | 1v1 / 20261220（修复前） | 175s | P1 | 5× `Barbara_VitalityBurst 不可施放`（CompanionBrain Henka）+ 1× `Amber_Sharpshooter 消耗不足`（自动切换未校验退场者延奏） |
+  | 2 | 1v1 / 20261220（修复后） | 163s | P1 | 0 落空 / 0 异常；finalStateHash `-1895108138` |
+  | 3 | 2v2 / 20261220（修复后） | 206s | Team A | 0 AI 错误；1 条表现层 `UnitView.Video` 重试警告；65 次切换（AI_1 30 / AI_2 13 / AI_3 6 / AI_4 16）；finalStateHash `-1729395068` |
+  | 4 | 1v1 / seed 1（修复后） | 302s | P2 | 0 落空 / 0 异常；1 条表现层 `UnitView.Video` 重试警告；finalStateHash `27092904` |
+
+  - 修复后 3 局扫描 `不可施放/消耗不足/行动落空/拒绝/失败/Exception/Error` 均为 0；console error 0。
+  - 行动覆盖：seed 1 局 P1 `DeployUnit 24 / PurchaseProducedCard 10 / AlchemizeCard 7 / SwitchCharacter 8 / UseItem 7 / Skill 1`，P2 `DeployUnit 23 / PurchaseProducedCard 9 / AlchemizeCard 9 / SwitchCharacter 26 / UseItem 3 / EquipItem 1 / Skill 1`（经济/商店/物品/装备/炼金/延奏/升命全链路在实机出现）。
+  - 已确认属预期、不改的点：①Skirmish 开局 T2–T6 空过（迷雾 Unexplored + T0 安柏后角色卡共享 CD + 无可烧废卡，`probe-skirmish12` 轨迹实锤）；②2–4 秒连切延奏（玩家级 2s / 同角色 6s 节流约束内的蒙德延奏玩法，2v2 AI_1 在 T54–T130 交替芭芭拉/凯亚/安柏 30 次）；③seed 1 局 P1 T140–T173 连续空过 34 秒（T139 升命凯亚花掉 50 摩拉后：无伤员→不买治疗物品、无就绪角色卡、无能量→延奏未就绪、相持不下；T174 起重新部署凯亚，属被 P2 压制、非停摆）；④实机时长（163–175s）短于离线观察（210s）——实机协程 `SubmitDelaySeconds=0.4s` 与实时帧驱动的节拍差异，非缺陷。
+  - 观察（后续可调）：seed 1 局 P1 被压制时在 (4,4) 反复新部署凯亚并阵亡（T174/T203/T233），并对新凯亚连续升命（T218/T250）；与 `升命投资分` 和守势乘子的评分取舍有关，本轮未调参。
+  - 日志可观测性：`TryBuildDeploy` 早退路径（⓪b）不打印 `[配额脑] 配额=DeployUnit` 行（仅 `EvaluateUpgrades` 路径打印），部署事实以 `[DeployUnit]` 行与 replay submit 为准。
 - **既有遗留（与本批无关）**：`ReplayRunner.SelfTest()` 报「录制自测未实际到账」4 条、`ReplayRunner.FrameSyncPipelineSelfTest()` 10 项失败
   —— 均为 12 月循环牌库/建筑改造后测试夹具未同步（本批未改这些测试与相关规则）；待后续批次修复。 
 
@@ -106,3 +133,5 @@
 - AI 不购买未实装角色（琴/诺艾尔）；不主动买卖/升级建筑（建筑升级入口当前对局未开放）。
 - 炼金会把牌库烧到 0（只剩角色卡后再满命/消耗），此后手牌清空，只能靠建筑产线与商店；属循环牌库设计边缘态，观察中仍可终局。
 - 离线观察以编辑器域同步推进，不渲染；画面/表现层仍由用户实机验证。
+- 实机已确认 1v1/2v2 全 AI 局可正常终局（含跨 seed 胜负互换：seed 20261220 P1 胜、seed 1 P2 胜）；后续可调项：落后方被压制时对新阵亡角色反复升命的投入（`升命投资分 50` 是否应加「战况劣势时降低」）、`UnitView.Video` 偶发帧停重试警告（表现层既有）。
+- 实机验收脚本/产物位于 `.codely-cli/tmp/ai-refresh/`（临时目录，不入库）；回放位于 `%USERPROFILE%\AppData\LocalLow\HGAME\gic\Replays`。
