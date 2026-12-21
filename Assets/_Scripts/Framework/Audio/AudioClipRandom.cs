@@ -154,7 +154,20 @@ namespace GIC.Framework
         }
 
         /// <summary>
-        /// 获取所有Clip（只读）
+        /// 请求异步预载池内音频数据。重复调用安全；不等待解码完成，不阻塞调用方。
+        /// </summary>
+        public void RequestLoadAudioData()
+        {
+            foreach (var weightedClip in clips)
+            {
+                var clip = weightedClip.Clip;
+                if (clip != null && clip.loadState == AudioDataLoadState.Unloaded)
+                    clip.LoadAudioData();
+            }
+        }
+
+        /// <summary>
+        /// 获取所有片段（只读）
         /// </summary>
         public List<AudioClip> GetAllClips()
         {

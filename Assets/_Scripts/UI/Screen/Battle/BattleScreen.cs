@@ -103,6 +103,7 @@ namespace GIC.UI
                 AbortBattleStartup("战场地图配置无效");
                 yield break;
             }
+            RequestBattleMusicData(mapConfig);
 
             yield return null; // ── 分帧：地图数据就绪/会话创建是重活起点 ──
             if (!CanContinueBattleStartup(launchConfig)) yield break;
@@ -461,6 +462,14 @@ namespace GIC.UI
         private BattleMapConfig _battleMapConfig;
         private BattleCombatHeat _combatHeat;
         private bool _battleMusicUnavailableWarned;
+
+        private void RequestBattleMusicData(BattleMapConfig mapConfig)
+        {
+            var positionData = mapConfig != null ? _positionManager?.GetPositionData(mapConfig.position) : null;
+            positionData?.dayAudios?.RequestLoadAudioData();
+            positionData?.nightAudios?.RequestLoadAudioData();
+            mapConfig?.battleAudios?.RequestLoadAudioData();
+        }
 
         /// <summary>
         /// 启动战场音乐系统：平时按 BattleMapConfig.position → PositionConfig 昼夜曲池播环境曲

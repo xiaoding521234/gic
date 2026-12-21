@@ -156,18 +156,20 @@ namespace GIC.Battle
         {
             if (player == null) return;
             bool active = IsVideoPlayerInUse(player);
-            if (active) ReleaseActiveVideo(true);
+            if (active)
+            {
+                // 先登记版本基线再释放，避免释放本身递增版本后被等待方当作旧事件吞掉。
+                _budgetVersionWhenDenied = ResidentVideoBudget.AvailabilityVersion;
+                _nextVideoAttempt = Time.unscaledTime + 0.5f;
+                _videoPhase = VideoPhase.WaitingBudget;
+                ReleaseActiveVideo(true);
+            }
             if (player != _videoPlayer) EvictResidentPlayer(player.clip);
             else
             {
                 player.Stop();
                 player.targetTexture = null;
                 ResidentVideoBudget.UnregisterPlayer(player);
-            }
-            if (active && !VideoDisposed)
-            {
-                _videoPhase = VideoPhase.WaitingBudget;
-                _nextVideoAttempt = Time.unscaledTime + 1f;
             }
         }
 

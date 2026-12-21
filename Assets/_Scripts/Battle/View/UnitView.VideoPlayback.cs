@@ -176,9 +176,10 @@ namespace GIC.Battle
             if (!ResidentVideoBudget.TryAcquire(this, player, _wantedVideo.Clip, ResidentVideoBudget.Use.Playback))
             {
                 _startup.Enter(VideoStartupMetrics.Stage.Admission);
+                _budgetVersionWhenDenied = ResidentVideoBudget.AvailabilityVersion;
                 _videoPhase = VideoPhase.WaitingBudget;
                 _budgetVersionWhenDenied = ResidentVideoBudget.AvailabilityVersion;
-                _nextVideoAttempt = Time.unscaledTime + 0.5f;
+                _nextVideoAttempt = Time.unscaledTime + 1f; // 事件为主；低频兜底处理丢失租约/异常释放路径。
                 return;
             }
             if (_startupMetrics != null && _wantedVideo.Kind == VideoKind.Action)
@@ -237,8 +238,9 @@ namespace GIC.Battle
                 RunVideoCall(source, version, () => { source.Stop(); source.Prepare(); });
                 return;
             }
-            double frameDuration = _wantedVideo.Clip.frameRate > 0d ? 1d / _wantedVideo.Clip.frameRate : 0d;
-            if (source.canSetTime && Math.Abs(source.time - at) > Math.Max(0.02d, frameDuration))
+            bool resumeFromNonZero = _resumeVideoTime > 0.02f;
+            if (VideoStartupPolicy.ShouldSeek(at, _wantedVideo.Clip.frameRate, _wantedVideo.Clip.length,
+                source.canSetTime, resumeFromNonZero))
             {
                 _startup.Enter(VideoStartupMetrics.Stage.Seek);
                 _videoPhase = VideoPhase.Seeking;
@@ -276,6 +278,7 @@ namespace GIC.Battle
         private void OnVideoFrameReady(VideoPlayer source, long frame, int version)
         {
             if (!CurrentVideo(source, version) || frame < 0) return;
+            if (_activeVideoRt == null || !_activeVideoRt.IsCreated()) return;
             if (_videoPhase == VideoPhase.Playing)
             {
                 _lastVideoFrame = frame;
@@ -456,10 +459,11 @@ namespace GIC.Battle
             if (_activeVideoRt != null && !_activeVideoRt.IsCreated())
             {
                 var lost = _activeVideoPlayer;
+                _videoPhase = VideoPhase.WaitingBudget;
+                _budgetVersionWhenDenied = ResidentVideoBudget.AvailabilityVersion;
+                _nextVideoAttempt = Time.unscaledTime + 0.5f;
                 ReleaseActiveVideo(true);
                 ReleaseDecoder(lost);
-                _videoPhase = VideoPhase.WaitingBudget;
-                _nextVideoAttempt = Time.unscaledTime;
             }
             if (VideoClockPaused)
             {
@@ -503,9 +507,10 @@ namespace GIC.Battle
             }
             if (_videoPhase == VideoPhase.WaitingBudget || _videoPhase == VideoPhase.Recovering)
             {
-                bool budgetFreed = _videoPhase == VideoPhase.WaitingBudget && _wantedVideo.Kind != VideoKind.Idle
-                    && ResidentVideoBudget.AvailabilityVersion != _budgetVersionWhenDenied;
-                if (budgetFreed || Time.unscaledTime >= _nextVideoAttempt) TryStartVideo();
+                bool budgetFreed = _videoPhase == VideoPhase.WaitingBudget
+                    && VideoStartupPolicy.ShouldRetryAfterRelease(_budgetVersionWhenDenied,
+                        ResidentVideoBudget.AvailabilityVersion);
+                if (budgetFreed || VideoStartupPolicy.ShouldRetryAfterTimeout(Time.unscaledTime, _nextVideoAttempt)) TryStartVideo();
                 return;
             }
             if (_videoPhase == VideoPhase.Preparing || _videoPhase == VideoPhase.Seeking || _videoPhase == VideoPhase.WaitingFrame)
