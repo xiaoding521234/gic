@@ -26,10 +26,11 @@ namespace GIC.Battle
             if (units?.unitDataList == null || items?.itemDataList == null || ai == null || elements == null) return null;
             var catalog = buffs.ToArray();
             if (catalog.Length == 0) return null;
-            return Digest("GIC/battle-content/5", w =>
+            return Digest("GIC/battle-content/7", w =>
             {
                 w.Ints(BattleCardBelt.InitialAlchemyCharges, BattleCardBelt.MaxAlchemyCharges,
-                    BattleSimState.AlchemyChargeIntervalTicks, 3); // 3=产卡手牌区+第2座起单抽规则版本
+                    BattleSimState.AlchemyChargeIntervalTicks, 3, BattleCardBelt.GroupSize, 200, 20, 5, 6, 4, 1,
+                    (int)SkillName.Amber_Scouting);
                 // 目录按 ID 定序；技能槽、命座选项、原子和其他有语义的列表保留资产顺序。
                 w.List(units.unitDataList.OrderBy(u => (int?)u?.unitName).ToArray(), w.Unit);
                 w.List(items.itemDataList.OrderBy(i => (int?)i?.itemID).ToArray(), w.Item);
@@ -133,6 +134,7 @@ namespace GIC.Battle
                 var p = u.行为档案;
                 if (!Present(p != null)) return;
                 Ints(p.偏好交战距离, p.集火权重, p.支援贴近距离, (int)p.目标偏好, (int)p.候选类别);
+                Ints(1, 0, 1, 2, 3);
                 Floats(p.战技优先权重, p.爆发优先权重, p.移动优先权重, p.激进度, p.自保权重, p.光环贴敌权重, p.先锋伴随权重);
             }
 

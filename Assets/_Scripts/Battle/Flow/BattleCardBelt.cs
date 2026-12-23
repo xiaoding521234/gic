@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GIC.Data;
 
 namespace GIC.Battle
@@ -41,6 +42,10 @@ namespace GIC.Battle
         internal int Revision { get; private set; }
         internal int AlchemyCharges { get; private set; } = InitialAlchemyCharges;
         internal int NextAlchemyChargeTick { get; private set; } = BattleSimState.AlchemyChargeIntervalTicks;
+        internal int StaminaSpentTowardActionCard { get; private set; }
+        internal readonly List<int> FirstDeployedUnits = new List<int>();
+        internal readonly Dictionary<int, (int burst, int defense, string follow, int routeX, int routeZ, bool routeEnabled)> ActionPolicies
+            = new Dictionary<int, (int burst, int defense, string follow, int routeX, int routeZ, bool routeEnabled)>();
 
         /// <summary>牌库与当前手牌中同种卡的总数，不限来源。</summary>
         internal int Count(CardId id)
@@ -66,6 +71,176 @@ namespace GIC.Battle
 
         internal HandCard Append(CardId id, int count, int durability, HandCardSource source)
             => Append(id, count, durability, source, out _);
+
+        internal void ConfigureSpecialCard(int instanceId, int kind)
+        {
+            var card = _cards.FirstOrDefault(c => c.instanceId == instanceId);
+            if (card == null || (card.Source != HandCardSource.Action && card.Source != HandCardSource.Constellation)) return;
+            card.actionKind = kind;
+            Revision++;
+        }
+
+        internal HandCard AppendSpecial(HandCardSource source, UnitName owner, SkillName skill)
+        {
+            if (source != HandCardSource.Action && source != HandCardSource.Constellation) return null;
+            var card = new HandCard(new CardId(owner), 1, source)
+            {
+                instanceId = ++_lastInstanceId,
+                actionOwnerUnit = (int)owner,
+                actionSkillId = (int)skill,
+            };
+            _cards.Add(card);
+            Revision++;
+            return card;
+        }
+
+        internal HandCard InsertSpecialNextGroup(HandCardSource source, UnitName owner, SkillName skill)
+        {
+            var card = AppendSpecial(source, owner, skill);
+            if (card != null) InsertNextGroup(new[] { card });
+            return card;
+        }
+
+        internal void InsertNextGroup(IReadOnlyList<HandCard> cards)
+        {
+            if (cards == null || cards.Count == 0) return;
+            int insertIndex = NextGroupStart(_cards.Count);
+            if (_dealt.Count > 0)
+            {
+                insertIndex = 0;
+                foreach (var dealt in _dealt) insertIndex = Math.Max(insertIndex, _cards.IndexOf(dealt) + 1);
+            }
+            var moved = new List<HandCard>();
+            foreach (var card in cards)
+                if (card != null && _cards.Contains(card) && !moved.Contains(card))
+                {
+                    int at = _cards.IndexOf(card);
+                    _cards.RemoveAt(at);
+                    if (at < insertIndex) insertIndex--;
+                    moved.Add(card);
+                }
+            if (moved.Count == 0) return;
+            _cards.InsertRange(Math.Max(0, Math.Min(insertIndex, _cards.Count)), moved);
+            Revision++;
+        }
+
+        internal void ReplaceNextGroupWith(IReadOnlyList<HandCard> cards)
+        {
+            if (cards == null || cards.Count == 0) return;
+            int start = _dealt.Count > 0 ? _cards.IndexOf(_dealt[_dealt.Count - 1]) + 1 : NextGroupStart(_cards.Count);
+            int count = Math.Min(GroupSize, Math.Max(0, _cards.Count - start));
+            for (int i = count - 1; i >= 0; i--) RemoveAt(start + i);
+            var insert = new List<HandCard>();
+            foreach (var card in cards)
+                if (card != null && _cards.Contains(card)) { _cards.Remove(card); insert.Add(card); }
+            _cards.InsertRange(Math.Max(0, Math.Min(start, _cards.Count)), insert);
+            NextIndex = start;
+            FillDealt();
+            Revision++;
+        }
+
+        internal HandCard FindCard(int instanceId) => _cards.FirstOrDefault(c => c.instanceId == instanceId);
+
+        internal IReadOnlyList<HandCard> PendingConstellations(UnitName owner)
+            => _cards.Where(c => c.Source == HandCardSource.Constellation
+                && c.actionOwnerUnit == (int)owner).ToArray();
+
+        internal bool HasPendingConstellation(UnitName owner, int skillId)
+            => _cards.Any(c => c.Source == HandCardSource.Constellation
+                && c.actionOwnerUnit == (int)owner && c.actionSkillId == skillId);
+
+        internal void RemoveSpecialCard(int instanceId)
+        {
+            int index = _cards.FindIndex(c => c.instanceId == instanceId
+                && (c.Source == HandCardSource.Action || c.Source == HandCardSource.Constellation));
+            if (index >= 0) RemoveAt(index);
+        }
+
+        internal bool TryDestroyActionCard(int instanceId, int group, out HandCard removed)
+        {
+            removed = FindDealt(instanceId, group);
+            if (removed == null || removed.Source != HandCardSource.Action) return false;
+            removed = removed.Clone();
+            RemoveAt(_cards.IndexOf(FindDealt(instanceId, group)));
+            Deal();
+            return true;
+        }
+
+        internal bool TryPlayActionCard(int instanceId, int group, int requestedSkillId, out HandCard card)
+        {
+            card = FindDealt(instanceId, group);
+            if (card == null || (card.Source != HandCardSource.Action && card.Source != HandCardSource.Constellation)
+                || card.actionSkillId != requestedSkillId) return false;
+            if (card.Source == HandCardSource.Action)
+            {
+                var index = _cards.IndexOf(card);
+                if (index < 0) return false;
+                card = card.Clone();
+                RemoveAt(index);
+            }
+            else
+            {
+                var selected = card;
+                card = selected.Clone();
+                var removedIds = new HashSet<int>();
+                for (int i = _cards.Count - 1; i >= 0; i--)
+                    if (_cards[i].Source == HandCardSource.Constellation
+                        && _cards[i].actionOwnerUnit == selected.actionOwnerUnit
+                        && _cards[i].instanceId != selected.instanceId)
+                        removedIds.Add(_cards[i].instanceId);
+                for (int i = _dealt.Count - 1; i >= 0; i--)
+                    if (removedIds.Contains(_dealt[i].instanceId)) _dealt.RemoveAt(i);
+                for (int i = _cards.Count - 1; i >= 0; i--)
+                    if (_cards[i].instanceId == selected.instanceId || removedIds.Contains(_cards[i].instanceId))
+                        _cards.RemoveAt(i);
+                Revision++;
+            }
+            Deal();
+            return true;
+        }
+
+        internal bool RecordStaminaSpend(int amount, Func<List<HandCard>, HandCard> choose)
+        {
+            if (amount <= 0 || choose == null) return false;
+            bool changed = false;
+            StaminaSpentTowardActionCard += amount;
+            while (StaminaSpentTowardActionCard >= 200)
+            {
+                StaminaSpentTowardActionCard -= 200;
+                changed = true;
+                var candidates = _cards.FindAll(c => c.Source == HandCardSource.Action);
+                var selected = choose(candidates);
+                if (selected != null)
+                {
+                    var card = AppendSpecial(HandCardSource.Action,
+                        (UnitName)selected.actionOwnerUnit, (SkillName)selected.actionSkillId);
+                    InsertNextGroup(new[] { card });
+                }
+            }
+            return changed;
+        }
+
+        internal bool MarkFirstDeployment(UnitName owner)
+        {
+            int id = (int)owner;
+            if (FirstDeployedUnits.Contains(id)) return false;
+            FirstDeployedUnits.Add(id);
+            FirstDeployedUnits.Sort();
+            return true;
+        }
+
+        internal void SetActionPolicy(UnitName owner, int kind, int x, int z, string follow)
+        {
+            ActionPolicies.TryGetValue((int)owner, out var policy);
+            if (kind == 1) { policy.routeX = x; policy.routeZ = z; policy.routeEnabled = true; }
+            else if (kind == 2) policy.burst = x; // 1=burst first, 0=Enso first
+            else if (kind == 3) policy.follow = follow;
+            else if (kind == 4) policy.defense = x; // 1=defense, 0=attack
+            ActionPolicies[(int)owner] = policy;
+        }
+
+        internal (int burst, int defense, string follow, int routeX, int routeZ, bool routeEnabled) Policy(UnitName owner)
+            => ActionPolicies.TryGetValue((int)owner, out var value) ? value : (0, 0, null, 0, 0, false);
 
         /// <summary>获得卡牌；物品并入牌头最近的同键堆，单位始终逐张占槽。</summary>
         internal HandCard Append(CardId id, int count, int durability, HandCardSource source, out bool createdEntry)
@@ -340,7 +515,15 @@ namespace GIC.Battle
             var state = new BattleDeckState { group = Group, nextIndex = NextIndex,
                 lastInstanceId = _lastInstanceId, alchemyReadyTick = NextAlchemyChargeTick,
                 alchemyCharges = AlchemyCharges, nextAlchemyChargeTick = NextAlchemyChargeTick,
-                alchemyChargeStateVersion = 1 };
+                alchemyChargeStateVersion = 1, staminaSpentTowardActionCard = StaminaSpentTowardActionCard,
+                actionCardStateVersion = 1, firstDeployedUnits = new List<int>(FirstDeployedUnits) };
+            foreach (var policy in ActionPolicies.OrderBy(p => p.Key))
+                state.actionPolicies.Add(new ActionPolicyState
+                {
+                    unitName = policy.Key, burstPriority = policy.Value.burst,
+                    defensePriority = policy.Value.defense, followUnitId = policy.Value.follow,
+                    routeX = policy.Value.routeX, routeZ = policy.Value.routeZ, routeEnabled = policy.Value.routeEnabled,
+                });
             foreach (var card in _cards) state.cards.Add(card.Clone());
             foreach (var card in _dealt) state.dealtIds.Add(card.instanceId);
             return state;
@@ -360,7 +543,29 @@ namespace GIC.Battle
                 || (charges == MaxAlchemyCharges && nextCharge != 0)
                 || (charges < MaxAlchemyCharges && nextCharge <= 0))) return false;
             var restored = new BattleCardBelt { Group = state.group, NextIndex = state.nextIndex,
-                _lastInstanceId = state.lastInstanceId, AlchemyCharges = charges, NextAlchemyChargeTick = nextCharge };
+                _lastInstanceId = state.lastInstanceId, AlchemyCharges = charges, NextAlchemyChargeTick = nextCharge,
+                StaminaSpentTowardActionCard = state.actionCardStateVersion > 0 ? state.staminaSpentTowardActionCard : 0 };
+            if (state.actionCardStateVersion > 0)
+            {
+                if (restored.StaminaSpentTowardActionCard < 0 || restored.StaminaSpentTowardActionCard >= 200
+                    || state.firstDeployedUnits == null) return false;
+                foreach (int deployed in state.firstDeployedUnits)
+                    if (deployed <= 0 || restored.FirstDeployedUnits.Contains(deployed)) return false;
+                    else restored.FirstDeployedUnits.Add(deployed);
+                restored.FirstDeployedUnits.Sort();
+                if (state.actionPolicies == null) return false;
+                foreach (var policy in state.actionPolicies)
+                {
+                    if (policy == null || policy.unitName <= 0 || restored.ActionPolicies.ContainsKey(policy.unitName)
+                        || (policy.burstPriority != 0 && policy.burstPriority != 1)
+                        || (policy.defensePriority != 0 && policy.defensePriority != 1)
+                        || (policy.routeEnabled && (policy.routeX < 0 || policy.routeX >= 20
+                            || policy.routeZ < 0 || policy.routeZ >= 20))) return false;
+                    restored.ActionPolicies.Add(policy.unitName,
+                        (policy.burstPriority, policy.defensePriority, policy.followUnitId,
+                            policy.routeX, policy.routeZ, policy.routeEnabled));
+                }
+            }
             var byId = new Dictionary<int, HandCard>();
             foreach (var entry in state.cards)
             {
@@ -370,7 +575,9 @@ namespace GIC.Battle
                     || (entry.cardType != (int)CardType.Item && entry.cardType != (int)CardType.Unit)
                     || (entry.IsUnit && entry.count != 1)
                     || (!entry.IsUnit && entry.Source == HandCardSource.InitialInfinite)
-                    || entry.source < (int)HandCardSource.Regular || entry.source > (int)HandCardSource.Produced
+                    || entry.source < (int)HandCardSource.Regular || entry.source > (int)HandCardSource.Constellation
+                    || (entry.Source == HandCardSource.Action && entry.actionSkillId <= 0)
+                    || (entry.Source == HandCardSource.Constellation && entry.actionSkillId <= 0)
                     || byId.ContainsKey(entry.instanceId)) return false;
                 var card = entry.Clone();
                 byId.Add(card.instanceId, card);
@@ -394,6 +601,20 @@ namespace GIC.Battle
                 hash = hash * 31 + NextIndex;
                 hash = hash * 31 + AlchemyCharges;
                 hash = hash * 31 + NextAlchemyChargeTick;
+                hash = hash * 31 + StaminaSpentTowardActionCard;
+                hash = hash * 31 + FirstDeployedUnits.Count;
+                foreach (int unit in FirstDeployedUnits) hash = hash * 31 + unit;
+                foreach (var policy in ActionPolicies.OrderBy(p => p.Key))
+                {
+                    hash = hash * 31 + policy.Key;
+                    hash = hash * 31 + policy.Value.burst;
+                    hash = hash * 31 + policy.Value.defense;
+                    hash = hash * 31 + policy.Value.routeX;
+                    hash = hash * 31 + policy.Value.routeZ;
+                    hash = hash * 31 + (policy.Value.routeEnabled ? 1 : 0);
+                    if (policy.Value.follow == null) hash = hash * 31;
+                    else foreach (char c in policy.Value.follow) hash = hash * 31 + c;
+                }
                 hash = hash * 31 + _cards.Count;
                 foreach (var card in _cards)
                 {
@@ -403,6 +624,18 @@ namespace GIC.Battle
                     hash = hash * 31 + card.count;
                     hash = hash * 31 + card.durability;
                     hash = hash * 31 + card.source;
+                    hash = hash * 31 + card.actionSkillId;
+                    hash = hash * 31 + card.actionOwnerUnit;
+                    hash = hash * 31 + card.actionKind;
+                    hash = hash * 31 + card.actionTargetX;
+                    hash = hash * 31 + card.actionTargetZ;
+                    hash = hash * 31 + card.actionPrefersBurst;
+                    hash = hash * 31 + card.actionPrefersDefense;
+                    hash = hash * 31 + (card.actionTargetSet ? 1 : 0);
+                    string targetUnitId = string.IsNullOrEmpty(card.actionTargetUnitId) ? null : card.actionTargetUnitId;
+                    hash = hash * 31 + (targetUnitId == null ? 0 : 1);
+                    if (targetUnitId == null) hash = hash * 31;
+                    else foreach (char c in targetUnitId) hash = hash * 31 + c;
                 }
                 hash = hash * 31 + _dealt.Count;
                 foreach (var card in _dealt) hash = hash * 31 + card.instanceId;

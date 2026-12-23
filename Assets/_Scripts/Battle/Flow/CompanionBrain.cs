@@ -1075,6 +1075,18 @@ namespace GIC.Battle
                     visionEnemies = CollectVisionEnemies(sim, vanguard, team);
                 // H-4 追随外推：按先锋上拍位移向量把追逐锚前移（迎头追逐）；讨论直连：追逐锚
                 // 优先=先锋**已声明/已申报的落点**（board.DeclaredMovement——当拍即消费=真实决策位）
+                var explicitPolicy = sim.ActionPolicy(playerId, unit.RawData.unitName);
+                bool explicitFollow = false;
+                if (!string.IsNullOrEmpty(explicitPolicy.follow))
+                {
+                    var preferred = sim.GetUnit(explicitPolicy.follow);
+                    if (preferred != null && !BattleSimState.IsDead(preferred)
+                        && preferred.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID == playerId)
+                    {
+                        vanguard = preferred;
+                        explicitFollow = true;
+                    }
+                }
                 string vanguardId = vanguard != null
                     ? vanguard.GetUnitComponent<UnitIdentity>()?.UnitID : null;
                 var vanguardDeclaredPos = default(BattleCell);
@@ -1115,15 +1127,24 @@ namespace GIC.Battle
                         ? profile.支援贴近距离 * CellMetrics.CellSizeCm
                         : BattleHeuristics.SupportRadiusOf(unit);
                     bool __inAccompany = BattleHeuristics.DistCm(from.x, from.z, vPosCm.x, vPosCm.z) <= accompanyRadiusCm;
-                    if (__inAccompany)
-                        return; // 已在伴随（奶程）半径内：驻位完成
+                    if (__inAccompany && !explicitFollow)
+                        return; // 自动先锋的伴随半径内即驻位；显式跟随目标则继续保持跟随意图
                     var chaseDest = BattleHeuristics.StandoffPointCm(sim, unit, vPosCm.x, vPosCm.z, accompanyRadiusCm);
                     bool __chaseOk = BattleHeuristics.PathReachable(sim, unit, chaseDest.x, chaseDest.z);
-                    if (__chaseOk)
+                    if (__chaseOk && !explicitFollow)
                     {
                         tracker.Offer(Mathf.Max(VanguardChaseFloorScore,
                             Mathf.RoundToInt(MoveBaseScore * profile.移动优先权重)),
                             Move(playerId, unit, chaseDest, turn));
+                        return;
+                    }
+                    if (explicitFollow && __chaseOk)
+                    {
+                        var followTarget = BattleHeuristics.StandoffPointCm(sim, unit,
+                            vPosCm.x, vPosCm.z, accompanyRadiusCm);
+                        tracker.Offer(Mathf.Max(VanguardChaseFloorScore,
+                                Mathf.RoundToInt(MoveBaseScore * profile.移动优先权重)),
+                            Move(playerId, unit, followTarget, turn));
                         return;
                     }
                     // 先锋被围死不可达：落到敌锚循环（回落行为）
@@ -1908,6 +1929,9 @@ namespace GIC.Battle
         }
 
         /// <summary>移动行动构造（targetX/targetZ 直交——「选目标点」语义）</summary>
+        internal static ActionData MoveToward(string playerId, Unit unit, Vector2IntCm dest, int turn)
+            => Move(playerId, unit, dest, turn);
+
         private static ActionData Move(string playerId, Unit unit, Vector2IntCm dest, int turn)
         {
             return new ActionData

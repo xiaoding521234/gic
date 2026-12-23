@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.UI;
@@ -1439,8 +1440,47 @@ namespace GIC.Battle
                                 actorUnitId: command.actorUnitId)));
                         break;
 
-                    // 升命不弹轻提示弹窗（提升命座时不要有轻提示弹窗）。
+                    // 命座等级与分支选择必须在同一命令处即时镜像。
                     case BattleCommandType.UpgradeConstellation:
+                        if (Simulation?.GetUnit(command.targetUnitId) is Unit upgradedUnit)
+                        {
+                            upgradedUnit.ConstellationLevel = command.value;
+                            int index = command.value;
+                            while (upgradedUnit.ConstellationChoices.Count <= index)
+                                upgradedUnit.ConstellationChoices.Add(0);
+                            if (index >= 0 && index < upgradedUnit.ConstellationChoices.Count)
+                                upgradedUnit.ConstellationChoices[index] = command.metadata;
+                            ConstellationApplier.ApplyPassives(upgradedUnit);
+                        }
+                        break;
+
+                    case BattleCommandType.ActionCardState:
+                        if (command.path != null && command.path.Count > 0)
+                        {
+                            int actionKind = command.path[0].x;
+                            GICLog.Info($"[BattlePlayer] 行动卡状态：{(SkillName)command.value} kind={actionKind} owner={(UnitName)command.direction}");
+                            var belt = Simulation?.DeckFor(command.actorUnitId);
+                            if (belt != null)
+                            {
+                                var special = command.cardInstanceId > 0
+                                    ? Simulation.DeckCard(command.actorUnitId, command.cardInstanceId)
+                                    : null;
+                                if (special == null && command.visibilityScope != 2)
+                                    special = belt.AppendSpecial((HandCardSource)command.metadata,
+                                        (UnitName)command.direction, (SkillName)command.value);
+                                if (special != null)
+                                {
+                                    belt.ConfigureSpecialCard(special.instanceId, actionKind);
+                                    special.actionTargetX = command.cell.x;
+                                    special.actionTargetZ = command.cell.y;
+                                    special.actionTargetSet = command.visibilityScope == 1;
+                                    special.actionTargetUnitId = command.textPayload;
+                                    special.actionPrefersBurst = command.crit;
+                                    special.actionPrefersDefense = command.blocked;
+                                    if (command.visibilityScope == 2) Simulation?.RemoveSpecialCard(command.actorUnitId, special.instanceId);
+                                }
+                            }
+                        }
                         break;
 
                     case BattleCommandType.Death:

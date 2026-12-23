@@ -62,6 +62,8 @@ namespace GIC.Data
 
         [InspectorName("购买建筑产卡")]
         PurchaseProducedCard = 17,
+        DestroyActionCard = 18,
+        PlayActionCard = 19,
     }
 
     /// <summary>
@@ -81,6 +83,14 @@ namespace GIC.Data
         /// <summary>本局的卡实例 ID；打出和炼金还必须匹配发牌组号，不能用陈旧输入打出下一组。</summary>
         public int cardInstanceId;
         public int cardGroup;
+        public int actionSkillId;
+        public int actionKind;
+        public int actionOwnerUnit;
+        public int actionTargetX;
+        public int actionTargetZ;
+        public bool actionTargetSet;
+        public int actionPrefersBurst;
+        public int actionPrefersDefense;
 
         /// <summary>重排的目标实例；移动到它原来的位置，不改动本组已发的牌。</summary>
         public int reorderTargetCardId;

@@ -207,7 +207,18 @@ namespace GIC.Battle
         private bool SubmitDealtCardAction(ActionData action, HandCardSlot slot)
         {
             if (slot == null || _pendingCardRequest != 0) return false;
-            if (slot.instanceId == 0) return _session.SubmitAction(action);
+            if (slot.instanceId == 0)
+            {
+                action.actionSkillId = slot.actionSkillId;
+                action.actionOwnerUnit = slot.actionOwnerUnit;
+                return _session.SubmitAction(action);
+            }
+            action.actionSkillId = slot.actionSkillId;
+            action.actionOwnerUnit = slot.actionOwnerUnit;
+            action.actionKind = slot.actionKind;
+            action.actionTargetX = slot.actionTargetX;
+            action.actionTargetZ = slot.actionTargetZ;
+            action.targetUnitId = slot.actionTargetUnitId;
             if (MyDeck?.FindDealt(slot.instanceId, slot.dealGroup) == null) return false;
             action.cardInstanceId = slot.instanceId;
             action.cardGroup = slot.dealGroup;
@@ -224,6 +235,18 @@ namespace GIC.Battle
             _pendingCardSlot = null;
             _pendingCardRequest = 0;
             return false;
+        }
+
+        private void OnActionCardResolved(ActionData action)
+        {
+            if (action.playerId != _myPlayerId) return;
+            var slot = _pendingCardSlot;
+            if (_pendingCardRequest == action.cardRequestId)
+            {
+                _pendingCardRequest = 0;
+                _pendingCardSlot = null;
+                if (slot != null) _playedInstance = slot.instanceId;
+            }
         }
 
         private void OnDeckActionResolved(ActionData action, bool applied)

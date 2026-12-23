@@ -176,6 +176,10 @@ namespace GIC.Data
 
         /// <summary>手牌区产卡状态版本；0=旧快照（无商店区）。</summary>
         public int producedHandStateVersion;
+        public int staminaSpentTowardActionCard;
+        public int actionCardStateVersion;
+        public List<int> firstDeployedUnits = new List<int>();
+        public List<ActionPolicyState> actionPolicies = new List<ActionPolicyState>();
 
         /// <summary>手牌条目（卡+持有数量；初始手牌=初始卡组按顺序获得+开局送
         /// 200 摩拉+60 体力，编没编货币卡都送。物品/角色条目 count=局内真源；
@@ -200,6 +204,25 @@ namespace GIC.Data
         public int alchemyCharges;
         public int nextAlchemyChargeTick;
         public int alchemyChargeStateVersion;
+        public int staminaSpentTowardActionCard;
+        public int actionCardStateVersion;
+        public List<int> firstDeployedUnits = new List<int>();
+        public List<ActionPolicyState> actionPolicies = new List<ActionPolicyState>();
+    }
+
+    [Serializable]
+    public class ActionPolicyState
+    {
+        public int unitName;
+        public int burstPriority;
+        public int defensePriority;
+        public string followUnitId;
+        public int routeX;
+        public int routeZ;
+        public bool routeEnabled;
+        public ActionPolicyState Clone() => new ActionPolicyState
+        { unitName = unitName, burstPriority = burstPriority, defensePriority = defensePriority, followUnitId = followUnitId,
+            routeX = routeX, routeZ = routeZ, routeEnabled = routeEnabled };
     }
 
     /// <summary>手牌来源。Unspecified 仅用于旧行动输入，不应作为权威手牌条目的最终来源。
@@ -212,6 +235,8 @@ namespace GIC.Data
         InitialInfinite = 2,
         PurchasedFreeDeploy = 3,
         Produced = 4,
+        Action = 5,
+        Constellation = 6,
     }
 
     /// <summary>
@@ -237,12 +262,20 @@ namespace GIC.Data
 
         /// <summary>装备实例耐久（Weapon/Accessory 条目=实例身份之一；非装备恒 0）</summary>
         public int durability;
+        public int actionSkillId;
+        public int actionOwnerUnit;
+        public int actionKind;
+        public int actionTargetX;
+        public int actionTargetZ;
+        public bool actionTargetSet;
+        public string actionTargetUnitId;
+        public int actionPrefersBurst;
+        public int actionPrefersDefense;
 
         /// <summary>手牌来源。物品按 cardType/value/durability 与购买状态合并：
         /// Regular 与 PurchasedFreeDeploy 均属已拥有，Produced 待购单独成堆；单位永不堆叠。
         /// 旧快照缺省 Unspecified；重建权威手牌时必须归一为 Regular。</summary>
         public int source;
-
         public HandCard() { }
 
         public HandCard(CardId id, int count, HandCardSource source = HandCardSource.Regular)
@@ -266,6 +299,15 @@ namespace GIC.Data
         {
             durability = durability,
             instanceId = instanceId,
+            actionSkillId = actionSkillId,
+            actionOwnerUnit = actionOwnerUnit,
+            actionKind = actionKind,
+            actionTargetX = actionTargetX,
+            actionTargetZ = actionTargetZ,
+            actionTargetSet = actionTargetSet,
+            actionTargetUnitId = actionTargetUnitId,
+            actionPrefersBurst = actionPrefersBurst,
+            actionPrefersDefense = actionPrefersDefense,
         };
 
         public CardId AsCardId() => new CardId((CardType)cardType, value);

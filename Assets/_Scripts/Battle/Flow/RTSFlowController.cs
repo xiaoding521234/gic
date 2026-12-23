@@ -68,6 +68,7 @@ namespace GIC.Battle
         public event Action<BattlePhase, int> OnPhaseChanged;
         internal event Action<ActionData, bool> OnPointDeploymentResolved;
         internal event Action<ActionData, bool> OnDeckActionResolved;
+        internal event Action<ActionData> OnActionCardResolved;
 
         private BattleSimState _sim;
         internal BattleSimState Simulation => _sim;
@@ -167,6 +168,44 @@ namespace GIC.Battle
             return true;
         }
 
+        private bool IsMovementActive(string unitId)
+        {
+            if (_sim == null || string.IsNullOrEmpty(unitId)) return false;
+            foreach (var mover in _sim.ActiveMovers)
+                if (mover != null && mover.UnitId == unitId) return true;
+            return false;
+        }
+
+        private bool ApplyActionCardRoutes()
+        {
+            if (!_sim.DeckRotationEnabled || !IsHost || IsReplay) return false;
+            var movedPlayers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var route in _sim.ActiveRoutes())
+            {
+                if (movedPlayers.Contains(route.playerId)) continue;
+                Unit unit = DeployUnitExecutor.FindOwnUnitByName(_sim, route.playerId, (UnitName)route.unitName);
+                if (unit == null || BattleSimState.IsDead(unit) || _sim.DirectMovement.For(unit) != null) continue;
+                if (IsMovementActive(unit.GetUnitComponent<UnitIdentity>()?.UnitID)) continue;
+                Vector2Int pos = _sim.GetPosCm(unit);
+                int targetX = route.routeX * CellMetrics.CellSizeCm + CellMetrics.CellSizeCm / 2;
+                int targetZ = route.routeZ * CellMetrics.CellSizeCm + CellMetrics.CellSizeCm / 2;
+                long dx = targetX - pos.x, dz = targetZ - pos.y;
+                if (dx * dx + dz * dz <= 60L * 60L) continue;
+                var identity = unit.GetUnitComponent<UnitIdentity>();
+                if (identity == null) continue;
+                if (_resolver.ResolveSubmittedAction(new ActionData
+                {
+                    playerId = route.playerId, unitId = identity.UnitID, actionType = ActionType.Move,
+                    moveAtPoint = true, targetX = targetX, targetZ = targetZ, turnNumber = CurrentSecond,
+                }))
+                {
+                    movedPlayers.Add(route.playerId);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void AdvanceSimulationTick(InputBatchMessage batch)
         {
             if (_localBattleOver != null) return; // 本地已判出胜负，只继续消费权威拍，等待 Host 终局。
@@ -178,6 +217,8 @@ namespace GIC.Battle
             }
             // 输入落地后先推进施工；完工建筑从本拍起才可作为产效/部署锚，移动等提前返回也不会漏拍。
             _resolver.ResolveConstructionTick();
+            if (ApplyActionCardRoutes()) return;
+            _resolver.FlushPendingActionCardStates();
             // 同拍换招/撤销先处理；缓冲技能紧接着起手，不多等一拍，也不在两招间偷走一步。
             if (ResolveBufferedSkills()) return;
 
@@ -421,6 +462,23 @@ namespace GIC.Battle
             if (action.actionType == ActionType.PurchaseProducedCard && _sim.DeckRotationEnabled)
                 return action.buyCardValue > 0
                     && (action.buyCardType == (int)CardType.Item || action.buyCardType == (int)CardType.Unit);
+            if (action.actionType is ActionType.DestroyActionCard or ActionType.PlayActionCard)
+            {
+                if (!_sim.DeckRotationEnabled) return false;
+                var card = _sim.DeckFor(action.playerId)?.FindDealt(action.cardInstanceId, action.cardGroup);
+                if (card == null) return false;
+                if (action.actionType == ActionType.DestroyActionCard) return card.Source == HandCardSource.Action;
+                if ((card.Source != HandCardSource.Action && card.Source != HandCardSource.Constellation)
+                    || action.actionSkillId != card.actionSkillId) return false;
+                if (card.Source == HandCardSource.Action)
+                    return action.actionKind == card.actionKind
+                        && ((card.actionKind != 1 && card.actionKind != 3) || action.actionTargetSet)
+                        && (card.actionKind != 3 || _sim.GetUnit(action.targetUnitId) != null);
+                var upgradeTarget = DeployUnitExecutor.FindOwnUnitByName(_sim, action.playerId, (UnitName)card.actionOwnerUnit);
+                return upgradeTarget != null && upgradeTarget.ConstellationLevel > 0
+                    && upgradeTarget.ConstellationChoices.Count == upgradeTarget.ConstellationLevel + 1
+                    && upgradeTarget.ConstellationChoices[upgradeTarget.ConstellationChoices.Count - 1] == 0;
+            }
             if (BattleSimState.UsesDealtCard(action.actionType) && _sim.DeckRotationEnabled)
                 return action.cardInstanceId > 0 && action.cardGroup > 0;
 
@@ -636,6 +694,8 @@ namespace GIC.Battle
                 if (disconnected) _sim.SkillInputs.Cancel(action.playerId);
             }
             bool applied = _resolver.ResolveSubmittedAction(action);
+            if (applied && !IsReplay && (action.actionType is ActionType.DestroyActionCard or ActionType.PlayActionCard))
+                OnActionCardResolved?.Invoke(action.Copy());
             if (!IsReplay && action.cardRequestId != 0
                 && (BattleSimState.UsesDealtCard(action.actionType) || action.actionType == ActionType.ReorderDeck
                     || action.actionType == ActionType.PurchaseProducedCard))

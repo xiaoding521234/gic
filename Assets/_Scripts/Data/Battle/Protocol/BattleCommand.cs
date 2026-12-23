@@ -104,6 +104,9 @@ namespace GIC.Data
 
         [InspectorName("旗帜宝箱开启")]
         BannerChestOpen = 31,
+
+        [InspectorName("行动卡状态")]
+        ActionCardState = 32,
     }
 
     /// <summary>
@@ -160,6 +163,8 @@ namespace GIC.Data
         public int metadata;
         public int direction;
         public BattleCell cell;
+        public string textPayload;
+        public int cardInstanceId;
 
         /// <summary>CardGain/ItemGain/CardPlay/ItemConsume 的手牌来源（HandCardSource 枚举值）。
         /// 旧命令缺省 Unspecified，客户端镜像按 Regular 归一。</summary>
@@ -451,6 +456,25 @@ namespace GIC.Data
                 metadata = choice,
             };
         }
+
+        public static BattleCommand ActionCardState(string playerId, HandCardSource source, int skillId,
+            UnitName owner, int actionKind, int targetX, int targetZ, string targetUnitId, bool targetSet,
+            int sliceIndex = -1, int cardInstanceId = 0)
+            => new BattleCommand
+            {
+                type = BattleCommandType.ActionCardState,
+                actorUnitId = playerId,
+                targetUnitId = playerId,
+                sliceIndex = sliceIndex,
+                metadata = (int)source,
+                value = skillId,
+                direction = (int)owner,
+                cell = new BattleCell(targetX, targetZ),
+                visibilityScope = targetSet ? 1 : 0,
+                cardInstanceId = cardInstanceId,
+                textPayload = targetUnitId,
+                path = new List<BattleCell> { new BattleCell(actionKind, 0) },
+            };
 
         public static BattleCommand ApplyBuff(string actorUnitId, string targetUnitId, int sliceIndex, int indexInSlice,
             int buffType, int buffLevel, int buffTurns, int sourceSkillId = 0, string buffKey = null)

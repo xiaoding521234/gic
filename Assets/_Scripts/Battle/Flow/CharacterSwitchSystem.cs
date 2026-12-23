@@ -44,16 +44,24 @@ namespace GIC.Battle
             for (int i = 0; i < caster.Skills.Count; i++)
             {
                 if (caster.Skills[i]?.RawData?.skillType != SkillType.Enso) continue;
-                outro = new ActionData
-                {
-                    playerId = input.playerId, unitId = previous, targetUnitId = input.targetUnitId,
-                    actionType = ActionType.SwitchCharacter, skillIndex = i,
-                    repeatSelection = same, submitTick = input.submitTick, turnNumber = input.turnNumber,
-                };
+                outro = BuildOutro(input, previous, i, same);
                 break;
             }
             return true;
         }
+
+        private static ActionData BuildOutro(ActionData input, string previous, int skillIndex, bool same)
+            => new ActionData
+            {
+                playerId = input.playerId,
+                unitId = previous,
+                targetUnitId = input.targetUnitId,
+                actionType = ActionType.SwitchCharacter,
+                skillIndex = skillIndex,
+                repeatSelection = same,
+                submitTick = input.submitTick,
+                turnNumber = input.turnNumber,
+            };
 
         internal void Release(string playerId, string unitId)
         {

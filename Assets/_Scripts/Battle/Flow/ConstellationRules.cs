@@ -37,6 +37,7 @@ namespace GIC.Battle
             {
                 var options = unit.RawData.GetConstellationOptions(i);
                 int id = unit.ConstellationChoices[i];
+                if (id == 0 && i == level) continue; // 当前等级已提升但命座卡仍待玩家选择。
                 if (!TryResolveChoice(options, id, out var selected) || (id == 0 && selected != null)) return null;
             }
             return unit.RawData.GetConstellationOptions(level + 1);

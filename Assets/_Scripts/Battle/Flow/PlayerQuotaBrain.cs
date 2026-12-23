@@ -204,14 +204,23 @@ namespace GIC.Battle
             float armMul = 军备桶 * strat.armyMul;
             foreach (var entry in CollectArchons(sim))
             {
+                var policy = sim.ActionPolicy(_playerId, entry.Value.RawData.unitName);
                 var unitTracker = new CompanionBrain.CandidateTracker();
                 CompanionBrain.ScoreUnitCandidates(sim, snapshot, entry.Value, _playerId, MyTeam,
                     turn, unitTracker, null, null, threat, null, true,
                     sim.Strategist.LegionAggressionOf(_playerId));
                 if (unitTracker.Best == null) continue;
+                int priority = policy.burst != 0 && unitTracker.Best.actionType == ActionType.Skill
+                    && entry.Value.Skills.ElementAtOrDefault(unitTracker.Best.skillIndex)?.RawData?.skillType == SkillType.Burst ? 12 : 0;
+                int preferredDefense = policy.defense;
+                if (preferredDefense == 0 && entry.Value.RawData.unitName == UnitName.Amber) preferredDefense = 1;
+                if (preferredDefense == 0 && entry.Value.RawData.unitName is UnitName.Kaeya or UnitName.Barbara) preferredDefense = 0;
+                if (preferredDefense == 1 && unitTracker.Best.actionType == ActionType.Move) priority += 8;
+                if (preferredDefense == 0 && unitTracker.Best.actionType == ActionType.Skill) priority += 8;
                 int cost = UnitTierHelper.StaminaCostOf(BattleHeuristics.TierOf(entry.Value));
-                if (cost > 0 && strat.Stamina - cost < strat.StaminaFloor) continue; // 体力保底门（§5.3）
-                tracker.Offer(Mathf.RoundToInt(unitTracker.BestScore * armMul), unitTracker.Best);
+                bool isOutro = unitTracker.Best?.actionType == ActionType.SwitchCharacter;
+                if (cost > 0 && !isOutro && strat.Stamina - cost < 20) continue; // 除延奏外，所有 AI 玩家行动保留 20 体力
+                tracker.Offer(Mathf.RoundToInt((unitTracker.BestScore + priority) * armMul), unitTracker.Best);
             }
 
             // ①b 直接操控伙伴：己方 3-4★ 伙伴候选与操魔神同池竞争，AI 与真人手操同价。

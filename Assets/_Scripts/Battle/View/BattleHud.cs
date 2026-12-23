@@ -381,6 +381,7 @@ namespace GIC.Battle
             ApplySavedLayoutOnStart();
 
             _session.Flow.OnDeckActionResolved += OnDeckActionResolved;
+            _session.Flow.OnActionCardResolved += OnActionCardResolved;
             _session.Player.BattleOver += OnBattleOverHandler;         // S10 全灭软停：胜负 Tip
             // 底座和「玩家色」模式走房间选色；无 roster 的调试场回落 BattlePalette 玩家色表。
             _session.Player.SetPlayerColorOf(pid => BattlePlayerColors.Resolve(_session, _myPlayerId, pid));
@@ -461,6 +462,7 @@ namespace GIC.Battle
                 {
                     _session.Flow.OnPointDeploymentResolved -= OnPointDeploymentResolved;
                     _session.Flow.OnDeckActionResolved -= OnDeckActionResolved;
+                    _session.Flow.OnActionCardResolved -= OnActionCardResolved;
                 }
             }
             if (_camera != null)
@@ -725,7 +727,10 @@ namespace GIC.Battle
                 var entry = hand[i];
                 rebuild = old.cardType != entry.cardType || old.value != entry.value
                     || old.source != entry.source || old.durability != entry.durability
-                    || old.instanceId != entry.instanceId;
+                    || old.instanceId != entry.instanceId || old.actionSkillId != entry.actionSkillId
+                    || old.actionOwnerUnit != entry.actionOwnerUnit || old.actionKind != entry.actionKind
+                    || old.actionTargetX != entry.actionTargetX || old.actionTargetZ != entry.actionTargetZ
+                    || old.actionTargetUnitId != entry.actionTargetUnitId;
             }
             if (rebuild)
             {
@@ -929,7 +934,9 @@ namespace GIC.Battle
                 var capturedKey = HandEntryKey(handEntry); // 装备条目键含实例耐久（决策八十一）
                 btn.onClick.AddListener(() => OnHandCardClicked(capturedKey));
                 AttachHandCardInteraction(wrapperGo, card, capturedKey, isUnit, handEntry.value,
-                    handEntry.durability, handEntry.source, handEntry.instanceId);
+                    handEntry.durability, handEntry.source, handEntry.instanceId,
+                    handEntry.actionSkillId, handEntry.actionOwnerUnit, handEntry.actionKind,
+                    handEntry.actionTargetX, handEntry.actionTargetZ, handEntry.actionTargetUnitId);
                 builtIndex++;
             }
             if (rotated)
@@ -1132,6 +1139,69 @@ namespace GIC.Battle
         {
             if (CombatInputBlocked || DeckBackpackOpen || _dragAiming || _keyboardSkillDef != null) return;
             if (ConstellationConfirmationOpen) { ExitAiming(); return; }
+            if (_state == HudState.Aiming && _playedHandCard != null
+                && _playedHandCard.source == (int)HandCardSource.Action
+                && _playedHandCard.actionKind == 1)
+            {
+                if (TryPickBoardCm(screenPos, out var actionPoint, out bool validPoint) && validPoint)
+                {
+                    var action = new ActionData
+                    {
+                        playerId = _myPlayerId,
+                        actionType = ActionType.PlayActionCard,
+                        actionSkillId = _playedHandCard.actionSkillId,
+                        actionOwnerUnit = _playedHandCard.actionOwnerUnit,
+                        actionKind = _playedHandCard.actionKind,
+                        actionTargetX = actionPoint.x,
+                        actionTargetZ = actionPoint.y,
+                        actionTargetSet = true,
+                    };
+                    SubmitDealtCardAction(action, _playedHandCard);
+                }
+                ExitAiming();
+                return;
+            }
+            if (_state == HudState.Aiming && _playedHandCard != null
+                && _playedHandCard.source == (int)HandCardSource.Action && _playedHandCard.actionKind == 3)
+            {
+                var candidate = PickPaperdollUnit(screenPos, _session.Player.LiveUnitSnapshot);
+                if (candidate != null && candidate.playerId == _myPlayerId)
+                {
+                    var action = new ActionData
+                    {
+                        playerId = _myPlayerId,
+                        actionType = ActionType.PlayActionCard,
+                        actionSkillId = _playedHandCard.actionSkillId,
+                        actionOwnerUnit = _playedHandCard.actionOwnerUnit,
+                        actionKind = _playedHandCard.actionKind,
+                        targetUnitId = candidate.unitId,
+                        actionTargetSet = true,
+                    };
+                    SubmitDealtCardAction(action, _playedHandCard);
+                }
+                ExitAiming();
+                return;
+            }
+            if (_state == HudState.Aiming && _playedHandCard != null
+                && _playedHandCard.source == (int)HandCardSource.Action
+                && (_playedHandCard.actionKind == 2 || _playedHandCard.actionKind == 4))
+            {
+                if (TryPickBoardCell(screenPos, out var policyCell, out bool inBounds) && inBounds)
+                {
+                    int policy = RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvas.transform as RectTransform,
+                        screenPos, _canvas.worldCamera, out var policyLocal) && policyLocal.x < 0f ? 0 : 1;
+                    int actionKind = _playedHandCard.actionKind;
+                    var action = new ActionData { playerId = _myPlayerId, actionType = ActionType.PlayActionCard,
+                        actionSkillId = _playedHandCard.actionSkillId, actionOwnerUnit = _playedHandCard.actionOwnerUnit,
+                        actionKind = actionKind, actionTargetX = policy,
+                        actionPrefersBurst = actionKind == 2 ? (policy == 0 ? 1 : 0) : 0,
+                        actionPrefersDefense = actionKind == 4 ? (policy == 0 ? 1 : 0) : 0,
+                        actionTargetSet = true };
+                    SubmitDealtCardAction(action, _playedHandCard);
+                }
+                ExitAiming();
+                return;
+            }
             if (_camera == null || _board == null || _board.Map == null) return;
             if (HandCardDetailOpen)
             {
@@ -1722,13 +1792,15 @@ namespace GIC.Battle
             }
             bool wasItemUseAim = _itemUseAimItem != 0;
             bool wasEquipAim = _equipAimItem != 0; // 装备会话同构收口（装备批）
+            bool wasActionCardAim = _playedHandCard?.source == (int)HandCardSource.Action;
             _deployAimUnit = 0;
             _itemUseAimItem = 0;
             _itemUseAimSource = 0;
             _equipAimItem = 0;
             _equipAimDurability = 0; // 装备实例耐久随会话清（决策八十一）
             _equipAimSource = 0;
-            if (wasDeployAim || wasItemUseAim || wasEquipAim)
+            if (wasActionCardAim && _playedHandCard != null) _playedHandCard = null;
+            if (wasDeployAim || wasItemUseAim || wasEquipAim || wasActionCardAim)
             {
                 _state = _selectedUnitId == null ? HudState.Idle : HudState.UnitSelected;
                 _aimDef = null;

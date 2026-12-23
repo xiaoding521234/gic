@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GIC.Data;
 using GIC.Framework;
 
@@ -153,6 +154,18 @@ namespace GIC.Battle
                         || (entry.cardType != (int)CardType.Item && entry.cardType != (int)CardType.Unit)) return false;
                     producedHand.Add(entry.Clone());
                 }
+            if (snapshot.actionCardStateVersion > 0)
+            {
+                if (snapshot.staminaSpentTowardActionCard < 0 || snapshot.staminaSpentTowardActionCard >= 200
+                    || snapshot.firstDeployedUnits == null) return false;
+                var captured = belt.Capture();
+                captured.staminaSpentTowardActionCard = snapshot.staminaSpentTowardActionCard;
+                captured.actionCardStateVersion = snapshot.actionCardStateVersion;
+                captured.firstDeployedUnits = new List<int>(snapshot.firstDeployedUnits);
+                captured.actionPolicies = snapshot.actionPolicies == null
+                    ? new List<ActionPolicyState>() : snapshot.actionPolicies.Select(p => p?.Clone()).ToList();
+                if (!BattleCardBelt.TryRestore(captured, out belt)) return false;
+            }
             _deckBelts[snapshot.playerId] = belt;
             res.mora = snapshot.mora;
             res.stamina = snapshot.stamina;
@@ -166,6 +179,79 @@ namespace GIC.Battle
 
         internal HandCard FindDealtCard(ActionData action)
             => DeckFor(action.playerId)?.FindDealt(action.cardInstanceId, action.cardGroup);
+
+        internal HandCard AddSpecialDeckCard(string playerId, HandCardSource source, UnitName owner, SkillName skill)
+            => DeckFor(playerId)?.AppendSpecial(source, owner, skill);
+
+        internal void RemoveSpecialCard(string playerId, int instanceId)
+            => DeckFor(playerId)?.RemoveSpecialCard(instanceId);
+
+        internal HandCard DeckCard(string playerId, int instanceId)
+            => DeckFor(playerId)?.FindCard(instanceId);
+
+        internal IReadOnlyList<HandCard> PendingConstellations(string playerId, UnitName owner)
+            => DeckFor(playerId)?.PendingConstellations(owner) ?? Array.Empty<HandCard>();
+
+        internal HandCard InsertSpecialNextGroup(string playerId, HandCardSource source, UnitName owner, SkillName skill)
+            => DeckFor(playerId)?.InsertSpecialNextGroup(source, owner, skill);
+
+        internal IReadOnlyList<HandCard> SpecialCardsFor(string playerId, HandCardSource source, UnitName owner)
+        {
+            var result = new List<HandCard>();
+            var belt = DeckFor(playerId);
+            if (belt == null) return result;
+            foreach (var card in belt.Cards)
+                if (card.Source == source && card.actionOwnerUnit == (int)owner) result.Add(card);
+            return result;
+        }
+
+        internal bool DestroyActionCard(ActionData action, out HandCard removed)
+        {
+            removed = null;
+            var belt = action == null ? null : DeckFor(action.playerId);
+            return belt != null && belt.TryDestroyActionCard(action.cardInstanceId, action.cardGroup, out removed);
+        }
+
+        internal bool PlaySpecialCard(ActionData action, out HandCard card)
+        {
+            card = null;
+            if (action == null || DeckFor(action.playerId) == null) return false;
+            var belt = DeckFor(action.playerId);
+            var candidate = belt.FindDealt(action.cardInstanceId, action.cardGroup);
+            if (candidate == null || candidate.Source != HandCardSource.Constellation) return belt.TryPlayActionCard(
+                action.cardInstanceId, action.cardGroup, action.actionSkillId, out card);
+            var unit = DeployUnitExecutor.FindOwnUnitByName(this, action.playerId, (UnitName)candidate.actionOwnerUnit);
+            if (unit == null || unit.ConstellationLevel <= 0 || unit.ConstellationChoices.Count != unit.ConstellationLevel + 1
+                || unit.ConstellationChoices[unit.ConstellationChoices.Count - 1] != 0) return false;
+            var options = unit.RawData?.GetConstellationOptions(unit.ConstellationLevel);
+            var selected = options?.FirstOrDefault(o => o?.skill?.data?.skillID == (SkillName)candidate.actionSkillId);
+            if (selected?.skill?.data == null) return false;
+            if (!belt.TryPlayActionCard(action.cardInstanceId, action.cardGroup, action.actionSkillId, out card)) return false;
+            unit.ConstellationChoices[unit.ConstellationChoices.Count - 1] = card.actionSkillId;
+            ConstellationApplier.ApplyPassives(unit);
+            ConstellationApplier.ApplyStartingBuffs(this, unit, selected.skill.data);
+            return true;
+        }
+
+        internal void InsertNextGroup(string playerId, IReadOnlyList<HandCard> cards)
+            => DeckFor(playerId)?.InsertNextGroup(cards);
+
+        internal void ReplaceNextGroup(string playerId, IReadOnlyList<HandCard> cards)
+            => DeckFor(playerId)?.ReplaceNextGroupWith(cards);
+
+        internal bool MarkFirstCharacterDeployment(string playerId, UnitName owner)
+            => DeckFor(playerId)?.MarkFirstDeployment(owner) == true;
+
+        internal (int burst, int defense, string follow, int routeX, int routeZ, bool routeEnabled) ActionPolicy(string playerId, UnitName owner)
+            => DeckFor(playerId)?.Policy(owner) ?? (0, 0, null, 0, 0, false);
+
+        internal IEnumerable<(string playerId, int unitName, int routeX, int routeZ)> ActiveRoutes()
+        {
+            foreach (var pair in _deckBelts.OrderBy(p => p.Key, StringComparer.Ordinal))
+                foreach (var policy in pair.Value.ActionPolicies.OrderBy(p => p.Key))
+                    if (policy.Value.routeEnabled)
+                        yield return (pair.Key, policy.Key, policy.Value.routeX, policy.Value.routeZ);
+        }
 
         internal HandCard MatchDealtCard(ActionData action, CardId id, int durability, HandCardSource source)
         {

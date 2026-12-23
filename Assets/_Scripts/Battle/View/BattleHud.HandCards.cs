@@ -77,6 +77,12 @@ namespace GIC.Battle
             public TextMeshProUGUI alchemyValue;
             public int durability;    // 装备实例耐久（决策八十一——装备条目按耐久分实例，打出路由/提交载荷消费；非装备 0）
             public int source;        // HandCardSource；与条目键、行动提交和 Host 扣卡使用同一身份
+            public int actionSkillId;
+            public int actionOwnerUnit;
+            public int actionKind;
+            public int actionTargetX;
+            public int actionTargetZ;
+            public string actionTargetUnitId;
             public Vector3 baseScale; // 手牌壳内原始 localScale（回槽还原用——壳 0.7×槽缩放）
             public Image cooldownMask;
             public TextMeshProUGUI cooldownText;
@@ -223,7 +229,9 @@ namespace GIC.Battle
         /// <summary>卡条目接线（RebuildHandCards 每张建好的 wrapper 调）：登记槽位+挂拖拽转发件+CanvasGroup。
         /// durability=装备实例耐久（决策八十一——打出路由/提交载荷消费；非装备 0）</summary>
         private void AttachHandCardInteraction(GameObject wrapperGo, Card card, string key, bool isUnit, int unitValue,
-            int durability = 0, int source = (int)HandCardSource.Regular, int instanceId = 0)
+            int durability = 0, int source = (int)HandCardSource.Regular, int instanceId = 0,
+            int actionSkillId = 0, int actionOwnerUnit = 0, int actionKind = 0,
+            int actionTargetX = 0, int actionTargetZ = 0, string actionTargetUnitId = null)
         {
             var slot = new HandCardSlot
             {
@@ -237,6 +245,12 @@ namespace GIC.Battle
                 visual = card != null ? (RectTransform)card.transform : null,
                 durability = durability,
                 source = source == (int)HandCardSource.Unspecified ? (int)HandCardSource.Regular : source,
+                actionSkillId = actionSkillId,
+                actionOwnerUnit = actionOwnerUnit,
+                actionKind = actionKind,
+                actionTargetX = actionTargetX,
+                actionTargetZ = actionTargetZ,
+                actionTargetUnitId = actionTargetUnitId,
                 baseScale = wrapperGo.transform.localScale,
             };
             _handCardSlots.Add(slot);
@@ -268,6 +282,8 @@ namespace GIC.Battle
             if (slot == null || slot.rt == null) return;
             if (slot.longPress != null && slot.longPress.ConsumeLongPress()) return;
             if (_alchemyMode) SubmitAlchemy(slot);
+            else if (slot.source == (int)HandCardSource.Action || slot.source == (int)HandCardSource.Constellation)
+                OpenHandCardDetail(slot);
             else QuickPlayHandCard(slot);
         }
 
@@ -1021,9 +1037,34 @@ namespace GIC.Battle
             _aimCells.Clear();
             _aimRecommendedCells.Clear();
             ClearHighlights();
+            if (_session?.Sim?.DeckRotationEnabled == true)
+            {
+                _constellationSelection = null;
+                HideConstellationOptions(immediate: true);
+                if (target != null)
+                {
+                    _deployAimUnit = 0;
+                    var action = new ActionData
+                    {
+                        playerId = _myPlayerId,
+                        actionType = ActionType.DeployUnit,
+                        deployUnitName = (int)data.unitName,
+                        targetUnitId = target.GetUnitComponent<UnitIdentity>()?.UnitID,
+                        constellationLevel = target.ConstellationLevel + 1,
+                        deployCardSource = slot.source,
+                        constellationChoice = 0,
+                    };
+                    SubmitDealtCardAction(action, slot);
+                    ExitAiming();
+                    return;
+                }
+                _deployAimUnit = (int)data.unitName;
+                ApplyStateVisibility();
+                return;
+            }
             if (!TrySetConstellationSelection(data, target))
             {
-                ExitAiming(); // 无法展示有效选项时，不能退化为无分支确认。
+                ExitAiming();
                 return;
             }
             ApplyStateVisibility();
@@ -1083,7 +1124,7 @@ namespace GIC.Battle
         private void SettleHandCardsOnRebuild()
         {
             CancelHandCardDrag();
-            if (_constellationSelection != null || _itemUseAimItem != 0 || _equipAimItem != 0) ExitAiming();
+            if (_constellationSelection != null || _itemUseAimItem != 0 || _equipAimItem != 0 || _playedHandCard?.source == (int)HandCardSource.Action) ExitAiming();
             StopHandReturn();
             UpdateHandInsertMarker(-1);
             _handSlotsNeedSettle = false;

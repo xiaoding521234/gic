@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -81,6 +82,14 @@ namespace GIC.Battle
                 mark.color = Palette.高亮金;
                 slot.infiniteMark = mark;
             }
+            if (slot.source == (int)HandCardSource.Action || slot.source == (int)HandCardSource.Constellation)
+            {
+                var badge = CreateHandText(slot.rt, "ActionCardBadge", new Vector2(-18f, -18f),
+                    new Vector2(120f, 34f), 22f);
+                badge.alignment = TextAlignmentOptions.Left;
+                badge.color = slot.source == (int)HandCardSource.Constellation ? Palette.高亮金 : Palette.暖金;
+                badge.text = slot.source == (int)HandCardSource.Constellation ? "命座" : ActionCardKindLabel(slot.actionKind);
+            }
         }
 
         private void UpdateHandCardPresentation()
@@ -147,9 +156,73 @@ namespace GIC.Battle
         }
 
         /// <summary>单击快速操作：待购产卡先购买且不换组；无功能物品直接炼金；其它卡走快速打出。</summary>
+        private static string ActionCardKindLabel(int kind) => kind switch
+        {
+            1 => "路线",
+            2 => "协奏",
+            3 => "跟随",
+            4 => "攻防",
+            _ => "行动",
+        };
+
+        private bool SubmitSpecialHandCard(HandCardSlot slot, ActionType type)
+        {
+            var action = new ActionData
+            {
+                playerId = _myPlayerId,
+                actionType = type,
+                actionSkillId = slot.actionSkillId,
+                actionOwnerUnit = slot.actionOwnerUnit,
+                actionKind = slot.actionKind,
+                actionTargetX = slot.actionTargetX,
+                actionTargetZ = slot.actionTargetZ,
+                actionTargetSet = slot.actionKind == 1 || slot.actionKind == 3 || slot.actionKind == 4,
+                targetUnitId = slot.actionTargetUnitId,
+            };
+            return SubmitDealtCardAction(action, slot);
+        }
+
+        private void EnterActionCardTargetAim(HandCardSlot slot)
+        {
+            if (slot.actionKind == 2 || slot.actionKind == 4)
+            {
+                var action = new ActionData { playerId = _myPlayerId, actionType = ActionType.PlayActionCard,
+                    actionSkillId = slot.actionSkillId, actionOwnerUnit = slot.actionOwnerUnit,
+                    actionKind = slot.actionKind, actionTargetX = 0, actionPrefersBurst = slot.actionKind == 2 ? 0 : 0,
+                    actionPrefersDefense = slot.actionKind == 4 ? 0 : 0, actionTargetSet = true };
+                if (!SubmitDealtCardAction(action, slot)) ShowBattleToast("Battle_DeckActionRejected");
+                return;
+            }
+            SetPlayedHandCard(slot);
+            _state = HudState.Aiming;
+            _deployAimUnit = 0;
+            if (slot.actionKind == 3 && !string.IsNullOrEmpty(slot.actionTargetUnitId))
+            {
+                var action = new ActionData { playerId = _myPlayerId, actionType = ActionType.PlayActionCard,
+                    actionSkillId = slot.actionSkillId, actionOwnerUnit = slot.actionOwnerUnit,
+                    actionKind = slot.actionKind, targetUnitId = slot.actionTargetUnitId, actionTargetSet = true };
+                SubmitDealtCardAction(action, slot);
+                ExitAiming();
+                return;
+            }
+            SetTip(slot.actionKind == 1 ? "Battle_ActionRouteTip" : slot.actionKind == 4 ? "Battle_ActionPolicyTip" : "Battle_ActionFollowTip");
+            ApplyStateVisibility();
+        }
+
         private void QuickPlayHandCard(HandCardSlot slot)
         {
             if (slot == null || slot.rt == null || CombatInputBlocked || DeckBackpackOpen || !InDealZoneState || _pendingCardRequest != 0) return;
+            if (slot.source == (int)HandCardSource.Constellation)
+            {
+                SubmitSpecialHandCard(slot, ActionType.PlayActionCard);
+                return;
+            }
+            if (slot.source == (int)HandCardSource.Action)
+            {
+                if (slot.actionKind is 1 or 2 or 3 or 4) { EnterActionCardTargetAim(slot); return; }
+                SubmitSpecialHandCard(slot, ActionType.PlayActionCard);
+                return;
+            }
             var block = GetHandPlayBlockReason(slot);
             if (!slot.isUnit && block == HandPlayBlockReason.UnsupportedItem)
             {
@@ -205,8 +278,7 @@ namespace GIC.Battle
             {
                 action.targetUnitId = target.GetUnitComponent<UnitIdentity>()?.UnitID;
                 action.constellationLevel = target.ConstellationLevel + 1;
-                var preferred = ConstellationRules.PreferredOption(ConstellationRules.NextOptions(target));
-                if (preferred != null) action.constellationChoice = (int)preferred.skill.data.skillID;
+                action.constellationChoice = 0;
             }
             else
             {
@@ -221,8 +293,7 @@ namespace GIC.Battle
                 {
                     action.targetUnitId = same.unitId;
                     action.constellationLevel = same.constellation + 1;
-                    var preferred = ConstellationRules.PreferredOption(data.GetConstellationOptions(same.constellation + 1));
-                    if (preferred != null) action.constellationChoice = (int)preferred.skill.data.skillID;
+                    action.constellationChoice = 0;
                 }
                 else
                 {
@@ -266,6 +337,14 @@ namespace GIC.Battle
             }
             if (hit == null) return false;
             if (hit.longPress != null && hit.longPress.ConsumeLongPress()) return true;
+            if (hit.source == (int)HandCardSource.Constellation) return true;
+            if (hit.source == (int)HandCardSource.Action)
+            {
+                if (_pendingCardRequest != 0) return true;
+                if (!SubmitDealtCardAction(new ActionData { playerId = _myPlayerId,
+                    actionType = ActionType.DestroyActionCard }, hit)) ShowBattleToast("Battle_DeckActionRejected");
+                return true;
+            }
             if (_pendingCardRequest != 0) return true; // 请求在途：吞掉右键，不开退出确认
             if (HandCardDetailOpen) CloseHandCardDetail();
             if (PopupOpen) ClosePopup();

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using GIC.Battle;
@@ -27,6 +27,7 @@ namespace GIC.Editor
             CheckInitialBuildingDeck();
             CheckSavedCardOrder();
             CheckDeckActionBatch();
+            CheckActionCardStaminaThreshold();
             CheckProducedStackPurchaseSync();
             CheckEquipAction();
             CheckCoreProduction();
@@ -329,6 +330,82 @@ namespace GIC.Editor
                         $"牌库状态在联机/回放第 {tick} 拍分叉");
                 }
             }
+        }
+
+        [MenuItem("Tools/TG/循环特殊卡自检")]
+        private static void RunSpecialActionCardMenu()
+        {
+            EnsureEditorConfigs();
+            CheckSpecialActionCardLifecycle();
+            CheckActionCardStaminaThreshold();
+            Debug.Log("[GIC.SpecialCards] PASS");
+        }
+
+        private static void CheckSpecialActionCardLifecycle()
+        {
+            var belt = new BattleCardBelt();
+            belt.Append(UnitName.Amber, 1, 0, HandCardSource.InitialInfinite);
+            belt.Append(UnitName.Kaeya, 1, 0, HandCardSource.InitialInfinite);
+            var route = belt.AppendSpecial(HandCardSource.Action, UnitName.Amber, SkillName.Amber_DoubleShot);
+            var follow = belt.AppendSpecial(HandCardSource.Action, UnitName.Amber, SkillName.Amber_ArrowRain);
+            belt.InsertNextGroup(new[] { route, follow });
+            belt.DealIfEmpty();
+            int group = belt.Group;
+            int selectedId = belt.Dealt[0].instanceId;
+            Expect(belt.TryPlayActionCard(selectedId, group, route.actionSkillId, out var played)
+                && played.Source == HandCardSource.Action && !belt.Cards.Any(c => c.instanceId == selectedId)
+                && belt.FindDealt(selectedId, group) == null,
+                "行动卡打出后应一次性移除，旧组号不得再次提交");
+
+            var constellationBelt = new BattleCardBelt();
+            constellationBelt.Append(UnitName.Amber, 1, 0, HandCardSource.InitialInfinite);
+            constellationBelt.Append(UnitName.Kaeya, 1, 0, HandCardSource.InitialInfinite);
+            var c1 = constellationBelt.AppendSpecial(HandCardSource.Constellation, UnitName.Amber, SkillName.Amber_DoubleShot);
+            var c2 = constellationBelt.AppendSpecial(HandCardSource.Constellation, UnitName.Amber, SkillName.Amber_ArrowRain);
+            constellationBelt.InsertNextGroup(new[] { c1, c2 });
+            constellationBelt.DealIfEmpty();
+            int cGroup = constellationBelt.Group;
+            int cId = constellationBelt.Dealt[0].instanceId;
+            Expect(constellationBelt.TryPlayActionCard(cId, cGroup, c1.actionSkillId, out _)
+                && constellationBelt.Cards.All(c => c.Source != HandCardSource.Constellation
+                    || c.actionOwnerUnit != (int)UnitName.Amber)
+                && constellationBelt.FindDealt(cId, cGroup) == null,
+                "选择一张命座卡后应清除同角色其余选项，并使组号失效");
+            var roundTrip = JsonUtility.FromJson<BattleDeckState>(JsonUtility.ToJson(constellationBelt.Capture()));
+            Expect(BattleCardBelt.TryRestore(roundTrip, out var restored)
+                && restored.AddToHash(17) == constellationBelt.AddToHash(17),
+                "命座卡消耗后的牌带快照/hash 必须往返一致");
+        }
+
+        private static void CheckActionCardStaminaThreshold()
+        {
+            const string player = AmberTickFixture.P1;
+            using var host = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat, networked: true);
+            using var client = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat, networked: true, host: false);
+            using var replay = new AmberTickFixture(format: ReplayHeaderLine.CurrentFormat, networked: true, host: false, replay: true);
+            foreach (var side in new[] { host, client, replay })
+            {
+                side.Sim.GainDeckCard(player, UnitName.Amber, 1, source: HandCardSource.InitialInfinite);
+                side.Sim.GainDeckCard(player, UnitName.Kaeya, 1, source: HandCardSource.InitialInfinite);
+                side.Sim.AddSpecialDeckCard(player, HandCardSource.Action, UnitName.Amber, SkillName.Amber_DoubleShot);
+                side.Sim.ApplyStaminaDelta(player, 250);
+                side.Sim.ApplyStaminaDelta(player, -250);
+                side.Sim.DealEmptyHands();
+            }
+            var belt = host.Sim.DeckFor(player);
+            Expect(host.Sim.ConsumePendingActionCardState(player), "200体力阈值应标记需要同步新插入行动卡");
+            var selected = belt.Cards.First(c => c.Source == HandCardSource.Action);
+            Expect(belt.Cards.Count(c => c.Source == HandCardSource.Action) == 2
+                && belt.StaminaSpentTowardActionCard == 50,
+                "超过阈值后应随机复制一张行动卡并保留剩余50体力进度");
+            var cardState = BattleCommand.ActionCardState(player, HandCardSource.Action, selected.actionSkillId,
+                (UnitName)selected.actionOwnerUnit, selected.actionKind, 0, 0, null, false,
+                cardInstanceId: selected.instanceId);
+            var copy = JsonUtility.FromJson<BattleCommand>(JsonUtility.ToJson(cardState));
+            client.Sim.AddSpecialDeckCard(player, HandCardSource.Action, UnitName.Amber, SkillName.Amber_DoubleShot);
+            client.Sim.DeckCard(player, selected.instanceId);
+            Expect(copy.cardInstanceId == selected.instanceId && SameState(host.Sim, replay.Sim),
+                "行动卡阈值命令必须携带唯一实例且重放牌带与Host一致");
         }
 
         private static void CheckProducedStackPurchaseSync()

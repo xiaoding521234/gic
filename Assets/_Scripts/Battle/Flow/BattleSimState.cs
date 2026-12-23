@@ -49,6 +49,9 @@ namespace GIC.Battle
         public bool DirectControlsEnabled { get; set; } = true;
         internal readonly DirectMovementSystem DirectMovement = new DirectMovementSystem();
         private readonly Dictionary<string, int> _castReadyTicks = new Dictionary<string, int>();
+        private readonly HashSet<string> _pendingActionCardOwners = new HashSet<string>(StringComparer.Ordinal);
+        internal bool ConsumePendingActionCardState(string playerId) => _pendingActionCardOwners.Remove(playerId);
+        internal bool HasPendingActionCardState(string playerId) => _pendingActionCardOwners.Contains(playerId);
 
         /// <summary>v7 起接受技能预输入。旧回放仍依据原来的输入和时序结算。</summary>
         public bool SkillBufferEnabled { get; set; } = true;
@@ -478,7 +481,7 @@ namespace GIC.Battle
         }
 
         /// <summary>从已确定性排序的候选集中抽取下标；仅供模拟判定，RNG 状态随快照 hash 校验。</summary>
-        public int NextRandomIndex(int count) => _rng.Next(count);
+        public int NextRandomIndex(int count) => count <= 1 ? 0 : _rng.Next(count);
 
         /// <summary>逻辑单位隐藏根（装配时设置；部署等运行时生成单位挂此——纯逻辑容器勿落场景根，BattleSession._logicRoot 同源）</summary>
         public UnityEngine.Transform LogicRoot { get; set; }
@@ -629,7 +632,19 @@ namespace GIC.Battle
         public void ApplyStaminaDelta(string playerId, int delta)
         {
             if (!_resources.TryGetValue(playerId, out var res)) return;
+            int before = res.stamina;
             res.stamina = Math.Max(0, res.stamina + delta);
+            if (DeckRotationEnabled && delta < 0)
+            {
+                int spent = (int)Math.Min((long)before, -(long)delta);
+                var belt = DeckFor(playerId);
+                if (belt != null && belt.RecordStaminaSpend(spent, candidates =>
+                {
+                    if (candidates == null || candidates.Count == 0) return null;
+                    return candidates[NextRandomIndex(candidates.Count)];
+                }))
+                    _pendingActionCardOwners.Add(playerId);
+            }
             if (!DeckRotationEnabled) SyncCurrencyEntry(playerId, ItemName.Stamina, res.stamina);
         }
 
@@ -1867,6 +1882,7 @@ namespace GIC.Battle
                     deckCardCount = res.deckCardCount,
                     characterCardReadyTick = res.characterCardReadyTick,
                     buildingProductionStateVersion = 1,
+                    actionCardStateVersion = 1,
                 };
                 if (res.buildingProductions != null)
                     foreach (var line in res.buildingProductions)
@@ -1879,7 +1895,12 @@ namespace GIC.Battle
                         if (entry != null) snapshotRes.producedHand.Add(entry.Clone());
                 if (DeckRotationEnabled && DeckFor(kv.Key) is BattleCardBelt belt)
                 {
-                    if (includeDeck) snapshotRes.deck = belt.Capture();
+                    var deckState = belt.Capture();
+                    snapshotRes.staminaSpentTowardActionCard = deckState.staminaSpentTowardActionCard;
+                    if (deckState.firstDeployedUnits != null) snapshotRes.firstDeployedUnits.AddRange(deckState.firstDeployedUnits);
+                    if (deckState.actionPolicies != null)
+                        foreach (var policy in deckState.actionPolicies) snapshotRes.actionPolicies.Add(policy.Clone());
+                    if (includeDeck) snapshotRes.deck = deckState;
                     snapshotRes.deckCardCount = belt.Cards.Count;
                     snapshotRes.handCardCount = belt.Dealt.Count;
                 }

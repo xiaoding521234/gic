@@ -109,6 +109,28 @@ namespace GIC.Battle
             }
             if (action.actionType == ActionType.ReorderDeck)
                 return _sim.DeckFor(action.playerId)?.Reorder(action.cardInstanceId, action.reorderTargetCardId) == true;
+            if (action.actionType == ActionType.DestroyActionCard)
+            {
+                if (!_sim.DestroyActionCard(action, out var removed)) return false;
+                PushActionCardState(action, removed);
+                return true;
+            }
+            if (action.actionType == ActionType.PlayActionCard)
+            {
+                if (!_sim.PlaySpecialCard(action, out var special)) return false;
+                PushActionCardState(action, special);
+                if (special?.Source == HandCardSource.Constellation)
+                {
+                    var target = DeployUnitExecutor.FindOwnUnitByName(_sim, action.playerId, (UnitName)special.actionOwnerUnit);
+                    if (target != null && _sim.TryGetUnitId(target, out var targetId))
+                        PushSegment(new Segment { turnNumber = action.turnNumber, sliceIndex = -1,
+                            startTick = _sim.CurrentTick, insertedInstantAction = 1,
+                            commands = new List<BattleCommand> { BattleCommand.UpgradeConstellation(
+                                action.playerId, targetId, -1, 0, target.ConstellationLevel,
+                                special.actionSkillId) } });
+                }
+                return true;
+            }
             if (action.actionType == ActionType.PurchaseProducedCard)
             {
                 if (!_sim.TryPurchaseProduced(action, out int purchaseCost)) return false;
@@ -194,6 +216,56 @@ namespace GIC.Battle
                 command.indexInSlice = segment.commands.Count;
                 segment.commands.Add(command);
             }
+        }
+
+        internal void FlushPendingActionCardStates()
+        {
+            bool anyPending = false;
+            foreach (string playerId in _sim.PlayerIds)
+                anyPending |= _sim.HasPendingActionCardState(playerId);
+            if (!anyPending) return;
+            foreach (string playerId in _sim.PlayerIds)
+            {
+                if (!_sim.ConsumePendingActionCardState(playerId)) continue;
+                var belt = _sim.DeckFor(playerId);
+                if (belt == null) continue;
+                foreach (var card in belt.Cards)
+                {
+                    if (card.Source != HandCardSource.Action) continue;
+                    PushSegment(new Segment { turnNumber = _sim.CurrentSecond, sliceIndex = -1,
+                        startTick = _sim.CurrentTick, insertedInstantAction = 1,
+                        commands = new List<BattleCommand> { BattleCommand.ActionCardState(playerId,
+                            HandCardSource.Action, card.actionSkillId, (UnitName)card.actionOwnerUnit,
+                            card.actionKind, card.actionTargetX, card.actionTargetZ, card.actionTargetUnitId,
+                            card.actionTargetSet, cardInstanceId: card.instanceId) } });
+                }
+            }
+        }
+
+        private void PushActionCardState(ActionData action, HandCard card)
+        {
+            if (action.actionType == ActionType.PlayActionCard && card?.Source == HandCardSource.Action)
+                _sim.DeckFor(action.playerId)?.SetActionPolicy((UnitName)card.actionOwnerUnit,
+                    action.actionKind, action.actionKind == 2 ? action.actionPrefersBurst
+                        : action.actionKind == 4 ? action.actionPrefersDefense : action.actionTargetX,
+                    action.actionTargetZ, action.targetUnitId);
+            var command = BattleCommand.ActionCardState(action.playerId,
+                card?.Source ?? (action.actionType == ActionType.DestroyActionCard ? HandCardSource.Action : HandCardSource.Constellation),
+                card?.actionSkillId ?? action.actionSkillId,
+                (UnitName)(card?.actionOwnerUnit ?? action.actionOwnerUnit), action.actionKind,
+                action.actionTargetX, action.actionTargetZ, action.targetUnitId, action.actionTargetSet,
+                cardInstanceId: action.cardInstanceId);
+            if (action.actionType == ActionType.PlayActionCard) command.visibilityScope = 2;
+            command.crit = action.actionPrefersBurst;
+            command.blocked = action.actionPrefersDefense;
+            PushSegment(new Segment
+            {
+                turnNumber = action.turnNumber,
+                sliceIndex = -1,
+                startTick = _sim.CurrentTick,
+                insertedInstantAction = 1,
+                commands = new List<BattleCommand> { command },
+            });
         }
 
         private void ResolveDirectMovement(ActionData action)
@@ -935,6 +1007,27 @@ namespace GIC.Battle
                             gain.sliceIndex = sliceIndex;
                             gain.indexInSlice = indexInSlice++;
                             segment.commands.Add(gain);
+                        }
+                    }
+                    if (_sim.DeckRotationEnabled && action.constellationLevel > 0)
+                    {
+                        var upgraded = DeployUnitExecutor.FindConstellationUpgradeTarget(_sim, action.playerId,
+                            Wargame.Instance?.Context?.Get<UnitConfig>()?.GetUnitData((UnitName)action.deployUnitName));
+                        if (upgraded != null && _sim.TryGetUnitId(upgraded, out var upgradedId))
+                        {
+                            var owner = (UnitName)action.deployUnitName;
+                            foreach (var option in _sim.PendingConstellations(action.playerId, owner))
+                            {
+                                var command = BattleCommand.ActionCardState(action.playerId, HandCardSource.Constellation,
+                                    option.actionSkillId, owner, 0, 0, 0, null, false,
+                                    sliceIndex, option.instanceId);
+                                command.tick = segment.startTick;
+                                command.indexInSlice = indexInSlice++;
+                                segment.commands.Add(command);
+                            }
+                            var upgradeCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId,
+                                sliceIndex, indexInSlice++, upgraded.ConstellationLevel, 0);
+                            segment.commands.Add(upgradeCommand);
                         }
                     }
                     // 周期召唤建筑完工后保留既有部署即召语义；施工期间不产效，也不在落位当拍预召。

@@ -188,7 +188,7 @@ namespace GIC.Battle
             }
 
             // ── 三账本（§5.3）：体力硬保底=当前伙伴数×层级成本×2（自主军团两次行动运转量）──
-            state.StaminaFloor = companionCount * UnitTierHelper.StaminaCostOf(UnitTier.Companion) * 2;
+            state.StaminaFloor = 20; // AI 保留体力为全局硬下限，延奏由调用点显式豁免。
 
             // ── 五态状态机（滞回±0.15＋最小驻留 3 秒）；学徒=恒发育态（§9.2）──
             if (developOnly)

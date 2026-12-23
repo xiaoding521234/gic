@@ -306,17 +306,14 @@ namespace GIC.Battle
                 int nextLevel = existingUnit.ConstellationLevel + 1;
                 if (action.constellationLevel != nextLevel) return false;
                 var options = ConstellationRules.NextOptions(existingUnit);
-                if (!ConstellationRules.TryResolveChoice(options, action.constellationChoice, out var selected)
-                    || selected == null)
-                {
-                    GICLog.Info($"[DeployUnit] {unitName} C{nextLevel} 无有效命座选择（{action.constellationChoice}），升命落空");
-                    return false;
-                }
+                var selected = ConstellationRules.PreferredOption(options);
+                if (selected?.skill?.data == null) return false;
                 if (!sim.TrySpendMora(action.playerId, cost))
                 {
                     GICLog.Info($"[DeployUnit] {action.playerId} 摩拉不足（{sim.GetMora(action.playerId)}/{cost}），升命落空");
                     return false;
                 }
+                var preUpgradeChoices = existingUnit.ConstellationChoices.ToArray();
                 if (!TryPrepareCharacterCardPlay(sim, action.playerId, data, selectedCard,
                         out cardPlayCommand, out int upgradeReadyTick))
                 {
@@ -324,17 +321,40 @@ namespace GIC.Battle
                     return false;
                 }
 
-                int choice = (int)selected.skill.data.skillID;
                 existingUnit.ConstellationLevel = nextLevel;
-                existingUnit.ConstellationChoices.Add(choice);
-                ConstellationApplier.ApplyPassives(existingUnit);
+                existingUnit.ConstellationChoices.Clear();
+                existingUnit.ConstellationChoices.AddRange(preUpgradeChoices);
+                existingUnit.ConstellationChoices.Add(0);
                 if (isCharacter) sim.SetCharacterCardReadyTick(action.playerId, upgradeReadyTick);
-                summonCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId, 0, 0, nextLevel, choice);
+                summonCommand = BattleCommand.UpgradeConstellation(action.playerId, upgradedId, 0, 0, nextLevel, 0);
+                if (sim.DeckRotationEnabled)
+                {
+                    var constellationCards = new List<HandCard>();
+                    foreach (var option in options)
+                    {
+                        if (option?.skill?.data == null
+                            || sim.DeckFor(action.playerId).HasPendingConstellation(unitName, (int)option.skill.data.skillID)) continue;
+                        var card = sim.AddSpecialDeckCard(action.playerId, HandCardSource.Constellation,
+                            unitName, option.skill.data.skillID);
+                        if (card != null) constellationCards.Add(card);
+                    }
+                    sim.InsertNextGroup(action.playerId, constellationCards);
+                    itemGainCommands ??= new List<BattleCommand>();
+                    foreach (var card in constellationCards)
+                        itemGainCommands.Add(BattleCommand.ActionCardState(action.playerId, HandCardSource.Constellation,
+                            card.actionSkillId, unitName, 0, 0, 0, null, false, cardInstanceId: card.instanceId));
+                }
+                else
+                {
+                    int choice = (int)selected.skill.data.skillID;
+                    existingUnit.ConstellationChoices[existingUnit.ConstellationChoices.Count - 1] = choice;
+                    ConstellationApplier.ApplyPassives(existingUnit);
+                    itemGainCommands = GrantConstellationItems(sim, existingUnit, upgradedId, action.playerId, selected.skill.data);
+                }
                 if (cost > 0)
                     moraCommand = BattleCommand.StatChange(action.playerId, 0, 0,
                         BattleCommand.StatKindMora, -cost);
-                itemGainCommands = GrantConstellationItems(sim, existingUnit, upgradedId, action.playerId, selected.skill.data);
-                GICLog.Info($"[DeployUnit] {action.playerId} 升命 {unitName} → C{existingUnit.ConstellationLevel}（摩拉 {cost}，来源 {selectedCard.Source}）");
+                GICLog.Info($"[DeployUnit] {action.playerId} 升命 {unitName} → C{existingUnit.ConstellationLevel}（待选命座卡，摩拉 {cost}，来源 {selectedCard.Source}）");
                 return true;
             }
 
@@ -391,13 +411,40 @@ namespace GIC.Battle
 
             if (sim.LogicRoot != null)
                 unit.transform.SetParent(sim.LogicRoot, false);
-            var unitId = sim.RegisterUnit(unit, action.playerId, sim.GetTeamOf(action.playerId), deployCell, starting?.skill.data);
+            SkillConfig.SkillData startingConstellation = sim.DeckRotationEnabled ? null : starting?.skill.data;
+            var unitId = sim.RegisterUnit(unit, action.playerId, sim.GetTeamOf(action.playerId), deployCell, startingConstellation);
             if (hasPoint)
                 sim.SetPosCm(unit, deployXCm, deployZCm);
             if (data.unitType == UnitType.Building)
                 BuildingConstructionSystem.Begin(unit, sim.CurrentTick);
             if (isCharacter) sim.SetCharacterCardReadyTick(action.playerId, readyTick);
-            itemGainCommands = GrantConstellationItems(sim, unit, unitId, action.playerId, starting?.skill.data);
+            itemGainCommands = sim.DeckRotationEnabled ? null
+                : GrantConstellationItems(sim, unit, unitId, action.playerId, starting?.skill.data);
+            if (isCharacter && sim.DeckRotationEnabled && sim.MarkFirstCharacterDeployment(action.playerId, unitName))
+            {
+                var actionCards = new List<HandCard>();
+                foreach (var skillConfig in data.skills)
+                {
+                    var skill = skillConfig?.data;
+                    if (skill == null || skill.skillType is SkillType.Move or SkillType.Talent or SkillType.Interact
+                        or SkillType.Renkei or SkillType.Wisdom) continue;
+                    var actionCard = sim.AddSpecialDeckCard(action.playerId, HandCardSource.Action, unitName, skill.skillID);
+                    if (actionCard != null)
+                    {
+                        actionCard.actionKind = ActionKindOf(skill);
+                        actionCards.Add(actionCard);
+                    }
+                }
+                sim.InsertNextGroup(action.playerId, actionCards);
+                if (actionCards.Count > 0)
+                {
+                    itemGainCommands ??= new List<BattleCommand>();
+                    foreach (var actionCard in actionCards)
+                        itemGainCommands.Add(BattleCommand.ActionCardState(action.playerId, HandCardSource.Action,
+                            actionCard.actionSkillId, unitName, actionCard.actionKind, 0, 0, null, false,
+                            cardInstanceId: actionCard.instanceId));
+                }
+            }
 
             var state = sim.BuildUnitState(unitId, unit);
             summonCommand = BattleCommand.Summon(action.playerId, 0, 0, state);
@@ -406,6 +453,24 @@ namespace GIC.Battle
                     BattleCommand.StatKindMora, -cost);
             GICLog.Info($"[DeployUnit] {action.playerId} 出战 {unitName} @ {deployCell}（摩拉 {cost}，来源 {selectedCard.Source}）");
             return true;
+        }
+
+        private static int ActionKindOf(SkillConfig.SkillData skill)
+        {
+            if (skill?.effects == null || skill.effects.Count == 0) return 4;
+            if (skill.skillID == SkillName.Amber_Scouting) return 1;
+            if (skill.skillType == SkillType.Enso || skill.skillType == SkillType.Burst) return 2;
+            if (skill.effects.Exists(e => e != null && e.kind == SkillEffectKind.Revive)) return 3;
+            if (skill.skillType == SkillType.Henka) return 3;
+            foreach (var effect in skill.effects)
+            {
+                if (effect == null) continue;
+                if (effect.kind == SkillEffectKind.ApplyBuff
+                    && (effect.targetFilter is SkillEffectTargetFilter.CasterRadiusAllies or SkillEffectTargetFilter.AllAllies)) return 3;
+                if (effect.kind is SkillEffectKind.Revive or SkillEffectKind.Heal or SkillEffectKind.StatBoost
+                    or SkillEffectKind.GrantItem) return 3;
+            }
+            return skill.skillType is SkillType.Burst or SkillType.Enso or SkillType.Contract ? 2 : 4;
         }
 
         /// <summary>在角色事实落地前准备精确来源的消耗与 CD 命令。初始无限卡只付部署费、不扣数量；

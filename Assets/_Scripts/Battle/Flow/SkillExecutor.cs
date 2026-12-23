@@ -31,9 +31,10 @@ namespace GIC.Battle
             if (!usable || !skill.CanCast(caster))
                 return Readiness.Unavailable;
             if (sim.IsSkillOnCooldown(action.unitId, skill.RawData.skillType)) return Readiness.Cooldown;
+            var costs = EffectiveCosts(sim, action, skill.RawData);
             bool payable = payments != null
-                ? payments.TryReserve(sim, caster, action.playerId, skill.RawData.costs, out missing)
-                : ResourceGate.HasAll(sim, caster, action.playerId, skill.RawData.costs, out missing);
+                ? payments.TryReserve(sim, caster, action.playerId, costs, out missing)
+                : ResourceGate.HasAll(sim, caster, action.playerId, costs, out missing);
             return payable ? Readiness.Ready : Readiness.MissingResources;
         }
 
@@ -109,8 +110,9 @@ namespace GIC.Battle
                             $"（{missingDesc}×{missing.amount}），行动落空");
                 return effects;
             }
+            var effectiveCosts = EffectiveCosts(sim, action, skill.RawData);
             if (payments == null)
-                ResourceGate.ChargeAll(sim, attacker, action.playerId, skill.RawData.costs, effects);
+                ResourceGate.ChargeAll(sim, attacker, action.playerId, effectiveCosts, effects);
             else if (sim.CompilePayments == null)
                 payments.PrependTo(effects);
             if (!outro) sim.CancelHarvestChannel(action.unitId);
@@ -168,6 +170,19 @@ namespace GIC.Battle
         }
 
         /// <summary>skillIndex = unit.Skills 数组索引（InitSkills 按 UnitConfig.skills 顺序创建，HUD 同源映射）</summary>
+        private static List<SkillCostEntry> EffectiveCosts(BattleSimState sim, ActionData action, SkillConfig.SkillData data)
+        {
+            var result = data?.costs == null ? new List<SkillCostEntry>() : new List<SkillCostEntry>(data.costs);
+            if (!sim.SwitchOutroEnabled || action?.actionType != ActionType.SwitchCharacter || data?.skillType != SkillType.Enso)
+                return result;
+            const int staminaCost = 5;
+            for (int i = result.Count - 1; i >= 0; i--)
+                if (result[i] != null && (result[i].kind == CostKind.Stamina
+                    || (result[i].kind == CostKind.Item && result[i].item == ItemName.Stamina))) result.RemoveAt(i);
+            result.Add(new SkillCostEntry { kind = CostKind.Stamina, amount = staminaCost });
+            return result;
+        }
+
         private static BaseSkill GetSkill(Unit unit, int skillIndex)
         {
             if (unit == null || skillIndex < 0 || skillIndex >= unit.Skills.Count) return null;

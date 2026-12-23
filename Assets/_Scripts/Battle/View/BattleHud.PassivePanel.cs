@@ -77,7 +77,8 @@ namespace GIC.Battle
                     .Select(s => s.data).ToList()
                 : null;
             var constellation = SkillIconView.ConstellationEntryFor(unitData);
-            if (constellation != null) (passive ??= new List<SkillConfig.SkillData>()).Add(constellation);
+            if (constellation != null && _session?.Sim?.DeckRotationEnabled != true)
+                (passive ??= new List<SkillConfig.SkillData>()).Add(constellation);
             if (passive == null || passive.Count == 0)
             {
                 if (_passiveSignature != null) // 从有到无才清一次（防逐帧清）
