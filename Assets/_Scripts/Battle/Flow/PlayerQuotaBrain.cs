@@ -32,7 +32,7 @@ namespace GIC.Battle
         private BattleSession _session;
         private BattleSimState _sim;
         private string _playerId;
-        private int _lastSubmittedSecond = -1;
+        private int _lastSubmittedBeat = -1;
 
         /// <summary>AI 玩家队伍（敌我/我军判定=TeamType 口径；操控权归属=playerId 保留）</summary>
         private TeamType MyTeam => _sim != null ? _sim.GetTeamOf(_playerId) : TeamType.A;
@@ -108,8 +108,7 @@ namespace GIC.Battle
                 _session.Flow.OnPhaseChanged -= OnPhaseChanged;
         }
 
-        /// <summary>配额脑思考协程句柄（P5 串行守卫——0.5s 节拍×0.5s 思考延迟下防协程重叠双交；
-        /// 串行=每拍至多一交，上一拍未完成则本拍跳过）</summary>
+        /// <summary>配额脑思考协程句柄（串行守卫：上一拍未完成则本拍跳过）。</summary>
         private Coroutine _submitRoutine;
 
         private void OnPhaseChanged(BattlePhase phase, int turn)
@@ -129,8 +128,9 @@ namespace GIC.Battle
             // 改 Phase 单校验+当前秒取值（思考延迟可能跨秒界，决策用当下拍）
             if (_session == null || _session.Flow == null) yield break;
             if (_session.Flow.Phase != BattlePhase.Selecting || _session.Sim.IsPlayerEliminated(_playerId)) yield break;
+            int beat = _session.Flow.CurrentTick / BattleMetrics.AiBeatTicks;
+            if (beat == _lastSubmittedBeat) yield break; // 同拍防重复提交（幂等）
             int now = _session.Flow.CurrentSecond;
-            if (now == _lastSubmittedSecond) yield break; // 同拍防重复提交（幂等）
 
             var action = Decide(now);
             // P5-D：空 unitId 的 Pass（配额=空过放权）不上交——tick 制无配额语义，上交只产
@@ -143,7 +143,7 @@ namespace GIC.Battle
                 if (autoSwitch != null) _session.SubmitAction(autoSwitch);
                 _session.SubmitAction(action);
             }
-            _lastSubmittedSecond = now;
+            _lastSubmittedBeat = beat;
         }
 
         // ==================== 配额评分制决策（号令/操魔神/空过） ====================

@@ -55,6 +55,9 @@ namespace GIC.Editor
                 LobbyPresentationSelfTest.Run();
                 BattleTerrainGeometrySelfTest.Run();
                 BuildingPresentationSelfTest.Run();
+                var aiDeck = AiDeckActionSelfTest.Run();
+                Debug.Log(aiDeck);
+                Require(!aiDeck.Contains("FAIL") && aiDeck.Contains("PASS"), "AI deck action regression failed");
                 ReplayRunner.CheckDeckRotation();
                 var frameSync = ReplayRunner.FrameSyncPipelineSelfTest();
                 Debug.Log(frameSync);

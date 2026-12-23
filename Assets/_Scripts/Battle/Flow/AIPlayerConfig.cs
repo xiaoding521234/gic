@@ -58,11 +58,17 @@ namespace GIC.Battle
 
         public const int DefaultMoraIncomePercent = 100;
 
-        /// <summary>仅房主装配（或旧单机回放）时解析资产；结算不再读取进程内的 AI 配置。</summary>
+        /// <summary>仅房主装配（或旧单机回放）时解析资产；结算不再读取进程内的 AI 配置。
+        /// 未配置正倍率时回落到默认值，避免 Inspector 中 0 被解释成 1% 收入。</summary>
         public static int ResolveMoraIncomePercent(AIDifficulty difficulty)
-            => difficulty == AIDifficulty.Providence
-                ? System.Math.Max(1, AITuningConfig.Instance.天理摩拉收入百分比)
-                : DefaultMoraIncomePercent;
+        {
+            if (difficulty != AIDifficulty.Providence) return DefaultMoraIncomePercent;
+            return ResolveProvidenceMoraIncomePercent(AITuningConfig.Instance.天理摩拉收入百分比);
+        }
+
+        /// <summary>已解析天理配置值的边界收敛；0/负值表示未配置，回落到无倍率作弊基线。</summary>
+        public static int ResolveProvidenceMoraIncomePercent(int configuredPercent)
+            => configuredPercent > 0 ? configuredPercent : DefaultMoraIncomePercent;
 
         /// <summary>战略层门（§9.2 学徒开启件「战略层仅发育态」——AIStrategist 态势机不走、
         /// 恒发育乘子；三账本红线/体力保底=硬保底语义非决策质量件、全档生效）</summary>

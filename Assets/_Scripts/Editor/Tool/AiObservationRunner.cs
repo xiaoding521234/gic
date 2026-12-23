@@ -23,8 +23,14 @@ namespace GIC.Editor
             public int Seed = 20261220;
             public BattleFogMode Fog = BattleFogMode.Skirmish;
             public AIDifficulty Difficulty = AIDifficulty.Grandmaster;
+            public AIDifficulty? P1Difficulty;
+            public AIDifficulty? P2Difficulty;
             public string Persona = "经济家";
+            public string P1Persona;
+            public string P2Persona;
             public int MaxSeconds = 180;
+            public SpawnPositionType P1Spawn = SpawnPositionType.Zone1;
+            public SpawnPositionType P2Spawn = SpawnPositionType.Zone2;
             public bool Trace = false;
         }
 
@@ -33,6 +39,11 @@ namespace GIC.Editor
             public BattleOverMessage BattleOver { get; private set; }
             public int SegmentCount { get; private set; }
             public int CommandCount { get; private set; }
+            public readonly List<BattleCommand> Commands = new List<BattleCommand>();
+            public readonly Dictionary<string, string> UnitOwners = new Dictionary<string, string>(StringComparer.Ordinal);
+            public readonly Dictionary<string, string> UnitNames = new Dictionary<string, string>(StringComparer.Ordinal);
+            public Func<string, string> ResolveOwner;
+            public Func<string, string> ResolveUnitName;
 
             public void HostSend(BattleMessageType type, object message)
             {
@@ -40,6 +51,22 @@ namespace GIC.Editor
                 {
                     SegmentCount++;
                     CommandCount += sm.segment.commands?.Count ?? 0;
+                    if (sm.segment.commands != null)
+                    {
+                        foreach (var command in sm.segment.commands)
+                        {
+                            if (command == null) continue;
+                            var actorOwner = ResolveOwner?.Invoke(command.actorUnitId);
+                            var targetOwner = ResolveOwner?.Invoke(command.targetUnitId);
+                            if (!string.IsNullOrEmpty(actorOwner)) UnitOwners[command.actorUnitId] = actorOwner;
+                            if (!string.IsNullOrEmpty(targetOwner)) UnitOwners[command.targetUnitId] = targetOwner;
+                            var actorName = ResolveUnitName?.Invoke(command.actorUnitId);
+                            var targetName = ResolveUnitName?.Invoke(command.targetUnitId);
+                            if (!string.IsNullOrEmpty(actorName)) UnitNames[command.actorUnitId] = actorName;
+                            if (!string.IsNullOrEmpty(targetName)) UnitNames[command.targetUnitId] = targetName;
+                        }
+                        Commands.AddRange(sm.segment.commands);
+                    }
                 }
                 else if (type == BattleMessageType.BattleOver && message is BattleOverMessage result)
                 {
@@ -81,14 +108,16 @@ namespace GIC.Editor
                     new BattlePlayerSetup
                     {
                         PlayerId = BattleDebugPlayerIds.P1, DisplayName = "观察AI_1", IsAI = true,
-                        AIDifficulty = options.Difficulty, AIPersona = options.Persona,
-                        Team = TeamType.A, SpawnPosition = SpawnPositionType.Zone1,
+                        AIDifficulty = options.P1Difficulty ?? options.Difficulty,
+                        AIPersona = string.IsNullOrEmpty(options.P1Persona) ? options.Persona : options.P1Persona,
+                        Team = TeamType.A, SpawnPosition = options.P1Spawn,
                     },
                     new BattlePlayerSetup
                     {
                         PlayerId = BattleDebugPlayerIds.P2, DisplayName = "观察AI_2", IsAI = true,
-                        AIDifficulty = options.Difficulty, AIPersona = options.Persona,
-                        Team = TeamType.B, SpawnPosition = SpawnPositionType.Zone2,
+                        AIDifficulty = options.P2Difficulty ?? options.Difficulty,
+                        AIPersona = string.IsNullOrEmpty(options.P2Persona) ? options.Persona : options.P2Persona,
+                        Team = TeamType.B, SpawnPosition = options.P2Spawn,
                     },
                 };
                 foreach (var setup in setups) setup.ResolveRules();
@@ -134,19 +163,27 @@ namespace GIC.Editor
 
                 var flow = root.AddComponent<RTSFlowController>();
                 var transport = new TranscriptTransport();
+                transport.ResolveOwner = unitId => sim.GetUnit(unitId)?.GetUnitComponent<UnitIdentity>()?.OwnerPlayerID;
+                transport.ResolveUnitName = unitId => sim.GetUnit(unitId)?.RawData?.unitName.ToString();
                 flow.Bind(sim, transport, isHost: true, isNetworked: false);
                 flow.StartBattle();
 
-                var personas = new Dictionary<string, PersonaPack>();
-                if (!string.IsNullOrEmpty(options.Persona))
-                    personas[options.Persona] = Resources.Load<PersonaPack>($"Configs/AI/Persona_{options.Persona}");
+                var personas = new Dictionary<string, PersonaPack>(StringComparer.Ordinal);
                 var brains = new Dictionary<string, PlayerQuotaBrain>();
                 foreach (var setup in setups)
                 {
                     var brainGo = new GameObject($"AiBrainOffline_{setup.PlayerId}");
                     brainGo.transform.SetParent(root.transform, false);
                     var brain = brainGo.AddComponent<PlayerQuotaBrain>();
-                    if (personas.TryGetValue(setup.AIPersona, out var persona)) brain.人格原型 = persona;
+                    if (!string.IsNullOrEmpty(setup.AIPersona))
+                    {
+                        if (!personas.TryGetValue(setup.AIPersona, out var persona))
+                        {
+                            persona = Resources.Load<PersonaPack>($"Configs/AI/Persona_{setup.AIPersona}");
+                            personas[setup.AIPersona] = persona;
+                        }
+                        brain.人格原型 = persona;
+                    }
                     brain.BindOffline(sim, setup.PlayerId);
                     brains[setup.PlayerId] = brain;
                 }
@@ -160,15 +197,26 @@ namespace GIC.Editor
                 }
                 var trace = new StringBuilder();
                 var timeline = new StringBuilder();
-                var lastDecidedSecond = new Dictionary<string, int>();
-                var idleSeconds = new Dictionary<string, int>();
-                var maxIdleSeconds = new Dictionary<string, int>();
+                var commandStats = setups.ToDictionary(s => s.PlayerId, _ => new Dictionary<BattleCommandType, int>());
+                var incomingDamage = setups.ToDictionary(s => s.PlayerId, _ => 0);
+                var outgoingDamage = setups.ToDictionary(s => s.PlayerId, _ => 0);
+                var losses = setups.ToDictionary(s => s.PlayerId, _ => 0);
+                var harvests = setups.ToDictionary(s => s.PlayerId, _ => 0);
+                var harvestValues = setups.ToDictionary(s => s.PlayerId, _ => 0);
+                var lastCommandIndex = 0;
+                var unitTrace = new StringBuilder();
+                int unitTraceCount = 0;
+                int damageTraceCount = 0;
+                int harvestTraceCount = 0;
+                var lastDecidedBeat = new Dictionary<string, int>();
+                var idleBeats = new Dictionary<string, int>();
+                var maxIdleBeats = new Dictionary<string, int>();
                 var idleRun = new Dictionary<string, int>();
                 foreach (var setup in setups)
                 {
-                    lastDecidedSecond[setup.PlayerId] = -1;
-                    idleSeconds[setup.PlayerId] = 0;
-                    maxIdleSeconds[setup.PlayerId] = 0;
+                    lastDecidedBeat[setup.PlayerId] = -1;
+                    idleBeats[setup.PlayerId] = 0;
+                    maxIdleBeats[setup.PlayerId] = 0;
                     idleRun[setup.PlayerId] = 0;
                 }
                 var lastSampleSecond = -10;
@@ -177,28 +225,31 @@ namespace GIC.Editor
                     .GetMethod("TickAdvance", BindingFlags.Instance | BindingFlags.NonPublic);
                 if (tickMethod == null) return "FAIL：找不到 TickAdvance";
                 int submitted = 0;
+                int decisionBeats = 0;
 
                 while (flow.Phase == BattlePhase.Selecting && flow.CurrentTick < maxTicks)
                 {
                     if (tickMethod.Invoke(flow, null) is not true) break;
                     if (flow.Phase != BattlePhase.Selecting) break;
                     int tick = flow.CurrentTick;
-                    // 对齐真实 PlayerQuotaBrain.SubmitActionRoutine：每逻辑秒至多一次决策（_lastSubmittedSecond 去重）。
-                    if (tick % BattleMetrics.TicksPerSecond == BattleMetrics.AiBeatTicks)
+                    // 对齐真实 PlayerQuotaBrain.SubmitActionRoutine：每 AI 节拍至多一次决策。
+                    if (tick > 0 && tick % BattleMetrics.AiBeatTicks == 0)
                     {
                         int second = flow.CurrentSecond;
+                        int beat = tick / BattleMetrics.AiBeatTicks;
                         foreach (var setup in setups)
                         {
                             if (sim.IsPlayerEliminated(setup.PlayerId)) continue;
-                            if (lastDecidedSecond[setup.PlayerId] == second) continue;
-                            lastDecidedSecond[setup.PlayerId] = second;
+                            if (lastDecidedBeat[setup.PlayerId] == beat) continue;
+                            lastDecidedBeat[setup.PlayerId] = beat;
+                            decisionBeats++;
                             var action = brains[setup.PlayerId].Decide(second);
                             if (action == null || (action.actionType == ActionType.Pass && string.IsNullOrEmpty(action.unitId)))
                             {
-                                idleSeconds[setup.PlayerId]++;
+                                idleBeats[setup.PlayerId]++;
                                 idleRun[setup.PlayerId]++;
-                                if (idleRun[setup.PlayerId] > maxIdleSeconds[setup.PlayerId])
-                                    maxIdleSeconds[setup.PlayerId] = idleRun[setup.PlayerId];
+                                if (idleRun[setup.PlayerId] > maxIdleBeats[setup.PlayerId])
+                                    maxIdleBeats[setup.PlayerId] = idleRun[setup.PlayerId];
                                 continue;
                             }
                             idleRun[setup.PlayerId] = 0;
@@ -264,6 +315,54 @@ namespace GIC.Editor
                             }
                         }
                     }
+                    while (lastCommandIndex < transport.Commands.Count)
+                    {
+                        var command = transport.Commands[lastCommandIndex++];
+                        transport.UnitOwners.TryGetValue(command.actorUnitId ?? string.Empty, out string actorOwner);
+                        transport.UnitOwners.TryGetValue(command.targetUnitId ?? string.Empty, out string targetOwner);
+                        if (!string.IsNullOrEmpty(actorOwner) && commandStats.TryGetValue(actorOwner, out var actorCounts)
+                            && command.type is BattleCommandType.SkillCast or BattleCommandType.Move or BattleCommandType.Heal or BattleCommandType.Death)
+                            actorCounts[command.type] = actorCounts.TryGetValue(command.type, out int count) ? count + 1 : 1;
+                        if (command.type == BattleCommandType.ResourceHarvest && !string.IsNullOrEmpty(actorOwner)
+                            && harvests.ContainsKey(actorOwner))
+                        {
+                            harvests[actorOwner]++;
+                            harvestValues[actorOwner] += command.value;
+                            if (options.Trace && harvestTraceCount < 80)
+                            {
+                                harvestTraceCount++;
+                                transport.UnitNames.TryGetValue(command.actorUnitId ?? string.Empty, out string harvesterName);
+                                unitTrace.Append($"\n  [{command.tick / BattleMetrics.TicksPerSecond,3}s] {actorOwner} {harvesterName ?? "unit"} ResourceHarvest @{command.cell.x},{command.cell.y} +{command.value} left={command.metadata}");
+                            }
+                        }
+                        if (command.type == BattleCommandType.Damage && command.value > 0)
+                        {
+                            if (!string.IsNullOrEmpty(actorOwner) && outgoingDamage.ContainsKey(actorOwner))
+                                outgoingDamage[actorOwner] += command.value;
+                            if (!string.IsNullOrEmpty(targetOwner) && incomingDamage.ContainsKey(targetOwner))
+                                incomingDamage[targetOwner] += command.value;
+                        }
+                        if (command.type == BattleCommandType.Death && !string.IsNullOrEmpty(targetOwner))
+                        {
+                            if (losses.ContainsKey(targetOwner)) losses[targetOwner]++;
+                        }
+                        bool traceDamage = command.type == BattleCommandType.Damage && command.value > 0 && damageTraceCount < 160;
+                        bool traceOther = options.Trace && unitTraceCount < 80
+                            && command.type is BattleCommandType.SkillCast or BattleCommandType.Heal or BattleCommandType.Death;
+                        if (options.Trace && (traceDamage || traceOther))
+                        {
+                            if (traceDamage) damageTraceCount++;
+                            else unitTraceCount++;
+                            transport.UnitNames.TryGetValue(command.actorUnitId ?? string.Empty, out string actorName);
+                            transport.UnitNames.TryGetValue(command.targetUnitId ?? string.Empty, out string targetName);
+                            unitTrace.Append($"\n  [{command.tick / BattleMetrics.TicksPerSecond,3}s] {actorOwner ?? command.actorUnitId} {actorName ?? command.type.ToString()} {command.type}");
+                            if (!string.IsNullOrEmpty(targetOwner)) unitTrace.Append($"({targetOwner})");
+                            if (!string.IsNullOrEmpty(targetName)) unitTrace.Append($"→{targetName}");
+                            if (command.type is BattleCommandType.Damage or BattleCommandType.Heal) unitTrace.Append($" {command.value}");
+                            if (command.type == BattleCommandType.SkillCast) unitTrace.Append($" skill={(SkillName)command.value}");
+                        }
+                    }
+
                     int secondNow = flow.CurrentSecond;
                     if (secondNow >= lastSampleSecond + 10)
                     {
@@ -281,15 +380,19 @@ namespace GIC.Editor
                             timeline.Append($"\n  [{secondNow,3}s] {pid} 摩拉={sim.GetMora(pid)} 体力={sim.GetStamina(pid)}" +
                                 $" 核心HP={CoreHp(sim, pid)} 组={belt?.Group ?? -1} 手牌[{hand}] 牌库({belt?.Cards.Count ?? 0})[{deck}]" +
                                 $" 商店={ShopText(sim, pid)} 单位={UnitCount(sim, pid)}" +
-                                $" 建筑={BuildingText(sim, pid)}");
+                                $" 建筑={BuildingText(sim, pid)}" +
+                                $" 资源点=[{ResourceNodeSummary(sim)}]" +
+                                $" 位置/敌距=[{PlayerUnitPositions(sim, pid)}]");
                         }
                     }
                 }
 
                 var sb = new StringBuilder();
-                sb.Append($"AI 对局观察 seed={options.Seed} fog={options.Fog} 难度={options.Difficulty} 人格={options.Persona}");
+                sb.Append($"AI 对局观察 seed={options.Seed} fog={options.Fog}" +
+                    $" P1={FormatAiSetup(setups[0])}" +
+                    $" P2={FormatAiSetup(setups[1])}");
                 sb.Append($"\n结果：{(transport.BattleOver == null ? $"超时（{flow.CurrentTick / BattleMetrics.TicksPerSecond}s）" : $"终局 {flow.CurrentTick / BattleMetrics.TicksPerSecond}s 胜方队伍 {(TeamType)transport.BattleOver.winnerTeam}")}");
-                sb.Append($"  段数={transport.SegmentCount} 命令数={transport.CommandCount} 提交={submitted}");
+                sb.Append($"  段数={transport.SegmentCount} 命令数={transport.CommandCount} 决策节拍={decisionBeats} 非空提交={submitted}");
                 foreach (var setup in setups)
                 {
                     var table = stats[setup.PlayerId];
@@ -301,12 +404,18 @@ namespace GIC.Editor
                         sb.Append($"\n{setup.PlayerId} 被拒 {rejections[setup.PlayerId].Count} 次：");
                         sb.Append(string.Join("；", rejections[setup.PlayerId].Take(12)));
                     }
-                    sb.Append($"\n{setup.PlayerId} 空过={idleSeconds[setup.PlayerId]}秒 最长空窗={maxIdleSeconds[setup.PlayerId]}秒");
+                    sb.Append($"\n{setup.PlayerId} 空过节拍={idleBeats[setup.PlayerId]}（最长连续={maxIdleBeats[setup.PlayerId]} 拍，0.5秒/拍）");
+                    var unitCommands = commandStats[setup.PlayerId];
+                    int Count(BattleCommandType type) => unitCommands.TryGetValue(type, out int value) ? value : 0;
+                    sb.Append($"\n{setup.PlayerId} 单位实绩：施技={Count(BattleCommandType.SkillCast)} 移动={Count(BattleCommandType.Move)}" +
+                        $" 治疗事件={Count(BattleCommandType.Heal)} 采集={harvests[setup.PlayerId]}(+{harvestValues[setup.PlayerId]})" +
+                        $" 造成伤害={outgoingDamage[setup.PlayerId]} 承受伤害={incomingDamage[setup.PlayerId]} 损失单位={losses[setup.PlayerId]}");
                     sb.Append($"\n{setup.PlayerId} 终态：单位={UnitCount(sim, setup.PlayerId)} 核心HP={CoreHp(sim, setup.PlayerId)}" +
                         $" 摩拉={sim.GetMora(setup.PlayerId)} 体力={sim.GetStamina(setup.PlayerId)}");
                 }
                 sb.Append("\n时间线（每 10 秒）：").Append(timeline);
                 if (options.Trace) sb.Append("\n动作轨迹：").Append(trace);
+                if (options.Trace) sb.Append("\n单位战斗轨迹：").Append(unitTrace);
                 return sb.ToString();
             }
             catch (Exception e)
@@ -317,6 +426,68 @@ namespace GIC.Editor
             {
                 if (root != null) UnityEngine.Object.DestroyImmediate(root);
             }
+        }
+
+        private static string FormatAiSetup(BattlePlayerSetup setup)
+        {
+            var persona = string.IsNullOrEmpty(setup?.AIPersona)
+                ? null : Resources.Load<PersonaPack>($"Configs/AI/Persona_{setup.AIPersona}");
+            return persona == null
+                ? $"{setup?.AIDifficulty}/{setup?.AIPersona}@{setup?.SpawnPosition}[persona=neutral]"
+                : $"{setup.AIDifficulty}/{setup.AIPersona}@{setup.SpawnPosition}" +
+                    $"[army={persona.军备桶权重:F2},contract={persona.契约桶权重:F2},upgrade={persona.升命桶权重:F2},aggression={persona.激进度:F2}]";
+        }
+
+        private static int NearestResourceDistance(BattleSimState sim, Unit unit, int x, int z)
+        {
+            int best = int.MaxValue;
+            foreach (var node in sim.SortedResourceNodes())
+            {
+                if (node == null || node.remainingCharges <= 0) continue;
+                int distance = BattleHeuristics.DistCm(x, z, node.cell.CenterXCm, node.cell.CenterYCm);
+                if (distance < best) best = distance;
+            }
+            return best;
+        }
+
+        private static string ResourceNodeSummary(BattleSimState sim)
+        {
+            var nodes = sim.SortedResourceNodes().Where(n => n != null).Select(n =>
+                $"{n.cell.x},{n.cell.y}:{n.remainingCharges}").ToArray();
+            return nodes.Length == 0 ? "-" : string.Join(";", nodes);
+        }
+
+        private static string PlayerUnitPositions(BattleSimState sim, string playerId)
+        {
+            var values = new List<string>();
+            foreach (var pair in sim.SortedUnits())
+            {
+                var unit = pair.Value;
+                var identity = unit?.GetUnitComponent<UnitIdentity>();
+                if (identity == null || identity.OwnerPlayerID != playerId || BattleSimState.IsDead(unit)) continue;
+                var pos = sim.GetPosCm(unit);
+                int enemyDistance = NearestEnemyDistance(sim, unit, pos.x, pos.y);
+                int nearestResource = NearestResourceDistance(sim, unit, pos.x, pos.y);
+                values.Add($"{pair.Key}:{unit.RawData?.unitName}@{pos.x},{pos.y}/敌{(enemyDistance == int.MaxValue ? -1 : enemyDistance)}cm/采{(nearestResource == int.MaxValue ? -1 : nearestResource)}cm");
+            }
+            return values.Count == 0 ? "-" : string.Join(";", values);
+        }
+
+        private static int NearestEnemyDistance(BattleSimState sim, Unit unit, int x, int z)
+        {
+            var identity = unit?.GetUnitComponent<UnitIdentity>();
+            if (identity == null) return int.MaxValue;
+            int best = int.MaxValue;
+            foreach (var pair in sim.SortedUnits())
+            {
+                var enemy = pair.Value;
+                var enemyIdentity = enemy?.GetUnitComponent<UnitIdentity>();
+                if (enemyIdentity == null || enemyIdentity.Team == identity.Team || BattleSimState.IsDead(enemy)
+                    || !sim.IsUnitVisibleTo(identity.Team, enemy)) continue;
+                var position = sim.GetPosCm(enemy);
+                best = Math.Min(best, BattleHeuristics.DistCm(x, z, position.x, position.y));
+            }
+            return best;
         }
 
         private static int CoreHp(BattleSimState sim, string playerId)

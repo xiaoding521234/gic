@@ -46,7 +46,8 @@ namespace GIC.Editor
                 if (!ok) failed++;
             }
 
-            Fixture CreateFixture(Action<BattleSimState> buildDeck, int mora = BattleMetrics.InitialMora)
+            Fixture CreateFixture(Action<BattleSimState> buildDeck, int mora = BattleMetrics.InitialMora,
+                string personaName = null)
             {
                 var fixture = new Fixture
                 {
@@ -80,6 +81,8 @@ namespace GIC.Editor
                 var brainGo = new GameObject("AiBrainSelfTest");
                 brainGo.transform.SetParent(fixture.Root.transform, false);
                 var brain = brainGo.AddComponent<PlayerQuotaBrain>();
+                if (!string.IsNullOrEmpty(personaName))
+                    brain.人格原型 = Resources.Load<PersonaPack>($"Configs/AI/Persona_{personaName}");
                 brain.BindOffline(sim, fixture.PlayerId);
                 fixture.Sim = sim;
                 fixture.Brain = brain;
@@ -91,7 +94,54 @@ namespace GIC.Editor
                 if (fixture?.Root != null) UnityEngine.Object.DestroyImmediate(fixture.Root);
             }
 
-            // ① 商店区购买：展示的旗帜买得起（余钱仍够角色预留）→ 优先购买。
+            var personaNames = new[] { "狂战士", "守城者", "经济家", "指挥官", "赌徒", "交涉家", "背叛者", "侦察家" };
+            var personaPacks = personaNames.Select(name => Resources.Load<PersonaPack>($"Configs/AI/Persona_{name}")).ToArray();
+            Check("八个人格资源可从 Resources 按数据身份加载", personaPacks.All(p => p != null),
+                string.Join(",", personaNames.Where((_, index) => personaPacks[index] == null)));
+            if (personaPacks.All(p => p != null))
+            {
+                var berserker = personaPacks[Array.IndexOf(personaNames, "狂战士")];
+                var economist = personaPacks[Array.IndexOf(personaNames, "经济家")];
+                Check("狂战士与经济家配置保有已定义的战术乘数差异",
+                    Mathf.Approximately(berserker.军备桶权重, 1.3f)
+                    && Mathf.Approximately(berserker.激进度, 1.5f)
+                    && Mathf.Approximately(economist.升命桶权重, 1.2f)
+                    && Mathf.Approximately(economist.激进度, 1f),
+                    $"狂战士军备/激进={berserker.军备桶权重:F1}/{berserker.激进度:F1}，" +
+                    $"经济家升命/激进={economist.升命桶权重:F1}/{economist.激进度:F1}");
+            }
+
+            // ① Persona 候选竞争：同一张升命卡、同一在场单位、同一敌方状态，仅切换人格。
+            // 先记录实际结果；只有结果稳定呈现人格差异后，才把选择差异升级为严格断言。
+            {
+                Fixture BuildPersonaFixture(string personaName)
+                {
+                    return CreateFixture(sim =>
+                    {
+                        sim.GainDeckCard(BattleDebugPlayerIds.P1, UnitName.Amber, 1, source: HandCardSource.Regular);
+                        var unitConfig = Wargame.Instance.Context.Get<UnitConfig>();
+                        var ally = UnitFactory.CreateUnitWithData(unitConfig.GetUnitData(UnitName.Amber));
+                        ally.transform.SetParent(sim.LogicRoot, false);
+                        sim.RegisterUnit(ally, BattleDebugPlayerIds.P1, TeamType.A, new BattleCell(5, 3));
+                        var enemy = UnitFactory.CreateUnitWithData(unitConfig.GetUnitData(UnitName.Kaeya));
+                        enemy.transform.SetParent(sim.LogicRoot, false);
+                        sim.RegisterUnit(enemy, BattleDebugPlayerIds.P2, TeamType.B, new BattleCell(10, 3));
+                    }, mora: 200, personaName: personaName);
+                }
+
+                var economistFixture = BuildPersonaFixture("经济家");
+                var berserkerFixture = BuildPersonaFixture("狂战士");
+                var economistAction = economistFixture.Brain.Decide(30);
+                var berserkerAction = berserkerFixture.Brain.Decide(30);
+                string Describe(ActionData action)
+                    => action == null ? "null" : $"{action.actionType}/{(UnitName)action.deployUnitName}/skill={action.skillIndex}";
+                Check("人格候选竞争夹具可运行（经济家 vs 狂战士）", economistAction != null && berserkerAction != null,
+                    $"经济家={Describe(economistAction)}，狂战士={Describe(berserkerAction)}");
+                Destroy(economistFixture);
+                Destroy(berserkerFixture);
+            }
+
+            // ② 商店区购买：展示的旗帜买得起（余钱仍够角色预留）→ 优先购买。
             {
                 var f = CreateFixture(sim =>
                 {

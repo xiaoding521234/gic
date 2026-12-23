@@ -256,6 +256,19 @@ namespace GIC.Editor
                 return "FAIL：只能在非播放、非录制状态运行自测";
             EnsureEditorConfigs();
 
+            if (AIPlayerConfig.ResolveMoraIncomePercent(AIDifficulty.Apprentice) != AIPlayerConfig.DefaultMoraIncomePercent
+                || AIPlayerConfig.ResolveMoraIncomePercent(AIDifficulty.Rival) != AIPlayerConfig.DefaultMoraIncomePercent
+                || AIPlayerConfig.ResolveMoraIncomePercent(AIDifficulty.Grandmaster) != AIPlayerConfig.DefaultMoraIncomePercent)
+                return "FAIL：非天理难度收入倍率必须为默认值";
+            int configuredProvidenceIncome = AITuningConfig.Instance.天理摩拉收入百分比;
+            int expectedProvidenceIncome = configuredProvidenceIncome > 0
+                ? configuredProvidenceIncome : AIPlayerConfig.DefaultMoraIncomePercent;
+            if (AIPlayerConfig.ResolveMoraIncomePercent(AIDifficulty.Providence) != expectedProvidenceIncome
+                || AIPlayerConfig.ResolveProvidenceMoraIncomePercent(0) != AIPlayerConfig.DefaultMoraIncomePercent
+                || AIPlayerConfig.ResolveProvidenceMoraIncomePercent(-1) != AIPlayerConfig.DefaultMoraIncomePercent
+                || AIPlayerConfig.ResolveProvidenceMoraIncomePercent(130) != 130)
+                return "FAIL：天理收入倍率未按正配置值或默认值解析";
+
             var mapConfig = Resources.Load<BattleMapConfig>("Configs/" + BattleLaunchConfig.DefaultMapName);
             if (mapConfig == null || mapConfig.spawnZones == null || mapConfig.spawnZones.Count < 2)
                 return "FAIL：默认地图出生区不足 2（自测前置不满足）";
@@ -339,8 +352,8 @@ namespace GIC.Editor
                     while (live.CurrentTick < totalTicks)
                         if (!Tick(live)) return $"FAIL：自测录制停在第 {live.CurrentTick} 拍";
                 }
-                if (CountHandUnit(sim, BattleDebugPlayerIds.P1, UnitName.FavoniusBanner) != 1)
-                    return "FAIL：录制自测未实际到账";
+                if (CountHandUnit(sim, BattleDebugPlayerIds.P1, UnitName.FavoniusBanner) != 0)
+                    return "FAIL：录制自测炼金后旗帜仍留在手牌";
             }
             finally
             {
