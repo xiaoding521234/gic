@@ -250,6 +250,8 @@ MonoBehaviour:
   "\u542F\u7528\u5FAE\u547C\u5438": 1
   "\u5FAE\u547C\u5438\u5E45\u5EA6": 0.18
   "\u5FAE\u547C\u5438\u9891\u7387": 1.1
+  "\u542F\u7528\u900F\u89C6": 1
+  "\u900F\u89C6\u8DDD\u79BB\u500D\u7387": 3
   "\u60AC\u505C\u7F6E\u9876": 0
   "\u60AC\u505C\u7F6E\u9876\u5C42\u7EA7": 1
   "\u5E73\u6ED1\u901F\u7387": 22
@@ -1092,14 +1094,14 @@ MonoBehaviour:
   m_enableAdvanceTextProcess: 0
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: ae92b2313842dac4c9b23dbc8ea48d8e, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 91b3f561bfd51d9498ca299d43a63960, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 536924cd49a40b04ca399091148f8960, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.039215688, g: 0.05490196, b: 0.078431375, a: 1}
+  m_fontColor: {r: 0.08627451, g: 0.1254902, b: 0.2, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -1122,7 +1124,7 @@ MonoBehaviour:
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
   m_fontSizeMax: 72
-  m_fontStyle: 0
+  m_fontStyle: 1
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
   m_textAlignment: 65535
