@@ -617,8 +617,33 @@ namespace GIC.Battle
 
             if (st.regrab)
             {
-                if (!st.inPlayZone) ExitAiming();
-                else slot.hover?.Resume();
+                if (!st.inPlayZone)
+                {
+                    // 已打出卡拖回手牌区=统一反悔；ExitAiming 会清理轮盘/高亮并把卡飞回原槽。
+                    ExitAiming();
+                }
+                else if (_deployAimUnit != 0
+                    && slot.isUnit
+                    && _unitConfig?.GetUnitData((UnitName)slot.unitValue) is { } data
+                    && TryPickBoardCm(e.position, out var redeployPoint, out _))
+                {
+                    // 所有单位卡共用部署瞄准：重新抓卡拖到棋盘即可改落点并提交。
+                    var placement = GetDeployPlacement(redeployPoint, data);
+                    if (placement == BattleTerrainRules.Placement.Allowed)
+                    {
+                        _deployFromDrag = true;
+                        SubmitDeploymentAt(redeployPoint);
+                    }
+                    else
+                    {
+                        ExitAiming();
+                        ShowDeploymentToast(DeployPlacementKey(placement));
+                    }
+                }
+                else
+                {
+                    slot.hover?.Resume();
+                }
                 return;
             }
 
@@ -632,8 +657,7 @@ namespace GIC.Battle
                 HandleHandCardPlayed(slot);
                 // 建筑拖拽的施工图已经给出落点，无需再点击一次；其它牌沿用原瞄准手势。
                 if (_state == HudState.Aiming && _deployAimUnit == slot.unitValue && slot.isUnit
-                    && _unitConfig?.GetUnitData((UnitName)slot.unitValue) is { unitType: UnitType.Building } data
-                    && !(e.pointerCurrentRaycast.module is GraphicRaycaster))
+                    && _unitConfig?.GetUnitData((UnitName)slot.unitValue) is { } data)
                 {
                     bool projected = TryPickBoardCm(e.position, out var point, out _);
                     var placement = projected ? GetDeployPlacement(point, data) : BattleTerrainRules.Placement.OutsideMap;
@@ -897,6 +921,21 @@ namespace GIC.Battle
             if (CombatInputBlocked || !InDealZoneState || _pendingCardRequest != 0)
             {
                 FlyHandCardToSlot(slot);
+                return;
+            }
+            // 行动卡（协奏/路线/跟随/攻防）有独立瞄准与提交语义，不能进入普通单位/物品预检。
+            if (slot.source == (int)HandCardSource.Action)
+            {
+                EnterActionCardTargetAim(slot);
+                return;
+            }
+            if (slot.source == (int)HandCardSource.Constellation)
+            {
+                if (!SubmitSpecialHandCard(slot, ActionType.PlayActionCard))
+                {
+                    ShowBattleToast("Battle_DeckActionRejected");
+                    FlyHandCardToSlot(slot);
+                }
                 return;
             }
             var block = GetHandPlayBlockReason(slot);

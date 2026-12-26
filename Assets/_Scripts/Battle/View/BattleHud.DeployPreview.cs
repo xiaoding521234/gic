@@ -87,10 +87,12 @@ namespace GIC.Battle
             if (data == null || sim == null) return BattleTerrainRules.Placement.Unavailable;
             int cost = previewCost ?? (_playedHandCard?.source == (int)HandCardSource.PurchasedFreeDeploy
                 ? 0 : data.GetEffectiveDeployCost());
-            if (data.IsCharacter && sim.IsCharacterCardCoolingDown(_myPlayerId)
+            if ((data.IsCharacter && sim.IsCharacterCardCoolingDown(_myPlayerId))
                 || sim.GetMora(_myPlayerId) < cost
-                || !DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)
-                || !DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data)) return BattleTerrainRules.Placement.Unavailable;
+                || (data.unitType == UnitType.Building
+                    && (!DeployUnitExecutor.PassesBuildingStarGate(sim, _myPlayerId, data)
+                        || !DeployUnitExecutor.PassesBuildingLimit(sim, _myPlayerId, data))))
+                return BattleTerrainRules.Placement.Unavailable;
             return DeployUnitExecutor.CheckDeployPoint(sim, _myPlayerId, point, data, DeployBodyVisible);
         }
 

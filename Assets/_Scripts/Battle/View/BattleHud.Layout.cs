@@ -195,7 +195,12 @@ namespace GIC.Battle
         private void ApplyStateVisibility()
         {
             bool acting = _state == HudState.UnitSelected || _state == HudState.Aiming;
-            bool showSkills = acting && !ConstellationConfirmationOpen;
+            // Aiming also hosts card deployment, item/equipment use, and action-card targeting.
+            // Only an actual skill aim (or unit-selected state) should expose the skill wheel.
+            bool skillAim = _state == HudState.Aiming && _deployAimUnit == 0 && _itemUseAimItem == 0
+                && _equipAimItem == 0 && _playedHandCard?.source != (int)HandCardSource.Action;
+            bool cardAim = _state == HudState.Aiming && _playedHandCard != null;
+            bool showSkills = (_state == HudState.UnitSelected || (skillAim && !cardAim)) && !ConstellationConfirmationOpen;
             foreach (var key in SkillDiscKeys)
                 SetLayoutWidgetActive(key, showSkills);
             SetLayoutWidgetActive("move", showSkills);
@@ -203,7 +208,8 @@ namespace GIC.Battle
             SetLayoutWidgetActive("hand", _state != HudState.Aiming);
             if (_state == HudState.Aiming) SetAlchemyMode(false);
             SetLayoutWidgetActive("quick", !SeatEliminated);
-            SetLayoutWidgetActive("cancel", _state == HudState.Aiming || BufferedSkillSlot.HasValue);
+            // 卡牌瞄准统一只保留地图目标交互；技能瞄准才显示取消按钮。
+            SetLayoutWidgetActive("cancel", (_state == HudState.Aiming && !cardAim) || BufferedSkillSlot.HasValue);
         }
 
         // ==================== 编辑模式 ====================
