@@ -450,7 +450,7 @@ namespace GIC.Battle
 
             int baseValue = stats.Attack;
             if (FindParam(skillData, SkillParamKey.Damage)?.baseType == SkillBaseType.BasedOnMaxHealth)
-                baseValue = stats.GetStatStruct(StatType.HP).Max;
+                baseValue = stats.GetFinalMax(StatType.HP);
             int raw = baseValue * percent * count / 100;
             // 暴击期望（整数万分比）：1 + (幸运/100)×(理智/100)——负幸运不进此路（roll 侧 ≤0 恒否）
             int critExpectPercent = 10000 + Math.Max(0, stats.Luck) * stats.Sanity;

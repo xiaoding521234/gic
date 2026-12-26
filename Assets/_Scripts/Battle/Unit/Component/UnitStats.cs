@@ -177,6 +177,34 @@ namespace GIC.Battle
             return Mathf.Clamp(finalValue, finalMin, finalMax);
         }
 
+        /// <summary>返回包含上限修改器的最终属性上限，容量型属性与当前值使用同一口径。</summary>
+        public int GetFinalMax(StatType statType)
+        {
+            if (!_stats.TryGetValue(statType, out RangedInt stat))
+            {
+                GICLog.Warn($"[UnitStats] 未找到属性上限: {statType}");
+                return 0;
+            }
+
+            float maxFlat = 0f;
+            float maxPercent = 0f;
+            foreach (var mod in _modifiers)
+            {
+                if (mod.StatType != statType) continue;
+                switch (mod.Type)
+                {
+                    case StatModifierType.MaxFlat:
+                        maxFlat += mod.Value;
+                        break;
+                    case StatModifierType.MaxPercent:
+                        maxPercent += mod.Value;
+                        break;
+                }
+            }
+
+            return Mathf.Max(0, Mathf.FloorToInt(stat.Max * (1 + maxPercent / 100f) + maxFlat));
+        }
+
         // ==================== 基础值管理 ====================
         public void SetBaseValue(StatType statType, int value)
         {

@@ -14,6 +14,7 @@ namespace GIC.Editor
         public static void Run()
         {
             VerifyClock();
+            VerifyVitalCapacityPresentation();
             VerifyAssemblyMotion();
             VerifyDamage();
             VerifyShards();
@@ -21,6 +22,25 @@ namespace GIC.Editor
             VerifyBuildingArtwork();
             VerifyArticulatedBuildings();
             Debug.Log("[GIC.Buildings] PASS: construction, fracture, daylight, building artwork and footprints.");
+        }
+
+        private static void VerifyVitalCapacityPresentation()
+        {
+            Require(BattleOverheadBars.TickSegments(1000, 100, 2000) == 10,
+                "HP must use 100 points per tick below the high-capacity threshold.");
+            Require(BattleOverheadBars.TickSegments(2000, 100, 2000) == 2,
+                "HP must switch to 10x tick values at 2000.");
+            Require(BattleOverheadBars.TickSegments(100, 10, 200) == 10,
+                "Energy must use 10 points per tick below the high-capacity threshold.");
+            Require(BattleOverheadBars.TickSegments(200, 10, 200) == 2,
+                "Energy must switch to 10x tick values at 200.");
+
+            var config = AssetDatabase.LoadAssetAtPath<UnitConfig>("Assets/Resources/Configs/UnitConfig.asset");
+            Require(config != null, "Missing unit asset for default defense check.");
+            var building = config.unitDataList.First(x => x != null && x.unitType == UnitType.Building);
+            var character = config.unitDataList.First(x => x != null && x.unitType == UnitType.Character);
+            Require(building.GetEffectiveDefense() == 50 && character.GetEffectiveDefense() == 20,
+                "Building and character default defenses must be 50 and 20.");
         }
 
         private static void VerifyLighting()

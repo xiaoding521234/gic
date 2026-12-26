@@ -71,7 +71,7 @@ namespace GIC.Battle
             int healPercent = ConstellationRules.BuffValue(applier, Cfg, ConstellationRuleKind.OverrideAuraHeal,
                 Cfg.每拍治疗百分比, add: false);
             int healPerLayer = attackerStats != null
-                ? Mathf.FloorToInt(attackerStats.GetStatStruct(StatType.HP).Max * healPercent / 100f) : 0;
+                ? Mathf.FloorToInt(attackerStats.GetFinalMax(StatType.HP) * healPercent / 100f) : 0;
 
             foreach (var kv in Sim.SortedUnits())
             {

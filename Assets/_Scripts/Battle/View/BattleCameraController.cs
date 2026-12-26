@@ -15,7 +15,7 @@ namespace GIC.Battle
         internal const int FollowExecutionOrder = 100;
 
         [Header("俯角（度，固定）")]
-        [SerializeField] private float _pitchDegrees = 55f;
+        [SerializeField] private float _pitchDegrees = 45f;
 
         [Header("缩放")]
         [Tooltip("最近视轴距离（4：全身立牌放大后允许贴近查看单位）")]

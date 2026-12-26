@@ -41,10 +41,14 @@ namespace GIC.Battle
         [SerializeField] private float 条间距 = 0f;
         [SerializeField] private float 附着图标宽 = 16f;
         [SerializeField] private float 分隔线宽 = 2f;
-        [Tooltip("眷属头顶条整体缩放（「眷属单位要缩小为 70%……血条能量条更简化更小，无需刻度」）——" +
-                 "眷属条簇整块缩放（血条/元能条/Buff 行/装备行/附着图标同步），且眷属不出刻度线；" +
-                 "1=不缩（全尺寸）；判定圆柱另有 BattleMetrics.FamiliarCylinderDiameter")]
+        [Tooltip("眷属头顶条整体缩放——血条/元能条/Buff 行/装备行/附着图标同步，且眷属不出刻度线")]
         [SerializeField, Range(0.3f, 1f)] private float 眷属条整体缩放 = 0.7f;
+        [Tooltip("建筑头顶条整体缩放——建筑不出刻度线，避免抢占伙伴/魔神视觉")]
+        [SerializeField, Range(0.3f, 1f)] private float 建筑条整体缩放 = 0.65f;
+        [Tooltip("眷属/建筑紧凑条相对普通条的宽度")]
+        [SerializeField, Range(0.5f, 1f)] private float 紧凑条宽度比例 = 0.72f;
+        [Tooltip("眷属/建筑紧凑条相对普通条的高度")]
+        [SerializeField, Range(0.5f, 1f)] private float 紧凑条高度比例 = 0.8f;
 
         [Header("命座徽章（「血条上不显示名字，使用显示命座数字」）")]
         [Tooltip("命座数字字号（黑描边+原神白）")]
@@ -81,17 +85,14 @@ namespace GIC.Battle
         [SerializeField, Range(0f, 1f)] private float 相机缩放跟随比率 = 0.5f;
 
         [Header("分隔（原神分隔风格）")]
-        [Tooltip("血条每段血量（每 50 点血一格；MaxHp 不足一段=无刻度线）")]
-        [SerializeField] private int 血条每段血量 = 50;
+        [Tooltip("普通容量时血条每 100 点一格；达到 2000 后自动改为每 1000 点一格")]
+        [SerializeField] private int 血条每段血量 = 100;
 
-        [Tooltip("血条分隔段数上限（大血量单位钳制防刻度拥挤）")]
-        [SerializeField] private int 血条分隔段数上限 = 10;
-
-        [Tooltip("元能条每段量子（=B6a 获取粒度 +10：每攒 10 成一格）")]
+        [Tooltip("普通容量时元能条每 10 点一格；达到 200 后自动改为每 100 点一格")]
         [SerializeField] private int 元能分隔量子 = 10;
 
-        [Tooltip("元能条段数上限（100 上限元能也限制在 10 段内，防刻度拥挤）")]
-        [SerializeField] private int 元能分隔段数上限 = 10;
+        [Tooltip("达到高容量阈值后刻度线加粗的倍数")]
+        [SerializeField] private float 高容量刻度线加粗倍数 = 1.75f;
 
         [Header("数字描边（SDF 原生——与倒计时/伤害数字同口径，docs/14 §84）")]
         [Tooltip("命座/角标数字的 SDF 描边宽度（0~1 相对字形，随缩放恒定可见）")]
@@ -149,7 +150,13 @@ namespace GIC.Battle
             public bool AnchorInit;              // 首帧强制投影一次
             public float LastZoom = -1f;         // 已应用的整簇缩放
             public int LastAttachElement = -1;   // 附着图标元素缓存（不变跳过配置查表）
-            public float SizeScale = 1f;         // 条目自身缩放（眷属=眷属条整体缩放，眷属批）
+            public float SizeScale = 1f;         // 条目自身缩放（眷属/建筑分别缩放）
+            public bool CompactStyle;
+            public float BarWidth;
+            public float HpHeight;
+            public float EnergyHeight;
+            public int LastTickMaxHp = int.MinValue;
+            public int LastTickMaxEnergy = int.MinValue;
         }
 
         private readonly List<Item> _items = new List<Item>();
@@ -326,6 +333,9 @@ namespace GIC.Battle
                     ? Mathf.Clamp01((float)item.View.Hp / item.View.MaxHp) : 0f;
                 item.EnFill.fillAmount = item.View.EnergyMax > 0
                     ? Mathf.Clamp01((float)item.View.EnergyCurrent / item.View.EnergyMax) : 0f;
+                if (!item.CompactStyle && (item.LastTickMaxHp != item.View.MaxHp
+                    || item.LastTickMaxEnergy != item.View.EnergyMax))
+                    RebuildTicks(item);
                 UpdateHarvest(item, Flow?.Simulation, Flow?.CurrentTick ?? 0);
 
                 var enGo = item.EnBarRoot;
@@ -704,19 +714,23 @@ namespace GIC.Battle
         /// + 元能条 → Buff 图标行容器（能量条下方）→ 附着图标（血条左缘外）</summary>
         private Item BuildItem(UnitView view, Color hpBarColor)
         {
+            bool compact = view.IsFamiliar || view.IsBuilding;
+            float width = compact ? 血条宽 * 紧凑条宽度比例 : 血条宽;
+            float hpHeight = compact ? 血条高 * 紧凑条高度比例 : 血条高;
+            float energyHeight = compact ? 元能条高 * 紧凑条高度比例 : 元能条高;
             var root = new GameObject($"OverheadBars_{view.UnitId}", typeof(RectTransform));
             root.transform.SetParent(_canvas.transform, false);
             var rootRect = (RectTransform)root.transform;
 
-            float totalH = 血条高 + 条间距 + 元能条高;
+            float totalH = hpHeight + 条间距 + energyHeight;
 
             // 血条填色与立牌外纸边使用 BattlePlayer 建场时解析的同一底色。
-            var hpBar = NewBar("HpBar", rootRect, new Vector2(0f, 0f), 血条宽, 血条高,
+            var hpBar = NewBar("HpBar", rootRect, new Vector2(0f, 0f), width, hpHeight,
                 Palette.血条底, hpBarColor, out var hpFill);
 
             // 元能条（血条下方；白色——）
-            var enBar = NewBar("EnergyBar", rootRect, new Vector2(0f, -(血条高 * 0.5f + 条间距 + 元能条高 * 0.5f)),
-                血条宽, 元能条高, Palette.血条底, Palette.元能条色, out var enFill);
+            var enBar = NewBar("EnergyBar", rootRect, new Vector2(0f, -(hpHeight * 0.5f + 条间距 + energyHeight * 0.5f)),
+                width, energyHeight, Palette.血条底, Palette.元能条色, out var enFill);
 
             // 普通采集读条：元能条下方细金条+剩余秒；增量命令驱动，快照只校准不重复重置。
             var harvestBar = NewBar("HarvestBar", rootRect,
@@ -725,14 +739,8 @@ namespace GIC.Battle
             var harvestText = NewNumber(harvestBar, "Seconds", Vector2.zero, 12f);
             harvestBar.gameObject.SetActive(false);
 
-            // 量子刻度（「每 50 段，上限 10 段」）：刻度线落在 每段值×k/总量 处——
-            // 血条每 50 点血一格（MaxHp 非 50 倍数时末段不满，线位仍=50 的整数倍血）；元能=每 10 点一格。
-            // **眷属不出刻度（「血条能量条更简化更小，无需刻度」）**——廉价单位只读大概
-            if (!view.IsFamiliar)
-            {
-                BuildTicks(hpBar, 血条宽, 血条高, 血条每段血量, view.MaxHp, 血条分隔段数上限);
-                BuildTicks(enBar, 血条宽, 元能条高, 元能分隔量子, view.EnergyMax, 元能分隔段数上限);
-            }
+            // **眷属不出刻度**——廉价单位只读大概；其他单位首次建条时同步当前容量刻度。
+
 
             // 命座徽章（「血条上不显示名字，使用显示命座数字」）：血条正上方贴齐居中；
             // 背景=#39444F 80% 圆角小片（BarFill 药丸图元复用免新素材），数字=黑描边原神白；
@@ -790,9 +798,48 @@ namespace GIC.Battle
                 HarvestRoot = harvestBar.gameObject, HarvestFill = harvestFill, HarvestText = harvestText,
                 ConstGo = constGo, ConstBg = constBg, ConstText = constText, BuffRow = buffRow,
                 EquipRow = equipRow,
-                // 眷属整簇缩到 0.7（眷属批）：配合无刻度，一眼区分「廉价的眷属」
-                SizeScale = view.IsFamiliar ? 眷属条整体缩放 : 1f,
+                CompactStyle = compact,
+                BarWidth = width,
+                HpHeight = hpHeight,
+                EnergyHeight = energyHeight,
+                SizeScale = view.IsFamiliar ? 眷属条整体缩放
+                    : view.IsBuilding ? 建筑条整体缩放 : 1f,
             };
+        }
+
+        private void RebuildTicks(Item item)
+        {
+            item.LastTickMaxHp = item.View.MaxHp;
+            item.LastTickMaxEnergy = item.View.EnergyMax;
+            BuildTicksForItem(item);
+        }
+
+        private void BuildTicksForItem(Item item)
+        {
+            ClearTicks(item.Rect.Find("HpBar"));
+            ClearTicks(item.Rect.Find("EnergyBar"));
+            if (item.CompactStyle) return;
+            BuildTicks(item.Rect.Find("HpBar") as RectTransform, item.BarWidth, item.HpHeight,
+                血条每段血量, item.View.MaxHp, 2000, 高容量刻度线加粗倍数);
+            BuildTicks(item.Rect.Find("EnergyBar") as RectTransform, item.BarWidth, item.EnergyHeight,
+                元能分隔量子, item.View.EnergyMax, 200, 高容量刻度线加粗倍数);
+        }
+
+        internal static int TickSegments(int total, int quantum, int threshold)
+        {
+            if (total <= 0 || quantum <= 0) return 0;
+            int effectiveQuantum = total >= threshold ? quantum * 10 : quantum;
+            return Mathf.Clamp(Mathf.CeilToInt(total / (float)effectiveQuantum), 1, 10);
+        }
+
+        private static void ClearTicks(Transform bar)
+        {
+            if (bar == null) return;
+            for (int i = bar.childCount - 1; i >= 0; i--)
+            {
+                var child = bar.GetChild(i);
+                if (child.name.StartsWith("Tick")) UnityEngine.Object.Destroy(child.gameObject);
+            }
         }
 
         /// <summary>单条：圆角底（黑边框+白芯乘底色 tint；sprite=资产 BarBg.png）+ 填充（圆角 BarFill.png，
@@ -822,20 +869,24 @@ namespace GIC.Battle
             return barRect;
         }
 
-        /// <summary>分隔线组（原神分隔：count 段=count−1 条竖线，均布于条内；count≤1 不画）</summary>
-        /// <summary>量子刻度线组（原神分隔）：每段=quantum 个单位，段数=ceil(total/quantum) 钳 [0, maxSegments]；
-        /// 刻度线落在 quantum×k / total 比例处（k=1..段数−1）——total 为 quantum 整数倍时=均分（元能条恒如此，
-        /// 与旧均分画法数学恒等）；非整数倍时末段不满、线位仍标在 quantum 整数倍血量处。quantum/total≤0 不画</summary>
-        private void BuildTicks(RectTransform bar, float w, float h, int quantum, float total, int maxSegments)
+        /// <summary>容量刻度线：普通容量按固定量子分格；达到阈值后量子放大 10 倍并在整条范围内均匀分成最多 10 格。</summary>
+        private void BuildTicks(RectTransform bar, float w, float h, int quantum, float total,
+            int highCapacityThreshold, float thickScale)
         {
-            if (quantum <= 0 || total <= 0f) return;
-            int segments = Mathf.Clamp(Mathf.CeilToInt(total / quantum), 0, Mathf.Max(0, maxSegments));
+            if (bar == null || quantum <= 0 || total <= 0f) return;
+            bool highCapacity = total >= highCapacityThreshold;
+            int effectiveQuantum = highCapacity ? quantum * 10 : quantum;
+            int segments = TickSegments(Mathf.RoundToInt(total), quantum, highCapacityThreshold);
             if (segments <= 1) return;
+
             var tickColor = Palette.血条底;
+            float tickWidth = 分隔线宽 * (highCapacity ? thickScale : 1f);
             for (int i = 1; i < segments; i++)
             {
-                float x = -w * 0.5f + w * (quantum * i) / total;
-                NewImage(bar, $"Tick{i}", new Vector2(x, 0f), new Vector2(分隔线宽, h), tickColor);
+                float valueAtTick = effectiveQuantum * i;
+                if (valueAtTick >= total) break;
+                float x = -w * 0.5f + w * valueAtTick / total;
+                NewImage(bar, $"Tick{i}", new Vector2(x, 0f), new Vector2(tickWidth, h), tickColor);
             }
         }
 

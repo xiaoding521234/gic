@@ -734,7 +734,7 @@ namespace GIC.Battle
                         // float 除法至管线末点单次截断（「舍弃小数」：
                         // 中途全 float、DamagePipeline 末点 FloorToInt，避免中途 int 截断的双取整点）
                         request.FlatDamage = casterStats != null
-                            ? casterStats.GetStatStruct(StatType.HP).Max * attackPercent / 100f : 0;
+                            ? casterStats.GetFinalMax(StatType.HP) * attackPercent / 100f : 0;
                     }
                     else
                     {
@@ -946,12 +946,12 @@ namespace GIC.Battle
                     // float 计算后末点截断（「最终治疗舍弃小数点」——FloorToInt；
                     // 避免中途 int 截断的双取整点：205 血×8%=16.4→16）
                     // 基准=施法者最大生命
-                    amount = attackerStats != null ? Mathf.FloorToInt(attackerStats.GetStatStruct(StatType.HP).Max * rawValue / 100f) : 0;
+                    amount = attackerStats != null ? Mathf.FloorToInt(attackerStats.GetFinalMax(StatType.HP) * rawValue / 100f) : 0;
                     break;
                 case SkillBaseType.BasedOnTargetMaxHealth:
                     // 目标档（枚举词汇表显式前缀对——「按目标自身体型奶」类语义；现役无配置=休眠，
                     // 展示层 SkillDescriptionBuilder 已渲染「目标最大生命值」，结算侧补全对齐 docs/20 §5.1）
-                    amount = targetStats != null ? Mathf.FloorToInt(targetStats.GetStatStruct(StatType.HP).Max * rawValue / 100f) : 0;
+                    amount = targetStats != null ? Mathf.FloorToInt(targetStats.GetFinalMax(StatType.HP) * rawValue / 100f) : 0;
                     break;
                 case SkillBaseType.BasedOnAttack:
                     amount = attackerStats != null ? Mathf.FloorToInt(attackerStats.Attack * rawValue / 100f) : 0;

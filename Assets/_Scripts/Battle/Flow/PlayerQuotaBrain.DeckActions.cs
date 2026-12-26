@@ -183,7 +183,7 @@ namespace GIC.Battle
                     if (unit.RawData == null || unit.RawData.unitType == UnitType.Building) continue;
                     var stats = unit.GetUnitComponent<UnitStats>();
                     if (stats == null) continue;
-                    int missing = Math.Max(0, stats.GetStatStruct(StatType.HP).Max - stats.HP);
+                    int missing = Math.Max(0, stats.GetFinalMax(StatType.HP) - stats.HP);
                     int effective = Math.Min(heal, missing);
                     if (effective < tuning.物品治疗门槛) continue;
                     int score = effective;
@@ -573,7 +573,7 @@ namespace GIC.Battle
                 if (unit.RawData == null || unit.RawData.unitType == UnitType.Building) continue;
                 var stats = unit.GetUnitComponent<UnitStats>();
                 if (stats == null) continue;
-                int missing = Math.Max(0, stats.GetStatStruct(StatType.HP).Max - stats.HP);
+                int missing = Math.Max(0, stats.GetFinalMax(StatType.HP) - stats.HP);
                 if (missing > largest) largest = missing;
             }
             return largest >= threshold ? largest : 0;

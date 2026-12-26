@@ -2141,6 +2141,23 @@ namespace GIC.Battle
                 ? (Palette?.灵魂蓝 ?? view.OwnerColor) // 灵魂的血条是蓝色倒计时，不参与敌我配色。
                 : (_hpBarColorOf?.Invoke(view) ?? view.OwnerColor);
             view.SetOutlineBaseColor(hpBarColor);
+            if (unitData != null && unitData.unitType == UnitType.Building)
+            {
+                var dimension = view.DimensionView;
+                var originCell = view.Cell;
+                string id = view.UnitId;
+                if (_buildingEffectsRoot == null)
+                {
+                    _buildingEffectsRoot = new GameObject("Building effects").transform;
+                    _buildingEffectsRoot.SetParent(_viewRoot, false);
+                }
+                view.ConfigureBuilding(_buildingEffectsRoot, ViewCamera,
+                    () => _currentDimension == dimension && (view != null
+                        ? !view.IsFogHidden && !view.IsDimensionHidden
+                        : _fog == null || _fog.IsUnitVisibleAt(team, id, originCell)),
+                    unitData.unitName, unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0,
+                    unitData.buildingEmission);
+            }
             // 维度视角门建场初始化：地脉视角期间入场的主世界单位（部署/召唤）
             // 3D 被 cullingMask 隐藏，但 Overlay 头顶条/伤害数字不经相机——漏设 IsDimensionHidden=
             // 消费方逐帧重估恒显=「凭空出现血条」根因（仅灵魂分支设，主世界分支漏）。
@@ -2153,20 +2170,6 @@ namespace GIC.Battle
             EnsureOverheadBars().Register(view, hpBarColor);
             if (unitData != null && unitData.unitType == UnitType.Building)
             {
-                if (_buildingEffectsRoot == null)
-                {
-                    _buildingEffectsRoot = new GameObject("Building effects").transform;
-                    _buildingEffectsRoot.SetParent(_viewRoot, false);
-                }
-                var dimension = view.DimensionView;
-                var originCell = view.Cell;
-                string id = view.UnitId;
-                view.ConfigureBuilding(_buildingEffectsRoot, ViewCamera,
-                    () => _currentDimension == dimension && (view != null
-                        ? !view.IsFogHidden && !view.IsDimensionHidden
-                        : _fog == null || _fog.IsUnitVisibleAt(team, id, originCell)),
-                    unitData.unitName, unitData.tags != null && Array.IndexOf(unitData.tags, UnitTag.Core) >= 0,
-                    unitData.buildingEmission);
                 view.SetNightEmission(_daylight.Lamps);
                 view.SyncBuildingUpgrades(state.buildingUpgradeIds);
                 view.SetConstructionState(state, snapshotTick ?? CurrentTick, fromSnapshot);

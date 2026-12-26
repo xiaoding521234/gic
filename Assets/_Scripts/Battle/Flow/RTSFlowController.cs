@@ -924,7 +924,7 @@ namespace GIC.Battle
                 var posCm = sim.GetPosCm(unit);
 
                 hash = hash * 31 + stats.HP;
-                hash = hash * 31 + stats.GetStatStruct(StatType.HP).Max;
+                hash = hash * 31 + stats.GetFinalMax(StatType.HP);
                 hash = hash * 31 + (unit.IsUnderConstruction ? 1 : 0);
                 hash = hash * 31 + unit.ConstructionStartTick;
                 hash = hash * 31 + unit.ConstructionFinishTick;
@@ -1135,8 +1135,8 @@ namespace GIC.Battle
             }
             hash = hash * 31 + flags;
             foreach (var stat in CombatStatTypes) hash = hash * 31 + stats.GetFinalStat(stat);
-            hash = hash * 31 + stats.GetStatStruct(StatType.HP).Max;
-            hash = hash * 31 + stats.GetStatStruct(StatType.Energy).Max;
+            hash = hash * 31 + stats.GetFinalMax(StatType.HP);
+            hash = hash * 31 + stats.GetFinalMax(StatType.Energy);
 
             // 顺序与来源决定光环的处理顺序和归属，不能只比徽章名和剩余秒。
             hash = hash * 31 + unit.Buffs.Count;

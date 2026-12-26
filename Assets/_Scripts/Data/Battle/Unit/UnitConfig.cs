@@ -340,7 +340,11 @@ namespace GIC.Data
 
             public int GetEffectiveAttack() => IsSpecified(baseAttack) ? baseAttack : GetAttackByWeaponType();
             public int GetEffectiveAttackSpeed() => IsSpecified(baseAttackSpeed) ? baseAttackSpeed : GetAttackSpeedByWeaponType();
-            public int GetEffectiveDefense() => IsSpecified(baseDefense) ? baseDefense : 0;
+            public int GetEffectiveDefense()
+            {
+                if (IsSpecified(baseDefense)) return baseDefense;
+                return unitType == UnitType.Building ? 50 : IsCharacter ? 20 : 0;
+            }
             // 移速回落 50（安柏显式 60）
             public int GetEffectiveMoveSpeed() => IsSpecified(baseMoveSpeed) ? baseMoveSpeed : 50;
             public int GetEffectiveLuck() => IsSpecified(baseLuck) ? baseLuck : 0;

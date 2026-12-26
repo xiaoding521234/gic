@@ -1782,7 +1782,7 @@ namespace GIC.Battle
             state.position = GetPosition(unit);
             var posCm = GetPosCm(unit);
             state.hp = stats?.HP ?? 0;
-            state.maxHp = stats?.GetStatStruct(StatType.HP).Max ?? 0;
+            state.maxHp = stats?.GetFinalMax(StatType.HP) ?? 0;
             state.attack = stats?.Attack ?? 0;
             state.defense = stats?.Defense ?? 0;
             state.attackSpeed = stats?.AttackSpeed ?? 0;
@@ -1795,7 +1795,7 @@ namespace GIC.Battle
             state.dimension = (int)unit.Dimension; // 所在维度（决策九十一）：0=主世界，1=地脉；非主维度单位不入主世界交互域（快照消费方过滤）
             state.volume = unit.Volume;
             state.energy = stats?.Energy ?? 0;
-            state.maxEnergy = stats?.GetStatStruct(StatType.Energy).Max ?? 0;
+            state.maxEnergy = stats?.GetFinalMax(StatType.Energy) ?? 0;
             state.sanity = stats?.Sanity ?? 0;
             // 受击圆柱直径：走单出口解析（显式配置优先；未配的眷属 1~2★ 回落 0.35，其余 0.5）
             // ——客户端盘径/命中预判读的是本快照值，故解析必须发生在 Host

@@ -1848,7 +1848,7 @@ namespace GIC.Battle
                     // 治疗换算单出口（EffectCompiler.ResolveHealAmount
                     // 同源，含受疗者治疗效率——协议核心 50%=守家续航估值同步减半，勿再手抄公式）
                     int heal = EffectCompiler.ResolveHealAmount(data, atom.paramKey, atom.value, caster, ally);
-                    int missing = Math.Max(0, allyStats.GetStatStruct(StatType.HP).Max - allyStats.HP);
+                    int missing = Math.Max(0, allyStats.GetFinalMax(StatType.HP) - allyStats.HP);
                     // E-2 治疗去重：剩余缺口=缺口 − 前位已声明治疗覆盖（board=null=未扣减=声明端全量）
                     int remainingMissing = board != null ? Math.Max(0, missing - board.DeclaredHeal(kv.Key)) : missing;
                     int effective = Math.Min(heal, remainingMissing);

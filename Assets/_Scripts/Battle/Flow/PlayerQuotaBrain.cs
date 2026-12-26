@@ -833,7 +833,7 @@ namespace GIC.Battle
                         // 治疗换算单出口（EffectCompiler.ResolveHealAmount
                         // 同源，含受疗者治疗效率——协议核心 50%=守家续航估值同步减半）；有效治疗=min(治疗量, 缺口)
                         int heal = EffectCompiler.ResolveHealAmount(data, atom.paramKey, atom.value, caster, ally);
-                        int missing = Math.Max(0, allyStats.GetStatStruct(StatType.HP).Max - allyStats.HP);
+                        int missing = Math.Max(0, allyStats.GetFinalMax(StatType.HP) - allyStats.HP);
                         int effective = Math.Min(heal, missing);
                         if (effective * 100 < heal * CompanionBrain.HealWorthRatioPercent) break; // 缺口不足半量：不占行动
                         value += effective;
